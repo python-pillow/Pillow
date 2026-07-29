@@ -176,6 +176,7 @@ ImagingPaletteCacheUpdate(ImagingPalette palette, int r, int g, int b) {
     int rc, gc, bc;
     unsigned int d[BOXVOLUME];
     UINT8 c[BOXVOLUME];
+    INT16 flags[BOXVOLUME];
 
     /* Get box boundaries for the given (r,g,b)-triplet.  Each box
        covers eight cache slots (32 colour values, that is). */
@@ -272,16 +273,37 @@ ImagingPaletteCacheUpdate(ImagingPalette palette, int r, int g, int b) {
         }
     }
 
-    /* Step 3 -- Update cache */
+    /* Step 3 -- Find slots that need an exact match lookup */
 
-    /* The c array now contains the closest match for each
-     * cache slot in the box.  Update the cache. */
+    /* A cache slot covers 4x4x4 colour values, but the c array only has
+     * the closest match for the corner of each slot.  If a slot contains
+     * a palette colour other than that match, flag it, so that pixels of
+     * exactly that colour can be mapped to it rather than its neighbour. */
+
+    memset(flags, 0, sizeof(flags));
+    for (i = 0; i < palette->size; i++) {
+        const UINT8 *entry = &palette->palette[i * 4];
+        if (entry[0] >= r0 && entry[0] <= r1 && entry[1] >= g0 && entry[1] <= g1 &&
+            entry[2] >= b0 && entry[2] <= b1) {
+            const UINT8 *closest;
+            j = ((entry[0] - r0) >> 2) * BOX * BOX + ((entry[1] - g0) >> 2) * BOX +
+                ((entry[2] - b0) >> 2);
+            closest = &palette->palette[c[j] * 4];
+            if (entry[0] != closest[0] || entry[1] != closest[1] ||
+                entry[2] != closest[2]) {
+                flags[j] = IMAGING_PALETTE_CACHE_HAS_EXACT;
+            }
+        }
+    }
+
+    /* Step 4 -- Update cache */
 
     j = 0;
     for (r = r0; r < r1; r += 4) {
         for (g = g0; g < g1; g += 4) {
             for (b = b0; b < b1; b += 4) {
-                ImagingPaletteCache(palette, r, g, b) = c[j++];
+                ImagingPaletteCache(palette, r, g, b) = c[j] | flags[j];
+                j++;
             }
         }
     }
@@ -307,7 +329,7 @@ ImagingPaletteCachePrepare(ImagingPalette palette) {
 
         /* Mark all entries as empty */
         for (i = 0; i < entries; i++) {
-            palette->cache[i] = 0x100;
+            palette->cache[i] = IMAGING_PALETTE_CACHE_EMPTY;
         }
     }
 

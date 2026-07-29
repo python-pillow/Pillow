@@ -244,6 +244,14 @@ ImagingPaletteCacheUpdate(ImagingPalette palette, int r, int g, int b);
 #define ImagingPaletteCache(p, r, g, b) \
     p->cache[(r >> 2) + (g >> 2) * 64 + (b >> 2) * 64 * 64]
 
+/* A palette cache entry is a palette index, possibly combined with these flags. */
+#define IMAGING_PALETTE_CACHE_INDEX_MASK 0xff
+/* The cache entry is empty. */
+#define IMAGING_PALETTE_CACHE_EMPTY 0x100
+/* The cache slot contains a palette colour other than the cached one,
+   so an exact match must be looked up separately. */
+#define IMAGING_PALETTE_CACHE_HAS_EXACT 0x200
+
 /* mirrors PIL.Image.Quantize */
 typedef enum {
     IMAGING_QUANTIZE_MEDIANCUT = 0,

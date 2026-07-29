@@ -69,6 +69,44 @@ find_exact_color(const ExactColorHash ech, int r, int g, int b) {
     return -1;
 }
 
+/**
+ * Slow path for find_palette_color(): the cache slot is either empty,
+ * or contains an exact palette colour that isn't the cached one.
+ */
+static int
+find_palette_color_slow(
+    ImagingPalette palette, const ExactColorHash ech, int r, int g, int b
+) {
+    INT16 *cache = &ImagingPaletteCache(palette, r, g, b);
+
+    if (*cache & IMAGING_PALETTE_CACHE_EMPTY) {
+        ImagingPaletteCacheUpdate(palette, r, g, b);
+    }
+
+    if (*cache & IMAGING_PALETTE_CACHE_HAS_EXACT) {
+        int palette_index = find_exact_color(ech, r, g, b);
+        if (palette_index >= 0) {
+            return palette_index;
+        }
+    }
+
+    return *cache & IMAGING_PALETTE_CACHE_INDEX_MASK;
+}
+
+static inline int
+find_palette_color(
+    ImagingPalette palette, const ExactColorHash ech, int r, int g, int b
+) {
+    INT16 cached = ImagingPaletteCache(palette, r, g, b);
+
+    if (cached <= IMAGING_PALETTE_CACHE_INDEX_MASK) {
+        // Filled, and the slot has no palette colour that the cached index misses.
+        return cached;
+    }
+
+    return find_palette_color_slow(palette, ech, r, g, b);
+}
+
 #if defined(_MSC_VER)
 #pragma optimize("", off)
 #endif
@@ -167,15 +205,7 @@ topalette_colour_floyd_steinberg(
             g = CLIP8(in[1] + (g + e[3 + 1]) / 16);
             b = CLIP8(in[2] + (b + e[3 + 2]) / 16);
 
-            int palette_index = find_exact_color(ech, r, g, b);
-            if (palette_index < 0) {
-                /* get closest colour */
-                INT16 *cache = &ImagingPaletteCache(palette, r, g, b);
-                if (cache[0] == 0x100) {
-                    ImagingPaletteCacheUpdate(palette, r, g, b);
-                }
-                palette_index = cache[0];
-            }
+            int palette_index = find_palette_color(palette, ech, r, g, b);
             if (alpha) {
                 UINT32 v =
                     MAKE_UINT32(palette_index, palette_index, palette_index, 255);
@@ -245,15 +275,7 @@ topalette_colour_closest(
 
         for (int x = 0; x < xsize; x++, in += 4) {
             int r = in[0], g = in[1], b = in[2];
-            int palette_index = find_exact_color(ech, r, g, b);
-            if (palette_index < 0) {
-                /* get closest colour */
-                INT16 *cache = &ImagingPaletteCache(palette, r, g, b);
-                if (cache[0] == 0x100) {
-                    ImagingPaletteCacheUpdate(palette, r, g, b);
-                }
-                palette_index = cache[0];
-            }
+            int palette_index = find_palette_color(palette, ech, r, g, b);
             if (alpha) {
                 UINT32 v =
                     MAKE_UINT32(palette_index, palette_index, palette_index, 255);
