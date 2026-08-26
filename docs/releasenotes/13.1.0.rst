@@ -320,3 +320,9 @@ PyPy 3.11
 
 Pillow is no longer tested on PyPy 3.11, and wheels are no longer built for it. Wheels
 are still built for PyPy 3.12.
+
+Fractional variation axis values
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+:py:meth:`~PIL.ImageFont.FreeTypeFont.set_variation_by_axes` truncated each value to a
+whole number before applying it. Fractional values are now used as given.
