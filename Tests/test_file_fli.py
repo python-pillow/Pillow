@@ -226,6 +226,27 @@ def test_timeouts(test_file: str) -> None:
         Image.open(test_file)
 
 
+@timeout_unless_slower_valgrind(3)
+def test_repeated_black_chunks() -> None:
+    size = 2000
+    n_chunks = 65535
+    header = (
+        b"\x00\x00\x00\x00\x12\xaf\x01\x00"
+        + size.to_bytes(2, "little") * 2
+        + b"\x08\x00\x00\x00"
+    ).ljust(128, b"\x00")
+    black = b"\x0a\x00\x00\x00\x0d\x00\x00\x00\x00\x00"
+    frame = (
+        (16 + len(black) * n_chunks).to_bytes(4, "little")
+        + b"\xfa\xf1"
+        + n_chunks.to_bytes(2, "little")
+        + b"\x00" * 8
+    )
+    with Image.open(io.BytesIO(header + frame + black * n_chunks)) as im:
+        with pytest.raises(OSError):
+            im.load()
+
+
 @pytest.mark.parametrize(
     "test_file",
     [
