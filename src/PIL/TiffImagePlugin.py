@@ -1692,6 +1692,14 @@ class TiffImageFile(ImageFile.SeekableImageFile):
             elif rawmode.endswith((";16B", ";16L")):
                 rawmode = rawmode[:-1] + "N"
 
+            tilewidth = self.tag_v2.get(TILEWIDTH)
+            tilelength = self.tag_v2.get(TILELENGTH)
+            if isinstance(tilewidth, int) and isinstance(tilelength, int):
+                Image._decompression_bomb_check((tilewidth, tilelength))
+                self.decoderconfig = (tilewidth, tilelength)
+            else:
+                self.decoderconfig = (0, 0)
+
             # Offset in the tile tuple is 0, we go from 0,0 to
             # w,h, and we only do this once -- eds
             a = (rawmode, False, self.tag_v2.offset)

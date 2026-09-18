@@ -28,6 +28,8 @@ typedef struct {
     TIFF *tiff;   /* Used in write */
     toff_t eof;
     int flrealloc; /* may we realloc */
+    uint32_t expected_tile_width;
+    uint32_t expected_tile_length;
 } TIFFSTATE;
 
 /* Convert C file descriptor to WinApi HFILE if LibTiff was compiled with tif_win32.c

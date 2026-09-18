@@ -599,6 +599,19 @@ ImagingLibTiffDecode(
     // Let LibTiff read them as RGBA
     readAsRGBA = photometric == PHOTOMETRIC_YCBCR;
 
+    if (TIFFIsTiled(tiff) &&
+        (clientstate->expected_tile_width || clientstate->expected_tile_length)) {
+        uint32_t tile_width;
+        uint32_t tile_length;
+        TIFFGetField(tiff, TIFFTAG_TILEWIDTH, &tile_width);
+        TIFFGetField(tiff, TIFFTAG_TILELENGTH, &tile_length);
+        if (tile_width != clientstate->expected_tile_width ||
+            tile_length != clientstate->expected_tile_length) {
+            state->errcode = IMAGING_CODEC_BROKEN;
+            goto decode_err;
+        }
+    }
+
     if (readAsRGBA && compression == COMPRESSION_JPEG &&
         planarconfig == PLANARCONFIG_CONTIG) {
         // If using new JPEG compression, let libjpeg do RGB conversion for performance

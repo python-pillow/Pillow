@@ -536,8 +536,19 @@ PyImaging_LibTiffDecoderNew(PyObject *self, PyObject *args) {
     char *rawmode_name;
     int fp;
     uint32_t ifdoffset;
+    uint32_t expected_tile_width = 0;
+    uint32_t expected_tile_length = 0;
 
-    if (!PyArg_ParseTuple(args, "ssiI", &mode_name, &rawmode_name, &fp, &ifdoffset)) {
+    if (!PyArg_ParseTuple(
+            args,
+            "ssiI|II",
+            &mode_name,
+            &rawmode_name,
+            &fp,
+            &ifdoffset,
+            &expected_tile_width,
+            &expected_tile_length
+        )) {
         return NULL;
     }
 
@@ -558,6 +569,10 @@ PyImaging_LibTiffDecoderNew(PyObject *self, PyObject *args) {
         PyErr_SetString(PyExc_RuntimeError, "tiff codec initialization failed");
         return NULL;
     }
+
+    TIFFSTATE *decoder_context = (TIFFSTATE *)decoder->state.context;
+    decoder_context->expected_tile_width = expected_tile_width;
+    decoder_context->expected_tile_length = expected_tile_length;
 
     decoder->decode = ImagingLibTiffDecode;
 
