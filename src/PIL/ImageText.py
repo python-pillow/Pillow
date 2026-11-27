@@ -44,7 +44,7 @@ class _Wrap(Generic[AnyStr]):
         newline_pattern = (
             r"[^\S"
             + "".join(ImageFont._separators)
-            + "]*("
+            + "]*(?:"
             + "|".join(ImageFont._separators)
             + ")"
         )

@@ -143,6 +143,9 @@ def test_stroke() -> None:
         # Keep multiple spaces within a line
         ("Keep  multiple spaces", 90, "Keep  multiple\nspaces"),
         (" Keep\n leading space", 100, " Keep\n leading space"),
+        # Remove trailing space before a newline
+        ("Hello \nWorld!", 100, "Hello\nWorld!"),
+        ("Hello \t\n\nWorld!", 100, "Hello\n\nWorld!"),
     ),
 )
 @pytest.mark.parametrize("string", (True, False))
