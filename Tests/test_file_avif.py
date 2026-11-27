@@ -16,6 +16,7 @@ from PIL import (
     Image,
     ImageDraw,
     ImageFile,
+    PngImagePlugin,
     UnidentifiedImageError,
     features,
 )
@@ -747,6 +748,26 @@ class TestAvifAnimation:
                 assert im.info["duration"] == durations[frame]
                 assert im.info["timestamp"] == timestamp
                 timestamp += durations[frame]
+
+    def test_frame_durations(self, tmp_path: Path) -> None:
+        temp_file = tmp_path / "temp.avif"
+        durations = []
+        with Image.open("Tests/images/iss634.apng") as im:
+            assert isinstance(im, PngImagePlugin.PngImageFile)
+            for frame in range(im.n_frames):
+                im.seek(frame)
+                durations.append(round(im.info["duration"]))
+            im.save(temp_file, save_all=True)
+
+        # The duration of each frame is kept, rounded to a whole number
+        with Image.open(temp_file) as reloaded:
+            assert isinstance(reloaded, AvifImagePlugin.AvifImageFile)
+            assert reloaded.n_frames == len(durations)
+            for frame, duration in enumerate(durations):
+                reloaded.seek(frame)
+                reloaded.load()
+                assert reloaded.info["duration"] == duration
+        assert sum(durations) == 2730
 
     def test_seeking(self, tmp_path: Path) -> None:
         """
