@@ -54,6 +54,7 @@ class WebPImageFile(ImageFile.SeekableImageFile):
     format_description = "WebP image"
     __loaded = 0
     __logical_frame = 0
+    __loaded_info: dict[str, int] = {}
     _constant_mode_and_size = True
 
     def _open(self) -> None:
@@ -157,14 +158,17 @@ class WebPImageFile(ImageFile.SeekableImageFile):
             self._seek(self.__logical_frame)
 
             # We need to load the image data for this frame
-            data, self.info["timestamp"], self.info["duration"] = self._get_next()
+            data, timestamp, duration = self._get_next()
             self.__loaded = self.__logical_frame
+            self.__loaded_info = {"timestamp": timestamp, "duration": duration}
 
             if self.fp and self._exclusive_fp:
                 self.fp.close()
             self.fp = None
             self.frombytes(data, "raw", self.rawmode)
 
+        # Seeking away and back to the loaded frame removes this from info
+        self.info.update(self.__loaded_info)
         return super().load()
 
     def load_seek(self, pos: int) -> None:

@@ -207,6 +207,22 @@ def test_seeking(tmp_path: Path) -> None:
             ts -= dur
 
 
+def test_seeking_back_to_loaded_frame(tmp_path: Path) -> None:
+    temp_file = tmp_path / "temp.webp"
+    frames = [Image.new("RGB", (1, 1), (i * 100, 0, 0)) for i in range(2)]
+    frames[0].save(
+        temp_file, save_all=True, append_images=frames[1:], duration=[100, 200]
+    )
+
+    with Image.open(temp_file) as im:
+        im.load()
+        im.seek(1)
+        im.seek(0)
+        im.load()
+        assert im.info["duration"] == 100
+        assert im.info["timestamp"] == 0
+
+
 def test_seek_errors() -> None:
     with Image.open("Tests/images/iss634.webp") as im:
         with pytest.raises(EOFError):
