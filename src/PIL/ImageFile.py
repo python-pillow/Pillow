@@ -659,8 +659,8 @@ class Parser:
             self.data = self.data[n:]
 
         elif self.image:
-            # if we end up here with no decoder, this file cannot
-            # be incrementally parsed, due to load_seek, load_read, or pulls_fd
+            # if we end up here with no decoder, this file cannot be
+            # incrementally parsed, due to load_end, load_seek, load_read, or pulls_fd
             # wait until we've gotten all available data
             pass
 
@@ -672,7 +672,11 @@ class Parser:
             except OSError:
                 pass  # not enough data
             else:
-                flag = hasattr(im, "load_seek") or hasattr(im, "load_read")
+                flag = (
+                    hasattr(im, "load_seek")
+                    or hasattr(im, "load_read")
+                    or type(im).load_end is not ImageFile.load_end
+                )
                 if not flag and len(im.tile) == 1:
                     # initialize decoder
                     decoder_name, extents, offset, args = im.tile[0]
