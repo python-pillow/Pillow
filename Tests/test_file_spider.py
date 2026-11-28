@@ -206,6 +206,6 @@ def test_seek_decompression_bomb() -> None:
     )
     with Image.open(BytesIO(first_frame + b"\x00" * 1024 + second_frame)) as im:
         size = im.size
-        with pytest.raises(Image.DecompressionBombError):
+        with pytest.raises(ValueError, match="size changed during seek"):
             im.seek(1)
         assert im.size == size
