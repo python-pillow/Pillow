@@ -101,6 +101,10 @@ def test_functions() -> None:
     assert (253, 2, 2) == ImageColor.getrgb("hsv(0.1,99.2%,99.3%)")
     assert (255, 0, 0) == ImageColor.getrgb("hsv(360.,100.0%,100%)")
 
+    assert (255, 0, 43) == ImageColor.getrgb("hsl(-10,100%,50%)")
+    assert (128, 0, 255) == ImageColor.getrgb("hsv(-90,100%,100%)")
+    assert (128, 0, 255) == ImageColor.getrgb("hsb(-90,100%,100%)")
+
     # case insensitivity
     assert ImageColor.getrgb("RGB(255,0,0)") == ImageColor.getrgb("rgb(255,0,0)")
     assert ImageColor.getrgb("RGB(100%,0%,0%)") == ImageColor.getrgb("rgb(100%,0%,0%)")

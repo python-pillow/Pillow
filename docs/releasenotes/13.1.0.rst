@@ -87,6 +87,12 @@ Two new image processing operations are available in ImageOps.
 Other changes
 =============
 
+Negative hue in color strings
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+:py:func:`~PIL.ImageColor.getrgb` now accepts a negative hue in ``hsl()``, ``hsv()``
+and ``hsb()`` color strings, normalizing it to the equivalent positive angle.
+
 PCX and ZIP decoder row sizes
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

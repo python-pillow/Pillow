@@ -84,13 +84,13 @@ def getrgb(color: str) -> tuple[int, int, int] | tuple[int, int, int, int]:
         )
 
     m = re.match(
-        r"hsl\(\s*(\d+\.?\d*)\s*,\s*(\d+\.?\d*)%\s*,\s*(\d+\.?\d*)%\s*\)$", color
+        r"hsl\(\s*(-?\d+\.?\d*)\s*,\s*(\d+\.?\d*)%\s*,\s*(\d+\.?\d*)%\s*\)$", color
     )
     if m:
         from colorsys import hls_to_rgb
 
         rgb_floats = hls_to_rgb(
-            float(m.group(1)) / 360.0,
+            float(m.group(1)) % 360 / 360.0,
             float(m.group(3)) / 100.0,
             float(m.group(2)) / 100.0,
         )
@@ -101,13 +101,13 @@ def getrgb(color: str) -> tuple[int, int, int] | tuple[int, int, int, int]:
         )
 
     m = re.match(
-        r"hs[bv]\(\s*(\d+\.?\d*)\s*,\s*(\d+\.?\d*)%\s*,\s*(\d+\.?\d*)%\s*\)$", color
+        r"hs[bv]\(\s*(-?\d+\.?\d*)\s*,\s*(\d+\.?\d*)%\s*,\s*(\d+\.?\d*)%\s*\)$", color
     )
     if m:
         from colorsys import hsv_to_rgb
 
         rgb_floats = hsv_to_rgb(
-            float(m.group(1)) / 360.0,
+            float(m.group(1)) % 360 / 360.0,
             float(m.group(2)) / 100.0,
             float(m.group(3)) / 100.0,
         )
