@@ -146,19 +146,13 @@ class TgaImageFile(ImageFile.ImageFile):
                 # compressed
                 self.tile = [
                     ImageFile._Tile(
-                        "tga_rle",
-                        None,
-                        self.fp.tell(),
-                        (rawmode, orientation, depth),
+                        "tga_rle", None, self.fp.tell(), (rawmode, orientation, depth)
                     )
                 ]
             else:
                 self.tile = [
                     ImageFile._Tile(
-                        "raw",
-                        None,
-                        self.fp.tell(),
-                        (rawmode, 0, orientation),
+                        "raw", None, self.fp.tell(), (rawmode, 0, orientation)
                     )
                 ]
         except KeyError:
@@ -267,15 +261,11 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
 
     if rle:
         ImageFile._save(
-            im,
-            fp,
-            [ImageFile._Tile("tga_rle", args=(rawmode, orientation))],
+            im, fp, [ImageFile._Tile("tga_rle", args=(rawmode, orientation))]
         )
     else:
         ImageFile._save(
-            im,
-            fp,
-            [ImageFile._Tile("raw", args=(rawmode, 0, orientation))],
+            im, fp, [ImageFile._Tile("raw", args=(rawmode, 0, orientation))]
         )
 
     # write targa version 2 footer
