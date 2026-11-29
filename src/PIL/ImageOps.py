@@ -362,7 +362,7 @@ def cover(
     if image.height == 0:
         return image.crop((0, 0, size[0], 0))
     im_ratio = image.width / image.height
-    if size[1] == 0:
+    if 0 in size:
         return image.crop((0, 0, 0, 0))
     dest_ratio = size[0] / size[1]
 
