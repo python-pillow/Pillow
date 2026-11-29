@@ -368,6 +368,14 @@ function build {
 
     build_brotli
 
+    if [ -n "$IS_ANDROID" ]; then
+        # Our current version of bzip2 requires a patch to cross-compile, and then
+        # FreeType can't find it anyway because it doesn't provide a .pc file. But
+        # FreeType only uses it to load X11 bitmap fonts, which is very unlikely to be
+        # useful on Android, so just skip it.
+        touch bzip2-stamp
+    fi
+
     # FreeType and HarfBuzz each want the other:
     # HarfBuzz reads font data through FreeType, and FreeType's auto-hinter asks HarfBuzz which glyphs a script covers.
     # Break the cycle by building FreeType twice, so that the FreeType we ship is linked against the HarfBuzz we ship.
