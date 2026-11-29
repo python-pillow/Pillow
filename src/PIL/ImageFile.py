@@ -607,6 +607,7 @@ class Parser:
     decoder: Image.core.ImagingDecoder | PyDecoder | None = None
     offset = 0
     finished = 0
+    _fp: io.BytesIO | None = None
 
     def reset(self) -> None:
         """
@@ -624,6 +625,10 @@ class Parser:
         :exception OSError: If the parser failed to parse the image file.
         """
         # collect data
+
+        if self._fp:
+            # keep all of the data for load_end()
+            self._fp.write(data)
 
         if self.finished:
             return
@@ -660,7 +665,7 @@ class Parser:
 
         elif self.image:
             # if we end up here with no decoder, this file cannot be
-            # incrementally parsed, due to load_seek, load_read, load_end, or pulls_fd
+            # incrementally parsed, due to load_seek, load_read, load, or pulls_fd
             # wait until we've gotten all available data
             pass
 
@@ -675,11 +680,12 @@ class Parser:
                 flag = (
                     hasattr(im, "load_seek")
                     or hasattr(im, "load_read")
-                    or type(im).load_end is not ImageFile.load_end
+                    or type(im).load is not ImageFile.load
                 )
                 if not flag and len(im.tile) == 1:
                     # initialize decoder
                     decoder_name, extents, offset, args = im.tile[0]
+                    im.load_prepare()
                     decoder = Image._getdecoder(
                         im.mode, decoder_name, args, im.decoderconfig
                     )
@@ -687,10 +693,13 @@ class Parser:
                     # cannot be incrementally parsed.
                     # wait until we've gotten all available data
                     if not decoder.pulls_fd:
-                        im.load_prepare()
                         im.tile = []
                         self.decoder = decoder
                         self.decoder.setimage(im.im, extents)
+                        if type(im).load_end is not ImageFile.load_end:
+                            # load_end() may read from the file
+                            self._fp = im.fp = io.BytesIO()
+                            self._fp.write(self.data)
 
                         # calculate decoder offset
                         self.offset = offset
@@ -726,6 +735,11 @@ class Parser:
         if not self.image:
             msg = "cannot parse this image"
             raise OSError(msg)
+        if self._fp:
+            assert isinstance(self.image, ImageFile)
+            with self._fp:
+                self.image.load_end()
+            self._fp = None
         if self.data:
             # incremental parsing not possible; reopen the file
             # not that we have all data

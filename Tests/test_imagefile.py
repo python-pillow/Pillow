@@ -85,7 +85,10 @@ class TestImageFile:
         (
             "Tests/images/hopper.qoi",
             "Tests/images/hopper.sgi",
-            "Tests/images/mask_1.cur",
+            pytest.param(
+                "Tests/images/g4_orientation_6.tif",
+                marks=skip_unless_feature("libtiff"),
+            ),
         ),
     )
     def test_parser_not_incremental(self, path: str) -> None:
@@ -94,6 +97,19 @@ class TestImageFile:
 
         with ImageFile.Parser() as p:
             p.feed(data)
+        assert p.image is not None
+
+        with Image.open(path) as expected:
+            assert_image_equal(p.image, expected)
+
+    @pytest.mark.parametrize(
+        "path", ("Tests/images/mask_1.cur", "Tests/images/rgb32rle_top_right.tga")
+    )
+    def test_parser_load_end(self, path: str) -> None:
+        with ImageFile.Parser() as p:
+            with open(path, "rb") as f:
+                p.feed(f.read(1024))
+                p.feed(f.read())
         assert p.image is not None
 
         with Image.open(path) as expected:
