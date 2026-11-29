@@ -814,6 +814,7 @@ def _accept(prefix: bytes) -> bool:
 class PngImageFile(ImageFile.SeekableImageFile):
     format = "PNG"
     format_description = "Portable network graphics"
+    _constant_mode_and_size = True
 
     def _open(self) -> None:
         assert self.fp is not None
@@ -1390,7 +1391,13 @@ def _save(
         different_palette = None
         append_images = im.encoderinfo.get("append_images", [])
         for im_seq in itertools.chain([im], append_images):
-            for im_frame in ImageSequence.Iterator(im_seq):
+            im_frames = (
+                ImageSequence.Iterator(im_seq)
+                if isinstance(im_seq, ImageFile.SeekableImageFile)
+                and not im_seq._constant_mode_and_size
+                else [im_seq]
+            )
+            for im_frame in im_frames:
                 modes.add(im_frame.mode)
                 sizes.add(im_frame.size)
                 if im_frame.mode == "P":

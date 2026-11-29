@@ -46,6 +46,7 @@ class FliImageFile(ImageFile.SeekableImageFile):
     format = "FLI"
     format_description = "Autodesk FLI/FLC Animation"
     _close_exclusive_fp_after_loading = False
+    _constant_mode_and_size = True
 
     def _open(self) -> None:
         # HEAD

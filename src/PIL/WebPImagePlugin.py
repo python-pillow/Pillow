@@ -54,6 +54,7 @@ class WebPImageFile(ImageFile.SeekableImageFile):
     format_description = "WebP image"
     __loaded = 0
     __logical_frame = 0
+    _constant_mode_and_size = True
 
     def _open(self) -> None:
         assert self.fp is not None

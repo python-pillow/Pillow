@@ -846,10 +846,10 @@ PyImaging_LibTiffEncoderNew(PyObject *self, PyObject *args) {
     int is_known_tag, passcount, writecount;
     TIFFDataType type = TIFF_NOTYPE, field_type;
     // This list also exists in TiffTags.py
-    const int core_tags[] = {256, 257, 258,   259,   262,   263,   266,  269, 274, 277,
-                             278, 280, 281,   282,   283,   284,   286,  287, 296, 297,
-                             301, 320, 321,   330,   333,   338,   339,  340, 341, 530,
-                             531, 532, 32995, 32996, 32997, 32998, 65537};
+    const int core_tags[] = {256, 257, 258, 259, 262,   263,   266,   274,   277,
+                             278, 280, 281, 282, 283,   284,   286,   287,   296,
+                             297, 301, 320, 321, 330,   333,   338,   339,   340,
+                             341, 530, 531, 532, 32995, 32996, 32997, 32998, 65537};
 
     Py_ssize_t tags_size;
     PyObject *item;

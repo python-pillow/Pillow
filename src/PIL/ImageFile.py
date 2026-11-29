@@ -526,6 +526,9 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
 class SeekableImageFile(ImageFile):
     _tile_size: tuple[int, int] | None = None
 
+    # Whether the image keeps the same mode, size and palette during seek
+    _constant_mode_and_size = False
+
     def seek(self, frame: int) -> None:
         if (
             frame < 0

@@ -66,6 +66,7 @@ def _get_default_max_threads() -> int:
 class AvifImageFile(ImageFile.SeekableImageFile):
     format = "AVIF"
     format_description = "AVIF image"
+    _constant_mode_and_size = True
     __frame = -1
 
     def _open(self) -> None:
