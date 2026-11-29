@@ -513,7 +513,7 @@ class PdfParser:
         for i, page_ref in enumerate(self.orig_pages):
             page_info = self.cached_objects[page_ref]
             del self.xref_table[page_ref.object_id]
-            pages_tree_nodes_to_delete.append(page_info.get(PdfName(b"Parent")))
+            pages_tree_nodes_to_delete.append(page_info[PdfName(b"Parent")])
             if page_ref not in self.pages:
                 # the page has been deleted
                 continue
