@@ -1074,6 +1074,9 @@ _convert_impl(ImagingObject *self, PyObject *args) {
     }
 
     const ModeID mode = findModeID(mode_name);
+    if (mode == IMAGING_MODE_UNKNOWN) {
+        return ImagingError_ValueError(wrong_mode);
+    }
 
     // An empty mode name means "expand palette image to its palette's mode"
     if (mode == IMAGING_MODE_UNKNOWN && mode_name[0] != '\0') {
@@ -1108,7 +1111,7 @@ _convert_block(ImagingObject *self, PyObject *args) {
 
     const ModeID mode = findModeID(mode_name);
     if (mode == IMAGING_MODE_UNKNOWN) {
-        return ImagingError_ValueError("unrecognized image mode");
+        return ImagingError_ValueError(wrong_mode);
     }
 
     Py_BEGIN_CRITICAL_SECTION(self);
