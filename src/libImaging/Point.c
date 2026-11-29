@@ -258,7 +258,7 @@ ImagingPointTransform(Imaging imIn, double scale, double offset) {
     if (imIn->mode != IMAGING_MODE_I && imIn->type != IMAGING_TYPE_I16 &&
         imIn->mode != IMAGING_MODE_F) {
         return (Imaging)ImagingError_NotSupportedError(
-            "only modes I, I;16 variants and F supported"
+            "only modes I, F or I;16 variants supported"
         );
     }
 

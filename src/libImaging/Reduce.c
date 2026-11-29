@@ -1455,7 +1455,7 @@ ImagingReduce(Imaging imIn, int xscale, int yscale, int box[4]) {
     if (imIn->mode == IMAGING_MODE_P || imIn->mode == IMAGING_MODE_1 ||
         imIn->type == IMAGING_TYPE_I16) {
         return (Imaging)ImagingError_NotSupportedError(
-            "modes P, 1 and I;16 not supported"
+            "modes 1, P and I;16 variants not supported"
         );
     }
 

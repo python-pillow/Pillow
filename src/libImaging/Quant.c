@@ -1286,7 +1286,7 @@ ImagingQuantize(Imaging im, int colors, ImagingQuantizeMethod method, int kmeans
 
     if (im->mode != IMAGING_MODE_L && im->mode != IMAGING_MODE_P &&
         im->mode != IMAGING_MODE_RGB && im->mode != IMAGING_MODE_RGBA) {
-        return ImagingError_NotSupportedError("only modes L/P/RGB/RGBA supported");
+        return ImagingError_NotSupportedError("only modes L, P, RGB or RGBA supported");
     }
 
     if (im->mode == IMAGING_MODE_RGBA && method != IMAGING_QUANTIZE_FASTOCTREE &&

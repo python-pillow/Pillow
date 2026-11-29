@@ -23,7 +23,7 @@
 /**
  * Create a palette object in the given mode.
  *
- * @param mode The mode of the palette (RGB/RGBA/CMYK).
+ * @param mode The mode of the palette (RGB, RGBA or CMYK).
  * @return A new palette object, or NULL on error with a Python exception set.
  */
 ImagingPalette
@@ -34,7 +34,7 @@ ImagingPaletteNew(const ModeID mode) {
     if (mode != IMAGING_MODE_RGB && mode != IMAGING_MODE_RGBA &&
         mode != IMAGING_MODE_CMYK) {
         return (ImagingPalette)ImagingError_NotSupportedError(
-            "only modes RGB/RGBA/CMYK supported"
+            "only modes RGB, RGBA or CMYK supported"
         );
     }
 

@@ -39,7 +39,7 @@ def test_wrong_mode() -> None:
     im.palette = ImagePalette.ImagePalette()
     im.palette.mode = "L"
     im.palette.dirty = 1
-    with pytest.raises(ValueError, match="only modes RGB/RGBA/CMYK supported"):
+    with pytest.raises(ValueError, match="only modes RGB, RGBA or CMYK supported"):
         im.load()
 
 

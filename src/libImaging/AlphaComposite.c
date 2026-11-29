@@ -33,7 +33,7 @@ ImagingAlphaComposite(Imaging imDst, Imaging imSrc) {
         return ImagingError_ValueError(NULL);
     }
     if (imDst->mode != IMAGING_MODE_RGBA && imDst->mode != IMAGING_MODE_LA) {
-        return ImagingError_ModeError("destination image must have alpha channel");
+        return ImagingError_ModeError("images must have mode RGBA or LA");
     }
 
     if (imDst->mode != imSrc->mode || imDst->xsize != imSrc->xsize ||

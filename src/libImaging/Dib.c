@@ -60,7 +60,7 @@ ImagingNewDIB(const ModeID mode, int xsize, int ysize) {
     /* Check mode */
     if (mode != IMAGING_MODE_1 && mode != IMAGING_MODE_L && mode != IMAGING_MODE_RGB) {
         return (ImagingDIB)ImagingError_NotSupportedError(
-            "only modes 1/L/RGB supported"
+            "only modes 1, L or RGB supported"
         );
     }
 

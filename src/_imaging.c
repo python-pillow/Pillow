@@ -1078,7 +1078,7 @@ _convert_impl(ImagingObject *self, PyObject *args) {
         return ImagingError_ValueError(wrong_mode);
     }
 
-    // An empty mode name means "expand palette image to its palette's mode"
+    // An empty mode name means "convert palette image to its palette's mode"
     if (mode == IMAGING_MODE_UNKNOWN && mode_name[0] != '\0') {
         return ImagingError_ValueError("unrecognized image mode");
     }
@@ -2397,7 +2397,7 @@ static PyObject *
 im_setalpha_impl(ImagingObject *self, PyObject *args) {
     Imaging im = self->image;
     if (im->mode != IMAGING_MODE_RGB && im->mode != IMAGING_MODE_RGBX) {
-        return ImagingError_NotSupportedError("only modes RGB/RGBX supported");
+        return ImagingError_NotSupportedError("only modes RGB or RGBX supported");
     }
     im->mode = IMAGING_MODE_RGBA;
     im->bands = 4;
