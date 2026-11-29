@@ -660,7 +660,7 @@ class Parser:
 
         elif self.image:
             # if we end up here with no decoder, this file cannot be
-            # incrementally parsed, due to load_end, load_seek, load_read, or pulls_fd
+            # incrementally parsed, due to load_seek, load_read, load_end, or pulls_fd
             # wait until we've gotten all available data
             pass
 
