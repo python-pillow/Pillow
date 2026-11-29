@@ -377,7 +377,7 @@ static PyObject *ImagingNotSupportedError = NULL;
 void *
 ImagingError_NotSupportedError(const char *message) {
     PyErr_SetString(
-        ImagingNotSupportedError ? ImagingNotSupportedError : PyExc_NotImplementedError,
+        ImagingNotSupportedError ? ImagingNotSupportedError : PyExc_ValueError,
         message ? message : "operation not supported"
     );
     return NULL;
@@ -5185,21 +5185,20 @@ setup_module(PyObject *m) {
         return -1;
     }
     if (ImagingNotSupportedError == NULL) {
-        // NotSupportedError derives from both NotImplementedError and ValueError,
-        // for compatibility with `except ValueError`.
-        PyObject *bases = PyTuple_Pack(2, PyExc_NotImplementedError, PyExc_ValueError);
-        if (bases == NULL) {
-            return -1;
+        // The exception type is declared in Python, in PIL/__init__.py.
+        // Not having it (exceedingly unlikely) is not fatal:
+        // ImagingError_NotSupportedError will fall back to ValueError.
+        PyObject *pil = PyImport_ImportModule("PIL");
+        if (pil != NULL) {
+            PyObject *exc = PyObject_GetAttrString(pil, "NotSupportedError");
+            Py_DECREF(pil);
+            if (exc != NULL && PyExceptionClass_Check(exc)) {
+                ImagingNotSupportedError = exc;
+            } else {
+                Py_XDECREF(exc);
+            }
         }
-        ImagingNotSupportedError =
-            PyErr_NewException("PIL._imaging.NotSupportedError", bases, NULL);
-        Py_DECREF(bases);
-        if (ImagingNotSupportedError == NULL) {
-            return -1;
-        }
-    }
-    if (PyModule_AddObjectRef(m, "NotSupportedError", ImagingNotSupportedError) < 0) {
-        return -1;
+        PyErr_Clear();
     }
 
 #ifdef HAVE_LIBJPEG
