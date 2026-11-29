@@ -128,6 +128,7 @@ class ImImageFile(ImageFile.SeekableImageFile):
     format = "IM"
     format_description = "IFUNC Image Memory"
     _close_exclusive_fp_after_loading = False
+    _constant_mode_and_size = True
 
     def _open(self) -> None:
         # Quick rejection: if there's not an LF among the first

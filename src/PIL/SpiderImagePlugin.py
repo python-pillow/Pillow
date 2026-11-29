@@ -103,6 +103,7 @@ class SpiderImageFile(ImageFile.SeekableImageFile):
     format = "SPIDER"
     format_description = "Spider 2D image"
     _close_exclusive_fp_after_loading = False
+    _constant_mode_and_size = True
 
     stkoffset = 0
 
