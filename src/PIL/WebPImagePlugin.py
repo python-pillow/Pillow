@@ -209,7 +209,7 @@ def _save_all(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
             else:
                 background = (background, background, background, 255)
 
-    duration = im.encoderinfo.get("duration", im.info.get("duration", 0))
+    duration = im.encoderinfo.get("duration")
     loop = im.encoderinfo.get("loop", 0)
     minimize_size = im.encoderinfo.get("minimize_size", False)
     kmin = im.encoderinfo.get("kmin", None)
@@ -286,8 +286,10 @@ def _save_all(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
                 # Update timestamp and frame index
                 if isinstance(duration, (list, tuple)):
                     timestamp += duration[frame_idx]
-                else:
+                elif duration is not None:
                     timestamp += duration
+                else:
+                    timestamp += ims.info.get("duration", 0)
                 frame_idx += 1
 
     finally:
