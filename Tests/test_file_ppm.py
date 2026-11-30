@@ -227,14 +227,13 @@ def test_plain_comment_ends_at_block_start(monkeypatch: pytest.MonkeyPatch) -> N
     monkeypatch.setattr(ImageFile, "SAFEBLOCK", 16)
     comment = b"#" + b"x" * 15  # The line end starts the next read
     with Image.open(BytesIO(b"P2\n2 1\n255\n" + comment + b"\n1\r2")) as im:
-        assert im.getpixel((0, 0)) == 1
-        assert im.getpixel((1, 0)) == 2
+        assert im.get_flattened_data() == (1, 2)
 
 
 def test_plain_comment_between_tokens() -> None:
     # The comment separates the tokens "12" and "3"; it should not merge them
-    with Image.open(BytesIO(b"P2\n3 1\n255\n12#c\n3 4 5\n")) as im:
-        assert [im.getpixel((x, 0)) for x in range(3)] == [12, 3, 4]
+    with Image.open(BytesIO(b"P2\n2 1\n255\n12#c\n3\n")) as im:
+        assert im.get_flattened_data() == (12, 3)
 
 
 def test_plain_comment_between_tokens_over_block_end(
@@ -242,9 +241,8 @@ def test_plain_comment_between_tokens_over_block_end(
 ) -> None:
     monkeypatch.setattr(ImageFile, "SAFEBLOCK", 16)
     comment = b"#" + b"x" * 13  # The line end starts the next read
-    with Image.open(BytesIO(b"P2\n2 1\n255\n12" + comment + b"\n3 4")) as im:
-        assert im.getpixel((0, 0)) == 12
-        assert im.getpixel((1, 0)) == 3
+    with Image.open(BytesIO(b"P2\n2 1\n255\n12" + comment + b"\n3")) as im:
+        assert im.get_flattened_data() == (12, 3)
 
 
 @pytest.mark.parametrize("data", (b"P1\n128 128\n", b"P3\n128 128\n255\n"))

@@ -287,11 +287,3 @@ rectangle. Previously, if ``width`` was more than the size of the rectangle, the
 outline could extend outside it, drawing a larger rectangle than requested. The
 rectangle is now filled with the outline color instead. Wide outlines are also drawn
 faster.
-
-Plain Netpbm comments between data tokens
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-In P1, P2 and P3 images, a comment between two data tokens, such as ``12#comment``
-``3``, joined the surrounding tokens together, so that ``12`` and ``3`` were read
-as a single value ``123``, silently decoding incorrect pixel values. The comment is
-now replaced by whitespace instead of being deleted. This has been fixed.
