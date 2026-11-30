@@ -210,7 +210,6 @@ def _save_all(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
                 background = (background, background, background, 255)
 
     duration = im.encoderinfo.get("duration")
-    default_duration = im.info.get("duration", 0)
     loop = im.encoderinfo.get("loop", 0)
     minimize_size = im.encoderinfo.get("minimize_size", False)
     kmin = im.encoderinfo.get("kmin", None)
@@ -290,7 +289,7 @@ def _save_all(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
                 elif duration is not None:
                     timestamp += duration
                 else:
-                    timestamp += ims.info.get("duration", default_duration)
+                    timestamp += ims.info.get("duration", 0)
                 frame_idx += 1
 
     finally:
