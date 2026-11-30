@@ -669,8 +669,10 @@ class Parser:
             try:
                 with io.BytesIO(self.data) as fp:
                     im = Image.open(fp)
-            except OSError:
-                pass  # not enough data
+            except (OSError, ValueError):
+                # not enough data: a plugin may also raise ValueError when
+                # reading past the end of a truncated buffer
+                pass
             else:
                 flag = (
                     hasattr(im, "load_seek")
