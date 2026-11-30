@@ -27,6 +27,49 @@ from .helper import (
 )
 
 
+class MockPyDecoder(ImageFile.PyDecoder):
+    last: MockPyDecoder
+
+    def __init__(self, mode: str, *args: Any) -> None:
+        MockPyDecoder.last = self
+
+        super().__init__(mode, *args)
+
+    def decode(self, buffer: Image.DecoderInput) -> tuple[int, int]:
+        # eof
+        return -1, 0
+
+    def cleanup(self) -> None:
+        self.cleanup_called = True
+
+
+class MockPyEncoder(ImageFile.PyEncoder):
+    last: MockPyEncoder | None
+
+    def __init__(self, mode: str, *args: Any) -> None:
+        MockPyEncoder.last = self
+
+        super().__init__(mode, *args)
+
+    def encode(self, bufsize: int) -> tuple[int, int, bytes]:
+        return 1, 1, b"a"
+
+    def cleanup(self) -> None:
+        self.cleanup_called = True
+
+
+xoff, yoff, xsize, ysize = 10, 20, 100, 100
+
+
+class MockImageFile(ImageFile.ImageFile):
+    def _open(self) -> None:
+        self._mode = "RGBA"
+        self._size = (200, 200)
+        self.tile = [
+            ImageFile._Tile("MOCK", (xoff, yoff, xoff + xsize, yoff + ysize), 32)
+        ]
+
+
 class TestImageFile:
     def test_parser(self, monkeypatch: pytest.MonkeyPatch) -> None:
         def roundtrip(format: str) -> tuple[Image.Image, Image.Image]:
@@ -106,6 +149,23 @@ class TestImageFile:
 
         with Image.open(path) as expected:
             assert_image_equal(p.image, expected)
+
+    def test_parser_cleanup(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(Image, "ID", ["MOCK"])
+        monkeypatch.setattr(Image, "OPEN", {"MOCK": (MockImageFile, None)})
+        Image.register_decoder("MOCK", MockPyDecoder)
+        with ImageFile.Parser() as p:
+            p.feed(b"a" * 33)
+        last: MockPyDecoder | None = MockPyDecoder.last
+        assert last
+        assert last.cleanup_called
+
+        with pytest.raises(OSError, match="image was incomplete"):
+            with ImageFile.Parser() as p:
+                p.feed(b"")
+        last = MockPyDecoder.last
+        assert last
+        assert last.cleanup_called
 
     def test_ico(self) -> None:
         with open("Tests/images/python.ico", "rb") as f:
@@ -318,46 +378,6 @@ class TestImageFile:
 
             assert im.map is None
             assert im.getbbox() == extents
-
-
-class MockPyDecoder(ImageFile.PyDecoder):
-    last: MockPyDecoder
-
-    def __init__(self, mode: str, *args: Any) -> None:
-        MockPyDecoder.last = self
-
-        super().__init__(mode, *args)
-
-    def decode(self, buffer: Image.DecoderInput) -> tuple[int, int]:
-        # eof
-        return -1, 0
-
-
-class MockPyEncoder(ImageFile.PyEncoder):
-    last: MockPyEncoder | None
-
-    def __init__(self, mode: str, *args: Any) -> None:
-        MockPyEncoder.last = self
-
-        super().__init__(mode, *args)
-
-    def encode(self, bufsize: int) -> tuple[int, int, bytes]:
-        return 1, 1, b"a"
-
-    def cleanup(self) -> None:
-        self.cleanup_called = True
-
-
-xoff, yoff, xsize, ysize = 10, 20, 100, 100
-
-
-class MockImageFile(ImageFile.ImageFile):
-    def _open(self) -> None:
-        self._mode = "RGBA"
-        self._size = (200, 200)
-        self.tile = [
-            ImageFile._Tile("MOCK", (xoff, yoff, xoff + xsize, yoff + ysize), 32)
-        ]
 
 
 class CodecsTest:

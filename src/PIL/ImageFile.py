@@ -645,6 +645,7 @@ class Parser:
             if n < 0:
                 # end of stream
                 self.finished = 1
+                self.decoder.cleanup()
                 if e < 0:
                     # decoding error
                     self.data = self.image = None
@@ -716,7 +717,10 @@ class Parser:
         if self.decoder:
             # get rid of what's left in the buffers
             self.feed(b"")
-            self.data = self.decoder = None
+            self.data = None
+            if not self.finished:
+                self.decoder.cleanup()
+            self.decoder = None
             if not self.finished:
                 msg = "image was incomplete"
                 raise OSError(msg)
