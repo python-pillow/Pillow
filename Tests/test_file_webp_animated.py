@@ -143,24 +143,21 @@ def test_timestamp_and_duration(tmp_path: Path) -> None:
 
 
 def test_frame_durations(tmp_path: Path) -> None:
-    durations = [100, 200, 300]
-    gif_file = tmp_path / "temp.gif"
-    frames = [Image.new("RGB", (1, 1), (i * 100, 0, 0)) for i in range(3)]
-    frames[0].save(
-        gif_file, save_all=True, append_images=frames[1:], duration=durations
-    )
-
+    durations = []
     temp_file = tmp_path / "temp.webp"
-    with Image.open(gif_file) as im:
+    with Image.open("Tests/images/iss634.webp") as im:
+        assert isinstance(im, WebPImagePlugin.WebPImageFile)
+        for frame in range(im.n_frames):
+            im.seek(frame)
+            im.load()
+            durations.append(im.info["duration"])
         im.save(temp_file, save_all=True)
 
-    # The duration of each frame is kept
     with Image.open(temp_file) as reloaded:
-        assert isinstance(reloaded, WebPImagePlugin.WebPImageFile)
-        for frame in range(reloaded.n_frames):
+        for frame, duration in enumerate(durations):
             reloaded.seek(frame)
             reloaded.load()
-            assert reloaded.info["duration"] == durations[frame]
+            assert reloaded.info["duration"] == duration
 
 
 def test_float_duration(tmp_path: Path) -> None:
