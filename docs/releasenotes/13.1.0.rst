@@ -287,3 +287,10 @@ rectangle. Previously, if ``width`` was more than the size of the rectangle, the
 outline could extend outside it, drawing a larger rectangle than requested. The
 rectangle is now filled with the outline color instead. Wide outlines are also drawn
 faster.
+
+GIMP gradients
+^^^^^^^^^^^^^^
+
+:py:class:`~PIL.GimpGradientFile.GimpGradientFile` can now read gradient segments that
+blend in HSV, as several of the gradients included with GIMP do, and segments that use
+the step blending function added in GIMP 2.10. Previously, these raised errors.

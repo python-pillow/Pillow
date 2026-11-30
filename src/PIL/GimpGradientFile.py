@@ -21,8 +21,9 @@ See the GIMP distribution for more information.)
 
 from __future__ import annotations
 
-__lazy_modules__ = {"PIL._binary", "math"}
+__lazy_modules__ = {"PIL._binary", "colorsys", "math"}
 
+from colorsys import hsv_to_rgb, rgb_to_hsv
 from math import log, pi, sin, sqrt
 
 from ._binary import o8
@@ -67,7 +68,11 @@ def sphere_decreasing(middle: float, pos: float) -> float:
     return 1.0 - sqrt(1.0 - linear(middle, pos) ** 2)
 
 
-SEGMENTS = [linear, curved, sine, sphere_increasing, sphere_decreasing]
+def step(middle: float, pos: float) -> float:
+    return 1.0 if pos >= middle else 0.0
+
+
+SEGMENTS = [linear, curved, sine, sphere_increasing, sphere_decreasing, step]
 """"""  # Enable auto-doc for data member
 
 
@@ -81,6 +86,7 @@ class GradientFile:
                 list[float],
                 list[float],
                 Callable[[float, float], float],
+                int,
             ]
         ]
         | None
@@ -91,14 +97,14 @@ class GradientFile:
         palette = []
 
         ix = 0
-        x0, x1, xm, rgb0, rgb1, segment = self.gradient[ix]
+        x0, x1, xm, rgb0, rgb1, segment, cspace = self.gradient[ix]
 
         for i in range(entries):
             x = i / (entries - 1)
 
             while x1 < x:
                 ix += 1
-                x0, x1, xm, rgb0, rgb1, segment = self.gradient[ix]
+                x0, x1, xm, rgb0, rgb1, segment, cspace = self.gradient[ix]
 
             w = x1 - x0
 
@@ -107,10 +113,25 @@ class GradientFile:
             else:
                 scale = segment((xm - x0) / w, (x - x0) / w)
 
+            if cspace == 0:
+                rgb = [(c1 - c0) * scale + c0 for c0, c1 in zip(rgb0[:3], rgb1[:3])]
+            else:
+                # HSV, with the hue going counter-clockwise (1) or clockwise (2).
+                # As in GIMP, equal hues go all the way around
+                h0, s0, v0 = rgb_to_hsv(*rgb0[:3])
+                h1, s1, v1 = rgb_to_hsv(*rgb1[:3])
+                if cspace == 1:
+                    h = h0 + (h1 - h0 if h0 < h1 else 1 - (h0 - h1)) * scale
+                else:
+                    h = h0 - (h0 - h1 if h1 < h0 else 1 - (h1 - h0)) * scale
+                rgb = list(
+                    hsv_to_rgb(h % 1, (s1 - s0) * scale + s0, (v1 - v0) * scale + v0)
+                )
+
             # expand to RGBA
-            r = o8(int(255 * ((rgb1[0] - rgb0[0]) * scale + rgb0[0]) + 0.5))
-            g = o8(int(255 * ((rgb1[1] - rgb0[1]) * scale + rgb0[1]) + 0.5))
-            b = o8(int(255 * ((rgb1[2] - rgb0[2]) * scale + rgb0[2]) + 0.5))
+            r = o8(int(255 * rgb[0] + 0.5))
+            g = o8(int(255 * rgb[1] + 0.5))
+            b = o8(int(255 * rgb[2] + 0.5))
             a = o8(int(255 * ((rgb1[3] - rgb0[3]) * scale + rgb0[3]) + 0.5))
 
             # add to palette
@@ -149,8 +170,8 @@ class GimpGradientFile(GradientFile):
             segment = SEGMENTS[int(s[11])]
             cspace = int(s[12])
 
-            if cspace != 0:
-                msg = "cannot handle HSV colour space"
+            if cspace not in (0, 1, 2):
+                msg = "cannot handle colour space"
                 raise OSError(msg)
 
-            self.gradient.append((x0, x1, xm, rgb0, rgb1, segment))
+            self.gradient.append((x0, x1, xm, rgb0, rgb1, segment, cspace))
