@@ -89,12 +89,12 @@ def test_palette_depth_16(tmp_path: Path) -> None:
 
 
 def test_truncated_colormap() -> None:
-    # 18 byte header, then the colormap: cut it short
+    # End header after id_len, before colormap
     with open("Tests/images/p_16.tga", "rb") as f:
-        data = f.read(18 + 10)
-    with pytest.raises(OSError):
-        with Image.open(BytesIO(data)) as im:
-            im.load()
+        data = f.read(18 + 30)
+    b = BytesIO(data)
+    with pytest.raises(OSError, match="Truncated File Read"):
+        Image.open(b)
 
 
 def test_palette_depth_32(tmp_path: Path) -> None:
