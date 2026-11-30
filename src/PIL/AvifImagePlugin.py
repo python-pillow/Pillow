@@ -263,7 +263,6 @@ def _save(
                     else:
                         rawmode = "RGB"
                     frame = frame.convert(rawmode)
-                data = frame.tobytes("raw", rawmode)
 
                 # Update frame duration
                 if isinstance(duration, (list, tuple)):
@@ -275,7 +274,7 @@ def _save(
 
                 # Append the frame to the animation encoder
                 enc.add(
-                    data,
+                    frame.tobytes("raw", rawmode),
                     frame_duration,
                     frame.size,
                     rawmode,
