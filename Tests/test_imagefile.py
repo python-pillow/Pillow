@@ -115,6 +115,22 @@ class TestImageFile:
             assert p.image is not None
             assert (48, 48) == p.image.size
 
+    @pytest.mark.parametrize("chunk_size", (1, 64, 1024))
+    def test_incremental_ico(self, chunk_size: int) -> None:
+        # ICO loads eagerly when the file is opened, so feeding a truncated
+        # buffer used to raise a ValueError from the plugin instead of
+        # waiting for more data
+        with open("Tests/images/python.ico", "rb") as f:
+            data = f.read()
+
+        p = ImageFile.Parser()
+        for i in range(0, len(data), chunk_size):
+            p.feed(data[i : i + chunk_size])
+        im = p.close()
+
+        with Image.open("Tests/images/python.ico") as expected:
+            assert_image_equal(im, expected)
+
     @pytest.mark.filterwarnings("ignore:Corrupt EXIF data")
     def test_incremental_tiff(self) -> None:
         with ImageFile.Parser() as p:
