@@ -260,7 +260,6 @@ def test_animated_transparent_background(
         assert im.n_frames == len(frames)
         for frame, x in enumerate((10, 40)):
             im.seek(frame)
-            im.load()
             assert im.mode == "RGBA"
             assert im.getpixel((0, 0)) == (0, 0, 0, 0)
             value = im.getpixel((x + 15, 45))
