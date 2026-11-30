@@ -123,16 +123,17 @@ class TgaImageFile(ImageFile.ImageFile):
             start, size, mapdepth = i16(s, 3), i16(s, 5), s[7]
             if mapdepth == 16:
                 self.palette = ImagePalette.raw(
-                    "BGRA;15Z", bytes(2 * start) + self.fp.read(2 * size)
+                    "BGRA;15Z",
+                    bytes(2 * start) + ImageFile._safe_read(self.fp, 2 * size),
                 )
                 self.palette.mode = "RGBA"
             elif mapdepth == 24:
                 self.palette = ImagePalette.raw(
-                    "BGR", bytes(3 * start) + self.fp.read(3 * size)
+                    "BGR", bytes(3 * start) + ImageFile._safe_read(self.fp, 3 * size)
                 )
             elif mapdepth == 32:
                 self.palette = ImagePalette.raw(
-                    "BGRA", bytes(4 * start) + self.fp.read(4 * size)
+                    "BGRA", bytes(4 * start) + ImageFile._safe_read(self.fp, 4 * size)
                 )
                 self.palette.mode = "RGBA"
             else:
