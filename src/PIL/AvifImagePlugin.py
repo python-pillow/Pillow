@@ -262,6 +262,8 @@ def _save(
                     else:
                         rawmode = "RGB"
                     frame = frame.convert(rawmode)
+                # Load the frame first, WebP sets its duration on load
+                data = frame.tobytes("raw", rawmode)
 
                 # Update frame duration
                 if isinstance(duration, (list, tuple)):
@@ -273,7 +275,7 @@ def _save(
 
                 # Append the frame to the animation encoder
                 enc.add(
-                    frame.tobytes("raw", rawmode),
+                    data,
                     frame_duration,
                     frame.size,
                     rawmode,
