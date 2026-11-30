@@ -62,25 +62,14 @@ def test_palette(tmp_path: Path) -> None:
 def test_palette_transparency(tmp_path: Path) -> None:
     temp_file = tmp_path / "temp.ico"
 
-    im = Image.new("P", (16, 16))
-    im.info["transparency"] = 0
-    im.save(temp_file)
-
-    with Image.open(temp_file) as reloaded:
-        assert reloaded.info["transparency"] == 0
-        assert reloaded.convert("RGBA").getpixel((0, 0)) == (0, 0, 0, 0)
-
-
-def test_palette_transparency_size_change(tmp_path: Path) -> None:
-    temp_file = tmp_path / "temp.ico"
-
     im = Image.new("P", (32, 32))
-    small = Image.new("P", (16, 16))
-    small.info["transparency"] = 0
-    im.save(temp_file, sizes=[(16, 16), (32, 32)], append_images=[small])
+    im2 = Image.new("P", (16, 16))
+    im2.info["transparency"] = 0
+    im.save(temp_file, sizes=[(16, 16), (32, 32)], append_images=[im2])
 
     with Image.open(temp_file) as reloaded:
         assert isinstance(reloaded, IcoImagePlugin.IcoImageFile)
+        assert reloaded.size == (32, 32)
         assert "transparency" not in reloaded.info
 
         reloaded.size = (16, 16)
