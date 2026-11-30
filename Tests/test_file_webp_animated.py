@@ -156,6 +156,7 @@ def test_frame_durations(tmp_path: Path) -> None:
 
     # The duration of each frame is kept
     with Image.open(temp_file) as reloaded:
+        assert isinstance(reloaded, WebPImagePlugin.WebPImageFile)
         for frame in range(reloaded.n_frames):
             reloaded.seek(frame)
             reloaded.load()
