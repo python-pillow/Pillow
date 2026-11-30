@@ -231,6 +231,22 @@ def test_plain_comment_ends_at_block_start(monkeypatch: pytest.MonkeyPatch) -> N
         assert im.getpixel((1, 0)) == 2
 
 
+def test_plain_comment_between_tokens() -> None:
+    # The comment separates the tokens "12" and "3"; it should not merge them
+    with Image.open(BytesIO(b"P2\n3 1\n255\n12#c\n3 4 5\n")) as im:
+        assert [im.getpixel((x, 0)) for x in range(3)] == [12, 3, 4]
+
+
+def test_plain_comment_between_tokens_over_block_end(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(ImageFile, "SAFEBLOCK", 16)
+    comment = b"#" + b"x" * 13  # The line end starts the next read
+    with Image.open(BytesIO(b"P2\n2 1\n255\n12" + comment + b"\n3 4")) as im:
+        assert im.getpixel((0, 0)) == 12
+        assert im.getpixel((1, 0)) == 3
+
+
 @pytest.mark.parametrize("data", (b"P1\n128 128\n", b"P3\n128 128\n255\n"))
 def test_plain_truncated_data(tmp_path: Path, data: bytes) -> None:
     path = tmp_path / "temp.ppm"

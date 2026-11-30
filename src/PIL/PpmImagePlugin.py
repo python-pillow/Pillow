@@ -186,8 +186,9 @@ class PpmPlainDecoder(ImageFile.PyDecoder):
                 comment_end = self._find_comment_end(block)
                 if comment_end != -1:
                     # Comment ends in this block
-                    # Delete tail of comment
-                    block = block[comment_end + 1 :]
+                    # Replace the comment with a space so it cannot join the
+                    # tokens on either side of it.
+                    block = b" " + block[comment_end + 1 :]
                     break
                 else:
                     # Comment spans whole block
@@ -208,7 +209,9 @@ class PpmPlainDecoder(ImageFile.PyDecoder):
             comment_end = self._find_comment_end(block, comment_start)
             if comment_end != -1:
                 # Comment ends in this block
-                # Skip comment
+                # Replace the comment with a space so it cannot join the
+                # tokens on either side of it.
+                data.append(b" ")
                 data_start = comment_end + 1
             else:
                 # Comment continues to next block(s)
