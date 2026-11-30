@@ -178,15 +178,8 @@ Bounding recursion when writing PDFs
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 Serializing a deeply nested value with ``PIL.PdfParser`` could exhaust the call
-stack and raise ``RecursionError``. Writing now stops at a fixed nesting depth
+stack and raise ``RecursionError``. It is now limited by ``PdfParser.MAX_NESTING``
 and raises ``PdfFormatError`` instead.
-
-Rejecting dangling object references
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-Reading an indirect object that is missing from the xref table, or rewriting a
-PDF whose page tree is missing nodes, now raises ``PdfFormatError`` rather than
-a ``KeyError``.
 
 APNG frames with previous disposal
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

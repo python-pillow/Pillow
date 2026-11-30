@@ -323,7 +323,7 @@ def test_read_indirect_missing_object() -> None:
             pdf.read_indirect(IndirectReference(999, 0))
 
 
-def test_write_catalog_dangling_parent() -> None:
+def test_write_catalog_missing_parent() -> None:
     b = BytesIO()
     with PdfParser(f=b, mode="wb") as pdf:
         pdf.start_writing()
@@ -338,6 +338,5 @@ def test_write_catalog_dangling_parent() -> None:
     with PdfParser(f=b) as pdf:
         pdf.start_writing()
         pdf.write_header()
-        # Rewriting a page whose /Parent is a dangling reference must not crash
         pdf.write_catalog()
         pdf.write_xref_and_trailer()
