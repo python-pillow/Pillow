@@ -157,7 +157,7 @@ typedef struct {
     PyObject_HEAD WebPAnimDecoder *dec;
     WebPAnimInfo info;
     WebPData data;
-    ModeID mode;
+    int has_alpha;
 } WebPAnimDecoderObject;
 
 static PyTypeObject WebPAnimDecoder_Type;
@@ -414,7 +414,6 @@ _anim_decoder_new(PyObject *self, PyObject *args) {
     const uint8_t *webp;
     Py_ssize_t size;
     WebPData webp_src;
-    ModeID mode;
     WebPDecoderConfig config;
     WebPAnimDecoderObject *decp = NULL;
     WebPAnimDecoder *dec = NULL;
@@ -426,21 +425,13 @@ _anim_decoder_new(PyObject *self, PyObject *args) {
     webp_src.bytes = webp;
     webp_src.size = size;
 
-    // Sniff the mode, since the decoder API doesn't tell us.
-    // Animated WebP may omit the VP8X alpha flag when every stored (cropped)
-    // frame rectangle is opaque, even if the canvas background is transparent.
-    // Always decode animations as RGBA so that canvas alpha is preserved.
-    mode = IMAGING_MODE_RGBA;
-    if (WebPGetFeatures(webp, size, &config.input) == VP8_STATUS_OK) {
-        if (!config.input.has_alpha && !config.input.has_animation) {
-            mode = IMAGING_MODE_RGBX;
-        }
-    }
-
     // Create the decoder (default mode is RGBA, if no options passed)
     decp = PyObject_New(WebPAnimDecoderObject, &WebPAnimDecoder_Type);
     if (decp) {
-        decp->mode = mode;
+        decp->has_alpha = WebPGetFeatures(webp, size, &config.input) == VP8_STATUS_OK
+                              ? config.input.has_alpha
+                              : 1;
+
         if (WebPDataCopy(&webp_src, &(decp->data))) {
             dec = WebPAnimDecoderNew(&(decp->data), NULL);
             if (dec) {
@@ -470,6 +461,20 @@ _anim_decoder_get_info(PyObject *self, PyObject *args) {
     WebPAnimDecoderObject *decp = (WebPAnimDecoderObject *)self;
     WebPAnimInfo *info = &(decp->info);
 
+    // Sniff the mode, since the decoder API doesn't tell us
+    ModeID mode = IMAGING_MODE_RGBA;
+    if (!decp->has_alpha) {
+        WebPIterator iter;
+        const WebPDemuxer *demux = WebPAnimDecoderGetDemuxer(decp->dec);
+        if (WebPDemuxGetFrame(demux, 1, &iter)) {
+            if (iter.x_offset == 0 && iter.y_offset == 0 &&
+                iter.width == info->canvas_width &&
+                iter.height == info->canvas_height) {
+                mode = IMAGING_MODE_RGBX;
+            }
+            WebPDemuxReleaseIterator(&iter);
+        }
+    }
     return Py_BuildValue(
         "(II)IIIs",
         info->canvas_width,
@@ -477,24 +482,24 @@ _anim_decoder_get_info(PyObject *self, PyObject *args) {
         info->loop_count,
         info->bgcolor,
         info->frame_count,
-        getModeData(decp->mode)->name
+        getModeData(mode)->name
     );
 }
 
 PyObject *
 _anim_decoder_get_chunk(PyObject *self, PyObject *args) {
-    char *mode;
+    char *fourcc;
     WebPAnimDecoderObject *decp = (WebPAnimDecoderObject *)self;
     const WebPDemuxer *demux;
     WebPChunkIterator iter;
     PyObject *ret;
 
-    if (!PyArg_ParseTuple(args, "s", &mode)) {
+    if (!PyArg_ParseTuple(args, "s", &fourcc)) {
         return NULL;
     }
 
     demux = WebPAnimDecoderGetDemuxer(decp->dec);
-    if (!WebPDemuxGetChunk(demux, mode, 1, &iter)) {
+    if (!WebPDemuxGetChunk(demux, fourcc, 1, &iter)) {
         Py_RETURN_NONE;
     }
 
