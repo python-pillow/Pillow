@@ -263,7 +263,6 @@ class IcoFile:
 
             # change tile dimension to only encompass XOR image
             im._size = (im.size[0], int(im.size[1] / 2))
-            im.tile = [im.tile[0]._replace(extents=None)]
 
             # figure out where AND mask image starts
             if header.bpp == 32:
