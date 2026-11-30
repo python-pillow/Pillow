@@ -386,6 +386,10 @@ class IcoImageFile(ImageFile.ImageFile):
         self._mode = im.mode
         if im.palette:
             self.palette = im.palette
+        if "transparency" in im.info:
+            self.info["transparency"] = im.info["transparency"]
+        else:
+            self.info.pop("transparency", None)
         if im.size != self.size:
             warnings.warn("Image was not the expected size")
 
