@@ -426,10 +426,13 @@ _anim_decoder_new(PyObject *self, PyObject *args) {
     webp_src.bytes = webp;
     webp_src.size = size;
 
-    // Sniff the mode, since the decoder API doesn't tell us
+    // Sniff the mode, since the decoder API doesn't tell us.
+    // Animated WebP may omit the VP8X alpha flag when every stored (cropped)
+    // frame rectangle is opaque, even if the canvas background is transparent.
+    // Always decode animations as RGBA so that canvas alpha is preserved.
     mode = IMAGING_MODE_RGBA;
     if (WebPGetFeatures(webp, size, &config.input) == VP8_STATUS_OK) {
-        if (!config.input.has_alpha) {
+        if (!config.input.has_alpha && !config.input.has_animation) {
             mode = IMAGING_MODE_RGBX;
         }
     }

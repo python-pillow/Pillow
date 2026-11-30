@@ -130,10 +130,10 @@ class TestFileWebp:
         im.save(temp_file, save_all=True, append_images=[im2])
 
         with Image.open(temp_file) as reloaded:
-            assert_image_equal(im, reloaded)
+            assert_image_equal(im.convert(reloaded.mode), reloaded)
 
             reloaded.seek(1)
-            assert_image_similar(im2, reloaded, 1)
+            assert_image_similar(im2.convert(reloaded.mode), reloaded, 1)
 
     def test_unsupported_image_mode(self) -> None:
         im = Image.new("1", (1, 1))

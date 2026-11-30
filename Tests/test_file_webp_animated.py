@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import io
+
 import pytest
 
 from PIL import GifImagePlugin, Image, WebPImagePlugin
@@ -214,3 +216,51 @@ def test_alpha_quality(tmp_path: Path) -> None:
             with Image.open(out_quality) as reloaded_quality:
                 reloaded_quality.seek(1)
                 assert reloaded.tobytes() != reloaded_quality.tobytes()
+
+
+def _animated_transparent_background_frames(
+    content_alpha: int,
+) -> list[Image.Image]:
+    frames = []
+    for x in (10, 40):
+        im = Image.new("RGBA", (100, 100), (0, 0, 0, 0))
+        im.paste((255, 0, 0, content_alpha), (x, 30, x + 30, 60))
+        frames.append(im)
+    return frames
+
+
+@pytest.mark.parametrize(
+    "content_alpha, encoderinfo",
+    (
+        (255, {}),
+        (255, {"kmin": 1, "kmax": 1}),
+        (128, {}),
+    ),
+)
+def test_animated_transparent_background(
+    content_alpha: int, encoderinfo: dict[str, int]
+) -> None:
+    """
+    A transparent canvas must be preserved when reopening animated WebP, even if
+    every stored frame rectangle is fully opaque.
+    """
+    frames = _animated_transparent_background_frames(content_alpha)
+    buf = io.BytesIO()
+    frames[0].save(
+        buf,
+        "WEBP",
+        save_all=True,
+        append_images=frames[1:],
+        lossless=True,
+        **encoderinfo,
+    )
+
+    with Image.open(buf) as im:
+        assert isinstance(im, WebPImagePlugin.WebPImageFile)
+        assert im.n_frames == len(frames)
+        for frame, x in enumerate((10, 40)):
+            im.seek(frame)
+            im.load()
+            assert im.mode == "RGBA"
+            assert im.getpixel((0, 0)) == (0, 0, 0, 0)
+            assert im.getpixel((x + 15, 45))[3] == content_alpha

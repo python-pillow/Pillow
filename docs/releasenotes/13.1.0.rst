@@ -279,6 +279,14 @@ BLP2 images using DXT1, DXT3 or DXT5 compression with a width of 1 or 2 pixels w
 decoded incorrectly, and used up to four times more memory than needed while loading.
 This has been fixed.
 
+Animated WebP canvas transparency
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Animated WebP images are now always decoded as RGBA. Previously, if the VP8X
+alpha flag was unset, they opened as RGB even when the canvas background was
+transparent, such as when libwebp stored only fully opaque cropped frame
+rectangles. Single-frame WebP files are unchanged.
+
 Rectangle outline width
 ^^^^^^^^^^^^^^^^^^^^^^^
 
