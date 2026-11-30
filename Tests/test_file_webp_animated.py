@@ -263,4 +263,6 @@ def test_animated_transparent_background(
             im.load()
             assert im.mode == "RGBA"
             assert im.getpixel((0, 0)) == (0, 0, 0, 0)
-            assert im.getpixel((x + 15, 45))[3] == content_alpha
+            value = im.getpixel((x + 15, 45))
+            assert isinstance(value, tuple)
+            assert value[3] == content_alpha
