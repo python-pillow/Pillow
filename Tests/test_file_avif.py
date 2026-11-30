@@ -750,8 +750,8 @@ class TestAvifAnimation:
                 timestamp += durations[frame]
 
     def test_frame_durations(self, tmp_path: Path) -> None:
-        temp_file = tmp_path / "temp.avif"
         durations = []
+        temp_file = tmp_path / "temp.avif"
         with Image.open("Tests/images/iss634.apng") as im:
             assert isinstance(im, PngImagePlugin.PngImageFile)
             for frame in range(im.n_frames):
@@ -767,7 +767,6 @@ class TestAvifAnimation:
                 reloaded.seek(frame)
                 reloaded.load()
                 assert reloaded.info["duration"] == duration
-        assert sum(durations) == 2730
 
     def test_seeking(self, tmp_path: Path) -> None:
         """

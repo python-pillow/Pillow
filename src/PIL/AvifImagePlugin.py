@@ -247,7 +247,6 @@ def _save(
 
     # Add each frame
     frame_idx = 0
-    frame_duration = 0
     cur_idx = im.tell()
     is_single_frame = not append_images and not getattr(im, "is_animated", False)
     try:
