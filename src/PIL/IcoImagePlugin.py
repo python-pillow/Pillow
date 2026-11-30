@@ -363,7 +363,7 @@ class IcoImageFile(ImageFile.ImageFile):
         self.ico = IcoFile(self.fp)
         self.info["sizes"] = self.ico.sizes()
         self.size = self.ico.entry[0].dim
-        self.load()
+        self._get_ico_image()
 
     @property
     def size(self) -> tuple[int, int]:
@@ -376,14 +376,8 @@ class IcoImageFile(ImageFile.ImageFile):
             raise ValueError(msg)
         self._size = value
 
-    def load(self) -> Image.core.PixelAccess | None:
-        if self._im is not None and self.im.size == self.size:
-            # Already loaded
-            return Image.Image.load(self)
+    def _get_ico_image(self) -> None:
         im = self.ico.getimage(self.size)
-        # if tile is PNG, it won't really be loaded yet
-        im.load()
-        self.im = im.im
         self._mode = im.mode
         if im.palette:
             self.palette = im.palette
@@ -396,7 +390,18 @@ class IcoImageFile(ImageFile.ImageFile):
             self.info["sizes"] = set(sizes)
 
             self.size = im.size
-        return Image.Image.load(self)
+        self._ico_image = im
+
+    def load(self) -> Image.core.PixelAccess | None:
+        if self._ico_image.size != self.size:
+            self._get_ico_image()
+        elif self._im is not None:
+            # Already loaded
+            return Image.Image.load(self)
+        im = self._ico_image
+        px = im.load()
+        self.im = im.im
+        return px
 
     def load_seek(self, pos: int) -> None:
         # Flag the ImageFile.Parser so that it
