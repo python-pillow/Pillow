@@ -88,6 +88,33 @@ def test_palette_depth_16(tmp_path: Path) -> None:
             assert_image_equal_tofile(reloaded.convert("RGBA"), "Tests/images/p_16.png")
 
 
+def test_truncated_colormap() -> None:
+    # 18 byte header, then the colormap: cut it short
+    with open("Tests/images/p_16.tga", "rb") as f:
+        data = f.read(18 + 10)
+    with pytest.raises(OSError):
+        with Image.open(BytesIO(data)) as im:
+            im.load()
+
+
+@pytest.mark.parametrize("chunk_size", (1, 64, 1024))
+def test_incremental_palette(chunk_size: int) -> None:
+    # The colormap is read while the parser may only have a truncated buffer:
+    # it must wait for more data rather than decode with a truncated palette
+    from PIL import ImageFile
+
+    with open("Tests/images/p_16.tga", "rb") as f:
+        data = f.read()
+
+    p = ImageFile.Parser()
+    for i in range(0, len(data), chunk_size):
+        p.feed(data[i : i + chunk_size])
+    im = p.close()
+
+    with Image.open("Tests/images/p_16.tga") as expected:
+        assert_image_equal(im, expected)
+
+
 def test_palette_depth_32(tmp_path: Path) -> None:
     im = Image.frombytes("L", (1, 2), bytes((0, 1)))
     data = [255, 0, 0, 255, 0, 0, 255, 0]
