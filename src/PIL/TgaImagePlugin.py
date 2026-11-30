@@ -76,16 +76,15 @@ class TgaImageFile(ImageFile.ImageFile):
 
         # validate header fields
         if (
-            colormaptype not in (0, 1)
-            or self.size[0] <= 0
-            or self.size[1] <= 0
-            or depth not in (1, 8, 16, 24, 32)
+            colormaptype not in {0, 1}
+            or 0 in self.size
+            or depth not in {1, 8, 16, 24, 32}
         ):
             msg = "not a TGA file"
             raise SyntaxError(msg)
 
         # image mode
-        if imagetype in (3, 11):
+        if imagetype in {3, 11}:
             self._mode = "L"
             if depth == 1:
                 self._mode = "1"  # ???
@@ -93,7 +92,7 @@ class TgaImageFile(ImageFile.ImageFile):
                 self._mode = "LA"
         elif imagetype in (1, 9):
             self._mode = "P" if colormaptype else "L"
-        elif imagetype in (2, 10):
+        elif imagetype in {2, 10}:
             self._mode = "RGB" if depth == 24 else "RGBA"
         else:
             msg = "unknown TGA mode"
@@ -101,10 +100,10 @@ class TgaImageFile(ImageFile.ImageFile):
 
         # orientation
         orientation = flags & 0x30
-        self._flip_horizontally = orientation in [0x10, 0x30]
-        if orientation in [0x20, 0x30]:
+        self._flip_horizontally = orientation in {0x10, 0x30}
+        if orientation in {0x20, 0x30}:
             orientation = 1
-        elif orientation in [0, 0x10]:
+        elif orientation in {0, 0x10}:
             orientation = -1
         else:
             msg = "unknown TGA orientation"
@@ -120,24 +119,19 @@ class TgaImageFile(ImageFile.ImageFile):
 
         if colormaptype:
             # read palette
-            start, size, mapdepth = i16(s, 3), i16(s, 5), s[7]
-            if mapdepth == 16:
-                self.palette = ImagePalette.raw(
-                    "BGRA;15Z", bytes(2 * start) + self.fp.read(2 * size)
-                )
-                self.palette.mode = "RGBA"
-            elif mapdepth == 24:
-                self.palette = ImagePalette.raw(
-                    "BGR", bytes(3 * start) + self.fp.read(3 * size)
-                )
-            elif mapdepth == 32:
-                self.palette = ImagePalette.raw(
-                    "BGRA", bytes(4 * start) + self.fp.read(4 * size)
-                )
-                self.palette.mode = "RGBA"
-            else:
+            start, size, mapdepth = i16(s, 3), i16(s, 5), s[7] // 8
+            try:
+                rawmode = {2: "BGRA;15Z", 3: "BGR", 4: "BGRA"}[mapdepth]
+            except KeyError:
                 msg = "unknown TGA map depth"
                 raise SyntaxError(msg)
+            self.palette = ImagePalette.raw(
+                rawmode,
+                bytes(mapdepth * start)
+                + ImageFile._safe_read(self.fp, mapdepth * size),
+            )
+            if "A" in rawmode:
+                self.palette.mode = "RGBA"
 
         # setup tile descriptor
         try:
