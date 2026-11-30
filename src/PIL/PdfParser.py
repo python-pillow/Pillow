@@ -540,10 +540,11 @@ class PdfParser:
             processed_refs = []
             while pages_tree_node_ref and pages_tree_node_ref not in processed_refs:
                 processed_refs.append(pages_tree_node_ref)
-                pages_tree_node = self.cached_objects[pages_tree_node_ref]
                 if pages_tree_node_ref.object_id in self.xref_table:
                     del self.xref_table[pages_tree_node_ref.object_id]
-                pages_tree_node_ref = pages_tree_node.get(b"Parent", None)
+                pages_tree_node_ref = self.cached_objects.get(
+                    pages_tree_node_ref, {}
+                ).get(b"Parent", None)
         self.orig_pages = []
 
     def write_xref_and_trailer(
