@@ -31,7 +31,7 @@ class TestImageFile:
     def test_parser(self, monkeypatch: pytest.MonkeyPatch) -> None:
         def roundtrip(format: str) -> tuple[Image.Image, Image.Image]:
             im = hopper("L").resize((1000, 1000), Image.Resampling.NEAREST)
-            if format in ("MSP", "XBM"):
+            if format in {"MSP", "XBM"}:
                 im = im.convert("1")
 
             test_file = BytesIO()
@@ -83,33 +83,25 @@ class TestImageFile:
     @pytest.mark.parametrize(
         "path",
         (
+            # Test decoders with pulls_fd
             "Tests/images/hopper.qoi",
             "Tests/images/hopper.sgi",
+            # Test format that has load()
             pytest.param(
                 "Tests/images/g4_orientation_6.tif",
                 marks=skip_unless_feature("libtiff"),
             ),
+            # Test that format's load_end() is called
+            "Tests/images/mask_1.cur",
+            "Tests/images/rgb32rle_top_right.tga",
         ),
     )
-    def test_parser_not_incremental(self, path: str) -> None:
+    def test_parser_feed(self, path: str) -> None:
         with open(path, "rb") as f:
             data = f.read()
 
         with ImageFile.Parser() as p:
             p.feed(data)
-        assert p.image is not None
-
-        with Image.open(path) as expected:
-            assert_image_equal(p.image, expected)
-
-    @pytest.mark.parametrize(
-        "path", ("Tests/images/mask_1.cur", "Tests/images/rgb32rle_top_right.tga")
-    )
-    def test_parser_load_end(self, path: str) -> None:
-        with ImageFile.Parser() as p:
-            with open(path, "rb") as f:
-                p.feed(f.read(1024))
-                p.feed(f.read())
         assert p.image is not None
 
         with Image.open(path) as expected:
