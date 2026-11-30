@@ -749,47 +749,25 @@ class TestAvifAnimation:
                 assert im.info["timestamp"] == timestamp
                 timestamp += durations[frame]
 
-    def test_frame_durations(self, tmp_path: Path) -> None:
+    @pytest.mark.parametrize(
+        "test_file", ("Tests/images/avif/star.avifs", "Tests/images/iss634.apng")
+    )
+    def test_frame_durations(self, test_file: str, tmp_path: Path) -> None:
         durations = []
         temp_file = tmp_path / "temp.avif"
-        with Image.open("Tests/images/iss634.apng") as im:
-            assert isinstance(im, PngImagePlugin.PngImageFile)
+        with Image.open(test_file) as im:
+            assert isinstance(
+                im, (AvifImagePlugin.AvifImageFile, PngImagePlugin.PngImageFile)
+            )
             for frame in range(im.n_frames):
                 im.seek(frame)
+                im.load()
                 durations.append(round(im.info["duration"]))
             im.save(temp_file, save_all=True)
 
-        # The duration of each frame is kept, rounded to a whole number
         with Image.open(temp_file) as reloaded:
             assert isinstance(reloaded, AvifImagePlugin.AvifImageFile)
             assert reloaded.n_frames == len(durations)
-            for frame, duration in enumerate(durations):
-                reloaded.seek(frame)
-                reloaded.load()
-                assert reloaded.info["duration"] == duration
-
-    @skip_unless_feature("webp")
-    def test_frame_durations_set_on_load(self, tmp_path: Path) -> None:
-        # WebP only sets the duration of a frame once the frame is loaded
-        webp_file = tmp_path / "temp.webp"
-        temp_file = tmp_path / "temp.avif"
-        durations = [100, 200, 300]
-        frames = [
-            Image.new("RGB", (16, 16), color) for color in ("red", "green", "blue")
-        ]
-        frames[0].save(
-            webp_file,
-            save_all=True,
-            append_images=frames[1:],
-            duration=durations,
-            lossless=True,
-        )
-
-        with Image.open(webp_file) as im:
-            im.save(temp_file, save_all=True)
-
-        with Image.open(temp_file) as reloaded:
-            assert isinstance(reloaded, AvifImagePlugin.AvifImageFile)
             for frame, duration in enumerate(durations):
                 reloaded.seek(frame)
                 reloaded.load()

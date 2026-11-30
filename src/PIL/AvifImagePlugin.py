@@ -262,7 +262,7 @@ def _save(
                     else:
                         rawmode = "RGB"
                     frame = frame.convert(rawmode)
-                # Load the frame first, WebP sets its duration on load
+                # Load the frame before reading duration
                 data = frame.tobytes("raw", rawmode)
 
                 # Update frame duration
