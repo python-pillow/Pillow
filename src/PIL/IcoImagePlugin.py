@@ -275,22 +275,17 @@ class IcoFile:
                 # Back up to start of bmp data
                 self.buf.seek(im.tile[0].offset)
                 # extract every 4th byte (eg. 3,7,11,15,...)
-                alpha_bytes = self.buf.read(im.size[0] * im.size[1] * 4)[3::4]
-
-                # convert to an 8bpp grayscale image
-                try:
-                    mask = Image.frombuffer(
+                total_bytes = im.size[0] * im.size[1] * 4
+                alpha_bytes = self.buf.read(total_bytes)[3::4]
+                if ImageFile.LOAD_TRUNCATED_IMAGES and len(alpha_bytes) < total_bytes:
+                    mask = None
+                else:
+                    mask = (
+                        im.mode,
                         "L",  # 8bpp
-                        im.size,  # (w, h)
                         alpha_bytes,  # source chars
-                        "raw",  # raw decoder
                         ("L", 0, -1),  # 8bpp inverted, unpadded, reversed
                     )
-                except ValueError:
-                    if ImageFile.LOAD_TRUNCATED_IMAGES:
-                        mask = None
-                    else:
-                        raise
             else:
                 # get AND image from end of bitmap
                 # bitmap row data is aligned to word boundaries
@@ -304,28 +299,19 @@ class IcoFile:
 
                 self.buf.seek(and_mask_offset)
                 mask_data = self.buf.read(total_bytes)
-
-                # convert raw data to image
-                try:
-                    mask = Image.frombuffer(
-                        "1",  # 1 bpp
-                        im.size,  # (w, h)
+                if ImageFile.LOAD_TRUNCATED_IMAGES and len(mask_data) < total_bytes:
+                    mask = None
+                else:
+                    # now we have two images, im is XOR image and mask is AND image
+                    mask = (
+                        im.mode,
+                        "1",  # 1bpp
                         mask_data,  # source chars
-                        "raw",  # raw decoder
                         ("1;I", stride, -1),  # 1bpp inverted, padded, reversed
                     )
-                except ValueError:
-                    if ImageFile.LOAD_TRUNCATED_IMAGES:
-                        mask = None
-                    else:
-                        raise
-
-                # now we have two images, im is XOR image and mask is AND image
-
-            # apply mask image as alpha channel
             if mask:
-                im = im.convert("RGBA")
-                im.putalpha(mask)
+                im._mask = mask
+                im._mode = "RGBA"
 
         return im
 
