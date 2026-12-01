@@ -27,11 +27,54 @@ from .helper import (
 )
 
 
+class MockPyDecoder(ImageFile.PyDecoder):
+    last: MockPyDecoder
+
+    def __init__(self, mode: str, *args: Any) -> None:
+        MockPyDecoder.last = self
+
+        super().__init__(mode, *args)
+
+    def decode(self, buffer: Image.DecoderInput) -> tuple[int, int]:
+        # eof
+        return -1, 0
+
+    def cleanup(self) -> None:
+        self.cleanup_called = True
+
+
+class MockPyEncoder(ImageFile.PyEncoder):
+    last: MockPyEncoder | None
+
+    def __init__(self, mode: str, *args: Any) -> None:
+        MockPyEncoder.last = self
+
+        super().__init__(mode, *args)
+
+    def encode(self, bufsize: int) -> tuple[int, int, bytes]:
+        return 1, 1, b"a"
+
+    def cleanup(self) -> None:
+        self.cleanup_called = True
+
+
+xoff, yoff, xsize, ysize = 10, 20, 100, 100
+
+
+class MockImageFile(ImageFile.ImageFile):
+    def _open(self) -> None:
+        self._mode = "RGBA"
+        self._size = (200, 200)
+        self.tile = [
+            ImageFile._Tile("MOCK", (xoff, yoff, xoff + xsize, yoff + ysize), 32)
+        ]
+
+
 class TestImageFile:
     def test_parser(self, monkeypatch: pytest.MonkeyPatch) -> None:
         def roundtrip(format: str) -> tuple[Image.Image, Image.Image]:
             im = hopper("L").resize((1000, 1000), Image.Resampling.NEAREST)
-            if format in ("MSP", "XBM"):
+            if format in {"MSP", "XBM"}:
                 im = im.convert("1")
 
             test_file = BytesIO()
@@ -83,11 +126,20 @@ class TestImageFile:
     @pytest.mark.parametrize(
         "path",
         (
+            # Test decoders with pulls_fd
             "Tests/images/hopper.qoi",
             "Tests/images/hopper.sgi",
+            # Test format that has load()
+            pytest.param(
+                "Tests/images/g4_orientation_6.tif",
+                marks=skip_unless_feature("libtiff"),
+            ),
+            # Test that format's load_end() is called
+            "Tests/images/mask_1.cur",
+            "Tests/images/rgb32rle_top_right.tga",
         ),
     )
-    def test_parser_pulls_fd(self, path: str) -> None:
+    def test_parser_feed(self, path: str) -> None:
         with open(path, "rb") as f:
             data = f.read()
 
@@ -97,6 +149,23 @@ class TestImageFile:
 
         with Image.open(path) as expected:
             assert_image_equal(p.image, expected)
+
+    def test_parser_cleanup(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(Image, "ID", ["MOCK"])
+        monkeypatch.setattr(Image, "OPEN", {"MOCK": (MockImageFile, None)})
+        Image.register_decoder("MOCK", MockPyDecoder)
+        with ImageFile.Parser() as p:
+            p.feed(b"a" * 33)
+        last: MockPyDecoder | None = MockPyDecoder.last
+        assert last
+        assert last.cleanup_called
+
+        with pytest.raises(OSError, match="image was incomplete"):
+            with ImageFile.Parser() as p:
+                p.feed(b"")
+        last = MockPyDecoder.last
+        assert last
+        assert last.cleanup_called
 
     def test_ico(self) -> None:
         with open("Tests/images/python.ico", "rb") as f:
@@ -309,46 +378,6 @@ class TestImageFile:
 
             assert im.map is None
             assert im.getbbox() == extents
-
-
-class MockPyDecoder(ImageFile.PyDecoder):
-    last: MockPyDecoder
-
-    def __init__(self, mode: str, *args: Any) -> None:
-        MockPyDecoder.last = self
-
-        super().__init__(mode, *args)
-
-    def decode(self, buffer: Image.DecoderInput) -> tuple[int, int]:
-        # eof
-        return -1, 0
-
-
-class MockPyEncoder(ImageFile.PyEncoder):
-    last: MockPyEncoder | None
-
-    def __init__(self, mode: str, *args: Any) -> None:
-        MockPyEncoder.last = self
-
-        super().__init__(mode, *args)
-
-    def encode(self, bufsize: int) -> tuple[int, int, bytes]:
-        return 1, 1, b"a"
-
-    def cleanup(self) -> None:
-        self.cleanup_called = True
-
-
-xoff, yoff, xsize, ysize = 10, 20, 100, 100
-
-
-class MockImageFile(ImageFile.ImageFile):
-    def _open(self) -> None:
-        self._mode = "RGBA"
-        self._size = (200, 200)
-        self.tile = [
-            ImageFile._Tile("MOCK", (xoff, yoff, xoff + xsize, yoff + ysize), 32)
-        ]
 
 
 class CodecsTest:

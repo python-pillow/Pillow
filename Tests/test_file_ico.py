@@ -59,6 +59,28 @@ def test_palette(tmp_path: Path) -> None:
         assert reloaded.palette is not None
 
 
+def test_palette_transparency(tmp_path: Path) -> None:
+    temp_file = tmp_path / "temp.ico"
+
+    im = Image.new("P", (32, 32))
+    im2 = Image.new("P", (16, 16))
+    im2.info["transparency"] = 0
+    im.save(temp_file, sizes=[(16, 16), (32, 32)], append_images=[im2])
+
+    with Image.open(temp_file) as reloaded:
+        assert isinstance(reloaded, IcoImagePlugin.IcoImageFile)
+        assert reloaded.size == (32, 32)
+        assert "transparency" not in reloaded.info
+
+        reloaded.size = (16, 16)
+        reloaded.load()
+        assert reloaded.info["transparency"] == 0
+
+        reloaded.size = (32, 32)
+        reloaded.load()
+        assert "transparency" not in reloaded.info
+
+
 def test_invalid_file() -> None:
     with open("Tests/images/flower.jpg", "rb") as fp:
         with pytest.raises(SyntaxError):

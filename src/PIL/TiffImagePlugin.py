@@ -2189,7 +2189,7 @@ class AppendingTiffWriter(io.BytesIO):
         self.goToEnd()
 
     def finalize(self) -> None:
-        if self.isFirst:
+        if self.offsetOfNewPage == 0:
             return
 
         # fix offsets

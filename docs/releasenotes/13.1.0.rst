@@ -128,6 +128,17 @@ Coordinates ending in .5 were rounded to the nearest even integer, so a box of t
 size could give an image one pixel larger or smaller depending on where it was. They
 are now always rounded up.
 
+Android
+^^^^^^^
+
+Android ARM64 and x86_64 wheels are now built for Python 3.13 and later. Free-threaded
+wheels are not currently included for this platform.
+
+iOS
+^^^
+
+iOS wheels no longer include XCB, because there's no X server on iOS devices.
+
 Scaling empty text
 ^^^^^^^^^^^^^^^^^^
 
@@ -183,6 +194,13 @@ When building against a Python build tree, Pillow now skips the extra library an
 include directory lookups based on Python's installation prefix. This avoids
 adding unprefixed installation paths in cross-compilation environments. Builds
 against an installed Python retain the existing lookups.
+
+Bounding recursion when writing PDFs
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Serializing a deeply nested value with ``PIL.PdfParser`` could exhaust the call
+stack and raise ``RecursionError``. It is now limited by ``PdfParser.MAX_NESTING``
+and raises ``PdfFormatError`` instead.
 
 APNG frames with previous disposal
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -286,3 +304,10 @@ More descriptive errors from the C core
 Many errors raised by Pillow's C core now describe the problem,
 rather than only saying "image has wrong mode" or "images do not match".
 Code that matches on those messages may need to be updated.
+
+GIMP gradients
+^^^^^^^^^^^^^^
+
+:py:class:`~PIL.GimpGradientFile.GimpGradientFile` can now read gradient segments that
+blend in HSV, as several of the gradients included with GIMP do, and segments that use
+the step blending function added in GIMP 2.10.8. Previously, these raised errors.

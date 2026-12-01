@@ -180,22 +180,14 @@ class FpxImageFile(ImageFile.ImageFile):
 
             if compression == 0:
                 self.tile.append(
-                    ImageFile._Tile(
-                        "raw",
-                        (x, y, x1, y1),
-                        i32(s, i) + 28,
-                        self.rawmode,
-                    )
+                    ImageFile._Tile("raw", (x, y, x1, y1), i32(s, i) + 28, self.rawmode)
                 )
 
             elif compression == 1:
                 # FIXME: the fill decoder is not implemented
                 self.tile.append(
                     ImageFile._Tile(
-                        "fill",
-                        (x, y, x1, y1),
-                        i32(s, i) + 28,
-                        (self.rawmode, s[12:16]),
+                        "fill", (x, y, x1, y1), i32(s, i) + 28, (self.rawmode, s[12:16])
                     )
                 )
 
@@ -220,10 +212,7 @@ class FpxImageFile(ImageFile.ImageFile):
 
                 self.tile.append(
                     ImageFile._Tile(
-                        "jpeg",
-                        (x, y, x1, y1),
-                        i32(s, i) + 28,
-                        (rawmode, jpegmode),
+                        "jpeg", (x, y, x1, y1), i32(s, i) + 28, (rawmode, jpegmode)
                     )
                 )
 

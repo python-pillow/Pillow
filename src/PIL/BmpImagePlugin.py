@@ -305,12 +305,7 @@ class BmpImageFile(ImageFile.ImageFile):
             args.append(((file_info["width"] * file_info["bits"] + 31) >> 3) & (~3))
         args.append(file_info["direction"])
         self.tile = [
-            ImageFile._Tile(
-                decoder_name,
-                (0, 0, file_info["width"], file_info["height"]),
-                offset or self.fp.tell(),
-                tuple(args),
-            )
+            ImageFile._Tile(decoder_name, None, offset or self.fp.tell(), tuple(args))
         ]
 
     def _open(self) -> None:
@@ -413,7 +408,25 @@ class DibImageFile(BmpImageFile):
     format_description = "Windows Bitmap"
 
     def _open(self) -> None:
+        self._mask: tuple[str, str, bytes, tuple[str, int, int]] | None = None
         self._bitmap()
+
+    def load_prepare(self) -> None:
+        if self._mask:
+            self._mode = self._mask[0]
+        super().load_prepare()
+
+    def load_end(self) -> None:
+        if self._mask:
+            self.im = self.convert("RGBA").im
+            self._mode = "RGBA"
+
+            mode, data, args = self._mask[1:]
+            self._mask = None
+
+            # apply mask image as alpha channel
+            mask = Image.frombuffer(mode, self.size, data, "raw", args)
+            self.putalpha(mask)
 
 
 #

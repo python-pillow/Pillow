@@ -349,7 +349,7 @@ def cover(
     covered, while maintaining the original aspect ratio.
 
     :param image: The image to resize.
-    :param size: The requested output size in pixels, given as a
+    :param size: The requested minimum output size in pixels, given as a
                  (width, height) tuple.
     :param method: Resampling method to use. Default is
                    :py:attr:`~PIL.Image.Resampling.BICUBIC`.
@@ -362,9 +362,7 @@ def cover(
     if image.height == 0:
         return image.crop((0, 0, size[0], 0))
     im_ratio = image.width / image.height
-    if size[1] == 0:
-        return image.crop((0, 0, 0, 0))
-    dest_ratio = size[0] / size[1]
+    dest_ratio = size[0] / size[1] if size[1] != 0 else im_ratio + 1
 
     if im_ratio != dest_ratio:
         if im_ratio < dest_ratio:

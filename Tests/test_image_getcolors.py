@@ -55,8 +55,8 @@ def test_two_bands(mode: str) -> None:
 
 
 def test_negative_maxcolors() -> None:
-    im = hopper()
-    assert im.getcolors(-1) is None
+    with hopper() as im:
+        assert im.getcolors(-1) is None
 
 
 # --------------------------------------------------------------------
