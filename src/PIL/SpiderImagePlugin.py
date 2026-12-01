@@ -180,9 +180,6 @@ class SpiderImageFile(ImageFile.SeekableImageFile):
             return self.imgnumber - 1
 
     def _seek_to(self, frame: int) -> None:
-        if self.istack == 0:
-            msg = "attempt to seek in a non-stack file"
-            raise EOFError(msg)
         if isinstance(self._fp, DeferredError):
             raise self._fp.ex
         self.stkoffset = self.hdrlen + frame * (self.hdrlen + self.imgbytes)
