@@ -238,8 +238,7 @@ class IcnsFile:
             size = (size[0], size[1], 1)
         channels = self.dataforsize(size)
 
-        im = channels.get("RGBA")
-        if im:
+        if im := channels.get("RGBA"):
             return im
 
         im = channels["RGB"].copy()
