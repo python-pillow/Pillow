@@ -348,7 +348,6 @@ class IcoImageFile(ImageFile.ImageFile):
         self.ico = IcoFile(self.fp)
         self.info["sizes"] = self.ico.sizes()
         self.size = self.ico.entry[0].dim
-        self._get_ico_image()
 
     @property
     def size(self) -> tuple[int, int]:
@@ -360,12 +359,7 @@ class IcoImageFile(ImageFile.ImageFile):
             msg = "This is not one of the allowed sizes of this image"
             raise ValueError(msg)
 
-        if self._size != value:
-            self._im = None
-            self._size = value
-
-    def _get_ico_image(self) -> None:
-        im = self.ico.getimage(self.size)
+        im = self.ico.getimage(value)
         self._mode = im.mode
         if im.palette:
             self.palette = im.palette
@@ -373,7 +367,7 @@ class IcoImageFile(ImageFile.ImageFile):
             self.info["transparency"] = im.info["transparency"]
         else:
             self.info.pop("transparency", None)
-        if im.size != self.size:
+        if im.size != value:
             warnings.warn("Image was not the expected size")
 
             index = self.ico.getentryindex(self.size)
@@ -381,13 +375,12 @@ class IcoImageFile(ImageFile.ImageFile):
             sizes[index] = im.size
             self.info["sizes"] = set(sizes)
 
-            self.size = im.size
+        self._size = im.size
+        self._im = None
         self._ico_image = im
 
     def load(self) -> Image.core.PixelAccess | None:
-        if self._ico_image.size != self.size:
-            self._get_ico_image()
-        elif self._im is not None:
+        if self._im is not None:
             # Already loaded
             return Image.Image.load(self)
         im = self._ico_image
