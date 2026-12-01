@@ -219,8 +219,8 @@ def test_seeking_back_to_loaded_frame(tmp_path: Path) -> None:
         im.seek(1)
         im.seek(0)
         im.load()
-        assert im.info["duration"] == 100
         assert im.info["timestamp"] == 0
+        assert im.info["duration"] == 100
 
 
 def test_seek_errors() -> None:
