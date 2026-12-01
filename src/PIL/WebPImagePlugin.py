@@ -158,16 +158,17 @@ class WebPImageFile(ImageFile.SeekableImageFile):
             self._seek(self.__logical_frame)
 
             # We need to load the image data for this frame
-            data, timestamp, duration = self._get_next()
+            # Store info in __loaded_info in case the user seeks away and back
+            data, self.__loaded_info["timestamp"], self.__loaded_info["duration"] = (
+                self._get_next()
+            )
             self.__loaded = self.__logical_frame
-            self.__loaded_info = {"timestamp": timestamp, "duration": duration}
 
             if self.fp and self._exclusive_fp:
                 self.fp.close()
             self.fp = None
             self.frombytes(data, "raw", self.rawmode)
 
-        # Seeking away and back to the loaded frame removes this from info
         self.info.update(self.__loaded_info)
         return super().load()
 

@@ -209,7 +209,7 @@ def test_seeking(tmp_path: Path) -> None:
 
 def test_seeking_back_to_loaded_frame(tmp_path: Path) -> None:
     temp_file = tmp_path / "temp.webp"
-    frames = [Image.new("RGB", (1, 1), (i * 100, 0, 0)) for i in range(2)]
+    frames = [Image.new("RGB", (1, 1), (r, 0, 0)) for r in (0, 5)]
     frames[0].save(
         temp_file, save_all=True, append_images=frames[1:], duration=[100, 200]
     )
