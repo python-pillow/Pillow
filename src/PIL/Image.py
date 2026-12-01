@@ -286,7 +286,7 @@ def getmodebase(mode: str) -> str:
 def _get_color_space(mode: str) -> str:
     # The color space described by an ICC profile for an image in this mode.
     # YCbCr and HSV are derived from RGB, so an RGB profile still applies.
-    if mode in ("CMYK", "LAB"):
+    if mode in {"CMYK", "LAB"}:
         return mode
     return "RGB" if mode == "P" else getmodebase(mode)
 
