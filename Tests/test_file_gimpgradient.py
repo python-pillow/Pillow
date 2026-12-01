@@ -122,26 +122,26 @@ def gradient(left: bytes, right: bytes, segment_type: int, cspace: int) -> Bytes
 def get_colours(fp: BytesIO, entries: int) -> list[str]:
     palette, rawmode = GimpGradientFile.GimpGradientFile(fp).getpalette(entries)
     assert rawmode == "RGBA"
-    return [palette[i : i + 4].hex() for i in range(0, len(palette), 4)]
+    colours = []
+    for i in range(0, len(palette), 4):
+        assert palette[i + 3] == 255  # alpha
+        colours.append(palette[i : i + 3].hex())
+    return colours
 
 
 def test_step_segment() -> None:
-    assert get_colours(gradient(RED, BLUE, 5, 0), 3) == [
-        "ff0000ff",
-        "0000ffff",
-        "0000ffff",
-    ]
+    assert get_colours(gradient(RED, BLUE, 5, 0), 3) == ["ff0000", "0000ff", "0000ff"]
 
 
 @pytest.mark.parametrize(
     "left, right, cspace, middle",
     (
         # Counter-clockwise from red to blue is through green
-        (RED, BLUE, 1, "00ff00ff"),
-        (BLUE, RED, 1, "ff00ffff"),
+        (RED, BLUE, 1, "00ff00"),
+        (BLUE, RED, 1, "ff00ff"),
         # Clockwise from red to blue is through magenta
-        (RED, BLUE, 2, "ff00ffff"),
-        (BLUE, RED, 2, "00ff00ff"),
+        (RED, BLUE, 2, "ff00ff"),
+        (BLUE, RED, 2, "00ff00"),
     ),
 )
 def test_hsv(left: bytes, right: bytes, cspace: int, middle: str) -> None:
@@ -151,19 +151,18 @@ def test_hsv(left: bytes, right: bytes, cspace: int, middle: str) -> None:
 @pytest.mark.parametrize(
     "cspace, expected",
     (
-        (1, ("ff0000", "ffff00", "00ff00", "00ffff", "0000ff", "ff00ff", "ff0000")),
-        (2, ("ff0000", "ff00ff", "0000ff", "00ffff", "00ff00", "ffff00", "ff0000")),
+        (1, ["ff0000", "ffff00", "00ff00", "00ffff", "0000ff", "ff00ff", "ff0000"]),
+        (2, ["ff0000", "ff00ff", "0000ff", "00ffff", "00ff00", "ffff00", "ff0000"]),
     ),
 )
 def test_hsv_same_hue(cspace: int, expected: tuple[str, ...]) -> None:
     # Like GIMP's "Full saturation spectrum" gradients,
     # going from a hue to itself goes all the way around
-    colours = get_colours(gradient(RED, RED, 0, cspace), 7)
-    assert tuple(colour[:6] for colour in colours) == expected
+    assert get_colours(gradient(RED, RED, 0, cspace), 7) == expected
 
 
 def test_unknown_colour_space() -> None:
-    with pytest.raises(OSError, match="cannot handle colour space"):
+    with pytest.raises(OSError, match="unknown colour space"):
         GimpGradientFile.GimpGradientFile(gradient(RED, BLUE, 0, 3))
 
 

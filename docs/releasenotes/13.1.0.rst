@@ -293,4 +293,4 @@ GIMP gradients
 
 :py:class:`~PIL.GimpGradientFile.GimpGradientFile` can now read gradient segments that
 blend in HSV, as several of the gradients included with GIMP do, and segments that use
-the step blending function added in GIMP 2.10. Previously, these raised errors.
+the step blending function added in GIMP 2.10.8. Previously, these raised errors.

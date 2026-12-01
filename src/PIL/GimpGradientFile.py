@@ -94,7 +94,7 @@ class GradientFile:
 
     def getpalette(self, entries: int = 256) -> tuple[bytes, str]:
         assert self.gradient is not None
-        palette = []
+        palette = bytearray()
 
         ix = 0
         x0, x1, xm, rgb0, rgb1, segment, cspace = self.gradient[ix]
@@ -114,19 +114,16 @@ class GradientFile:
                 scale = segment((xm - x0) / w, (x - x0) / w)
 
             if cspace == 0:
-                rgb = [(c1 - c0) * scale + c0 for c0, c1 in zip(rgb0[:3], rgb1[:3])]
+                rgb = tuple((rgb1[j] - rgb0[j]) * scale + rgb0[j] for j in range(3))
             else:
                 # HSV, with the hue going counter-clockwise (1) or clockwise (2).
-                # As in GIMP, equal hues go all the way around
                 h0, s0, v0 = rgb_to_hsv(*rgb0[:3])
                 h1, s1, v1 = rgb_to_hsv(*rgb1[:3])
                 if cspace == 1:
                     h = h0 + (h1 - h0 if h0 < h1 else 1 - (h0 - h1)) * scale
                 else:
                     h = h0 - (h0 - h1 if h1 < h0 else 1 - (h1 - h0)) * scale
-                rgb = list(
-                    hsv_to_rgb(h % 1, (s1 - s0) * scale + s0, (v1 - v0) * scale + v0)
-                )
+                rgb = hsv_to_rgb(h, (s1 - s0) * scale + s0, (v1 - v0) * scale + v0)
 
             # expand to RGBA
             r = o8(int(255 * rgb[0] + 0.5))
@@ -135,9 +132,9 @@ class GradientFile:
             a = o8(int(255 * ((rgb1[3] - rgb0[3]) * scale + rgb0[3]) + 0.5))
 
             # add to palette
-            palette.append(r + g + b + a)
+            palette += r + g + b + a
 
-        return b"".join(palette), "RGBA"
+        return bytes(palette), "RGBA"
 
 
 class GimpGradientFile(GradientFile):
@@ -170,8 +167,8 @@ class GimpGradientFile(GradientFile):
             segment = SEGMENTS[int(s[11])]
             cspace = int(s[12])
 
-            if cspace not in (0, 1, 2):
-                msg = "cannot handle colour space"
+            if cspace not in {0, 1, 2}:
+                msg = "unknown colour space"
                 raise OSError(msg)
 
             self.gradient.append((x0, x1, xm, rgb0, rgb1, segment, cspace))
