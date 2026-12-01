@@ -307,7 +307,7 @@ class IcnsImageFile(ImageFile.ImageFile):
         if self._im is not None:
             # Already loaded
             return Image.Image.load(self)
-        self.load_prepare()
+
         # This is likely NOT the best way to do it, but whatever.
         im = self.icns.getimage(self.best_size)
 
