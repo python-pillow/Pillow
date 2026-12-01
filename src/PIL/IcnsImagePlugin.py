@@ -238,8 +238,7 @@ class IcnsFile:
             size = (size[0], size[1], 1)
         channels = self.dataforsize(size)
 
-        im = channels.get("RGBA")
-        if im:
+        if im := channels.get("RGBA"):
             return im
 
         im = channels["RGB"].copy()
@@ -291,7 +290,9 @@ class IcnsImageFile(ImageFile.ImageFile):
             simple_size = size[0] * size[2], size[1] * size[2]
             scale = simple_size[0] // value[0]
             if simple_size[1] / value[1] == scale:
-                self._size = value
+                if self._size != value:
+                    self._im = None
+                    self._size = value
                 return
         msg = "This is not one of the allowed sizes of this image"
         raise ValueError(msg)
@@ -302,11 +303,10 @@ class IcnsImageFile(ImageFile.ImageFile):
             self.size = width * scale, height * scale
             self.best_size = width, height, scale
 
-        px = Image.Image.load(self)
-        if self._im is not None and self.im.size == self.size:
+        if self._im is not None:
             # Already loaded
-            return px
-        self.load_prepare()
+            return Image.Image.load(self)
+
         # This is likely NOT the best way to do it, but whatever.
         im = self.icns.getimage(self.best_size)
 
