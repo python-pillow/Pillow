@@ -432,7 +432,7 @@ def test_seek() -> None:
     with Image.open("Tests/images/dispose_none.gif") as img:
         assert isinstance(img, GifImagePlugin.GifImageFile)
         frame_count = 0
-        with pytest.raises(EOFError):
+        with pytest.raises(EOFError, match="no more images in GIF file"):
             while True:
                 frame_count += 1
                 img.seek(img.tell() + 1)
