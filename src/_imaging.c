@@ -377,8 +377,7 @@ static PyObject *ImagingNotSupportedError = NULL;
 void *
 ImagingError_NotSupportedError(const char *message) {
     PyErr_SetString(
-        ImagingNotSupportedError ? ImagingNotSupportedError : PyExc_ValueError,
-        message
+        ImagingNotSupportedError ? ImagingNotSupportedError : PyExc_ValueError, message
     );
     return NULL;
 }
