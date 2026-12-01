@@ -445,6 +445,9 @@ median_cut(PixelList *hl[3], uint32_t imPixelCount, int nPixels) {
     BoxNode *thisNode;
 
     h = ImagingQuantHeapNew(box_heap_cmp);
+    if (!h) {
+        return NULL;
+    }
     /* malloc check ok, small constant allocation */
     root = malloc(sizeof(BoxNode));
     if (!root) {
@@ -461,7 +464,11 @@ median_cut(PixelList *hl[3], uint32_t imPixelCount, int nPixels) {
     root->volume = -1;
     root->pixelCount = imPixelCount;
 
-    ImagingQuantHeapAdd(h, (void *)root);
+    if (!ImagingQuantHeapAdd(h, (void *)root)) {
+        free(root);
+        ImagingQuantHeapFree(h);
+        return NULL;
+    }
     while (--nPixels) {
         do {
             if (!ImagingQuantHeapRemove(h, (void **)&thisNode)) {
@@ -469,11 +476,16 @@ median_cut(PixelList *hl[3], uint32_t imPixelCount, int nPixels) {
             }
         } while (compute_box_volume(thisNode) == 1);
         if (!split(thisNode)) {
+            free(root);
             ImagingQuantHeapFree(h);
             return NULL;
         }
-        ImagingQuantHeapAdd(h, (void *)(thisNode->l));
-        ImagingQuantHeapAdd(h, (void *)(thisNode->r));
+        if (!ImagingQuantHeapAdd(h, (void *)(thisNode->l)) ||
+            !ImagingQuantHeapAdd(h, (void *)(thisNode->r))) {
+            free(root);
+            ImagingQuantHeapFree(h);
+            return NULL;
+        }
     }
 done:
     ImagingQuantHeapFree(h);
