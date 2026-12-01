@@ -274,10 +274,6 @@ Reporting a vulnerability
 To report sensitive vulnerability information, report it `privately on GitHub
 <https://github.com/python-pillow/Pillow/security/advisories/new>`_.
 
-If you cannot use GitHub, use the `Tidelift security contact
-<https://tidelift.com/docs/security>`_. Tidelift will coordinate the fix and
-disclosure.
-
 **Do not report sensitive vulnerability information in public.**
 
 What to include and how to structure a vulnerability report
