@@ -106,8 +106,11 @@ class WebPImageFile(ImageFile.SeekableImageFile):
         return self.getexif()._get_merged_dict()
 
     def _seek_to(self, frame: int) -> None:
-        self.info.pop("timestamp", None)
-        self.info.pop("duration", None)
+        if self.__loaded == self.__logical_frame:
+            self.__loaded_info = {
+                "timestamp": self.info.pop("timestamp"),
+                "duration": self.info.pop("duration"),
+            }
 
         # Set logical frame to requested position
         self.__logical_frame = frame
@@ -153,7 +156,13 @@ class WebPImageFile(ImageFile.SeekableImageFile):
             self._get_next()  # Advance to the requested frame
 
     def load(self) -> Image.core.PixelAccess | None:
-        if self.__loaded != self.__logical_frame:
+        if self.__loaded == self.__logical_frame:
+            if "timestamp" not in self.info:
+                # If the user seeked to a different frame,
+                # and then back without loading in between,
+                # timestamp and duration will have been deleted by seek()
+                self.info.update(self.__loaded_info)
+        else:
             self._seek(self.__logical_frame)
 
             # We need to load the image data for this frame
