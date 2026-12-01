@@ -359,7 +359,10 @@ class IcoImageFile(ImageFile.ImageFile):
         if value not in self.info["sizes"]:
             msg = "This is not one of the allowed sizes of this image"
             raise ValueError(msg)
-        self._size = value
+
+        if self._size != value:
+            self._im = None
+            self._size = value
 
     def _get_ico_image(self) -> None:
         im = self.ico.getimage(self.size)

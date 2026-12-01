@@ -77,6 +77,7 @@ def test_palette_transparency(tmp_path: Path) -> None:
         assert reloaded.info["transparency"] == 0
 
         reloaded.size = (32, 32)
+        assert reloaded._im is None
         reloaded.load()
         assert "transparency" not in reloaded.info
 
