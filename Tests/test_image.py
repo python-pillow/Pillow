@@ -791,6 +791,11 @@ class TestImage:
         assert palette.mode == palette_mode
         assert palette.palette == source_palette
 
+    def test_remap_palette_icc_profile(self) -> None:
+        im = Image.new("P", (1, 1))
+        im.info["icc_profile"] = b"profile"
+        assert im.remap_palette([0, 1]).info["icc_profile"] == b"profile"
+
     def test_remap_palette_transparency(self) -> None:
         im = Image.new("P", (1, 2), (0, 0, 0))
         im.putpixel((0, 1), (255, 0, 0))

@@ -4,7 +4,13 @@ import pytest
 
 from PIL import Image
 
-from .helper import assert_image, assert_image_equal, assert_image_similar, hopper
+from .helper import (
+    assert_image,
+    assert_image_equal,
+    assert_image_similar,
+    hopper,
+    skip_unless_feature,
+)
 
 TYPE_CHECKING = False
 if TYPE_CHECKING:
@@ -463,3 +469,64 @@ def test_matrix_identity() -> None:
     # Test list
     converted_im = im.convert("RGB", list(identity_matrix))
     assert_image_equal(converted_im, im)
+
+
+@pytest.mark.parametrize(
+    "mode, convert_mode",
+    (
+        ("L", "RGB"),
+        ("CMYK", "RGB"),
+        ("RGB", "L"),
+        ("RGB", "CMYK"),
+        ("LA", "RGBA"),
+        ("P", "L"),
+        ("I", "RGB"),
+    ),
+)
+def test_icc_profile_removed(mode: str, convert_mode: str) -> None:
+    im = Image.new(mode, (1, 1))
+    im.info["icc_profile"] = b"profile"
+
+    converted_im = im.convert(convert_mode)
+    assert "icc_profile" not in converted_im.info
+    assert im.info["icc_profile"] == b"profile"
+
+
+def test_icc_profile_removed_matrix() -> None:
+    im = Image.new("RGB", (1, 1))
+    im.info["icc_profile"] = b"profile"
+
+    converted_im = im.convert("L", (0.5, 0.5, 0, 0))
+    assert "icc_profile" not in converted_im.info
+
+
+@pytest.mark.parametrize(
+    "mode, convert_mode",
+    (
+        ("RGB", "RGB"),
+        ("RGB", "RGBA"),
+        ("RGBA", "RGB"),
+        ("RGB", "P"),
+        ("RGBA", "P"),
+        ("P", "RGB"),
+        ("RGB", "YCbCr"),
+        ("L", "LA"),
+        ("1", "L"),
+    ),
+)
+def test_icc_profile_kept(mode: str, convert_mode: str) -> None:
+    im = Image.new(mode, (1, 1))
+    im.info["icc_profile"] = b"profile"
+
+    converted_im = im.convert(convert_mode)
+    assert converted_im.info["icc_profile"] == b"profile"
+
+
+@skip_unless_feature("littlecms2")
+def test_icc_profile_lab() -> None:
+    im = Image.new("RGB", (1, 1))
+    im.info["icc_profile"] = b"profile"
+
+    # The LAB profile set by ImageCms is kept
+    converted_im = im.convert("LAB")
+    assert converted_im.info["icc_profile"] not in (None, b"profile")

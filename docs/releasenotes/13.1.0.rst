@@ -110,6 +110,16 @@ The PNG specification allows at most one iCCP chunk. If an image contains more t
 one, only the first is now used, and later iCCP chunks are skipped without being
 decompressed.
 
+Converting images with an ICC profile
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+:py:meth:`~PIL.Image.Image.convert` now removes ``info["icc_profile"]`` from the
+new image if the conversion changes the color space, such as from ``L`` or ``CMYK``
+to ``RGB``. PNG, TIFF and AVIF embed ``info["icc_profile"]`` when saving, so a
+converted image no longer carries a profile that does not describe its pixels.
+Conversions within a color space, such as from ``RGB`` to ``RGBA`` or ``P``, still
+keep the profile.
+
 Rounding crop coordinates
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 
