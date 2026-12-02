@@ -252,8 +252,12 @@ ImagingPointTransform(Imaging imIn, double scale, double offset) {
     ImagingSectionCookie cookie;
     Imaging imOut;
 
-    if (!imIn || (imIn->mode != IMAGING_MODE_I && imIn->type != IMAGING_TYPE_I16 &&
-                  imIn->mode != IMAGING_MODE_F)) {
+    if (!imIn) {
+        return (Imaging)ImagingError_ValueError(NULL);
+    }
+
+    if (imIn->mode != IMAGING_MODE_I && imIn->type != IMAGING_TYPE_I16 &&
+        imIn->mode != IMAGING_MODE_F) {
         return (Imaging)ImagingError_ModeError();
     }
 

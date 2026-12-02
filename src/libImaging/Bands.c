@@ -93,7 +93,12 @@ ImagingSplit(Imaging imIn, Imaging bands[4]) {
     int i, j, x, y;
 
     /* Check arguments */
-    if (!imIn || imIn->type != IMAGING_TYPE_UINT8) {
+    if (!imIn) {
+        (void)ImagingError_ValueError(NULL);
+        return -1;
+    }
+
+    if (imIn->type != IMAGING_TYPE_UINT8) {
         (void)ImagingError_ModeError();
         return -1;
     }
@@ -203,7 +208,11 @@ ImagingPutBand(Imaging imOut, Imaging imIn, int band) {
     int x, y;
 
     /* Check arguments */
-    if (!imIn || imIn->bands != 1 || !imOut) {
+    if (!imIn || !imOut) {
+        return (Imaging)ImagingError_ValueError(NULL);
+    }
+
+    if (imIn->bands != 1) {
         return (Imaging)ImagingError_ModeError();
     }
 
@@ -252,7 +261,11 @@ ImagingFillBand(Imaging imOut, int band, int color) {
     int x, y;
 
     /* Check arguments */
-    if (!imOut || imOut->type != IMAGING_TYPE_UINT8) {
+    if (!imOut) {
+        return (Imaging)ImagingError_ValueError(NULL);
+    }
+
+    if (imOut->type != IMAGING_TYPE_UINT8) {
         return (Imaging)ImagingError_ModeError();
     }
 
