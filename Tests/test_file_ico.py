@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import os
+import warnings
 
 import pytest
 
@@ -320,6 +321,25 @@ def test_unexpected_size() -> None:
         assert isinstance(im, IcoImagePlugin.IcoImageFile)
         with pytest.warns(UserWarning, match="Image was not the expected size"):
             im.size = (16, 16)
+        # The entry that did not hold a 16x16 image is recorded by the size
+        # it decoded to; the other entries are untouched
+        assert im.info["sizes"] == {(32, 32), (48, 48), (65535, 16)}
+
+
+def test_unexpected_size_at_open() -> None:
+    with open("Tests/images/python.ico", "rb") as fp:
+        data = bytearray(fp.read())
+    # The largest directory entry advertises 64x64, but holds 48x48 data
+    data[38] = data[39] = 64
+    with pytest.warns(UserWarning, match="Image was not the expected size"):
+        im = Image.open(io.BytesIO(data))
+    assert im.size == (48, 48)
+    # The advertised size is replaced by the decoded one
+    assert im.info["sizes"] == {(16, 16), (32, 32), (48, 48)}
+    # Re-selecting the decoded size does not warn again
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        im.size = (48, 48)
 
 
 def test_draw_reloaded(tmp_path: Path) -> None:
