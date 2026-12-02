@@ -107,6 +107,7 @@ ImagingColorLUT3D_linear(
             "mode needs at least as many bands as the number of channels"
         );
     }
+
     if (imOut->bands > table_channels && imOut->bands > imIn->bands) {
         return (Imaging)ImagingError_ModeError(
             "mode has more bands than the image and the number of channels"

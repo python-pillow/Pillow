@@ -32,6 +32,7 @@ ImagingConvertMatrix(Imaging im, const ModeID mode, const float m[12]) {
     if (!im) {
         return (Imaging)ImagingError_ValueError(NULL);
     }
+
     if (im->bands != 3) {
         return (Imaging)ImagingError_ModeError(
             "only modes RGB, YCbCr, LAB or HSV supported"

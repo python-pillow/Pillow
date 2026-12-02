@@ -32,6 +32,7 @@ ImagingAlphaComposite(Imaging imDst, Imaging imSrc) {
     if (!imDst || !imSrc) {
         return ImagingError_ValueError(NULL);
     }
+
     if (imDst->mode != IMAGING_MODE_RGBA && imDst->mode != IMAGING_MODE_LA) {
         return ImagingError_ModeError("images must have mode RGBA or LA");
     }
