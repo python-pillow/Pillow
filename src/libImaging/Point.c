@@ -178,16 +178,21 @@ ImagingPoint(Imaging imIn, ModeID mode, const void *table) {
 
     if (imIn->type == IMAGING_TYPE_UINT8) {
         if (imIn->mode != mode && !imIn->image8) {
-            goto mode_mismatch;
+            return (Imaging)ImagingError_ValueError(
+                "modes LA, La, PA, RGB, RGBX, RGBA, RGBa, CMYK, YCbCr, LAB or HSV only "
+                "supported for matching output modes"
+            );
         }
     } else if (imIn->type == IMAGING_TYPE_INT32) {
         if (mode != IMAGING_MODE_L) {
-            // I images can only be used with L output mode
-            goto mode_mismatch;
+            return (Imaging)ImagingError_ValueError(
+                "mode I only supported for L output mode"
+            );
         }
     } else {
-        // Reject F modes and modes based on I;16
-        goto mode_mismatch;
+        return (Imaging)ImagingError_ValueError(
+            "modes F and I;16 variants not supported"
+        );
     }
 
     imOut = ImagingNewDirty(mode, imIn->xsize, imIn->ysize);
@@ -229,11 +234,6 @@ ImagingPoint(Imaging imIn, ModeID mode, const void *table) {
     ImagingSectionLeave(&cookie);
 
     return imOut;
-
-mode_mismatch:
-    return (Imaging)ImagingError_ValueError(
-        "point operation not supported for this mode"
-    );
 }
 
 /**
