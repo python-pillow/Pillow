@@ -1050,9 +1050,9 @@ class Image:
         (white), all other values to 0 (black). To use other thresholds, use the
         :py:meth:`~PIL.Image.Image.point` method.
 
-        When converting from "RGBA" to "P" without a ``matrix`` argument,
-        this passes the operation to :py:meth:`~PIL.Image.Image.quantize`,
-        and ``dither`` and ``palette`` are ignored.
+        When converting from "RGBA" to "P", this passes the operation to
+        :py:meth:`~PIL.Image.Image.quantize`, and ``dither`` and ``palette`` are
+        ignored.
 
         When converting from "PA", if an "RGBA" palette is present, the alpha
         channel from the image will be used instead of the values from the palette.
@@ -1064,7 +1064,7 @@ class Image:
         :param dither: Dithering method, used when converting from
            mode "RGB" to "P" or from "RGB" or "L" to "1".
            Available methods are :data:`Dither.NONE` or :data:`Dither.FLOYDSTEINBERG`
-           (default). Note that this is not used when ``matrix`` is supplied.
+           (default).
         :param palette: Palette to use when converting from mode "RGB"
            to "P".  Available palettes are :data:`Palette.WEB` or
            :data:`Palette.ADAPTIVE`.

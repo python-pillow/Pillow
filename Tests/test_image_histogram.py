@@ -56,7 +56,13 @@ def test_histogram_masked() -> None:
 @pytest.mark.parametrize("mode", ("I", "I;16", "F"))
 def test_histogram_masked_unsupported_mode(mode: str) -> None:
     mask = Image.new("1", (128, 128))
-    with pytest.raises(ValueError, match="only 8-bit images supported"):
+    with pytest.raises(
+        ValueError,
+        match=(
+            "only modes 1, L, LA, La, P, PA, RGB, RGBX, RGBA, CMYK, YCbCr, LAB or "
+            "HSV supported"
+        ),
+    ):
         hopper(mode).histogram(mask)
 
 

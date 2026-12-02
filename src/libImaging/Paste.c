@@ -319,6 +319,7 @@ ImagingPaste(
         (void)ImagingError_Mismatch("box must match image size");
         return -1;
     }
+
     if (pixelsize != imIn->pixelsize) {
         (void)ImagingError_Mismatch("images must have compatible modes");
         return -1;

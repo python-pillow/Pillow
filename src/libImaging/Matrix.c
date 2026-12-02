@@ -33,7 +33,9 @@ ImagingConvertMatrix(Imaging im, const ModeID mode, const float m[12]) {
         return (Imaging)ImagingError_ValueError(NULL);
     }
     if (im->bands != 3) {
-        return (Imaging)ImagingError_ModeError("image must have exactly 3 bands");
+        return (Imaging)ImagingError_ModeError(
+            "only modes RGB, YCbCr, LAB or HSV supported"
+        );
     }
 
     if (mode == IMAGING_MODE_L) {
@@ -87,9 +89,7 @@ ImagingConvertMatrix(Imaging im, const ModeID mode, const float m[12]) {
             ImagingSectionLeave(&cookie);
         }
     } else {
-        return (Imaging)ImagingError_NotSupportedError(
-            "only conversions to modes L and RGB are supported"
-        );
+        return (Imaging)ImagingError_ModeError("illegal conversion");
     }
 
     return imOut;

@@ -97,7 +97,10 @@ ImagingGetHistogram(Imaging im, Imaging imMask, void *minmax) {
         /* mask */
         if (im->type != IMAGING_TYPE_UINT8) {
             ImagingHistogramDelete(h);
-            return ImagingError_NotSupportedError("only 8-bit images supported");
+            return ImagingError_NotSupportedError(
+                "only modes 1, L, LA, La, P, PA, RGB, RGBX, RGBA, CMYK, YCbCr, LAB or "
+                "HSV supported"
+            );
         }
         ImagingSectionEnter(&cookie);
         MUTEX_LOCK(&im->mutex);

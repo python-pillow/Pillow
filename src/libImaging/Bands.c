@@ -211,6 +211,7 @@ ImagingPutBand(Imaging imOut, Imaging imIn, int band) {
     if (!imIn || !imOut) {
         return (Imaging)ImagingError_ValueError(NULL);
     }
+
     if (imIn->bands != 1) {
         return (Imaging)ImagingError_ModeError("source image must have exactly 1 band");
     }
@@ -267,7 +268,10 @@ ImagingFillBand(Imaging imOut, int band, int color) {
     }
 
     if (imOut->type != IMAGING_TYPE_UINT8) {
-        return (Imaging)ImagingError_NotSupportedError("only 8-bit images supported");
+        return (Imaging)ImagingError_NotSupportedError(
+            "only modes 1, L, LA, La, P, PA, RGB, RGBX, RGBA, CMYK, YCbCr, LAB or HSV "
+            "supported"
+        );
     }
 
     if (band < 0 || band >= imOut->bands) {
@@ -318,9 +322,14 @@ ImagingMerge(const ModeID mode, Imaging bands[4]) {
         }
     }
     for (i = 0; i < bandsCount; ++i) {
-        if (bands[i]->bands != 1 || (bandsCount != 1 && bands[i]->pixelsize == 4)) {
+        if (bands[i]->bands != 1) {
             return (Imaging)ImagingError_ModeError(
-                "source image must have exactly 1 band"
+                "images to be merged must be single-band"
+            );
+        }
+        if (bandsCount != 1 && bands[i]->pixelsize == 4) {
+            return (Imaging)ImagingError_ModeError(
+                "only modes 1, L or P can be combined with other images"
             );
         }
         if (bands[i]->xsize != firstBand->xsize ||

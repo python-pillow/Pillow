@@ -104,6 +104,7 @@ class SpiderImageFile(ImageFile.SeekableImageFile):
     format_description = "Spider 2D image"
     _close_exclusive_fp_after_loading = False
     _constant_mode_and_size = True
+    __frame = 0
 
     stkoffset = 0
 
@@ -172,20 +173,16 @@ class SpiderImageFile(ImageFile.SeekableImageFile):
         self.tile = [ImageFile._Tile("raw", None, offset, self.rawmode)]
         self._fp = self.fp  # FIXME: hack
 
-    # 1st image index is zero (although SPIDER imgnumber starts at 1)
     def tell(self) -> int:
-        if self.imgnumber < 1:
-            return 0
-        else:
-            return self.imgnumber - 1
+        return self.__frame
 
     def _seek_to(self, frame: int) -> None:
-        if self.istack == 0:
-            msg = "attempt to seek in a non-stack file"
-            raise EOFError(msg)
         if isinstance(self._fp, DeferredError):
             raise self._fp.ex
-        self.stkoffset = self.hdrlen + frame * (self.hdrlen + self.imgbytes)
+        self.__frame = frame
+        self.stkoffset = (
+            self.hdrlen + frame * (self.hdrlen + self.imgbytes) if frame else 0
+        )
         self.fp = self._fp
         self.fp.seek(self.stkoffset)
         self._open()

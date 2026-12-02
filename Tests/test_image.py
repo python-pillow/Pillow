@@ -68,7 +68,9 @@ class TestImage:
 
     def test_not_supported_error(self) -> None:
         im = Image.new("I", (1, 1))
-        with pytest.raises(NotSupportedError, match="modes I and F not supported"):
+        with pytest.raises(
+            NotSupportedError, match="modes 1, P, PA, I and F not supported"
+        ):
             Image.blend(im, im, 0.5)
 
     def test_sanity(self) -> None:
@@ -1278,7 +1280,9 @@ class TestImage:
     def test_merge_i(self) -> None:
         i = Image.new("I", (1, 1))
         a = Image.new("L", (1, 1))
-        with pytest.raises(ValueError, match="source image must have exactly 1 band"):
+        with pytest.raises(
+            ValueError, match="only modes 1, L or P can be combined with other images"
+        ):
             Image.merge("PA", (i, a))
 
     def test_constants(self) -> None:

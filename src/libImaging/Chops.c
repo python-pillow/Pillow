@@ -21,8 +21,7 @@
 // restrict safety: imIn1/imIn2 are read-only, and imOut is always freshly allocated
 #define CHOP(operation)                                 \
     int x, y;                                           \
-    Imaging imOut;                                      \
-    imOut = create(imIn1, imIn2, IMAGING_MODE_UNKNOWN); \
+    Imaging imOut = create(imIn1, imIn2);               \
     if (!imOut) {                                       \
         return NULL;                                    \
     }                                                   \
@@ -46,45 +45,46 @@
     return imOut;
 
 // restrict safety: imIn1/imIn2 are read-only, and imOut is always freshly allocated
-#define CHOP2(operation, mode)                          \
-    int x, y;                                           \
-    Imaging imOut;                                      \
-    imOut = create(imIn1, imIn2, mode);                 \
-    if (!imOut) {                                       \
-        return NULL;                                    \
-    }                                                   \
-    int ysize = imOut->ysize;                           \
-    int linesize = imOut->linesize;                     \
-    for (y = 0; y < ysize; y++) {                       \
-        UINT8 *restrict out = (UINT8 *)imOut->image[y]; \
-        UINT8 *restrict in1 = (UINT8 *)imIn1->image[y]; \
-        UINT8 *restrict in2 = (UINT8 *)imIn2->image[y]; \
-        for (x = 0; x < linesize; x++) {                \
-            out[x] = operation;                         \
-        }                                               \
-    }                                                   \
+#define CHOP2(operation, imMode)                                            \
+    int x, y;                                                               \
+    if (imMode == IMAGING_MODE_1 &&                                         \
+        (imIn1->mode != IMAGING_MODE_1 || imIn2->mode != IMAGING_MODE_1)) { \
+        return ImagingError_ModeError("images must have mode 1");           \
+    }                                                                       \
+    Imaging imOut = create(imIn1, imIn2);                                   \
+    if (!imOut) {                                                           \
+        return NULL;                                                        \
+    }                                                                       \
+    int ysize = imOut->ysize;                                               \
+    int linesize = imOut->linesize;                                         \
+    for (y = 0; y < ysize; y++) {                                           \
+        UINT8 *restrict out = (UINT8 *)imOut->image[y];                     \
+        UINT8 *restrict in1 = (UINT8 *)imIn1->image[y];                     \
+        UINT8 *restrict in2 = (UINT8 *)imIn2->image[y];                     \
+        for (x = 0; x < linesize; x++) {                                    \
+            out[x] = operation;                                             \
+        }                                                                   \
+    }                                                                       \
     return imOut;
 
 static Imaging
-create(Imaging im1, Imaging im2, const ModeID mode) {
-    int xsize, ysize;
-
+create(Imaging im1, Imaging im2) {
     if (!im1 || !im2) {
         return (Imaging)ImagingError_ValueError(NULL);
     }
+
     if (im1->type != IMAGING_TYPE_UINT8) {
-        return (Imaging)ImagingError_NotSupportedError("only 8-bit images supported");
-    }
-    if (mode != IMAGING_MODE_UNKNOWN &&
-        (im1->mode != IMAGING_MODE_1 || im2->mode != IMAGING_MODE_1)) {
-        return (Imaging)ImagingError_ModeError("both images must have mode 1");
+        return (Imaging)ImagingError_ModeError(
+            "only modes 1, L, LA, La, P, PA, RGB, RGBX, RGBA, CMYK, YCbCr, LAB or HSV "
+            "supported"
+        );
     }
     if (im1->type != im2->type || im1->bands != im2->bands) {
         return (Imaging)ImagingError_Mismatch("images must have compatible modes");
     }
 
-    xsize = (im1->xsize < im2->xsize) ? im1->xsize : im2->xsize;
-    ysize = (im1->ysize < im2->ysize) ? im1->ysize : im2->ysize;
+    int xsize = im1->xsize < im2->xsize ? im1->xsize : im2->xsize;
+    int ysize = im1->ysize < im2->ysize ? im1->ysize : im2->ysize;
 
     return ImagingNewDirty(im1->mode, xsize, ysize);
 }

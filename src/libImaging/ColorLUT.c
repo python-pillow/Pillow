@@ -92,19 +92,24 @@ ImagingColorLUT3D_linear(
     }
 
     if (imIn->type != IMAGING_TYPE_UINT8 || imOut->type != IMAGING_TYPE_UINT8) {
-        return (Imaging)ImagingError_NotSupportedError("only 8-bit images supported");
+        return (Imaging)ImagingError_NotSupportedError(
+            "only modes 1, L, LA, La, P, PA, RGB, RGBX, RGBA, CMYK, YCbCr, LAB or "
+            "HSV supported"
+        );
     }
+
     if (imIn->bands < 3) {
-        return (Imaging)ImagingError_ModeError("input image needs at least 3 bands");
+        return (Imaging)ImagingError_ModeError("image must have at least 3 bands");
     }
+
     if (imOut->bands < table_channels) {
         return (Imaging)ImagingError_ValueError(
-            "output image needs at least as many bands as the table"
+            "mode needs at least as many bands as the number of channels"
         );
     }
     if (imOut->bands > table_channels && imOut->bands > imIn->bands) {
         return (Imaging)ImagingError_ModeError(
-            "output image has more bands than input image and table"
+            "mode has more bands than the image and the number of channels"
         );
     }
 

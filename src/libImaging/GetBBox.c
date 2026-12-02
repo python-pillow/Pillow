@@ -379,7 +379,7 @@ getcolors32(Imaging im, int maxcolors, int *size) {
     }
 
     if (!im->image32) {
-        return ImagingError_ModeError("unsupported image mode");
+        return ImagingError_ModeError("modes 1, L, P and I;16 variants not supported");
     }
 
     table = calloc(code_size + 1, sizeof(ImagingColorItem));
