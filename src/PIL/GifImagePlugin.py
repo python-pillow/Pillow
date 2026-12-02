@@ -717,7 +717,7 @@ def _write_multiple_frames(
                             first_palette = im_frames[0].im.palette
                             assert first_palette is not None
                             background_im.putpalette(first_palette)
-                        bbox = _getbbox(background_im, im_frame)[1]
+                        bbox = _getbbox(background_im, im_frame)[1] or (0, 0, 1, 1)
                     else:
                         bbox = (0, 0, *im_frame.size)
                 elif encoderinfo.get("optimize") and im_frame.mode != "1":
@@ -757,9 +757,9 @@ def _write_multiple_frames(
             im.encoderinfo["disposal"] = encoderinfo["disposal"]
         return False
 
-    for frame_data in im_frames:
+    for i, frame_data in enumerate(im_frames):
         im_frame = frame_data.im
-        if not frame_data.bbox:
+        if i == 0:
             # global header
             for s in _get_global_header(im_frame, frame_data.encoderinfo):
                 fp.write(s)
@@ -769,9 +769,10 @@ def _write_multiple_frames(
             if not palette:
                 frame_data.encoderinfo["include_color_table"] = True
 
-            if frame_data.bbox != (0, 0, *im_frame.size):
-                im_frame = im_frame.crop(frame_data.bbox)
-            offset = frame_data.bbox[:2]
+            bbox = frame_data.bbox or (0, 0, *im_frame.size)
+            if bbox != (0, 0, *im_frame.size):
+                im_frame = im_frame.crop(bbox)
+            offset = bbox[:2]
         _write_frame_data(fp, im_frame, offset, frame_data.encoderinfo)
     return True
 

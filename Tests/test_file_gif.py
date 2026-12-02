@@ -788,6 +788,73 @@ def test_dispose2_background_frame(tmp_path: Path) -> None:
         assert im.n_frames == 3
 
 
+def test_dispose2_transparent_frame_no_duplicate_header(tmp_path: Path) -> None:
+    out = tmp_path / "temp.gif"
+    palette = [0, 0, 0, 255, 0, 0] + [0] * 762
+
+    frames = []
+    for spot in ((10, 10), (20, 10), None):
+        im = Image.new("P", (44, 20), 0)
+        im.putpalette(palette)
+        if spot is not None:
+            im.putpixel(spot, 1)
+        frames.append(im)
+
+    frames[0].save(
+        out,
+        save_all=True,
+        append_images=frames[1:],
+        transparency=0,
+        disposal=2,
+        duration=100,
+    )
+
+    data = out.read_bytes()
+    assert data.count(b"GIF89a") == 1
+
+    with Image.open(out) as im:
+        assert isinstance(im, GifImagePlugin.GifImageFile)
+        assert im.n_frames == 3
+        expected_bboxes = [(10, 10, 11, 11), (20, 10, 21, 11), None]
+        for i, expected_bbox in enumerate(expected_bboxes):
+            im.seek(i)
+            assert im.convert("RGBA").getbbox() == expected_bbox
+
+
+def test_dispose2_consecutive_transparent_frames(tmp_path: Path) -> None:
+    out = tmp_path / "temp.gif"
+    palette = [0, 0, 0, 255, 0, 0] + [0] * 762
+
+    frames = []
+    for spot in ((10, 10), None, None):
+        im = Image.new("P", (44, 20), 0)
+        im.putpalette(palette)
+        if spot is not None:
+            im.putpixel(spot, 1)
+        frames.append(im)
+
+    frames[0].save(
+        out,
+        save_all=True,
+        append_images=frames[1:],
+        transparency=0,
+        disposal=2,
+        duration=100,
+    )
+
+    data = out.read_bytes()
+    assert data.count(b"GIF89a") == 1
+
+    with Image.open(out) as im:
+        assert isinstance(im, GifImagePlugin.GifImageFile)
+        assert im.n_frames == 2
+        expected = [((10, 10, 11, 11), 100), (None, 200)]
+        for i, (expected_bbox, expected_duration) in enumerate(expected):
+            im.seek(i)
+            assert im.convert("RGBA").getbbox() == expected_bbox
+            assert im.info["duration"] == expected_duration
+
+
 def test_dispose2_previous_frame(tmp_path: Path) -> None:
     out = tmp_path / "temp.gif"
 
