@@ -179,19 +179,19 @@ ImagingPoint(Imaging imIn, ModeID mode, const void *table) {
     if (imIn->type == IMAGING_TYPE_UINT8) {
         if (imIn->mode != mode && !imIn->image8) {
             return (Imaging)ImagingError_ModeError(
-                "output mode must match input mode for multi-band images"
+                "modes LA, La, PA, RGB, RGBX, RGBA, RGBa, CMYK, YCbCr, LAB or HSV only "
+                "supported for matching output modes"
             );
         }
     } else if (imIn->type == IMAGING_TYPE_INT32) {
         if (mode != IMAGING_MODE_L) {
             return (Imaging)ImagingError_ModeError(
-                "output mode must be L for mode I images"
+                "mode I only supported for L output mode"
             );
         }
     } else {
-        // Reject F modes and modes based on I;16
         return (Imaging)ImagingError_NotSupportedError(
-            "point operation not supported for this mode"
+            "modes F and I;16 variants not supported"
         );
     }
 
