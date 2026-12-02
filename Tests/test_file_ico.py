@@ -333,6 +333,7 @@ def test_unexpected_size_at_open() -> None:
     data[38] = data[39] = 64
     with pytest.warns(UserWarning, match="Image was not the expected size"):
         im = Image.open(io.BytesIO(data))
+    assert isinstance(im, IcoImagePlugin.IcoImageFile)
     assert im.size == (48, 48)
     # The advertised size is replaced by the decoded one
     assert im.info["sizes"] == {(16, 16), (32, 32), (48, 48)}
