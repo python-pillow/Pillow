@@ -1270,7 +1270,9 @@ class TestImage:
     def test_merge_i(self) -> None:
         i = Image.new("I", (1, 1))
         a = Image.new("L", (1, 1))
-        with pytest.raises(ValueError, match="image has wrong mode"):
+        with pytest.raises(
+            ValueError, match="only modes 1, L or P can be combined with other images"
+        ):
             Image.merge("PA", (i, a))
 
     def test_constants(self) -> None:
