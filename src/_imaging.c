@@ -1077,11 +1077,6 @@ _convert_impl(ImagingObject *self, PyObject *args) {
         return ImagingError_ValueError(wrong_mode);
     }
 
-    // An empty mode name means "convert palette image to its palette's mode"
-    if (mode == IMAGING_MODE_UNKNOWN && mode_name[0] != '\0') {
-        return ImagingError_ValueError("unrecognized image mode");
-    }
-
     return PyImagingNew(ImagingConvertUsingAllocator(
         self->image,
         mode,
@@ -2063,7 +2058,7 @@ _putpalette_impl(ImagingObject *self, PyObject *args) {
 
     if (self->image->mode != IMAGING_MODE_L && self->image->mode != IMAGING_MODE_LA &&
         self->image->mode != IMAGING_MODE_P && self->image->mode != IMAGING_MODE_PA) {
-        return ImagingError_ModeError("image must have mode L, LA, P or PA");
+        return ImagingError_ModeError("illegal image mode");
     }
 
     const ModeID palette_mode = findModeID(palette_mode_name);

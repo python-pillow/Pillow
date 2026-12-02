@@ -2207,7 +2207,7 @@ class Image:
         """
         from . import ImagePalette
 
-        if self.mode not in ("L", "LA", "P", "PA"):
+        if self.mode not in {"L", "LA", "P", "PA"}:
             msg = "illegal image mode"
             raise ValueError(msg)
         if isinstance(data, ImagePalette.ImagePalette):
