@@ -123,11 +123,8 @@ class GradientFile:
                     h = h0 + (h1 - h0 if h0 < h1 else 1 - (h0 - h1)) * scale
                 else:
                     h = h0 - (h0 - h1 if h1 < h0 else 1 - (h1 - h0)) * scale
-                # A clockwise segment can take the hue below 0;
-                # % 1.0 keeps it in range for both directions
-                rgb = hsv_to_rgb(
-                    h % 1.0, (s1 - s0) * scale + s0, (v1 - v0) * scale + v0
-                )
+                # A clockwise segment may take the hue below 0; % 1 keeps it in range
+                rgb = hsv_to_rgb(h % 1, (s1 - s0) * scale + s0, (v1 - v0) * scale + v0)
 
             # expand to RGBA
             r = o8(int(255 * rgb[0] + 0.5))

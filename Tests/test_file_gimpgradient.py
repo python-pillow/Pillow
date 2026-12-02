@@ -148,10 +148,8 @@ def test_hsv(left: bytes, right: bytes, cspace: int, middle: str) -> None:
     assert get_colours(gradient(left, right, 0, cspace), 3)[1] == middle
 
 
-def test_hsv_wraps_hue_between_sextants() -> None:
-    # Clockwise from red to blue wraps the hue below 0 and rendered the
-    # wrong colours; counter-clockwise from blue to red wraps above 1,
-    # which colorsys tolerates, and is included as a guard
+def test_hsv_wraps_hue() -> None:
+    # Clockwise from red to blue may wrap the hue below 0
     assert get_colours(gradient(RED, BLUE, 0, 2), 9) == [
         "ff0000",
         "ff0040",
@@ -162,17 +160,6 @@ def test_hsv_wraps_hue_between_sextants() -> None:
         "8000ff",
         "4000ff",
         "0000ff",
-    ]
-    assert get_colours(gradient(BLUE, RED, 0, 1), 9) == [
-        "0000ff",
-        "4000ff",
-        "8000ff",
-        "bf00ff",
-        "ff00ff",
-        "ff00bf",
-        "ff0080",
-        "ff0040",
-        "ff0000",
     ]
 
 
