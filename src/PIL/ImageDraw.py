@@ -635,6 +635,9 @@ class ImageDraw:
         """Draw text."""
         if isinstance(text, ImageText.Text):
             image_text = text
+            direction = text.direction
+            features = text.features
+            language = text.language
         else:
             if font is None:
                 font = self._getfont(kwargs.get("font_size"))

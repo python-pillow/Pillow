@@ -5,6 +5,7 @@ import pytest
 from PIL import Image, ImageDraw, ImageFont, ImageText, features
 
 from .helper import (
+    assert_image_equal,
     assert_image_equal_tofile,
     assert_image_similar_tofile,
     skip_unless_feature,
@@ -74,6 +75,45 @@ def test_get_bbox(
     if isinstance(font, ImageFont.ImageFont):
         expected = (0, 0, expected[2] // 2, 11)
     assert ImageText.Text(text, font).get_bbox() == expected
+
+
+@skip_unless_feature("raqm")
+@pytest.mark.parametrize(
+    "label, direction, font_features, language",
+    [
+        ("AVAVA", "ttb", None, None),
+        ("AVAVA", None, ["-kern"], None),
+        ("бгдпт", None, None, "sr"),
+    ],
+)
+def test_draw_uses_layout_options(
+    label: str,
+    direction: str | None,
+    font_features: list[str] | None,
+    language: str | None,
+) -> None:
+    font = ImageFont.truetype(
+        "Tests/fonts/NotoSans-Regular.ttf", 32, layout_engine=ImageFont.Layout.RAQM
+    )
+    xy = (20, 16)
+    text = ImageText.Text(
+        label, font, "L", direction=direction, features=font_features, language=language
+    )
+
+    expected = Image.new("L", (240, 200))
+    ImageDraw.Draw(expected).text(
+        xy,
+        label,
+        255,
+        font,
+        direction=direction,
+        features=font_features,
+        language=language,
+    )
+    actual = Image.new("L", expected.size)
+    ImageDraw.Draw(actual).text(xy, text, 255)
+
+    assert_image_equal(actual, expected)
 
 
 def test_standard_embedded_color(layout_engine: ImageFont.Layout) -> None:
