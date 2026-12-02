@@ -49,7 +49,7 @@
     int x, y;                                                               \
     if (imMode == IMAGING_MODE_1 &&                                         \
         (imIn1->mode != IMAGING_MODE_1 || imIn2->mode != IMAGING_MODE_1)) { \
-        return ImagingError_ModeError();                                    \
+        return ImagingError_ModeError("images must have mode 1");           \
     }                                                                       \
     Imaging imOut = create(imIn1, imIn2);                                   \
     if (!imOut) {                                                           \
@@ -74,10 +74,13 @@ create(Imaging im1, Imaging im2) {
     }
 
     if (im1->type != IMAGING_TYPE_UINT8) {
-        return (Imaging)ImagingError_ModeError();
+        return (Imaging)ImagingError_ModeError(
+            "only modes 1, L, LA, La, P, PA, RGB, RGBX, RGBA, CMYK, YCbCr, LAB or HSV "
+            "supported"
+        );
     }
     if (im1->type != im2->type || im1->bands != im2->bands) {
-        return (Imaging)ImagingError_Mismatch();
+        return (Imaging)ImagingError_Mismatch("images must have compatible modes");
     }
 
     int xsize = im1->xsize < im2->xsize ? im1->xsize : im2->xsize;

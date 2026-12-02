@@ -390,7 +390,7 @@ def test_matrix_wrong_mode() -> None:
     im = hopper("L")
 
     # Act / Assert
-    with pytest.raises(ValueError, match="image has wrong mode"):
+    with pytest.raises(ValueError, match="only modes RGB, YCbCr, LAB or HSV supported"):
         im.convert(mode="L", matrix=rgb2xyz_matrix[:4])
 
 

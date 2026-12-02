@@ -42,7 +42,7 @@ ImagingGetBand(Imaging imIn, int band) {
     }
 
     if (imIn->type != IMAGING_TYPE_UINT8) {
-        return (Imaging)ImagingError_ModeError();
+        return (Imaging)ImagingError_ModeError("only 8-bit images supported");
     }
 
     /* Special case for LXXA etc */
@@ -99,7 +99,7 @@ ImagingSplit(Imaging imIn, Imaging bands[4]) {
     }
 
     if (imIn->type != IMAGING_TYPE_UINT8) {
-        (void)ImagingError_ModeError();
+        (void)ImagingError_ModeError("only 8-bit images supported");
         return -1;
     }
 
@@ -213,7 +213,7 @@ ImagingPutBand(Imaging imOut, Imaging imIn, int band) {
     }
 
     if (imIn->bands != 1) {
-        return (Imaging)ImagingError_ModeError();
+        return (Imaging)ImagingError_ModeError("source image must have exactly 1 band");
     }
 
     if (band < 0 || band >= imOut->bands) {
@@ -222,7 +222,9 @@ ImagingPutBand(Imaging imOut, Imaging imIn, int band) {
 
     if (imIn->type != imOut->type || imIn->xsize != imOut->xsize ||
         imIn->ysize != imOut->ysize) {
-        return (Imaging)ImagingError_Mismatch();
+        return (Imaging)ImagingError_Mismatch(
+            "images must have the same type and size"
+        );
     }
 
     /* Shortcuts */
@@ -266,7 +268,10 @@ ImagingFillBand(Imaging imOut, int band, int color) {
     }
 
     if (imOut->type != IMAGING_TYPE_UINT8) {
-        return (Imaging)ImagingError_ModeError();
+        return (Imaging)ImagingError_ModeError(
+            "only modes 1, L, LA, La, P, PA, RGB, RGBX, RGBA, CMYK, YCbCr, LAB or HSV "
+            "supported"
+        );
     }
 
     if (band < 0 || band >= imOut->bands) {
@@ -317,12 +322,19 @@ ImagingMerge(const ModeID mode, Imaging bands[4]) {
         }
     }
     for (i = 0; i < bandsCount; ++i) {
-        if (bands[i]->bands != 1 || (bandsCount != 1 && bands[i]->pixelsize == 4)) {
-            return (Imaging)ImagingError_ModeError();
+        if (bands[i]->bands != 1) {
+            return (Imaging)ImagingError_ModeError(
+                "images to be merged must be single-band"
+            );
+        }
+        if (bandsCount != 1 && bands[i]->pixelsize == 4) {
+            return (Imaging)ImagingError_ModeError(
+                "only modes 1, L or P can be combined with other images"
+            );
         }
         if (bands[i]->xsize != firstBand->xsize ||
             bands[i]->ysize != firstBand->ysize) {
-            return (Imaging)ImagingError_Mismatch();
+            return (Imaging)ImagingError_Mismatch("images must have the same size");
         }
     }
 

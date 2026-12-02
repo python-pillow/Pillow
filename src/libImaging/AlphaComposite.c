@@ -34,12 +34,12 @@ ImagingAlphaComposite(Imaging imDst, Imaging imSrc) {
     }
 
     if (imDst->mode != IMAGING_MODE_RGBA && imDst->mode != IMAGING_MODE_LA) {
-        return ImagingError_ModeError();
+        return ImagingError_ModeError("images must have mode RGBA or LA");
     }
 
     if (imDst->mode != imSrc->mode || imDst->xsize != imSrc->xsize ||
         imDst->ysize != imSrc->ysize) {
-        return ImagingError_Mismatch();
+        return ImagingError_Mismatch("images must have the same mode and size");
     }
 
     imOut = ImagingNewDirty(imDst->mode, imDst->xsize, imDst->ysize);

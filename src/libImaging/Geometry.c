@@ -760,7 +760,7 @@ ImagingGenericTransform(
     }
 
     if (imIn->mode != imOut->mode) {
-        ImagingError_ModeError();
+        ImagingError_ModeError("images must have the same mode");
         return -1;
     }
 
@@ -826,7 +826,7 @@ ImagingScaleAffine(
     }
 
     if (imIn->mode != imOut->mode) {
-        ImagingError_ModeError();
+        ImagingError_ModeError("images must have the same mode");
         return -1;
     }
 
@@ -1026,7 +1026,7 @@ ImagingTransformAffine(
     }
 
     if (imIn->mode != imOut->mode) {
-        ImagingError_ModeError();
+        ImagingError_ModeError("images must have the same mode");
         return -1;
     }
 
