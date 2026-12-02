@@ -30,6 +30,35 @@ typedef struct {
     int flrealloc; /* may we realloc */
 } TIFFSTATE;
 
+/* Convert C file descriptor to WinApi HFILE if LibTiff was compiled with tif_win32.c
+ *
+ * This cast is safe, as the top 32-bits of HFILE are guaranteed to be zero,
+ * see
+ * https://learn.microsoft.com/en-us/windows/win32/winprog64/interprocess-communication
+ */
+#ifndef USE_WIN32_FILEIO
+#define fd_to_tiff_fd(fd) (fd)
+#else
+#define fd_to_tiff_fd(fd) ((int)_get_osfhandle(fd))
+#endif
+
+tsize_t
+_tiffReadProc(thandle_t hdata, tdata_t buf, tsize_t size);
+tsize_t
+_tiffWriteProc(thandle_t hdata, tdata_t buf, tsize_t size);
+toff_t
+_tiffSeekProc(thandle_t hdata, toff_t off, int whence);
+int
+_tiffCloseProc(thandle_t hdata);
+toff_t
+_tiffSizeProc(thandle_t hdata);
+int
+_tiffMapProc(thandle_t hdata, tdata_t *pbase, toff_t *psize);
+int
+_tiffNullMapProc(thandle_t hdata, tdata_t *pbase, toff_t *psize);
+void
+_tiffUnmapProc(thandle_t hdata, tdata_t base, toff_t size);
+
 extern int
 ImagingLibTiffInit(ImagingCodecState state, int fp, uint32_t offset);
 extern int
@@ -37,18 +66,6 @@ ImagingLibTiffEncodeInit(ImagingCodecState state, char *filename, int fp);
 extern void
 ImagingLibTiffEncodeCleanup(ImagingCodecState state);
 extern int
-ImagingLibTiffMergeFieldInfo(
-    ImagingCodecState state, TIFFDataType field_type, int key, int is_var_length
-);
-extern int
-ImagingLibTiffFindField(
-    ImagingCodecState state,
-    int key,
-    TIFFDataType *field_type,
-    int *passcount,
-    int *writecount
-);
-extern int
-ImagingLibTiffSetField(ImagingCodecState state, ttag_t tag, ...);
+ImagingLibTiffWriteTags(TIFFSTATE *clientstate, PyObject *tags, PyObject *types);
 
 #endif

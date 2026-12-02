@@ -139,6 +139,7 @@ _LIB_IMAGING = (
     "ZipDecode",
     "ZipEncode",
     "TiffDecode",
+    "TiffEncode",
     "Jpeg2KDecode",
     "Jpeg2KEncode",
     "BoxBlur",
