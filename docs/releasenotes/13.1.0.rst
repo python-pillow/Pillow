@@ -78,7 +78,7 @@ When ``dash`` is set, ``width`` is ignored.
 Saving PCX dpi
 ^^^^^^^^^^^^^^
 
-PCX images can now be saved with a ``dpi`` argument. Before, the resolution was always
+PCX images can now be saved with a ``dpi`` argument. Previously, the resolution was
 written as 100 dpi.
 
 ImageOps sepia and neon

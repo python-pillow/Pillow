@@ -42,7 +42,7 @@ def test_sanity(tmp_path: Path) -> None:
 
 def test_dpi(tmp_path: Path) -> None:
     f = tmp_path / "temp.pcx"
-    im = hopper("RGB")
+    im = hopper()
 
     im.save(f)
     with Image.open(f) as reloaded:
