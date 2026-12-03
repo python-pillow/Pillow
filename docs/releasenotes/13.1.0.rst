@@ -135,12 +135,6 @@ Scaling empty text
 :py:meth:`~PIL.ImageText.Text.wrap` now raises :py:exc:`ValueError` for empty or
 whitespace-only text with ``scaling``, before adjusting the font size.
 
-ImageText layout options
-^^^^^^^^^^^^^^^^^^^^^^^^
-
-:py:meth:`~PIL.ImageDraw.ImageDraw.text` now uses the ``direction``, ``features``
-and ``language`` stored in an :py:class:`~PIL.ImageText.Text` object when drawing it.
-
 Writing to read-only images
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

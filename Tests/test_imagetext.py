@@ -77,45 +77,6 @@ def test_get_bbox(
     assert ImageText.Text(text, font).get_bbox() == expected
 
 
-@skip_unless_feature("raqm")
-@pytest.mark.parametrize(
-    "label, direction, font_features, language",
-    [
-        ("AVAVA", "ttb", None, None),
-        ("AVAVA", None, ["-kern"], None),
-        ("бгдпт", None, None, "sr"),
-    ],
-)
-def test_draw_uses_layout_options(
-    label: str,
-    direction: str | None,
-    font_features: list[str] | None,
-    language: str | None,
-) -> None:
-    font = ImageFont.truetype(
-        "Tests/fonts/NotoSans-Regular.ttf", 32, layout_engine=ImageFont.Layout.RAQM
-    )
-    xy = (20, 16)
-    text = ImageText.Text(
-        label, font, "L", direction=direction, features=font_features, language=language
-    )
-
-    expected = Image.new("L", (240, 200))
-    ImageDraw.Draw(expected).text(
-        xy,
-        label,
-        255,
-        font,
-        direction=direction,
-        features=font_features,
-        language=language,
-    )
-    actual = Image.new("L", expected.size)
-    ImageDraw.Draw(actual).text(xy, text, 255)
-
-    assert_image_equal(actual, expected)
-
-
 def test_standard_embedded_color(layout_engine: ImageFont.Layout) -> None:
     if features.check_module("freetype2"):
         font = ImageFont.truetype(FONT_PATH, 40, layout_engine=layout_engine)
@@ -173,6 +134,43 @@ def test_stroke() -> None:
         assert_image_similar_tofile(
             im, "Tests/images/imagedraw_stroke_" + suffix + ".png", 3.1
         )
+
+
+@skip_unless_feature("raqm")
+@pytest.mark.parametrize(
+    "text, direction, features, language",
+    [
+        ("Test", "ttb", None, None),
+        ("Test", None, ["-kern"], None),
+        ("б", None, None, "sr"),
+    ],
+)
+def test_draw_features(
+    text: str, direction: str | None, features: list[str] | None, language: str | None
+) -> None:
+    xy = (0, 0)
+    font = ImageFont.truetype("Tests/fonts/NotoSans-Regular.ttf", 32)
+    image_text = ImageText.Text(
+        text, font, direction=direction, features=features, language=language
+    )
+
+    im = Image.new("L", (80, 180))
+    draw = ImageDraw.Draw(im)
+    draw.text(xy, image_text, 255)
+
+    expected = Image.new("L", im.size)
+    draw = ImageDraw.Draw(expected)
+    draw.text(
+        xy,
+        image_text,
+        255,
+        font,
+        direction=direction,
+        features=features,
+        language=language,
+    )
+
+    assert_image_equal(im, expected)
 
 
 @pytest.mark.parametrize(

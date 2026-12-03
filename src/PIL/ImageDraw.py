@@ -635,9 +635,6 @@ class ImageDraw:
         """Draw text."""
         if isinstance(text, ImageText.Text):
             image_text = text
-            direction = text.direction
-            features = text.features
-            language = text.language
         else:
             if font is None:
                 font = self._getfont(kwargs.get("font_size"))
@@ -681,9 +678,9 @@ class ImageDraw:
                     mask, offset = image_text.font.getmask2(
                         line.text,
                         mode,
-                        direction,
-                        features,
-                        language,
+                        image_text.direction,
+                        image_text.features,
+                        image_text.language,
                         stroke_width,
                         line.anchor,
                         ink,
@@ -699,9 +696,9 @@ class ImageDraw:
                         mask = image_text.font.getmask(
                             line.text,
                             mode,
-                            direction,
-                            features,
-                            language,
+                            image_text.direction,
+                            image_text.features,
+                            image_text.language,
                             stroke_width,
                             line.anchor,
                             ink,
