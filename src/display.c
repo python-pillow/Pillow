@@ -25,6 +25,7 @@
 #define PY_SSIZE_T_CLEAN
 #include <Python.h>
 
+#include "thirdparty/pythoncapi_compat.h"
 #include "libImaging/Imaging.h"
 
 /* -------------------------------------------------------------------- */
@@ -139,7 +140,7 @@ _paste(ImagingDisplayObject *display, PyObject *args) {
     if (xy[2] <= xy[0]) {
         xy[2] = xy[0] + im->xsize;
     } else if (xy[2] - xy[0] != im->xsize) {
-        return ImagingError_Mismatch();
+        return ImagingError_Mismatch("box must match image size");
     }
     if (xy[0] < 0) {
         PyErr_SetString(PyExc_ValueError, "left box co-ordinate cannot be negative");
@@ -152,7 +153,7 @@ _paste(ImagingDisplayObject *display, PyObject *args) {
     if (xy[3] <= xy[1]) {
         xy[3] = xy[1] + im->ysize;
     } else if (xy[3] - xy[1] != im->ysize) {
-        return ImagingError_Mismatch();
+        return ImagingError_Mismatch("box must match image size");
     }
     if (xy[1] < 0) {
         PyErr_SetString(PyExc_ValueError, "upper box co-ordinate cannot be negative");
@@ -320,7 +321,6 @@ PyImaging_GrabScreenWin32(PyObject *self, PyObject *args) {
     HDC screen, screen_copy;
     HWND wnd;
     DWORD rop;
-    PyObject *buffer = NULL;
     HANDLE dpiAwareness = NULL;
     HMODULE user32;
     Func_GetWindowDpiAwarenessContext GetWindowDpiAwarenessContext_function;
@@ -414,8 +414,8 @@ PyImaging_GrabScreenWin32(PyObject *self, PyObject *args) {
 
     /* step 3: extract bits from bitmap */
 
-    buffer = PyBytes_FromStringAndSize(NULL, height * ((width * 3 + 3) & -4));
-    if (!buffer) {
+    PyBytesWriter *writer = PyBytesWriter_Create(height * ((width * 3 + 3) & -4));
+    if (writer == NULL) {
         goto error;
     }
 
@@ -429,10 +429,11 @@ PyImaging_GrabScreenWin32(PyObject *self, PyObject *args) {
             bitmap,
             0,
             height,
-            PyBytes_AS_STRING(buffer),
+            PyBytesWriter_GetData(writer),
             (BITMAPINFO *)&core,
             DIB_RGB_COLORS
         )) {
+        PyBytesWriter_Discard(writer);
         PyErr_SetString(PyExc_OSError, "screen grab failed");
         goto error;
     }
@@ -445,10 +446,11 @@ PyImaging_GrabScreenWin32(PyObject *self, PyObject *args) {
         DeleteDC(screen);
     }
 
-    return Py_BuildValue("(ii)(ii)N", x, y, width, height, buffer);
+    return Py_BuildValue(
+        "(ii)(ii)N", x, y, width, height, PyBytesWriter_Finish(writer)
+    );
 
 error:
-    Py_XDECREF(buffer);
     if (bitmap != NULL) {
         DeleteObject(bitmap);
     }

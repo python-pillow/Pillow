@@ -85,6 +85,8 @@ def test_args_factor_error(
     (
         ((0, 0, 10, 10), (5, 5)),
         ((5, 5, 6, 6), (1, 1)),
+        ((0, 5, 10, 5), (5, 0)),
+        ((5, 0, 5, 10), (0, 5)),
     ),
 )
 def test_args_box(size: tuple[int, int, int, int], expected: tuple[int, int]) -> None:
@@ -100,8 +102,8 @@ def test_args_box(size: tuple[int, int, int, int], expected: tuple[int, int]) ->
         ((0, 0, 10, 11), ValueError),
         ((-1, 0, 10, 10), ValueError),
         ((0, -1, 10, 10), ValueError),
-        ((0, 5, 10, 5), ValueError),
-        ((5, 0, 5, 10), ValueError),
+        ((0, 5, 10, 4), ValueError),
+        ((5, 0, 4, 10), ValueError),
     ),
 )
 def test_args_box_error(
@@ -112,29 +114,41 @@ def test_args_box_error(
         im.reduce(2, size).size  # type: ignore[arg-type]
 
 
-@pytest.mark.parametrize("mode", ("P", "1", "I;16"))
+@pytest.mark.parametrize(
+    "size, expected",
+    (
+        ((0, 0), (0, 0)),
+        ((5, 0), (3, 0)),
+        ((0, 5), (0, 3)),
+    ),
+)
+def test_zero_dimension(size: tuple[int, int], expected: tuple[int, int]) -> None:
+    im = Image.new("L", size)
+    assert im.reduce(2).size == expected
+
+
+@pytest.mark.parametrize("mode", ("1", "P"))
 def test_unsupported_modes(mode: str) -> None:
-    im = Image.new("P", (10, 10))
+    im = Image.new(mode, (10, 10))
     with pytest.raises(ValueError):
         im.reduce(3)
 
 
 def get_image(mode: str) -> Image.Image:
-    mode_info = ImageMode.getmode(mode)
-    if mode_info.basetype == "L":
-        bands: list[Image.Image] = [gradients_image]
-        for _ in mode_info.bands[1:]:
+    bands = ImageMode.getmode(mode).bands
+    if len(bands) == 1:
+        im = gradients_image.convert(mode)
+    else:
+        channels: list[Image.Image] = [gradients_image]
+        for _ in bands[1:]:
             # rotate previous image
-            band = bands[-1].transpose(Image.Transpose.ROTATE_90)
-            bands.append(band)
+            channel = channels[-1].transpose(Image.Transpose.ROTATE_90)
+            channels.append(channel)
         # Correct alpha channel by transforming completely transparent pixels.
         # Low alpha values also emphasize error after alpha multiplication.
         if mode.endswith("A"):
-            bands[-1] = bands[-1].point(lambda x: int(85 + x / 1.5))
-        im = Image.merge(mode, bands)
-    else:
-        assert len(mode_info.bands) == 1
-        im = gradients_image.convert(mode)
+            channels[-1] = channels[-1].point(lambda x: int(85 + x / 1.5))
+        im = Image.merge(mode, channels)
     # change the height to make a not-square image
     return im.crop((0, 0, im.width, im.height - 5))
 
@@ -201,6 +215,9 @@ def assert_compare_images(
 ) -> None:
     assert a.mode == b.mode, f"got mode {repr(a.mode)}, expected {repr(b.mode)}"
     assert a.size == b.size, f"got size {repr(a.size)}, expected {repr(b.size)}"
+    if a.mode.startswith("I;16"):
+        a = a.convert("I")
+        b = b.convert("I")
 
     bands = ImageMode.getmode(a.mode).bands
     for band, ach, bch in zip(bands, a.split(), b.split()):
@@ -225,9 +242,12 @@ def assert_compare_images(
         )
 
 
+@pytest.mark.parametrize(
+    "mode", ("L", "La", "RGB", "RGBa", "I", "I;16", "I;16L", "I;16B", "I;16N")
+)
 @pytest.mark.parametrize("factor", remarkable_factors)
-def test_mode_L(factor: int | tuple[int, int]) -> None:
-    im = get_image("L")
+def test_mode(mode: str, factor: int | tuple[int, int]) -> None:
+    im = get_image(mode)
     compare_reduce_with_reference(im, factor)
     compare_reduce_with_box(im, factor)
 
@@ -248,20 +268,6 @@ def test_mode_LA_opaque(factor: int | tuple[int, int]) -> None:
 
 
 @pytest.mark.parametrize("factor", remarkable_factors)
-def test_mode_La(factor: int | tuple[int, int]) -> None:
-    im = get_image("La")
-    compare_reduce_with_reference(im, factor)
-    compare_reduce_with_box(im, factor)
-
-
-@pytest.mark.parametrize("factor", remarkable_factors)
-def test_mode_RGB(factor: int | tuple[int, int]) -> None:
-    im = get_image("RGB")
-    compare_reduce_with_reference(im, factor)
-    compare_reduce_with_box(im, factor)
-
-
-@pytest.mark.parametrize("factor", remarkable_factors)
 def test_mode_RGBA(factor: int | tuple[int, int]) -> None:
     im = get_image("RGBA")
     compare_reduce_with_reference(im, factor, 0.8, 5)
@@ -276,18 +282,11 @@ def test_mode_RGBA_opaque(factor: int | tuple[int, int]) -> None:
     compare_reduce_with_box(im, factor)
 
 
-@pytest.mark.parametrize("factor", remarkable_factors)
-def test_mode_RGBa(factor: int | tuple[int, int]) -> None:
-    im = get_image("RGBa")
-    compare_reduce_with_reference(im, factor)
-    compare_reduce_with_box(im, factor)
-
-
-@pytest.mark.parametrize("factor", remarkable_factors)
-def test_mode_I(factor: int | tuple[int, int]) -> None:
-    im = get_image("I")
-    compare_reduce_with_reference(im, factor)
-    compare_reduce_with_box(im, factor)
+@pytest.mark.parametrize("value", (2**31 - 1, -(2**31)))
+def test_mode_I_extreme(value: int) -> None:
+    im = Image.new("I", (5, 5), value)
+    for factor in (2, 3):
+        assert im.reduce(factor).getpixel((0, 0)) == value
 
 
 @pytest.mark.parametrize("factor", remarkable_factors)

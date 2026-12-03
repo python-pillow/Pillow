@@ -1,11 +1,11 @@
 {
   "brotli": "1.2.1",
   "bzip2": "1.0.8",
-  "freetype": "2.14.3",
-  "fribidi": "1.0.17",
-  "harfbuzz": "14.5.0",
-  "jpegturbo": "3.2.0",
-  "lcms2": "2.19.1",
+  "freetype": "2.15.0",
+  "fribidi": "1.0.18",
+  "harfbuzz": "15.2.0",
+  "jpegturbo": "3.2.1",
+  "lcms2": "2.20",
   "libavif": "1.4.2",
   "libimagequant": "4.4.1",
   "libpng": "1.6.59",
@@ -15,5 +15,5 @@
   "tiff": "4.7.2",
   "xz": "5.8.4",
   "zlib-ng": "2.3.3",
-  "zstd": "1.5.7"
+  "zstd": "1.6.0"
 }

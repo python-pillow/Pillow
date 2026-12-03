@@ -72,6 +72,10 @@ def test_division_by_zero() -> None:
     im.thumbnail((75, 75))
     assert im.size == (75, 0)
 
+    im = Image.new("L", (200, 2))
+    im.thumbnail((75, 0))
+    assert im.size == (75, 0)
+
 
 def test_zero_dimension() -> None:
     im = Image.new("L", (5, 0))
@@ -81,6 +85,16 @@ def test_zero_dimension() -> None:
     im = Image.new("L", (0, 5))
     im.thumbnail((2, 2))
     assert im.size == (0, 2)
+
+
+@pytest.mark.parametrize("mode", ("I;16", "I;16L", "I;16B", "I;16N"))
+def test_i16(mode: str) -> None:
+    im = hopper(mode)
+    im.thumbnail((32, 32))
+
+    expected = hopper("I")
+    expected.thumbnail((32, 32))
+    assert_image_equal(im.convert("I"), expected)
 
 
 def test_float() -> None:
