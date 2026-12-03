@@ -634,6 +634,17 @@ class TestFileTiff:
             exif = reloaded.getexif()
             assert exif.get_ifd(0x8825) == {18: "WGS-84"}
 
+    def test_exif_dict_ifd(self, tmp_path: Path) -> None:
+        outfile = tmp_path / "temp.tif"
+        im = Image.new("L", (1, 1))
+        exif = im.getexif()
+        exif[0x8825] = {18: "WGS-84"}
+        im.save(outfile, exif=exif)
+
+        with Image.open(outfile) as reloaded:
+            exif = reloaded.getexif()
+            assert exif.get_ifd(0x8825) == {18: "WGS-84"}
+
     def test_modify_exif(self, tmp_path: Path) -> None:
         outfile = tmp_path / "temp.tif"
         with Image.open("Tests/images/ifd_tag_type.tiff") as im:

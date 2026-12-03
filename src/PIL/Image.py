@@ -4328,7 +4328,10 @@ class Exif(_ExifBase):
                         self._ifds[tag] = ifd
             elif tag in [ExifTags.IFD.Exif, ExifTags.IFD.GPSInfo]:
                 offset = self._hidden_data.get(tag, self.get(tag))
-                if offset is not None:
+                if isinstance(offset, dict):
+                    # The IFD has been set directly
+                    self._ifds[tag] = offset
+                elif offset is not None:
                     ifd = self._get_ifd_dict(offset, tag)
                     if ifd is not None:
                         self._ifds[tag] = ifd
@@ -4428,6 +4431,9 @@ class Exif(_ExifBase):
                             self._ifds[tag] = makernote
                     except struct.error:
                         pass
+                elif isinstance(tag_data, dict):
+                    # The Interop IFD has been set directly
+                    self._ifds[tag] = tag_data
                 else:
                     # Interop
                     ifd = self._get_ifd_dict(tag_data, tag)

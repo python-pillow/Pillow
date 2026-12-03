@@ -937,6 +937,24 @@ class TestImage:
         reloaded_exif.load(exif.tobytes())
         assert reloaded_exif.get_ifd(0x8769) == {36864: b"0220"}
 
+    @pytest.mark.parametrize("loaded", (False, True))
+    def test_get_ifd_dict(self, loaded: bool) -> None:
+        exif = Image.Exif()
+        if loaded:
+            exif.load(Image.Exif().tobytes())
+        exif[0x8769] = {36864: b"0220", 0xA005: {1: "R98"}}
+        exif[0x8825] = {18: "WGS-84"}
+
+        assert exif.get_ifd(0x8769) == {36864: b"0220", 0xA005: {1: "R98"}}
+        assert exif.get_ifd(0x8825) == {18: "WGS-84"}
+        assert exif.get_ifd(0xA005) == {1: "R98"}
+
+        reloaded_exif = Image.Exif()
+        reloaded_exif.load(exif.tobytes())
+        assert reloaded_exif.get_ifd(0x8769)[36864] == b"0220"
+        assert reloaded_exif.get_ifd(0x8825) == {18: "WGS-84"}
+        assert reloaded_exif.get_ifd(0xA005) == {1: "R98"}
+
     @pytest.mark.parametrize("tag", (ExifTags.IFD.Interop, ExifTags.IFD.MakerNote))
     def test_get_ifd_missing_from_exif_ifd(self, tag: int) -> None:
         # Without an Exif IFD
