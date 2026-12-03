@@ -251,6 +251,32 @@ class TestImageFile:
             with pytest.raises(ValueError, match="Tile offset cannot be negative"):
                 im.load()
 
+    def test_seek_rewind(self) -> None:
+        class RewindImageFile(ImageFile.SeekableImageFile):
+            def _open(self) -> None:
+                self._mode = "1"
+                self._size = (1, 1)
+                self._frame = 0
+                self.n_frames = 4
+
+            def _seek_to(self, frame: int) -> None:
+                self._frame = frame
+
+                if frame == 3:
+                    msg = "Seek error"
+                    raise ValueError(msg)
+
+            def tell(self) -> int:
+                return self._frame
+
+        fp = BytesIO()
+        im = RewindImageFile(fp)
+        im.seek(1)
+
+        with pytest.raises(ValueError, match="Seek error"):
+            im.seek(3)
+        assert im.tell() == 1
+
     @pytest.mark.parametrize("size", ((1, 0), (0, 1), (0, 0)))
     def test_zero_dimension_seek(self, size: tuple[int, int]) -> None:
         class ZeroImageFile(ImageFile.SeekableImageFile):

@@ -542,10 +542,15 @@ class SeekableImageFile(ImageFile):
             msg = "attempt to seek outside sequence"
             raise EOFError(msg)
 
-        if self.tell() == frame:
+        original_frame = self.tell()
+        if frame == original_frame:
             return
 
-        self._seek_to(frame)
+        try:
+            self._seek_to(frame)
+        except Exception:
+            self._seek_to(original_frame)
+            raise
 
         if self._im is not None and (
             self.im.size != (self._tile_size or self.size)
