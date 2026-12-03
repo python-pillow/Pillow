@@ -90,6 +90,51 @@ def test_empty_palette(tmp_path: Path) -> None:
         assert_image_equal(im.convert("1"), reloaded)
 
 
+def test_save_black_and_white_palette() -> None:
+    im = Image.new("P", (4, 1))
+    im.putpalette((0, 0, 0, 255, 255, 255))
+    im.putdata((0, 1, 1, 0))
+
+    out = io.BytesIO()
+    im.save(out, "BMP")
+
+    with Image.open(out) as reloaded:
+        assert_image_equal(reloaded.convert("RGB"), im.convert("RGB"))
+
+
+@pytest.mark.parametrize(
+    "bits, colors, data, mode, expected",
+    (
+        (1, (0, 1, 2, 3), b"\x50", "P", (0, 1, 0, 1)),
+        (4, (0, 255), b"\x01\x10", "P", (0, 255, 255, 0)),
+        (4, tuple(range(16)), b"\x12\x34", "P", (1, 2, 3, 4)),
+        (8, (0, 255), b"\x00\x01\x01\x00", "1", (0, 255, 255, 0)),
+    ),
+)
+def test_grayscale_palette_bit_depth(
+    bits: int,
+    colors: tuple[int, ...],
+    data: bytes,
+    mode: str,
+    expected: tuple[int, ...],
+) -> None:
+    fp = io.BytesIO(
+        o32(40)  # header size
+        + o32(4)  # width
+        + o32(1)  # height
+        + o16(1)  # planes
+        + o16(bits)
+        + b"\x00" * 16
+        + o32(len(colors))
+        + o32(0)
+        + b"".join(bytes((color, color, color, 0)) for color in colors)
+        + data.ljust(4, b"\x00")
+    )
+    with Image.open(fp) as im:
+        assert im.mode == mode
+        assert im.convert("L").tobytes() == bytes(expected)
+
+
 def test_save_too_large(tmp_path: Path) -> None:
     outfile = tmp_path / "temp.bmp"
     with Image.new("RGB", (1, 1)) as im:
