@@ -1569,7 +1569,8 @@ will be saved, and the following options will also be available.
     duration for each frame separately.
 
 **loop**
-    Number of times to repeat the animation. Defaults to [0 = infinite].
+    Number of times to repeat the animation. Defaults to the ``loop`` value in
+    :py:attr:`~PIL.Image.Image.info`, or 0 (infinite) if there is none.
 
 **background**
     Background color of the canvas, as an RGBA tuple with values in
