@@ -1386,7 +1386,24 @@ class Image:
     def _quantize_transparency(self, im: Image) -> None:
         # The transparency of this image does not apply to the new palette
         t = im.info.pop("transparency", None)
-        if t is None or isinstance(t, bytes):
+        if t is None:
+            return
+        assert im.palette is not None
+
+        if isinstance(t, bytes):
+            # Alpha values for each entry of the old palette.
+            # Give each color the same alpha in the new palette
+            if self.mode != "P":
+                return
+            palette = self.getpalette()
+            assert palette is not None
+            alpha = bytearray(b"\xff" * len(im.palette.colors))
+            for i in reversed(range(min(len(t), len(palette) // 3))):
+                index = im.palette.colors.get(tuple(palette[i * 3 : i * 3 + 3]))
+                if index is not None:
+                    alpha[index] = t[i]
+            if alpha.count(255) != len(alpha):
+                im.info["transparency"] = bytes(alpha)
             return
 
         # Find the transparent color in the new palette
@@ -1400,7 +1417,6 @@ class Image:
         else:
             trns = (t, t, t)
 
-        assert im.palette is not None
         index = im.palette.colors.get(trns)
         if index is not None:
             im.info["transparency"] = index

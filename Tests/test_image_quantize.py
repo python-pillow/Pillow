@@ -5,6 +5,7 @@ import pytest
 from PIL import Image
 
 from .helper import (
+    assert_image_equal,
     assert_image_similar,
     has_feature_version,
     hopper,
@@ -236,4 +237,31 @@ def test_transparency_palette() -> None:
     # If the transparent color is not in the palette
     im.info["transparency"] = (0, 255, 0)
     converted = im.quantize(palette=p)
+    assert "transparency" not in converted.info
+
+
+@pytest.mark.parametrize(
+    "palette, transparency",
+    (
+        ((255, 255, 255, 128, 128, 128, 0, 0, 0), b"\x00\x80\xff"),
+        ((0, 0, 0, 0, 0, 255, 255, 0, 0, 0, 255, 0), b"\xff\x00\x80"),
+    ),
+)
+def test_transparency_p_bytes(palette: tuple[int, ...], transparency: bytes) -> None:
+    im = Image.new("P", (len(palette) // 3, 1))
+    im.putpalette(palette)
+    im.putdata(range(im.width))
+    im.info["transparency"] = transparency
+
+    converted = im.quantize(im.width)
+    assert_image_equal(converted.convert("RGBA"), im.convert("RGBA"))
+
+
+def test_transparency_p_bytes_opaque() -> None:
+    im = Image.new("P", (2, 1))
+    im.putpalette((0, 0, 0, 255, 0, 0))
+    im.putpixel((1, 0), 1)
+    im.info["transparency"] = b"\xff\xff"
+
+    converted = im.quantize()
     assert "transparency" not in converted.info
