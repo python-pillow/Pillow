@@ -76,7 +76,7 @@ skips 2, draws 3, skips 1, draws 2, and so on).
 When ``dash`` is set, ``width`` is ignored.
 
 Saving PCX dpi
-^^^^^^^^^^^^^
+^^^^^^^^^^^^^^
 
 PCX images can now be saved with a ``dpi`` argument. Before, the resolution was always
 written as 100 dpi.
