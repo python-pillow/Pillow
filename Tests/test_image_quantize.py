@@ -190,3 +190,50 @@ def test_empty_palette() -> None:
 
     with pytest.raises(ValueError, match="empty palette"):
         im.quantize(palette=p)
+
+
+@pytest.mark.parametrize(
+    "mode, color, transparency",
+    (
+        ("RGB", (255, 0, 0), (255, 0, 0)),
+        ("L", 200, 200),
+    ),
+)
+def test_transparency(
+    mode: str, color: int | tuple[int, ...], transparency: int | tuple[int, ...]
+) -> None:
+    im = Image.new(mode, (2, 1))
+    im.putpixel((0, 0), color)
+    im.info["transparency"] = transparency
+
+    converted = im.quantize()
+    assert converted.info["transparency"] == converted.getpixel((0, 0))
+    assert converted.info["transparency"] != converted.getpixel((1, 0))
+
+
+def test_transparency_p() -> None:
+    im = Image.new("P", (2, 1))
+    im.putpalette((0, 0, 0) * 5 + (255, 0, 0))
+    im.putpixel((0, 0), 5)
+    im.info["transparency"] = 5
+
+    converted = im.quantize()
+    assert converted.info["transparency"] == converted.getpixel((0, 0))
+    assert converted.info["transparency"] != converted.getpixel((1, 0))
+
+
+def test_transparency_palette() -> None:
+    im = Image.new("RGB", (2, 1))
+    im.putpixel((0, 0), (255, 0, 0))
+    im.info["transparency"] = (255, 0, 0)
+
+    p = Image.new("P", (1, 1))
+    p.putpalette((0, 0, 0, 255, 0, 0))
+
+    converted = im.quantize(palette=p)
+    assert converted.info["transparency"] == 1
+
+    # If the transparent color is not in the palette
+    im.info["transparency"] = (0, 255, 0)
+    converted = im.quantize(palette=p)
+    assert "transparency" not in converted.info

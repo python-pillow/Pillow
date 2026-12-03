@@ -1362,6 +1362,10 @@ class Image:
             new_im = self._new(im)
             assert palette.palette is not None
             new_im.palette = palette.palette.copy()
+            if self.mode != "L":
+                # L pixel values are used as the palette indexes,
+                # so the transparency is still correct
+                self._quantize_transparency(new_im)
             return new_im
 
         if kmeans < 0:
@@ -1375,8 +1379,31 @@ class Image:
         mode = im.im.getpalettemode()
         palette_data = im.im.getpalette()[: colors * len(mode)]
         im.palette = ImagePalette.ImagePalette(mode, palette_data)
+        self._quantize_transparency(im)
 
         return im
+
+    def _quantize_transparency(self, im: Image) -> None:
+        # The transparency of this image does not apply to the new palette
+        t = im.info.pop("transparency", None)
+        if t is None or isinstance(t, bytes):
+            return
+
+        # Find the transparent color in the new palette
+        trns: tuple[int, ...]
+        if isinstance(t, tuple):
+            trns = t
+        elif self.mode == "P":
+            palette = self.getpalette()
+            assert palette is not None
+            trns = tuple(palette[t * 3 : t * 3 + 3])
+        else:
+            trns = (t, t, t)
+
+        assert im.palette is not None
+        index = im.palette.colors.get(trns)
+        if index is not None:
+            im.info["transparency"] = index
 
     def copy(self) -> Image:
         """
