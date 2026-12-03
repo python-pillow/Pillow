@@ -2208,11 +2208,12 @@ class Image:
                     assert not isinstance(value, float)
                     if not all(type(value2) is int for value2 in value):
                         msg = (
-                            "color must be int, or tuple of one, three or four elements"
+                            "color must be int, or "
+                            "list or tuple of one, three or four elements"
                         )
                         raise TypeError(msg)
                 elif type(value) is not int:
-                    msg = "color must be int or tuple"
+                    msg = "color must be int, list or tuple"
                     raise TypeError(msg)
         else:
             import array
