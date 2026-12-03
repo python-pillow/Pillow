@@ -856,9 +856,9 @@ class TestFilePng:
     @pytest.mark.parametrize(
         "bits, expected",
         (
-            (1, [0, 0, 0, 255, 255, 255]),
-            (2, [0, 0, 0, 170, 255, 255]),
-            (4, [0, 17, 51, 136, 204, 255]),
+            (1, (0, 0, 0, 255, 255, 255)),
+            (2, (0, 0, 0, 170, 255, 255)),
+            (4, (0, 17, 51, 136, 204, 255)),
         ),
     )
     def test_specify_bits_l_values(
@@ -871,7 +871,7 @@ class TestFilePng:
         im.save(out, bits=bits)
 
         with Image.open(out) as reloaded:
-            assert reloaded.convert("L").get_flattened_data() == tuple(expected)
+            assert reloaded.convert("L").get_flattened_data() == expected
 
     def test_specify_bits_l_transparency(self, tmp_path: Path) -> None:
         im = Image.new("L", (2, 1))
