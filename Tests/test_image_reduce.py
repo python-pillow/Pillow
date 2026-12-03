@@ -243,7 +243,9 @@ def assert_compare_images(
         )
 
 
-@pytest.mark.parametrize("mode", ("L", "La", "RGB", "RGBa", "I"))
+@pytest.mark.parametrize(
+    "mode", ("L", "La", "RGB", "RGBa", "I", "I;16", "I;16L", "I;16B", "I;16N")
+)
 @pytest.mark.parametrize("factor", remarkable_factors)
 def test_mode(mode: str, factor: int | tuple[int, int]) -> None:
     im = get_image(mode)
@@ -277,14 +279,6 @@ def test_mode_RGBA_opaque(factor: int | tuple[int, int]) -> None:
     im = get_image("RGBA")
     # With opaque alpha, an error should be way smaller.
     im.putalpha(Image.new("L", im.size, 255))
-    compare_reduce_with_reference(im, factor)
-    compare_reduce_with_box(im, factor)
-
-
-@pytest.mark.parametrize("mode", ("I;16", "I;16L", "I;16B", "I;16N"))
-@pytest.mark.parametrize("factor", remarkable_factors)
-def test_mode_I16(mode: str, factor: int | tuple[int, int]) -> None:
-    im = get_image(mode)
     compare_reduce_with_reference(im, factor)
     compare_reduce_with_box(im, factor)
 
