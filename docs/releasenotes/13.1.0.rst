@@ -314,3 +314,9 @@ More descriptive errors
 Some errors raised by Pillow now describe the problem, rather than only saying
 "image has wrong mode" or "images do not match". Code that matches on those messages
 may need to be updated.
+
+PyPy 3.11
+^^^^^^^^^
+
+Pillow is no longer tested on PyPy 3.11, and wheels are no longer built for it. Wheels
+are still built for PyPy 3.12.
