@@ -2529,7 +2529,7 @@ class Image:
         if box is None:
             box = (0, 0, *self.size)
 
-        if self.mode in ["LA", "RGBA"]:
+        if self.mode in {"LA", "RGBA"}:
             im = self.convert({"LA": "La", "RGBA": "RGBa"}[self.mode])
             im = im.reduce(factor, box)
             return im.convert(self.mode)
