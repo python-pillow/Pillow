@@ -182,7 +182,7 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
 
     screen = im.size
 
-    dpi = 100, 100
+    dpi = tuple(round(x) for x in im.encoderinfo.get("dpi", (100, 100)))
 
     # PCX header
     fp.write(

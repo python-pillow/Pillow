@@ -40,6 +40,23 @@ def test_sanity(tmp_path: Path) -> None:
         im.save(f)
 
 
+def test_dpi(tmp_path: Path) -> None:
+    f = tmp_path / "temp.pcx"
+    im = hopper("RGB")
+
+    im.save(f)
+    with Image.open(f) as reloaded:
+        assert reloaded.info["dpi"] == (100, 100)
+
+    im.save(f, dpi=(300, 150))
+    with Image.open(f) as reloaded:
+        assert reloaded.info["dpi"] == (300, 150)
+
+    im.save(f, dpi=(72.4, 95.6))
+    with Image.open(f) as reloaded:
+        assert reloaded.info["dpi"] == (72, 96)
+
+
 @pytest.mark.parametrize("size", ((0, 1), (1, 0), (0, 0)))
 def test_save_zero(size: tuple[int, int]) -> None:
     b = io.BytesIO()
