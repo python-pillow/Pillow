@@ -786,7 +786,17 @@ def invert(image: Image.Image) -> Image.Image:
     :return: An image.
     """
     lut = list(range(255, -1, -1))
-    return image.point(lut) if image.mode == "1" else _lut(image, lut, palette=True)
+    result = image.point(lut) if image.mode == "1" else _lut(image, lut, palette=True)
+
+    transparency = result.info.get("transparency")
+    # Match the 8-bit samples used when converting the color key to alpha.
+    if image.mode in ("1", "L") and isinstance(transparency, int):
+        result.info["transparency"] = lut[transparency & 255]
+    elif image.mode == "RGB" and isinstance(transparency, (tuple, list)):
+        result.info["transparency"] = tuple(
+            lut[channel & 255] for channel in transparency
+        )
+    return result
 
 
 def mirror(image: Image.Image) -> Image.Image:
