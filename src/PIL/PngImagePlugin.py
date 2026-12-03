@@ -1544,6 +1544,9 @@ def _save(
         elif im.mode in ("1", "L", "I", "I;16"):
             if isinstance(transparency, int):
                 transparency = max(0, min(65535, transparency))
+                if outmode in ("L;1", "L;2", "L;4"):
+                    # Keep the same high-order bits as the pixels
+                    transparency = min(255, transparency) >> (8 - int(outmode[-1]))
                 chunk(fp, b"tRNS", o16(transparency))
             else:
                 msg = f"transparency for {im.mode} must be an integer"
