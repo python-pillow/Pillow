@@ -1109,21 +1109,20 @@ pa2ycbcr(UINT8 *out, const UINT8 *in, int xsize, ImagingPalette palette) {
 /**
  * Map P or PA image to another mode.
  *
- * @param imOut The output image.
- *              Must be NULL or have the same size as imIn and the same mode as `mode`.
  * @param imIn The input palette image.
  * @param mode The desired output mode.
- * @return imOut, or NULL on error.
+ * @param new_image Allocator for the output image.
+ * @return A new image owned by the caller, or NULL on error.
  */
 static Imaging
-frompalette(Imaging imOut, Imaging imIn, const ModeID mode) {
+frompalette(Imaging imIn, const ModeID mode, ImagingAllocator new_image) {
     ImagingSectionCookie cookie;
     int alpha;
     int y;
     void (*convert)(UINT8 *, const UINT8 *, int, ImagingPalette);
 
     if (!imIn->palette) {
-        return (Imaging)ImagingError_ValueError("no palette");
+        return (Imaging)ImagingError_ValueError("image has no palette");
     }
 
     alpha = imIn->mode == IMAGING_MODE_PA;
@@ -1156,7 +1155,7 @@ frompalette(Imaging imOut, Imaging imIn, const ModeID mode) {
         return (Imaging)ImagingError_ValueError("conversion not supported");
     }
 
-    imOut = ImagingNew2Dirty(mode, imOut, imIn);
+    Imaging imOut = new_image(mode, imIn->xsize, imIn->ysize);
     if (!imOut) {
         return NULL;
     }
@@ -1184,11 +1183,11 @@ frompalette(Imaging imOut, Imaging imIn, const ModeID mode) {
 #endif
 static Imaging
 topalette(
-    Imaging imOut,
     Imaging imIn,
     const ModeID mode,
     ImagingPalette inpalette,
-    ImagingDitherType dither
+    ImagingDitherType dither,
+    ImagingAllocator new_image
 ) {
     ImagingSectionCookie cookie;
     int alpha;
@@ -1228,7 +1227,7 @@ topalette(
         return (Imaging)ImagingError_ValueError("no palette");
     }
 
-    imOut = ImagingNew2Dirty(mode, imOut, imIn);
+    Imaging imOut = new_image(mode, imIn->xsize, imIn->ysize);
     if (!imOut) {
         if (palette != inpalette) {
             ImagingPaletteDelete(palette);
@@ -1409,7 +1408,7 @@ topalette(
  * Map L or RGB to dithered 1 image
  */
 static Imaging
-tobilevel(Imaging imOut, Imaging imIn) {
+tobilevel(Imaging imIn, ImagingAllocator new_image) {
     ImagingSectionCookie cookie;
     int x, y;
     int *errors;
@@ -1418,7 +1417,7 @@ tobilevel(Imaging imOut, Imaging imIn) {
         return (Imaging)ImagingError_ValueError("conversion not supported");
     }
 
-    imOut = ImagingNew2Dirty(IMAGING_MODE_1, imOut, imIn);
+    Imaging imOut = new_image(IMAGING_MODE_1, imIn->xsize, imIn->ysize);
     if (!imOut) {
         return NULL;
     }
@@ -1681,64 +1680,59 @@ static struct {
 };
 
 /**
- * Convert imIn to `mode`.
- * If imIn is already in `mode`, this performs a copy into imOut
- * (or a newly allocated image if imOut is NULL).
+ * Convert imIn to `mode`, returning a new image.
+ * If imIn is already in `mode`, this returns a copy.
  *
- * @param imOut   Existing image to write into
- *                (must already be in `mode` and the same size as imIn),
- *                or NULL to allocate a new image for the result.
- * @param imIn    Source image to convert.
- * @param mode    Target mode.
- * @param palette Target palette for conversions to "P" or "PA";
- *                NULL to use a default palette.
- * @param dither  Dither method when converting to "P", "PA" or "1".
- *                Currently, for historical PIL reasons,
- *                any value other than IMAGING_DITHER_NONE uses Floyd-Steinberg
- *                dithering.
- * @return        The resulting Imaging object,
- *                or NULL with a Python exception set on failure.
+ * @param imIn      Source image to convert.
+ * @param mode      Target mode.
+ * @param palette   Target palette for conversions to "P" or "PA";
+ *                  NULL to use a default palette.
+ * @param dither    Dither method when converting to "P", "PA" or "1".
+ *                  Currently, for historical PIL reasons,
+ *                  any value other than IMAGING_DITHER_NONE uses Floyd-Steinberg
+ *                  dithering.
+ * @param new_image Allocator used to create the output image,
+ *                  e.g. ImagingNewDirty or ImagingNewBlock.
+ * @return          A new image owned by the caller,
+ *                  or NULL with a Python exception set on failure.
  */
 Imaging
-ImagingConvert(
-    Imaging imOut,
+ImagingConvertUsingAllocator(
     Imaging imIn,
     ModeID mode,
     ImagingPalette palette,
-    ImagingDitherType dither
+    ImagingDitherType dither,
+    ImagingAllocator new_image
 ) {
     ImagingSectionCookie cookie;
     ImagingShuffler convert;
+    Imaging imOut;
 
     if (!imIn) {
-        return (Imaging)ImagingError_ModeError();
+        return (Imaging)ImagingError_ValueError(NULL);
     }
 
-    if (mode == IMAGING_MODE_UNKNOWN) {
-        /* Map palette image to full depth */
-        if (!imIn->palette) {
-            return (Imaging)ImagingError_ModeError();
+    if (imIn->mode == mode) {
+        imOut = new_image(mode, imIn->xsize, imIn->ysize);
+        if (imOut && !ImagingCopyInto(imOut, imIn)) {
+            ImagingDelete(imOut);
+            return NULL;
         }
-        mode = imIn->palette->mode;
-    } else {
-        /* Same mode? */
-        if (imIn->mode == mode) {
-            return ImagingCopy2(imOut, imIn);
-        }
+        return imOut;
     }
 
     /* test for special conversions */
 
     if (imIn->mode == IMAGING_MODE_P || imIn->mode == IMAGING_MODE_PA) {
-        return frompalette(imOut, imIn, mode);
+        return frompalette(imIn, mode, new_image);
     }
 
     if (mode == IMAGING_MODE_P || mode == IMAGING_MODE_PA) {
-        return topalette(imOut, imIn, mode, palette, dither);
+        return topalette(imIn, mode, palette, dither, new_image);
     }
 
     if (dither != IMAGING_DITHER_NONE && mode == IMAGING_MODE_1) {
-        return tobilevel(imOut, imIn);
+        return tobilevel(imIn, new_image);
     }
 
     /* standard conversion machinery */
@@ -1760,7 +1754,7 @@ ImagingConvert(
         );
     }
 
-    imOut = ImagingNew2Dirty(mode, imOut, imIn);
+    imOut = new_image(mode, imIn->xsize, imIn->ysize);
     if (!imOut) {
         return NULL;
     }
@@ -1788,7 +1782,7 @@ ImagingConvertTransparent(Imaging imIn, const ModeID mode, int r, int g, int b) 
     int y;
 
     if (!imIn) {
-        return (Imaging)ImagingError_ModeError();
+        return (Imaging)ImagingError_ValueError(NULL);
     }
 
     if (imIn->mode == IMAGING_MODE_RGB &&
@@ -1830,7 +1824,7 @@ ImagingConvertTransparent(Imaging imIn, const ModeID mode, int r, int g, int b) 
         );
     }
 
-    imOut = ImagingNew2Dirty(mode, imOut, imIn);
+    imOut = ImagingNewDirty(mode, imIn->xsize, imIn->ysize);
     if (!imOut) {
         return NULL;
     }

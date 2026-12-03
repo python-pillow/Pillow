@@ -91,14 +91,28 @@ ImagingColorLUT3D_linear(
         return NULL;
     }
 
-    if (imIn->type != IMAGING_TYPE_UINT8 || imOut->type != IMAGING_TYPE_UINT8 ||
-        imIn->bands < 3 || imOut->bands < table_channels) {
-        return (Imaging)ImagingError_ModeError();
+    if (imIn->type != IMAGING_TYPE_UINT8 || imOut->type != IMAGING_TYPE_UINT8) {
+        return (Imaging)ImagingError_ModeError(
+            "only modes 1, L, LA, La, P, PA, RGB, RGBX, RGBA, CMYK, YCbCr, LAB or "
+            "HSV supported"
+        );
+    }
+
+    if (imIn->bands < 3) {
+        return (Imaging)ImagingError_ModeError("image must have at least 3 bands");
+    }
+
+    if (imOut->bands < table_channels) {
+        return (Imaging)ImagingError_ModeError(
+            "mode needs at least as many bands as the number of channels"
+        );
     }
 
     /* In case we have one extra band in imOut and don't have in imIn.*/
     if (imOut->bands > table_channels && imOut->bands > imIn->bands) {
-        return (Imaging)ImagingError_ModeError();
+        return (Imaging)ImagingError_ModeError(
+            "mode has more bands than the image and the number of channels"
+        );
     }
 
     ImagingSectionEnter(&cookie);

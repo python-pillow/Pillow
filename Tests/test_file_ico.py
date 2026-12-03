@@ -59,6 +59,29 @@ def test_palette(tmp_path: Path) -> None:
         assert reloaded.palette is not None
 
 
+def test_palette_transparency(tmp_path: Path) -> None:
+    temp_file = tmp_path / "temp.ico"
+
+    im = Image.new("P", (32, 32))
+    im2 = Image.new("P", (16, 16))
+    im2.info["transparency"] = 0
+    im.save(temp_file, sizes=[(16, 16), (32, 32)], append_images=[im2])
+
+    with Image.open(temp_file) as reloaded:
+        assert isinstance(reloaded, IcoImagePlugin.IcoImageFile)
+        assert reloaded.size == (32, 32)
+        assert "transparency" not in reloaded.info
+
+        reloaded.size = (16, 16)
+        reloaded.load()
+        assert reloaded.info["transparency"] == 0
+
+        reloaded.size = (32, 32)
+        assert reloaded._im is None
+        reloaded.load()
+        assert "transparency" not in reloaded.info
+
+
 def test_invalid_file() -> None:
     with open("Tests/images/flower.jpg", "rb") as fp:
         with pytest.raises(SyntaxError):
@@ -188,6 +211,17 @@ def test_save_to_bytes_bmp(mode: str) -> None:
         assert_image_equal(reloaded, im)
 
 
+@pytest.mark.parametrize("mode", ("1", "L", "P", "RGB"))
+def test_save_bmp_mask(mode: str) -> None:
+    output = io.BytesIO()
+    im = Image.new(mode, (16, 16), 1)
+    im.save(output, "ico", bitmap_format="bmp", sizes=[(16, 16)])
+
+    output.seek(0)
+    with Image.open(output) as reloaded:
+        assert reloaded.getchannel("A").getextrema() == (255, 255)
+
+
 def test_incorrect_size() -> None:
     with Image.open(TEST_ICO_FILE) as im:
         assert isinstance(im, IcoImagePlugin.IcoImageFile)
@@ -278,11 +312,16 @@ def test_save_append_images_source(tmp_path: Path) -> None:
 
 
 def test_unexpected_size() -> None:
-    # This image has been manually hexedited to state that it is 16x32
-    # while the image within is still 16x16
-    with pytest.warns(UserWarning, match="Image was not the expected size"):
-        with Image.open("Tests/images/hopper_unexpected.ico") as im:
-            assert im.size == (16, 16)
+    with open("Tests/images/python.ico", "rb") as fp:
+        data = bytearray(fp.read())
+    # Change the width of the image within
+    data[58:60] = b"\xff\xff"
+    with Image.open(io.BytesIO(data)) as im:
+        assert isinstance(im, IcoImagePlugin.IcoImageFile)
+        assert im.info["sizes"] == {(32, 32), (48, 48), (16, 16)}
+        with pytest.warns(UserWarning, match="Image was not the expected size"):
+            im.size = (16, 16)
+        assert im.info["sizes"] == {(32, 32), (48, 48), (65535, 16)}
 
 
 def test_draw_reloaded(tmp_path: Path) -> None:
