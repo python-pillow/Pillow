@@ -1326,6 +1326,56 @@ ImagingReduceNxN_16bpc(
     }
 }
 
+static void
+ImagingReduceCorners_16bpc(
+    Imaging imOut, Imaging imIn, int box[4], int xscale, int yscale
+) {
+    /* Fill the last row and the last column for any xscale and yscale.
+     */
+    int x, y, xx, yy;
+
+    if (box[2] % xscale) {
+        double multiplier = 1.0 / ((box[2] % xscale) * yscale);
+        for (y = 0; y < box[3] / yscale; y++) {
+            int yy_from = box[1] + y * yscale;
+            double ss = 0;
+            x = box[2] / xscale;
+            for (yy = yy_from; yy < yy_from + yscale; yy++) {
+                for (xx = box[0] + x * xscale; xx < box[0] + box[2]; xx++) {
+                    ss += _i16_get(imIn, yy, xx);
+                }
+            }
+            _i16_set(imOut, y, x, CLIP16(ROUND_UP(ss * multiplier)));
+        }
+    }
+    if (box[3] % yscale) {
+        double multiplier = 1.0 / (xscale * (box[3] % yscale));
+        y = box[3] / yscale;
+        for (x = 0; x < box[2] / xscale; x++) {
+            int xx_from = box[0] + x * xscale;
+            double ss = 0;
+            for (yy = box[1] + y * yscale; yy < box[1] + box[3]; yy++) {
+                for (xx = xx_from; xx < xx_from + xscale; xx++) {
+                    ss += _i16_get(imIn, yy, xx);
+                }
+            }
+            _i16_set(imOut, y, x, CLIP16(ROUND_UP(ss * multiplier)));
+        }
+    }
+    if (box[2] % xscale && box[3] % yscale) {
+        double multiplier = 1.0 / ((box[2] % xscale) * (box[3] % yscale));
+        double ss = 0;
+        x = box[2] / xscale;
+        y = box[3] / yscale;
+        for (yy = box[1] + y * yscale; yy < box[1] + box[3]; yy++) {
+            for (xx = box[0] + x * xscale; xx < box[0] + box[2]; xx++) {
+                ss += _i16_get(imIn, yy, xx);
+            }
+        }
+        _i16_set(imOut, y, x, CLIP16(ROUND_UP(ss * multiplier)));
+    }
+}
+
 void
 ImagingReduceNxN_32bpc(
     Imaging imOut, Imaging imIn, int box[4], int xscale, int yscale
@@ -1397,56 +1447,6 @@ ImagingReduceNxN_32bpc(
                 }
             }
             break;
-    }
-}
-
-static void
-ImagingReduceCorners_16bpc(
-    Imaging imOut, Imaging imIn, int box[4], int xscale, int yscale
-) {
-    /* Fill the last row and the last column for any xscale and yscale.
-     */
-    int x, y, xx, yy;
-
-    if (box[2] % xscale) {
-        double multiplier = 1.0 / ((box[2] % xscale) * yscale);
-        for (y = 0; y < box[3] / yscale; y++) {
-            int yy_from = box[1] + y * yscale;
-            double ss = 0;
-            x = box[2] / xscale;
-            for (yy = yy_from; yy < yy_from + yscale; yy++) {
-                for (xx = box[0] + x * xscale; xx < box[0] + box[2]; xx++) {
-                    ss += _i16_get(imIn, yy, xx);
-                }
-            }
-            _i16_set(imOut, y, x, CLIP16(ROUND_UP(ss * multiplier)));
-        }
-    }
-    if (box[3] % yscale) {
-        double multiplier = 1.0 / (xscale * (box[3] % yscale));
-        y = box[3] / yscale;
-        for (x = 0; x < box[2] / xscale; x++) {
-            int xx_from = box[0] + x * xscale;
-            double ss = 0;
-            for (yy = box[1] + y * yscale; yy < box[1] + box[3]; yy++) {
-                for (xx = xx_from; xx < xx_from + xscale; xx++) {
-                    ss += _i16_get(imIn, yy, xx);
-                }
-            }
-            _i16_set(imOut, y, x, CLIP16(ROUND_UP(ss * multiplier)));
-        }
-    }
-    if (box[2] % xscale && box[3] % yscale) {
-        double multiplier = 1.0 / ((box[2] % xscale) * (box[3] % yscale));
-        double ss = 0;
-        x = box[2] / xscale;
-        y = box[3] / yscale;
-        for (yy = box[1] + y * yscale; yy < box[1] + box[3]; yy++) {
-            for (xx = box[0] + x * xscale; xx < box[0] + box[2]; xx++) {
-                ss += _i16_get(imIn, yy, xx);
-            }
-        }
-        _i16_set(imOut, y, x, CLIP16(ROUND_UP(ss * multiplier)));
     }
 }
 
