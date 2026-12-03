@@ -318,8 +318,10 @@ def test_unexpected_size() -> None:
     data[58:60] = b"\xff\xff"
     with Image.open(io.BytesIO(data)) as im:
         assert isinstance(im, IcoImagePlugin.IcoImageFile)
+        assert im.info["sizes"] == {(32, 32), (48, 48), (16, 16)}
         with pytest.warns(UserWarning, match="Image was not the expected size"):
             im.size = (16, 16)
+        assert im.info["sizes"] == {(32, 32), (48, 48), (65535, 16)}
 
 
 def test_draw_reloaded(tmp_path: Path) -> None:

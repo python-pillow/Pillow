@@ -2046,7 +2046,7 @@ _putpalette_impl(ImagingObject *self, PyObject *args) {
 
     if (self->image->mode != IMAGING_MODE_L && self->image->mode != IMAGING_MODE_LA &&
         self->image->mode != IMAGING_MODE_P && self->image->mode != IMAGING_MODE_PA) {
-        PyErr_SetString(PyExc_ValueError, wrong_mode);
+        PyErr_SetString(PyExc_ValueError, "illegal image mode");
         return NULL;
     }
 
