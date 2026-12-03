@@ -434,8 +434,12 @@ def test_16bit_monochrome(ext: str) -> None:
 
 def test_16bit_j2k_roundtrips() -> None:
     with Image.open("Tests/images/16bit.cropped.j2k") as j2k:
-        im = roundtrip(j2k)
-        assert_image_equal(im, j2k)
+        for im in (
+            roundtrip(j2k),
+            roundtrip(j2k, tile_size=(32, 32)),
+            roundtrip(j2k.convert("I;16B")),
+        ):
+            assert_image_equal(im, j2k)
 
 
 def test_16bit_jp2_roundtrips() -> None:
