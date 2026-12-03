@@ -537,6 +537,16 @@ def _normalize_mode(im: Image.Image) -> Image.Image:
 _Palette = bytes | bytearray | list[int] | ImagePalette.ImagePalette
 
 
+def _get_transparency(transparency: int | bytes | None) -> int | None:
+    if isinstance(transparency, bytes):
+        # Alpha values for each palette entry, as read from a PNG image.
+        # GIF only has a single transparent index,
+        # so use the first fully transparent entry
+        index = transparency.find(0)
+        return index if index != -1 else None
+    return transparency
+
+
 def _normalize_palette(
     im: Image.Image, palette: _Palette | None, info: dict[str, Any]
 ) -> Image.Image:
@@ -551,6 +561,13 @@ def _normalize_palette(
     :param info: encoderinfo
     :returns: Image object
     """
+    if isinstance(info.get("transparency"), bytes):
+        transparency = _get_transparency(info["transparency"])
+        if transparency is None:
+            del info["transparency"]
+        else:
+            info["transparency"] = transparency
+
     source_palette = None
     if palette:
         # a bytes palette
@@ -701,8 +718,8 @@ def _write_multiple_frames(
                 if im_frames[-1].encoderinfo.get("disposal") == 2:
                     # To appear correctly in viewers using a convention,
                     # only consider transparency, and not background color
-                    color = im.encoderinfo.get(
-                        "transparency", im.info.get("transparency")
+                    color = _get_transparency(
+                        im.encoderinfo.get("transparency", im.info.get("transparency"))
                     )
                     if color is not None:
                         if background_im is None:

@@ -868,6 +868,51 @@ def test_remapped_transparency(tmp_path: Path) -> None:
         assert reloaded.info["transparency"] == reloaded.getpixel((0, 1))
 
 
+@pytest.mark.parametrize(
+    "transparency, expected",
+    (
+        (b"\xff\x00\x80\x00", 1),
+        (b"\xff\x80", None),
+    ),
+)
+def test_bytes_transparency(
+    tmp_path: Path, transparency: bytes, expected: int | None
+) -> None:
+    out = tmp_path / "temp.gif"
+
+    # Alpha values for each palette entry, as read from a PNG image
+    im = Image.new("P", (4, 1))
+    im.putpalette((255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255))
+    for x in range(4):
+        im.putpixel((x, 0), x)
+    expected_im = im.convert("RGB")
+    im.info["transparency"] = transparency
+    im.save(out)
+
+    assert im.info["transparency"] == transparency
+    with Image.open(out) as reloaded:
+        assert reloaded.info.get("transparency") == expected
+        assert_image_equal(reloaded.convert("RGB"), expected_im)
+
+
+@pytest.mark.parametrize("disposal", (0, 2))
+def test_bytes_transparency_save_all(tmp_path: Path, disposal: int) -> None:
+    out = tmp_path / "temp.gif"
+
+    im = Image.new("P", (4, 1))
+    im.putpalette((255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255))
+    for x in range(4):
+        im.putpixel((x, 0), x)
+    im.info["transparency"] = b"\xff\x00\x80\x00"
+    im2 = im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    im.save(out, save_all=True, append_images=[im2], disposal=disposal)
+
+    with Image.open(out) as reloaded:
+        assert isinstance(reloaded, GifImagePlugin.GifImageFile)
+        assert reloaded.n_frames == 2
+        assert reloaded.info["transparency"] == 1
+
+
 def test_duration(tmp_path: Path) -> None:
     duration = 1000
 
