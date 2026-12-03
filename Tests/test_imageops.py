@@ -1,8 +1,18 @@
 from __future__ import annotations
 
+from io import BytesIO
+
 import pytest
 
-from PIL import ExifTags, Image, ImageDraw, ImageOps, ImageStat, features
+from PIL import (
+    ExifTags,
+    Image,
+    ImageDraw,
+    ImageOps,
+    ImageStat,
+    PngImagePlugin,
+    features,
+)
 
 from .helper import (
     assert_image_equal,
@@ -587,6 +597,47 @@ def test_exif_transpose_xml_without_xmp() -> None:
         del im.info["xmp"]
         transposed_im = ImageOps.exif_transpose(im)
         assert 0x0112 not in transposed_im.getexif()
+
+
+@pytest.mark.parametrize("format", ("JPEG", "PNG"))
+@pytest.mark.parametrize(
+    "attrs, element",
+    (
+        (" tiff:Orientation = '6'", ""),
+        ("", "<tiff:Orientation>\n 6 </tiff:Orientation>"),
+    ),
+)
+def test_exif_transpose_xmp_xml_syntax(format: str, attrs: str, element: str) -> None:
+    xmp = (
+        '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"'
+        ' xmlns:tiff="http://ns.adobe.com/tiff/1.0/">'
+        f'<rdf:Description tiff:Make="Pillow"{attrs}>{element}</rdf:Description>'
+        "</rdf:RDF>"
+    )
+    im = Image.new("RGB", (8, 4), "red")
+    output = BytesIO()
+    if format == "PNG":
+        info = PngImagePlugin.PngInfo()
+        info.add_itxt("XML:com.adobe.xmp", xmp)
+        im.save(output, format, pnginfo=info)
+    else:
+        im.save(output, format, xmp=xmp.encode())
+
+    with Image.open(output) as reopened:
+        assert reopened.getexif()[ExifTags.Base.Orientation] == 6
+        transposed = ImageOps.exif_transpose(reopened)
+        assert transposed.size == (4, 8)
+        assert ExifTags.Base.Orientation not in transposed.copy().getexif()
+        assert b'tiff:Make="Pillow"' in transposed.info["xmp"]
+        assert b"tiff:Orientation" not in transposed.info["xmp"]
+
+
+def test_exif_transpose_xmp_does_not_read_partial_orientation() -> None:
+    im = Image.new("RGB", (8, 4))
+    im.info["xmp"] = b'<rdf:Description tiff:Orientation="60" />'
+
+    assert ExifTags.Base.Orientation not in im.getexif()
+    assert ImageOps.exif_transpose(im).size == im.size
 
 
 def test_exif_transpose_raw_profile() -> None:

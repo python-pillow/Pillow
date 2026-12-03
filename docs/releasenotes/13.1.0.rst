@@ -93,6 +93,13 @@ Two new image processing operations are available in ImageOps.
 Other changes
 =============
 
+Reading XMP orientation
+^^^^^^^^^^^^^^^^^^^^^^^
+
+:py:meth:`~PIL.Image.Image.getexif` and :py:func:`~PIL.ImageOps.exif_transpose`
+now recognize TIFF orientation in XMP attributes with single quotes or extra
+whitespace and in XMP elements with whitespace around the value.
+
 PCX and ZIP decoder row sizes
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

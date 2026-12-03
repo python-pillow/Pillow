@@ -885,17 +885,13 @@ def exif_transpose(image: Image.Image, *, in_place: bool = False) -> Image.Image
                     f"\nexif\n{len(data):8}\n{data.hex()}\n"
                 )
             for key in ("XML:com.adobe.xmp", "xmp"):
-                if key in exif_image.info:
-                    for pattern in (
-                        r'tiff:Orientation="([0-9])"',
-                        r"<tiff:Orientation>([0-9])</tiff:Orientation>",
-                    ):
-                        value = exif_image.info[key]
-                        exif_image.info[key] = (
-                            re.sub(pattern, "", value)
-                            if isinstance(value, str)
-                            else re.sub(pattern.encode(), b"", value)
-                        )
+                value = exif_image.info.get(key)
+                if isinstance(value, str):
+                    exif_image.info[key] = re.sub(Image._XMP_ORIENTATION, "", value)
+                elif isinstance(value, bytes):
+                    exif_image.info[key] = re.sub(
+                        Image._XMP_ORIENTATION.encode(), b"", value
+                    )
         if not in_place:
             return transposed_image
     elif not in_place:

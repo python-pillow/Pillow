@@ -71,6 +71,13 @@ if TYPE_CHECKING:
     from typing import Any, Literal, Self
 
 
+# XMP can store TIFF orientation as either an XML attribute or an element.
+_XMP_ORIENTATION = (
+    r"""(?<=\s)tiff:Orientation\s*=\s*(["'])\s*([0-9])\s*\1"""
+    r"|<tiff:Orientation\s*>\s*([0-9])\s*</tiff:Orientation\s*>"
+)
+
+
 class DecompressionBombWarning(RuntimeWarning):
     pass
 
@@ -1702,14 +1709,16 @@ class Image:
 
         # XMP tags
         if ExifTags.Base.Orientation not in self._exif:
-            xmp_tags = self.info.get("XML:com.adobe.xmp")
-            pattern: str | bytes = r'tiff:Orientation(="|>)([0-9])'
-            if not xmp_tags and (xmp_tags := self.info.get("xmp")):
-                pattern = rb'tiff:Orientation(="|>)([0-9])'
-            if xmp_tags:
+            xmp_tags = self.info.get("XML:com.adobe.xmp") or self.info.get("xmp")
+            if isinstance(xmp_tags, (str, bytes)):
+                pattern: str | bytes = (
+                    _XMP_ORIENTATION
+                    if isinstance(xmp_tags, str)
+                    else _XMP_ORIENTATION.encode()
+                )
                 match = re.search(pattern, xmp_tags)
                 if match:
-                    self._exif[ExifTags.Base.Orientation] = int(match[2])
+                    self._exif[ExifTags.Base.Orientation] = int(match[2] or match[3])
 
         return self._exif
 
