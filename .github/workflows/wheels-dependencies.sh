@@ -5,8 +5,8 @@ set -e
 if [ -n "$CIBUILDWHEEL_BUILD_IDENTIFIER" ]; then
     # CIBUILDWHEEL_BUILD_IDENTIFIER has the format {python_version}-{os}_{arch}
     CIBW_OS_ARCH=${CIBUILDWHEEL_BUILD_IDENTIFIER#*-}
-elif [ -n "$LIB_FUZZING_ENGINE" ] && [ $(uname -s) = "Linux" ]; then
-    # CIFuzz runs this script outside of cibuildwheel.
+elif [ $(uname -s) = "Linux" ]; then
+    # CIFuzz and docker-images run this script outside of cibuildwheel.
     CIBW_OS_ARCH="manylinux_$(uname -m)"
 else
     echo "Unable to determine operating system and architecture"
