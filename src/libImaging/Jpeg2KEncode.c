@@ -334,7 +334,7 @@ j2k_encode_entry(Imaging im, ImagingCodecState state) {
     } else if (im->mode == IMAGING_MODE_I_16 || im->mode == IMAGING_MODE_I_16B) {
         components = 1;
         color_space = OPJ_CLRSPC_GRAY;
-        pack = im->mode == IMAGING_MODE_I_16B ? j2k_pack_i16b : j2k_pack_i16;
+        pack = im->mode == IMAGING_MODE_I_16 ? j2k_pack_i16 : j2k_pack_i16b;
         prec = 16;
     } else if (im->mode == IMAGING_MODE_LA) {
         components = 2;
