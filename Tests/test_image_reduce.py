@@ -135,21 +135,20 @@ def test_unsupported_modes(mode: str) -> None:
 
 
 def get_image(mode: str) -> Image.Image:
-    mode_info = ImageMode.getmode(mode)
-    if mode_info.basetype == "L" and not mode.startswith("I;16"):
-        bands: list[Image.Image] = [gradients_image]
-        for _ in mode_info.bands[1:]:
+    bands = ImageMode.getmode(mode).bands
+    if len(bands) == 1:
+        im = gradients_image.convert(mode)
+    else:
+        channels: list[Image.Image] = [gradients_image]
+        for _ in bands[1:]:
             # rotate previous image
-            band = bands[-1].transpose(Image.Transpose.ROTATE_90)
-            bands.append(band)
+            channel = channels[-1].transpose(Image.Transpose.ROTATE_90)
+            channels.append(channel)
         # Correct alpha channel by transforming completely transparent pixels.
         # Low alpha values also emphasize error after alpha multiplication.
         if mode.endswith("A"):
-            bands[-1] = bands[-1].point(lambda x: int(85 + x / 1.5))
-        im = Image.merge(mode, bands)
-    else:
-        assert len(mode_info.bands) == 1
-        im = gradients_image.convert(mode)
+            channels[-1] = channels[-1].point(lambda x: int(85 + x / 1.5))
+        im = Image.merge(mode, channels)
     # change the height to make a not-square image
     return im.crop((0, 0, im.width, im.height - 5))
 
