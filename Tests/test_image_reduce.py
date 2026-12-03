@@ -127,7 +127,7 @@ def test_zero_dimension(size: tuple[int, int], expected: tuple[int, int]) -> Non
     assert im.reduce(2).size == expected
 
 
-@pytest.mark.parametrize("mode", ("1", "P", "I;16"))
+@pytest.mark.parametrize("mode", ("1", "P"))
 def test_unsupported_modes(mode: str) -> None:
     im = Image.new(mode, (10, 10))
     with pytest.raises(ValueError):
@@ -135,21 +135,20 @@ def test_unsupported_modes(mode: str) -> None:
 
 
 def get_image(mode: str) -> Image.Image:
-    mode_info = ImageMode.getmode(mode)
-    if mode_info.basetype == "L":
-        bands: list[Image.Image] = [gradients_image]
-        for _ in mode_info.bands[1:]:
+    bands = ImageMode.getmode(mode).bands
+    if len(bands) == 1:
+        im = gradients_image.convert(mode)
+    else:
+        channels: list[Image.Image] = [gradients_image]
+        for _ in bands[1:]:
             # rotate previous image
-            band = bands[-1].transpose(Image.Transpose.ROTATE_90)
-            bands.append(band)
+            channel = channels[-1].transpose(Image.Transpose.ROTATE_90)
+            channels.append(channel)
         # Correct alpha channel by transforming completely transparent pixels.
         # Low alpha values also emphasize error after alpha multiplication.
         if mode.endswith("A"):
-            bands[-1] = bands[-1].point(lambda x: int(85 + x / 1.5))
-        im = Image.merge(mode, bands)
-    else:
-        assert len(mode_info.bands) == 1
-        im = gradients_image.convert(mode)
+            channels[-1] = channels[-1].point(lambda x: int(85 + x / 1.5))
+        im = Image.merge(mode, channels)
     # change the height to make a not-square image
     return im.crop((0, 0, im.width, im.height - 5))
 
@@ -216,6 +215,9 @@ def assert_compare_images(
 ) -> None:
     assert a.mode == b.mode, f"got mode {repr(a.mode)}, expected {repr(b.mode)}"
     assert a.size == b.size, f"got size {repr(a.size)}, expected {repr(b.size)}"
+    if a.mode.startswith("I;16"):
+        a = a.convert("I")
+        b = b.convert("I")
 
     bands = ImageMode.getmode(a.mode).bands
     for band, ach, bch in zip(bands, a.split(), b.split()):
@@ -240,7 +242,9 @@ def assert_compare_images(
         )
 
 
-@pytest.mark.parametrize("mode", ("L", "La", "RGB", "RGBa", "I"))
+@pytest.mark.parametrize(
+    "mode", ("L", "La", "RGB", "RGBa", "I", "I;16", "I;16L", "I;16B", "I;16N")
+)
 @pytest.mark.parametrize("factor", remarkable_factors)
 def test_mode(mode: str, factor: int | tuple[int, int]) -> None:
     im = get_image(mode)
