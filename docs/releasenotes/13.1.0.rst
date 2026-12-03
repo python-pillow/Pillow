@@ -169,7 +169,7 @@ Reducing I;16 images
 
 :py:meth:`~PIL.Image.Image.reduce` now supports I;16, I;16L, I;16B and I;16N
 images. This also allows :py:meth:`~PIL.Image.Image.thumbnail` and
-:py:meth:`~PIL.Image.Image.resize` to use the reducing optimization for these modes.
+:py:meth:`~PIL.Image.Image.resize` to use the reducing gap for these modes.
 
 Blurring I;16 images
 ^^^^^^^^^^^^^^^^^^^^
