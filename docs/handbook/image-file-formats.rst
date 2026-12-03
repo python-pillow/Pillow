@@ -888,6 +888,15 @@ The :py:func:`~PIL.Image.open` function sets the following
 **dpi**
     A tuple of ``(x_resolution, y_resolution)``, with inches as the resolution unit.
 
+Saving
+~~~~~~
+
+The :py:meth:`~PIL.Image.Image.save` method can take the following keyword arguments:
+
+**dpi**
+    A tuple of ``(x_resolution, y_resolution)``, with inches as the resolution unit.
+    Values are rounded to the nearest integer. Defaults to ``(100, 100)``.
+
 PNG
 ^^^
 
