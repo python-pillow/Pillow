@@ -917,6 +917,11 @@ def floodfill(
         background = pixel[x, y]
     except IndexError:
         return  # seed point outside image
+    # Pixel access accepts negative coordinates, counting from the far edge
+    if x < 0:
+        x += image.width
+    if y < 0:
+        y += image.height
 
     def _update_color(color: float | tuple[int, ...]) -> float | tuple[int, ...]:
         if image.mode == "RGBA" and isinstance(color, tuple) and len(color) == 3:
@@ -924,11 +929,12 @@ def floodfill(
         return color
 
     value = _update_color(value)
-    if border is None and _color_diff(value, background) <= thresh:
-        return  # seed point already has fill color
-
     if border is not None:
         border = _update_color(border)
+    if _color_diff(value, background) <= thresh and (
+        border is None or background == border
+    ):
+        return  # seed point already has fill color
     pixel[x, y] = value
     edge = {(x, y)}
     # use a set to keep record of current and previous edge pixels

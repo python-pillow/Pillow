@@ -1166,6 +1166,31 @@ def test_floodfill_border_line_of_fill_color() -> None:
     assert im.getpixel((1, 1)) == (255, 255, 255)
 
 
+def test_floodfill_border_seed_on_border() -> None:
+    # Arrange
+    im = Image.new("L", (3, 1))
+    im.frombytes(bytes([0, 2, 0]))
+
+    # Act
+    ImageDraw.floodfill(im, (1, 0), 2, border=2)
+
+    # Assert
+    assert im.tobytes() == bytes([0, 2, 0])
+
+
+@pytest.mark.parametrize("xy", ((3, 0), (-1, 0)))
+def test_floodfill_border_negative_seed(xy: tuple[int, int]) -> None:
+    # Arrange
+    im = Image.new("L", (4, 1))
+    im.frombytes(bytes([0, 2, 0, 1]))
+
+    # Act
+    ImageDraw.floodfill(im, xy, 1, border=2)
+
+    # Assert
+    assert im.tobytes() == bytes([0, 2, 1, 1])
+
+
 def create_base_image_draw(
     size: tuple[int, int],
     mode: str = DEFAULT_MODE,
