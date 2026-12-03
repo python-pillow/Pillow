@@ -1,4 +1,4 @@
-mypy==2.4.0
+mypy==2.4.1
 arro3-compute
 arro3-core
 IceSpringPySideStubs-PyQt6
