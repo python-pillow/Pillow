@@ -370,10 +370,8 @@ class IcoImageFile(ImageFile.ImageFile):
         if im.size != value:
             warnings.warn("Image was not the expected size")
 
-            index = self.ico.getentryindex(self.size)
-            sizes = list(self.info["sizes"])
-            sizes[index] = im.size
-            self.info["sizes"] = set(sizes)
+            self.info["sizes"].remove(value)
+            self.info["sizes"].add(im.size)
 
         self._size = im.size
         self._im = None
