@@ -87,13 +87,6 @@ Two new image processing operations are available in ImageOps.
 Other changes
 =============
 
-Keeping the loop count when saving animated WebP images
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-When saving an animated WebP image without a ``loop`` argument, the ``loop`` value from
-the image's info dictionary is now used, as it already is for GIF and APNG. Before, an
-animation that played a set number of times was saved to loop forever.
-
 PCX and ZIP decoder row sizes
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

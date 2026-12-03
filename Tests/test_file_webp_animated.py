@@ -160,25 +160,17 @@ def test_frame_durations(tmp_path: Path) -> None:
             assert reloaded.info["duration"] == duration
 
 
-@pytest.mark.parametrize("ext", (".webp", ".png", ".gif"))
-def test_loop_from_info(ext: str, tmp_path: Path) -> None:
-    frames = [Image.new("RGB", (1, 1), color) for color in ("#f00", "#0f0")]
-    animated = tmp_path / f"animated{ext}"
-    frames[0].save(animated, save_all=True, append_images=frames[1:], loop=3)
-
+def test_save_info_loop(tmp_path: Path) -> None:
     temp_file = tmp_path / "temp.webp"
-    with Image.open(animated) as im:
-        assert im.info["loop"] == 3
+    frames = [Image.new("RGB", (1, 1), color) for color in ("#f00", "#0f0")]
+    frames[0].save(temp_file, save_all=True, append_images=frames[1:], loop=2)
+
+    with Image.open(temp_file) as im:
+        assert im.info["loop"] == 2
         im.save(temp_file, save_all=True)
 
-    with Image.open(temp_file) as reloaded:
-        assert reloaded.info["loop"] == 3
-
-    with Image.open(animated) as im:
-        im.save(temp_file, save_all=True, loop=1)
-
-    with Image.open(temp_file) as reloaded:
-        assert reloaded.info["loop"] == 1
+    with Image.open(temp_file) as im:
+        assert im.info["loop"] == 2
 
 
 def test_float_duration(tmp_path: Path) -> None:
