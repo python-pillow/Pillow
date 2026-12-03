@@ -3,7 +3,7 @@
   "bzip2": "1.0.8",
   "freetype": "2.15.0",
   "fribidi": "1.0.18",
-  "harfbuzz": "15.0.0",
+  "harfbuzz": "15.2.0",
   "jpegturbo": "3.2.1",
   "lcms2": "2.19.1",
   "libavif": "1.4.2",
