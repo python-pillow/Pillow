@@ -1136,6 +1136,36 @@ def test_floodfill_rgb_on_rgba() -> None:
     assert im.getpixel(xy) == rgb + (255,)
 
 
+@pytest.mark.parametrize("pixels", ([0, 0, 1, 0, 0], [1, 0, 0, 0, 0]))
+def test_floodfill_border_through_fill_color(pixels: list[int]) -> None:
+    # Arrange
+    # No pixel has the border color, so the region is the whole row
+    im = Image.new("L", (5, 1))
+    im.frombytes(bytes(pixels))
+
+    # Act
+    ImageDraw.floodfill(im, (0, 0), 1, border=2)
+
+    # Assert
+    assert im.tobytes() == bytes([1] * 5)
+
+
+def test_floodfill_border_line_of_fill_color() -> None:
+    # Arrange
+    im = Image.new("RGB", (40, 20), "white")
+    draw = ImageDraw.Draw(im)
+    draw.rectangle((2, 2, 37, 17), outline="black")
+    draw.line((20, 3, 20, 16), fill="red")
+
+    # Act
+    ImageDraw.floodfill(im, (5, 10), (255, 0, 0), border=(0, 0, 0))
+
+    # Assert
+    assert im.getpixel((10, 10)) == (255, 0, 0)
+    assert im.getpixel((30, 10)) == (255, 0, 0)
+    assert im.getpixel((1, 1)) == (255, 255, 255)
+
+
 def create_base_image_draw(
     size: tuple[int, int],
     mode: str = DEFAULT_MODE,

@@ -924,7 +924,7 @@ def floodfill(
         return color
 
     value = _update_color(value)
-    if _color_diff(value, background) <= thresh:
+    if border is None and _color_diff(value, background) <= thresh:
         return  # seed point already has fill color
 
     if border is not None:
@@ -950,7 +950,11 @@ def floodfill(
                     if border is None:
                         fill = _color_diff(p, background) <= thresh
                     else:
-                        fill = p not in (value, border)
+                        # A pixel that already has the fill color is still
+                        # part of the region, so the fill goes on through it.
+                        # Pixels are not visited twice: on a 4-connected grid,
+                        # a neighbor is always in the previous or next edge.
+                        fill = p != border
                     if fill:
                         pixel[s, t] = value
                         new_edge.add((s, t))
