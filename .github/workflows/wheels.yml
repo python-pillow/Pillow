@@ -37,7 +37,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  EXPECTED_DISTS: 89
+  EXPECTED_DISTS: 84
   FORCE_COLOR: 1
 
 jobs:
