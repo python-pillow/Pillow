@@ -7,9 +7,10 @@ body:
       label: Origin
       description: Why are you reporting this?
       options:
-        - AI found the issue
-        - A human found this while using Pillow
-        - A human was looking at source code or docs
+        - AI found this because I asked it to find issues
+        - AI found this while I was using Pillow
+        - I found it myself (without AI) while looking at source code or docs
+        - I found it myself (without AI) while using Pillow
     validations:
       required: true
   - type: textarea
