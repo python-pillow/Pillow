@@ -93,12 +93,6 @@ Two new image processing operations are available in ImageOps.
 Other changes
 =============
 
-Preserve transparency when inverting images
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-:py:func:`~PIL.ImageOps.invert` now updates the transparent color in ``1``, ``L``
-and ``RGB`` images so that the same pixels remain transparent after inversion.
-
 PCX and ZIP decoder row sizes
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

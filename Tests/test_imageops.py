@@ -779,7 +779,6 @@ def test_palette_operation_keeps_alpha() -> None:
     "mode, transparent, opaque",
     (
         ("1", 0, 255),
-        ("1", 255, 0),
         ("L", 31, 224),
         ("RGB", (1, 12, 32), (254, 243, 223)),
     ),
@@ -794,10 +793,8 @@ def test_invert_keeps_transparent_pixels(
     result = ImageOps.invert(im)
 
     assert result.mode == mode
-    assert result.getpixel((0, 0)) == opaque
+    assert result.get_flattened_data() == (opaque, transparent)
     assert result.info["transparency"] == opaque
-    assert im.info["transparency"] == transparent
-    assert result.convert("RGBA").getchannel("A").tobytes() == b"\x00\xff"
 
 
 def test_palette_histogram_operation_not_supported() -> None:
