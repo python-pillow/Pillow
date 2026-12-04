@@ -5,6 +5,7 @@ import io
 import pytest
 
 from PIL import BmpImagePlugin, Image, _binary
+from PIL._binary import i32le as i32
 from PIL._binary import o16le as o16
 from PIL._binary import o32le as o32
 
@@ -227,7 +228,7 @@ def test_rle4() -> None:
             assert_image_equal(im.convert("RGB"), im2.convert("RGB"))
 
 
-def encode_rle4(width: int, palette: bytes, rle: bytes, gap: int = 0) -> io.BytesIO:
+def encode_rle4(width: int, palette: bytes, rle: bytes) -> io.BytesIO:
     header = (
         o32(40)  # header size
         + o32(width)  # width
@@ -237,10 +238,10 @@ def encode_rle4(width: int, palette: bytes, rle: bytes, gap: int = 0) -> io.Byte
         + o32(2)  # BI_RLE4 compression
         + o32(len(rle))  # image size
         + o32(0) * 2  # pixels per meter
-        + o32(len(palette) // 4)  # used colors
+        + o32(1)  # used colors
         + o32(0)  # important colors
     )
-    offset = 14 + len(header) + len(palette) + gap
+    offset = 14 + len(header) + len(palette)
     return io.BytesIO(
         b"BM"
         + o32(offset + len(rle))  # file size
@@ -248,33 +249,6 @@ def encode_rle4(width: int, palette: bytes, rle: bytes, gap: int = 0) -> io.Byte
         + o32(offset)  # data offset
         + header
         + palette
-        + bytes(gap)
-        + rle
-    )
-
-
-def encode_rle8(width: int, palette: bytes, rle: bytes, gap: int = 0) -> io.BytesIO:
-    header = (
-        o32(40)  # header size
-        + o32(width)  # width
-        + o32(1)  # height
-        + o16(1)  # planes
-        + o16(8)  # bits per pixel
-        + o32(1)  # BI_RLE8 compression
-        + o32(len(rle))  # image size
-        + o32(0) * 2  # pixels per meter
-        + o32(len(palette) // 4)  # used colors
-        + o32(0)  # important colors
-    )
-    offset = 14 + len(header) + len(palette) + gap
-    return io.BytesIO(
-        b"BM"
-        + o32(offset + len(rle))  # file size
-        + o32(0)  # reserved
-        + o32(offset)  # data offset
-        + header
-        + palette
-        + bytes(gap)
         + rle
     )
 
@@ -308,44 +282,6 @@ def test_rle4_absolute_odd() -> None:
         assert [im.getpixel((x, 0)) for x in range(im.width)] == [1, 2, 3]
 
 
-@pytest.mark.parametrize("gap", (0, 1))
-def test_rle4_absolute_word_align(gap: int) -> None:
-    # Absolute-mode padding is based on the run's byte count, not the file
-    # position. A 3-pixel RLE4 absolute run is 2 bytes (already word-aligned),
-    # so an odd data offset must not consume the next command as a pad byte.
-    palette = b"".join(bytes([i]) * 4 for i in range(4))
-    rle = (
-        b"\x00\x03"  # absolute mode, 3 pixels
-        b"\x12\x30"  # nibbles 1, 2, 3 and a padding nibble
-        b"\x02\x22"  # encoded 2 of color 2
-        b"\x00\x01"  # end of bitmap
-    )
-    b = encode_rle4(5, palette, rle, gap)
-
-    with Image.open(b) as im:
-        assert [im.getpixel((x, 0)) for x in range(im.width)] == [1, 2, 3, 2, 2]
-
-
-@pytest.mark.parametrize("gap", (0, 1))
-def test_rle8_absolute_word_align(gap: int) -> None:
-    # Absolute-mode runs are padded to a 16-bit word boundary based on the
-    # number of bytes in the run, not the file position. A pixel-data offset
-    # that is odd (the header may skip unused bytes) must not change whether
-    # the pad byte is skipped.
-    palette = b"".join(bytes([i]) * 4 for i in range(4))
-    rle = (
-        b"\x00\x03"  # absolute mode, 3 pixels
-        b"\x01\x02\x03"  # indices 1, 2, 3
-        b"\x00"  # pad to word boundary
-        b"\x02\x02"  # encoded 2 of color 2
-        b"\x00\x01"  # end of bitmap
-    )
-    b = encode_rle8(5, palette, rle, gap)
-
-    with Image.open(b) as im:
-        assert [im.getpixel((x, 0)) for x in range(im.width)] == [1, 2, 3, 2, 2]
-
-
 @pytest.mark.parametrize(
     "file_name,length",
     (
@@ -368,6 +304,19 @@ def test_rle8_eof(file_name: str, length: int) -> None:
 def test_rle_delta() -> None:
     with Image.open("Tests/images/bmp/q/pal8rletrns.bmp") as im:
         assert_image_equal_tofile(im, "Tests/images/pal8rletrns.png")
+
+
+@pytest.mark.parametrize(
+    "file_name",
+    ("Tests/images/bmp/g/pal4rle.bmp", "Tests/images/bmp/q/pal8rletrns.bmp"),
+)
+def test_rle_absolute_mode_align(file_name: str) -> None:
+    with open(file_name, "rb") as fp:
+        data = fp.read()
+    offset = i32(data[10:14])
+    data = data[:10] + o32(offset + 1) + data[14:offset] + b" " + data[offset:]
+    with Image.open(io.BytesIO(data)) as im:
+        assert_image_equal_tofile(im, file_name)
 
 
 def test_unsupported_bmp_bitfields_layout() -> None:
