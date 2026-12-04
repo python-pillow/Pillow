@@ -80,7 +80,7 @@ def _lut(image: Image.Image, lut: list[int], palette: bool = False) -> Image.Ima
             palette_mode,
         )
         return im
-    elif image.mode in ("L", "RGB"):
+    elif image.mode in {"L", "RGB"}:
         if image.mode == "RGB" and len(lut) == 256:
             lut = lut + lut + lut
         return image.point(lut)
@@ -790,7 +790,7 @@ def invert(image: Image.Image) -> Image.Image:
 
     transparency = result.info.get("transparency")
     # Match the 8-bit samples used when converting the color key to alpha.
-    if image.mode in ("1", "L") and isinstance(transparency, int):
+    if image.mode in {"1", "L"} and isinstance(transparency, int):
         result.info["transparency"] = lut[transparency & 255]
     elif image.mode == "RGB" and isinstance(transparency, (tuple, list)):
         result.info["transparency"] = tuple(
