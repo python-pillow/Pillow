@@ -279,16 +279,17 @@ class TestFilePng:
     def test_save_p_transparent_palette(self, tmp_path: Path) -> None:
         in_file = "Tests/images/pil123p.png"
         with Image.open(in_file) as im:
-            # 'transparency' contains a byte string with the opacity for
-            # each palette entry
-            assert len(im.info["transparency"]) == 256
+            assert im.palette is not None
+            assert im.palette.mode == "RGBA"
+            assert len(im.palette.palette) == 256 * 4
 
             test_file = tmp_path / "temp.png"
             im.save(test_file)
 
-        # check if saved image contains same transparency
         with Image.open(test_file) as im:
-            assert len(im.info["transparency"]) == 256
+            assert im.palette is not None
+            assert im.palette.mode == "RGBA"
+            assert len(im.palette.palette) == 256 * 4
 
             assert_image(im, "P", (162, 150))
 
@@ -342,7 +343,9 @@ class TestFilePng:
 
         # check if saved image contains same transparency
         with Image.open(test_file) as im:
-            assert len(im.info["transparency"]) == 256
+            assert im.palette is not None
+            assert im.palette.mode == "RGBA"
+            assert len(im.palette.palette) == 256 * 4
             assert_image(im, "P", (10, 10))
             im = im.convert("RGBA")
         assert_image(im, "RGBA", (10, 10))

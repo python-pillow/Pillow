@@ -898,10 +898,10 @@ def floodfill(
     :param xy: Seed position (a 2-item coordinate tuple). See
         :ref:`coordinate-system`.
     :param value: Fill color.
-    :param border: Optional border value.  If given, the region consists of
-        pixels with a color different from the border color.  If not given,
-        the region consists of pixels having the same color as the seed
-        pixel.
+    :param border: Optional border value. If given, the region consists of
+        pixels with a color different from both the border color and the fill
+        color. If not given, the region consists of pixels having the same
+        color as the seed pixel.
     :param thresh: Optional threshold value which specifies a maximum
         tolerable difference of a pixel value from the 'background' in
         order for it to be replaced. Useful for filling regions of
