@@ -396,8 +396,9 @@ def _new_with_fill(
     out = Image.new(image.mode, size, color)
     if palette:
         out.putpalette(palette.palette, mode)
-    if "transparency" in image.info:
-        out.info["transparency"] = image.info["transparency"]
+    for key in ("transparency", "icc_profile"):
+        if key in image.info:
+            out.info[key] = image.info[key]
     return out
 
 

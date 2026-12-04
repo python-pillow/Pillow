@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from io import BytesIO
+
 import pytest
 
 from PIL import ExifTags, Image, ImageDraw, ImageOps, ImageStat, features
@@ -319,6 +321,23 @@ def test_rgba_palette() -> None:
     assert palette is not None
     assert palette.mode == "RGBA"
     assert expanded_im.convert("RGBA").getpixel((0, 0)) == translucent_black
+
+
+@pytest.mark.parametrize("operation", ("pad", "expand"))
+def test_padding_preserves_icc_profile(operation: str) -> None:
+    with Image.open("Tests/images/icc_profile.png") as im:
+        profile = im.info["icc_profile"]
+        if operation == "pad":
+            padded = ImageOps.pad(im, (im.width + 2, im.height))
+        else:
+            padded = ImageOps.expand(im, border=1)
+
+    assert padded.info.get("icc_profile") == profile
+    data = BytesIO()
+    padded.save(data, "PNG")
+    data.seek(0)
+    with Image.open(data) as saved:
+        assert saved.info.get("icc_profile") == profile
 
 
 def test_transparency() -> None:
