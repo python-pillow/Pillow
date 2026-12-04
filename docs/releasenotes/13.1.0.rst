@@ -116,13 +116,6 @@ The PNG specification allows at most one iCCP chunk. If an image contains more t
 one, only the first is now used, and later iCCP chunks are skipped without being
 decompressed.
 
-Preserve ICC profiles when padding images
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-:py:func:`.ImageOps.pad` and :py:func:`.ImageOps.expand` now retain an image's ICC color
-profile when adding a border. Color-managed software can use the original profile to
-interpret pixels in the padded image.
-
 Rounding crop coordinates
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 

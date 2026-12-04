@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from io import BytesIO
-
 import pytest
 
 from PIL import ExifTags, Image, ImageDraw, ImageOps, ImageStat, features
@@ -323,38 +321,24 @@ def test_rgba_palette() -> None:
     assert expanded_im.convert("RGBA").getpixel((0, 0)) == translucent_black
 
 
-@pytest.mark.parametrize("operation", ("pad", "expand"))
-def test_padding_preserves_icc_profile(operation: str) -> None:
-    with Image.open("Tests/images/icc_profile.png") as im:
-        profile = im.info["icc_profile"]
-        if operation == "pad":
-            padded = ImageOps.pad(im, (im.width + 2, im.height))
-        else:
-            padded = ImageOps.expand(im, border=1)
-
-    assert padded.info.get("icc_profile") == profile
-    data = BytesIO()
-    padded.save(data, "PNG")
-    data.seek(0)
-    with Image.open(data) as saved:
-        assert saved.info.get("icc_profile") == profile
-
-
-def test_transparency() -> None:
+def test_info() -> None:
     im = Image.new("P", (1, 1))
     im.info["transparency"] = 0
+    im.info["icc_profile"] = b"test"
 
     expanded_im = ImageOps.expand(im, 1, "blue")
     assert expanded_im.info["transparency"] == 0
     expanded_im_rgba = expanded_im.convert("RGBA")
     assert expanded_im_rgba.getpixel((0, 0)) == (0, 0, 255, 255)
     assert expanded_im_rgba.getpixel((1, 1)) == (0, 0, 0, 0)
+    assert expanded_im.info["icc_profile"] == b"test"
 
     padded_im = ImageOps.pad(im, (3, 1), color="blue")
     assert padded_im.info["transparency"] == 0
     padded_im_rgba = padded_im.convert("RGBA")
     assert padded_im_rgba.getpixel((0, 0)) == (0, 0, 255, 255)
     assert padded_im_rgba.getpixel((1, 0)) == (0, 0, 0, 0)
+    assert padded_im.info["icc_profile"] == b"test"
 
 
 def test_pil163() -> None:
