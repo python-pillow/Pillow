@@ -122,6 +122,20 @@ def test_small_palette(tmp_path: Path) -> None:
     reloaded.close()
 
 
+def test_rgba_palette(tmp_path: Path) -> None:
+    im = Image.new("P", (1, 1))
+    im.putpalette([0, 1, 2, 3], "RGBA")
+
+    out = tmp_path / "temp.im"
+    with pytest.warns(DeprecationWarning, match="IM image format"):
+        im.save(out)
+
+    with pytest.warns(DeprecationWarning, match="IM image format"):
+        reloaded = Image.open(out)
+    assert reloaded.getpalette() == [0, 1, 2] + [0] * 765
+    reloaded.close()
+
+
 def test_save_unsupported_mode(tmp_path: Path) -> None:
     out = tmp_path / "temp.im"
     im = hopper("HSV")

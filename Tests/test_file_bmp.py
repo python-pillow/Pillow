@@ -103,6 +103,17 @@ def test_small_palette(tmp_path: Path) -> None:
         assert reloaded.getpalette() == colors
 
 
+def test_rgba_palette(tmp_path: Path) -> None:
+    im = Image.new("P", (1, 1))
+    im.putpalette([255, 0, 0, 0, 0, 255, 0, 128, 0, 0, 255, 255], "RGBA")
+
+    out = tmp_path / "temp.bmp"
+    im.save(out)
+
+    with Image.open(out) as reloaded:
+        assert reloaded.getpalette() == [255, 0, 0, 0, 255, 0, 0, 0, 255]
+
+
 def test_save_too_large(tmp_path: Path) -> None:
     outfile = tmp_path / "temp.bmp"
     with Image.new("RGB", (1, 1)) as im:

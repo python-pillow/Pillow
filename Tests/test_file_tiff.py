@@ -900,6 +900,17 @@ class TestFileTiff:
 
             assert reloaded.getpalette() == [255, 255, 255] + [0, 0, 0] * 255
 
+    def test_palette_rgba(self, tmp_path: Path) -> None:
+        outfile = tmp_path / "temp.tif"
+
+        im = Image.new("P", (2, 1))
+        im.putpalette([255, 255, 255, 0, 0, 0, 0, 128], "RGBA")
+        im.putdata([0, 1])
+        im.save(outfile)
+
+        with Image.open(outfile) as reloaded:
+            assert reloaded.getpalette() == [255, 255, 255] + [0, 0, 0] * 255
+
     def test_tiff_save_all(self) -> None:
         mp = BytesIO()
         with Image.open("Tests/images/multipage.tiff") as im:
