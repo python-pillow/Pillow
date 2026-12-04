@@ -142,6 +142,37 @@ def test_timestamp_and_duration(tmp_path: Path) -> None:
             ts += durations[frame]
 
 
+def test_frame_durations(tmp_path: Path) -> None:
+    durations = []
+    temp_file = tmp_path / "temp.webp"
+    with Image.open("Tests/images/iss634.webp") as im:
+        assert isinstance(im, WebPImagePlugin.WebPImageFile)
+        for frame in range(im.n_frames):
+            im.seek(frame)
+            im.load()
+            durations.append(im.info["duration"])
+        im.save(temp_file, save_all=True)
+
+    with Image.open(temp_file) as reloaded:
+        for frame, duration in enumerate(durations):
+            reloaded.seek(frame)
+            reloaded.load()
+            assert reloaded.info["duration"] == duration
+
+
+def test_save_info_loop(tmp_path: Path) -> None:
+    temp_file = tmp_path / "temp.webp"
+    frames = [Image.new("RGB", (1, 1), color) for color in ("#f00", "#0f0")]
+    frames[0].save(temp_file, save_all=True, append_images=frames[1:], loop=2)
+
+    with Image.open(temp_file) as im:
+        assert im.info["loop"] == 2
+        im.save(temp_file, save_all=True)
+
+    with Image.open(temp_file) as im:
+        assert im.info["loop"] == 2
+
+
 def test_float_duration(tmp_path: Path) -> None:
     temp_file = tmp_path / "temp.webp"
     with Image.open("Tests/images/iss634.apng") as im:
@@ -189,6 +220,22 @@ def test_seeking(tmp_path: Path) -> None:
             ts -= dur
 
 
+def test_seeking_back_to_loaded_frame(tmp_path: Path) -> None:
+    temp_file = tmp_path / "temp.webp"
+    frames = [Image.new("RGB", (1, 1), (r, 0, 0)) for r in (0, 5)]
+    frames[0].save(
+        temp_file, save_all=True, append_images=frames[1:], duration=[100, 200]
+    )
+
+    with Image.open(temp_file) as im:
+        im.load()
+        im.seek(1)
+        im.seek(0)
+        im.load()
+        assert im.info["timestamp"] == 0
+        assert im.info["duration"] == 100
+
+
 def test_seek_errors() -> None:
     with Image.open("Tests/images/iss634.webp") as im:
         with pytest.raises(EOFError):
@@ -214,3 +261,28 @@ def test_alpha_quality(tmp_path: Path) -> None:
             with Image.open(out_quality) as reloaded_quality:
                 reloaded_quality.seek(1)
                 assert reloaded.tobytes() != reloaded_quality.tobytes()
+
+
+def test_animated_transparent_background(tmp_path: Path) -> None:
+    """
+    A transparent canvas must be preserved when reopening animated WebP,
+    even if every stored frame is fully opaque.
+    """
+    # Two frames with red boxes
+    frames = []
+    for x in (10, 40):
+        im = Image.new("RGBA", (100, 100))
+        im.paste("#f00", (x, 30, x + 30, 60))
+        frames.append(im)
+
+    out = tmp_path / "temp.webp"
+    frames[0].save(out, save_all=True, append_images=frames[1:], lossless=True)
+
+    with Image.open(out) as im:
+        assert isinstance(im, WebPImagePlugin.WebPImageFile)
+        assert im.n_frames == len(frames)
+        assert im.mode == "RGBA"
+        for frame, x in enumerate((10, 40)):
+            im.seek(frame)
+            assert im.getpixel((0, 0)) == (0, 0, 0, 0)
+            assert im.getpixel((x + 15, 45)) == (255, 0, 0, 255)

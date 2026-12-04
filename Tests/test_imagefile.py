@@ -27,11 +27,54 @@ from .helper import (
 )
 
 
+class MockPyDecoder(ImageFile.PyDecoder):
+    last: MockPyDecoder
+
+    def __init__(self, mode: str, *args: Any) -> None:
+        MockPyDecoder.last = self
+
+        super().__init__(mode, *args)
+
+    def decode(self, buffer: Image.DecoderInput) -> tuple[int, int]:
+        # eof
+        return -1, 0
+
+    def cleanup(self) -> None:
+        self.cleanup_called = True
+
+
+class MockPyEncoder(ImageFile.PyEncoder):
+    last: MockPyEncoder | None
+
+    def __init__(self, mode: str, *args: Any) -> None:
+        MockPyEncoder.last = self
+
+        super().__init__(mode, *args)
+
+    def encode(self, bufsize: int) -> tuple[int, int, bytes]:
+        return 1, 1, b"a"
+
+    def cleanup(self) -> None:
+        self.cleanup_called = True
+
+
+xoff, yoff, xsize, ysize = 10, 20, 100, 100
+
+
+class MockImageFile(ImageFile.ImageFile):
+    def _open(self) -> None:
+        self._mode = "RGBA"
+        self._size = (200, 200)
+        self.tile = [
+            ImageFile._Tile("MOCK", (xoff, yoff, xoff + xsize, yoff + ysize), 32)
+        ]
+
+
 class TestImageFile:
     def test_parser(self, monkeypatch: pytest.MonkeyPatch) -> None:
         def roundtrip(format: str) -> tuple[Image.Image, Image.Image]:
             im = hopper("L").resize((1000, 1000), Image.Resampling.NEAREST)
-            if format in ("MSP", "XBM"):
+            if format in {"MSP", "XBM"}:
                 im = im.convert("1")
 
             test_file = BytesIO()
@@ -79,6 +122,50 @@ class TestImageFile:
 
         with pytest.raises(OSError):
             roundtrip("PDF")
+
+    @pytest.mark.parametrize(
+        "path",
+        (
+            # Test decoders with pulls_fd
+            "Tests/images/hopper.qoi",
+            "Tests/images/hopper.sgi",
+            # Test format that has load()
+            pytest.param(
+                "Tests/images/g4_orientation_6.tif",
+                marks=skip_unless_feature("libtiff"),
+            ),
+            # Test that format's load_end() is called
+            "Tests/images/mask_1.cur",
+            "Tests/images/rgb32rle_top_right.tga",
+        ),
+    )
+    def test_parser_feed(self, path: str) -> None:
+        with open(path, "rb") as f:
+            data = f.read()
+
+        with ImageFile.Parser() as p:
+            p.feed(data)
+        assert p.image is not None
+
+        with Image.open(path) as expected:
+            assert_image_equal(p.image, expected)
+
+    def test_parser_cleanup(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(Image, "ID", ["MOCK"])
+        monkeypatch.setattr(Image, "OPEN", {"MOCK": (MockImageFile, None)})
+        Image.register_decoder("MOCK", MockPyDecoder)
+        with ImageFile.Parser() as p:
+            p.feed(b"a" * 33)
+        last: MockPyDecoder | None = MockPyDecoder.last
+        assert last
+        assert last.cleanup_called
+
+        with pytest.raises(OSError, match="image was incomplete"):
+            with ImageFile.Parser() as p:
+                p.feed(b"")
+        last = MockPyDecoder.last
+        assert last
+        assert last.cleanup_called
 
     def test_ico(self) -> None:
         with open("Tests/images/python.ico", "rb") as f:
@@ -137,11 +224,14 @@ class TestImageFile:
         fp = FP(data)
         with Image.open(fp) as im:
             assert len(im.tile) == 7
+            last_offset = max(tile.offset for tile in im.tile)
 
             im.load()
 
-        # Despite multiple tiles, assert only one tile caused a read of maxblock size
-        assert reads.count(im.decodermaxblock) == 1
+        # Despite multiple tiles, no more than one should cause a read of maxblock size
+        assert reads.count(im.decodermaxblock) <= 1
+        # Assert the last tile only tried to read until the end of the file
+        assert reads.count(len(data) - last_offset) == 1
 
     def test_raise_typeerror(self) -> None:
         with pytest.raises(TypeError):
@@ -160,6 +250,55 @@ class TestImageFile:
         with Image.open("Tests/images/raw_negative_stride.bin") as im:
             with pytest.raises(ValueError, match="Tile offset cannot be negative"):
                 im.load()
+
+    def test_seek_rewind(self) -> None:
+        class RewindImageFile(ImageFile.SeekableImageFile):
+            def _open(self) -> None:
+                self._mode = "1"
+                self._size = (1, 1)
+                self._frame = 0
+                self.n_frames = 4
+
+            def _seek_to(self, frame: int) -> None:
+                self._frame = frame
+
+                if frame == 3:
+                    msg = "Seek error"
+                    raise ValueError(msg)
+
+            def tell(self) -> int:
+                return self._frame
+
+        fp = BytesIO()
+        im = RewindImageFile(fp)
+        im.seek(1)
+
+        with pytest.raises(ValueError, match="Seek error"):
+            im.seek(3)
+        assert im.tell() == 1
+
+    @pytest.mark.parametrize("size", ((1, 0), (0, 1), (0, 0)))
+    def test_zero_dimension_seek(self, size: tuple[int, int]) -> None:
+        class ZeroImageFile(ImageFile.SeekableImageFile):
+            def _open(self) -> None:
+                self._mode = "1"
+                self._size = (1, 1)
+                self._frame = 0
+                self.n_frames = 2
+                self._im = Image.core.fill(self.mode, self.size)
+
+            def _seek_to(self, frame: int) -> None:
+                self._size = (0, 0)
+                self.tile = [ImageFile._Tile("raw")]
+
+                self._frame = frame
+
+            def tell(self) -> int:
+                return self._frame
+
+        im = ZeroImageFile(BytesIO(b""))
+        im.seek(1)
+        im.load()
 
     @pytest.mark.parametrize("xy", ((-1, 0), (0, -1)))
     def test_negative_tile_extents(self, xy: tuple[int, int]) -> None:
@@ -249,46 +388,22 @@ class TestImageFile:
             monkeypatch.setattr(ImageFile, "LOAD_TRUNCATED_IMAGES", True)
             im.load()
 
+    def test_mmap_partial_tile(self) -> None:
+        extents = (0, 0, 128, 64)
 
-class MockPyDecoder(ImageFile.PyDecoder):
-    last: MockPyDecoder
+        # This image is normally loaded through mmap
+        with Image.open("Tests/images/hopper_8bit.pgm") as im:
+            im.load()
 
-    def __init__(self, mode: str, *args: Any) -> None:
-        MockPyDecoder.last = self
+            assert im.map is not None
 
-        super().__init__(mode, *args)
+        # But a partial tile is not
+        with Image.open("Tests/images/hopper_8bit.pgm") as im:
+            im.tile = [im.tile[0]._replace(extents=extents)]
+            im.load()
 
-    def decode(self, buffer: Image.DecoderInput) -> tuple[int, int]:
-        # eof
-        return -1, 0
-
-
-class MockPyEncoder(ImageFile.PyEncoder):
-    last: MockPyEncoder | None
-
-    def __init__(self, mode: str, *args: Any) -> None:
-        MockPyEncoder.last = self
-
-        super().__init__(mode, *args)
-
-    def encode(self, bufsize: int) -> tuple[int, int, bytes]:
-        return 1, 1, b"a"
-
-    def cleanup(self) -> None:
-        self.cleanup_called = True
-
-
-xoff, yoff, xsize, ysize = 10, 20, 100, 100
-
-
-class MockImageFile(ImageFile.ImageFile):
-    def _open(self) -> None:
-        self.rawmode = "RGBA"
-        self._mode = "RGBA"
-        self._size = (200, 200)
-        self.tile = [
-            ImageFile._Tile("MOCK", (xoff, yoff, xoff + xsize, yoff + ysize), 32, None)
-        ]
+            assert im.map is None
+            assert im.getbbox() == extents
 
 
 class CodecsTest:
@@ -329,7 +444,7 @@ class TestPyDecoder(CodecsTest):
         buf = BytesIO(b"\x00" * 255)
 
         im = MockImageFile(buf)
-        im.tile = [ImageFile._Tile("MOCK", extents, 32, None)]
+        im.tile = [ImageFile._Tile("MOCK", extents, 32)]
 
         with pytest.raises(ValueError):
             im.load()
@@ -338,7 +453,7 @@ class TestPyDecoder(CodecsTest):
         buf = BytesIO(b"\x00" * 255)
 
         im = MockImageFile(buf)
-        im.tile = [ImageFile._Tile("MOCK", None, 32, None)]
+        im.tile = [ImageFile._Tile("MOCK", None, 32)]
 
         im.load()
 
@@ -407,7 +522,7 @@ class TestPyEncoder(CodecsTest):
         buf = BytesIO(b"\x00" * 255)
 
         im = MockImageFile(buf)
-        im.tile = [ImageFile._Tile("MOCK", None, 32, None)]
+        im.tile = [ImageFile._Tile("MOCK", None, 32)]
 
         fp = BytesIO()
         ImageFile._save(im, fp, [ImageFile._Tile("MOCK", None, 0, "RGB")])
@@ -446,17 +561,17 @@ class TestPyEncoder(CodecsTest):
             Image.open("Tests/images/zero_height.j2k")
 
     def test_load_prepare(self) -> None:
-        class TestImageFile(ImageFile.ImageFile):
+        class TestImageFile(ImageFile.SeekableImageFile):
             def _open(self) -> None:
                 self._mode = "1"
                 self._size = (1, 1)
                 self._frame = 0
+                self.n_frames = 2
 
-            def seek(self, frame: int) -> None:
+            def _seek_to(self, frame: int) -> None:
                 self._mode = "L"
                 self._size = (2, 2)
                 self._frame = frame
-                super().seek(frame)
 
             def tell(self) -> int:
                 return self._frame
@@ -475,3 +590,16 @@ class TestPyEncoder(CodecsTest):
         assert im._im is not None
         assert im._im.mode == im.mode
         assert im._im.size == im.size
+
+    def test_deprecation(self) -> None:
+        class TestImageFile(ImageFile.ImageFile):
+            def _open(self) -> None:
+                self._mode = "1"
+                self._size = (1, 1)
+                self.n_frames = 1
+
+        fp = BytesIO()
+        im = TestImageFile(fp)
+        with pytest.warns(DeprecationWarning, match="ImageFile.ImageFile._seek_check"):
+            with pytest.raises(EOFError, match="attempt to seek outside sequence"):
+                im._seek_check(-1)

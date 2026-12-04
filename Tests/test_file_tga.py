@@ -88,6 +88,15 @@ def test_palette_depth_16(tmp_path: Path) -> None:
             assert_image_equal_tofile(reloaded.convert("RGBA"), "Tests/images/p_16.png")
 
 
+def test_truncated_colormap() -> None:
+    # End header after id_len, before colormap
+    with open("Tests/images/p_16.tga", "rb") as f:
+        data = f.read(18 + 30)
+    b = BytesIO(data)
+    with pytest.raises(OSError, match="Truncated File Read"):
+        Image.open(b)
+
+
 def test_palette_depth_32(tmp_path: Path) -> None:
     im = Image.frombytes("L", (1, 2), bytes((0, 1)))
     data = [255, 0, 0, 255, 0, 0, 255, 0]

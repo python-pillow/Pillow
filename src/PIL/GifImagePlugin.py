@@ -83,7 +83,7 @@ def _accept(prefix: bytes) -> bool:
 # GIF89 images.
 
 
-class GifImageFile(ImageFile.ImageFile):
+class GifImageFile(ImageFile.SeekableImageFile):
     format = "GIF"
     format_description = "Compuserve GIF"
     _close_exclusive_fp_after_loading = False
@@ -160,21 +160,13 @@ class GifImageFile(ImageFile.ImageFile):
         self.seek(current)
         return is_animated
 
-    def seek(self, frame: int) -> None:
-        if not self._seek_check(frame):
-            return
+    def _seek_to(self, frame: int) -> None:
         if frame < self.__frame:
             self._im = None
             self._seek(0)
 
-        last_frame = self.__frame
-        try:
-            for f in range(self.__frame + 1, frame + 1):
-                self._seek(f)
-        except EOFError as e:
-            self.seek(last_frame)
-            msg = "no more images in GIF file"
-            raise EOFError(msg) from e
+        for f in range(self.__frame + 1, frame + 1):
+            self._seek(f)
 
     def _seek(self, frame: int, update_image: bool = True) -> None:
         if isinstance(self._fp, DeferredError):
@@ -284,6 +276,14 @@ class GifImageFile(ImageFile.ImageFile):
                     size = max(x1, self.size[0]), max(y1, self.size[1])
                     Image._decompression_bomb_check(size)
                     self._size = size
+
+                    if self._im is not None and update_image:
+                        expanded_im = Image.core.fill(self.im.mode, self.size)
+                        if self.mode == "P":
+                            expanded_im.putpalette("RGB", "RGB", self.im.getpalette())
+                        expanded_im.paste(self.im, (0, 0, *self.im.size))
+
+                        self.im = expanded_im
                 frame_dispose_extent = x0, y0, x1, y1
                 flags = s[8]
 
@@ -447,13 +447,6 @@ class GifImageFile(ImageFile.ImageFile):
                 self.im.putpalette("RGB", *self._frame_palette.getdata())
             else:
                 self._im = None
-        if not self._prev_im and self._im is not None and self.size != self.im.size:
-            expanded_im = Image.core.fill(self.im.mode, self.size)
-            if self._frame_palette:
-                expanded_im.putpalette("RGB", *self._frame_palette.getdata())
-            expanded_im.paste(self.im, (0, 0, *self.im.size))
-
-            self.im = expanded_im
         self._mode = temp_mode
         self._frame_palette = None
 
@@ -527,6 +520,9 @@ def _normalize_mode(im: Image.Image) -> Image.Image:
         im.load()
         return im
     if Image.getmodebase(im.mode) == "RGB":
+        if im.mode not in {"RGB", "RGBA"}:
+            # Of the RGB-based modes, quantization only supports RGB and RGBA
+            im = im.convert("RGBA" if im.has_transparency_data else "RGB")
         im = im.convert("P", palette=Image.Palette.ADAPTIVE)
         assert im.palette is not None
         if im.palette.mode == "RGBA":
@@ -653,7 +649,7 @@ def _getbbox(
 
 class _Frame(NamedTuple):
     im: Image.Image
-    bbox: tuple[int, int, int, int] | None
+    offset: tuple[int, int]
     encoderinfo: dict[str, Any]
 
 
@@ -691,6 +687,7 @@ def _write_multiple_frames(
             frame_count += 1
 
             diff_frame = None
+            offset = (0, 0)
             if im_frames and previous_im:
                 # delta frame
                 delta, bbox = _getbbox(previous_im, im_frame)
@@ -714,7 +711,7 @@ def _write_multiple_frames(
                             background_im = Image.new("P", im_frame.size, background)
                             first_palette = im_frames[0].im.palette
                             assert first_palette is not None
-                            background_im.putpalette(first_palette, first_palette.mode)
+                            background_im.putpalette(first_palette)
                         bbox = _getbbox(background_im, im_frame)[1]
                     else:
                         bbox = (0, 0, *im_frame.size)
@@ -741,33 +738,31 @@ def _write_multiple_frames(
                         unchanged = delta.point([255, *(0,) * 255], "1")
                         diff_frame = im_frame.copy()
                         diff_frame.paste(encoderinfo["transparency"], mask=unchanged)
-            else:
-                bbox = None
+                if bbox and bbox != (0, 0, *im_frame.size):
+                    diff_frame = (diff_frame or im_frame).crop(bbox)
+                    offset = bbox[:2]
             previous_im = im_frame
-            im_frames.append(_Frame(diff_frame or im_frame, bbox, encoderinfo))
+            im_frames.append(_Frame(diff_frame or im_frame, offset, encoderinfo))
 
     if len(im_frames) == 1:
-        if "duration" in im_frames[0].encoderinfo:
+        encoderinfo = im_frames[0].encoderinfo
+        if "duration" in encoderinfo:
             # Since multiple frames will not be written, use the combined duration
-            im.encoderinfo["duration"] = im_frames[0].encoderinfo["duration"]
+            im.encoderinfo["duration"] = encoderinfo["duration"]
+        if "disposal" in encoderinfo:
+            im.encoderinfo["disposal"] = encoderinfo["disposal"]
         return False
 
-    for frame_data in im_frames:
+    for i, frame_data in enumerate(im_frames):
         im_frame = frame_data.im
-        if not frame_data.bbox:
+        if i == 0:
             # global header
             for s in _get_global_header(im_frame, frame_data.encoderinfo):
                 fp.write(s)
-            offset = (0, 0)
-        else:
-            # compress difference
-            if not palette:
-                frame_data.encoderinfo["include_color_table"] = True
+        elif not palette:
+            frame_data.encoderinfo["include_color_table"] = True
 
-            if frame_data.bbox != (0, 0, *im_frame.size):
-                im_frame = im_frame.crop(frame_data.bbox)
-            offset = frame_data.bbox[:2]
-        _write_frame_data(fp, im_frame, offset, frame_data.encoderinfo)
+        _write_frame_data(fp, im_frame, frame_data.offset, frame_data.encoderinfo)
     return True
 
 
@@ -1058,9 +1053,7 @@ def _write_frame_data(
         _write_local_header(fp, im_frame, offset, 0)
 
         ImageFile._save(
-            im_frame,
-            fp,
-            [ImageFile._Tile("gif", (0, 0, *im_frame.size), 0, RAWMODE[im_frame.mode])],
+            im_frame, fp, [ImageFile._Tile("gif", args=RAWMODE[im_frame.mode])]
         )
 
         fp.write(b"\0")  # end of image data

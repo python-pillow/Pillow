@@ -86,6 +86,9 @@ class PcxImageFile(ImageFile.ImageFile):
             provided_stride,
         )
 
+        size = bbox[2] - bbox[0], bbox[3] - bbox[1]
+        Image._decompression_bomb_check(size)
+        self._size = size
         self.info["dpi"] = i16(s, 12), i16(s, 14)
 
         if bits == 1 and planes == 1:
@@ -119,7 +122,6 @@ class PcxImageFile(ImageFile.ImageFile):
             raise OSError(msg)
 
         self._mode = mode
-        self._size = bbox[2] - bbox[0], bbox[3] - bbox[1]
 
         # Don't trust the passed in stride.
         # Calculate the approximate position for ourselves.
@@ -150,7 +152,7 @@ SAVE = {
 
 
 def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
-    if im.width == 0 or im.height == 0:
+    if 0 in im.size:
         msg = "Cannot write empty image as PCX"
         raise ValueError(msg)
 
@@ -165,7 +167,7 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
     # stride should be even
     stride += stride % 2
     # Stride needs to be kept in sync with the PcxEncode.c version.
-    # Ideally it should be passed in in the state, but the bytes value
+    # Ideally it should be passed in the state, but the bytes value
     # gets overwritten.
 
     logger.debug(
@@ -175,12 +177,12 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
         stride,
     )
 
-    # under windows, we could determine the current screen size with
+    # under Windows, we could determine the current screen size with
     # "Image.core.display_mode()[1]", but I think that's overkill...
 
     screen = im.size
 
-    dpi = 100, 100
+    dpi = tuple(round(d) for d in im.encoderinfo.get("dpi", (100, 100)))
 
     # PCX header
     fp.write(

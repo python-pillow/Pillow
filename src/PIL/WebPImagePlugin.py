@@ -2,7 +2,6 @@ from __future__ import annotations
 
 __lazy_modules__ = {"io"}
 
-from io import BytesIO
 
 from . import Image, ImageFile
 from ._binary import i16le as i16
@@ -50,11 +49,12 @@ def _get_size(s: bytes) -> tuple[int, int] | None:
     return None
 
 
-class WebPImageFile(ImageFile.ImageFile):
+class WebPImageFile(ImageFile.SeekableImageFile):
     format = "WEBP"
     format_description = "WebP image"
     __loaded = 0
     __logical_frame = 0
+    _constant_mode_and_size = True
 
     def _open(self) -> None:
         assert self.fp is not None
@@ -105,11 +105,12 @@ class WebPImageFile(ImageFile.ImageFile):
             return None
         return self.getexif()._get_merged_dict()
 
-    def seek(self, frame: int) -> None:
-        if not self._seek_check(frame):
-            return
-        self.info.pop("timestamp", None)
-        self.info.pop("duration", None)
+    def _seek_to(self, frame: int) -> None:
+        if self.__loaded == self.__logical_frame:
+            self.__loaded_info = {
+                "timestamp": self.info.pop("timestamp"),
+                "duration": self.info.pop("duration"),
+            }
 
         # Set logical frame to requested position
         self.__logical_frame = frame
@@ -124,7 +125,6 @@ class WebPImageFile(ImageFile.ImageFile):
     def _get_next(self) -> tuple[bytes, int, int]:
         # Get next frame
         ret = self._decoder.get_next()
-        self.__physical_frame += 1
 
         # Check if an error occurred
         if ret is None:
@@ -132,6 +132,11 @@ class WebPImageFile(ImageFile.ImageFile):
             self.seek(0)
             msg = "failed to decode next frame in WebP file"
             raise EOFError(msg)
+
+        if not self.is_animated:
+            del self._decoder
+
+        self.__physical_frame += 1
 
         # Compute duration
         data, timestamp = ret
@@ -151,18 +156,23 @@ class WebPImageFile(ImageFile.ImageFile):
             self._get_next()  # Advance to the requested frame
 
     def load(self) -> Image.core.PixelAccess | None:
-        if self.__loaded != self.__logical_frame:
+        if self.__loaded == self.__logical_frame:
+            if "timestamp" not in self.info:
+                # If the user seeked to a different frame,
+                # and then back without loading in between,
+                # timestamp and duration will have been deleted by seek()
+                self.info.update(self.__loaded_info)
+        else:
             self._seek(self.__logical_frame)
 
             # We need to load the image data for this frame
             data, self.info["timestamp"], self.info["duration"] = self._get_next()
             self.__loaded = self.__logical_frame
 
-            # Set tile
             if self.fp and self._exclusive_fp:
                 self.fp.close()
-            self.fp = BytesIO(data)
-            self.tile = [ImageFile._Tile("raw", args=self.rawmode)]
+            self.fp = None
+            self.frombytes(data, "raw", self.rawmode)
 
         return super().load()
 
@@ -175,7 +185,7 @@ class WebPImageFile(ImageFile.ImageFile):
 
 def _convert_frame(im: Image.Image) -> Image.Image:
     # Make sure image mode is supported
-    if im.mode not in ("RGBX", "RGBA", "RGB"):
+    if im.mode not in {"RGBX", "RGBA", "RGB"}:
         im = im.convert("RGBA" if im.has_transparency_data else "RGB")
     return im
 
@@ -208,8 +218,8 @@ def _save_all(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
             else:
                 background = (background, background, background, 255)
 
-    duration = im.encoderinfo.get("duration", im.info.get("duration", 0))
-    loop = im.encoderinfo.get("loop", 0)
+    duration = im.encoderinfo.get("duration")
+    loop = im.encoderinfo.get("loop", im.info.get("loop", 0))
     minimize_size = im.encoderinfo.get("minimize_size", False)
     kmin = im.encoderinfo.get("kmin", None)
     kmax = im.encoderinfo.get("kmax", None)
@@ -285,8 +295,10 @@ def _save_all(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
                 # Update timestamp and frame index
                 if isinstance(duration, (list, tuple)):
                     timestamp += duration[frame_idx]
-                else:
+                elif duration is not None:
                     timestamp += duration
+                else:
+                    timestamp += ims.info.get("duration", 0)
                 frame_idx += 1
 
     finally:

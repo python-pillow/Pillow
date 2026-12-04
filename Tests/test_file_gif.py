@@ -14,6 +14,7 @@ from .helper import (
     assert_image_similar,
     hopper,
     is_pypy,
+    skip_unless_feature,
 )
 
 TYPE_CHECKING = False
@@ -267,17 +268,49 @@ def test_roundtrip(tmp_path: Path) -> None:
     im = hopper()
     im.save(out)
     with Image.open(out) as reread:
-        assert_image_similar(reread.convert("RGB"), im, 50)
+        assert_image_similar(reread.convert("RGB"), im, 10)
 
 
 def test_roundtrip2(tmp_path: Path) -> None:
-    # see https://github.com/python-pillow/Pillow/issues/403
+    # See https://github.com/python-pillow/Pillow/issues/403
     out = tmp_path / "temp.gif"
     with Image.open(TEST_GIF) as im:
         im2 = im.copy()
         im2.save(out)
     with Image.open(out) as reread:
-        assert_image_similar(reread.convert("RGB"), hopper(), 50)
+        assert_image_similar(reread.convert("RGB"), hopper(), 12)
+
+
+@pytest.mark.parametrize(
+    "mode",
+    (
+        "CMYK",
+        "HSV",
+        "RGBX",
+        "YCbCr",
+        pytest.param("LAB", marks=skip_unless_feature("littlecms2")),
+    ),
+)
+def test_roundtrip_other_rgb_modes(tmp_path: Path, mode: str) -> None:
+    out = tmp_path / "temp.gif"
+    im = hopper(mode)
+    im.save(out)
+    with Image.open(out) as reread:
+        assert_image_similar(reread.convert("RGB"), hopper(), 11)
+
+
+@pytest.mark.parametrize("mode", ("RGBa", "PA"))
+def test_roundtrip_other_alpha_modes(tmp_path: Path, mode: str) -> None:
+    out = tmp_path / "temp.gif"
+    im = hopper("RGBA")
+    im.putpixel((0, 0), (255, 0, 0, 0))
+    im = im.convert(mode)
+    im.save(out)
+    with Image.open(out) as reread:
+        px = reread.convert("RGBA").getpixel((0, 0))
+        assert isinstance(px, tuple)
+        assert px[3] == 0
+        assert_image_similar(reread.convert("RGB"), hopper(), 15)
 
 
 def test_roundtrip_save_all(tmp_path: Path) -> None:
@@ -286,7 +319,7 @@ def test_roundtrip_save_all(tmp_path: Path) -> None:
     im = hopper()
     im.save(out, save_all=True)
     with Image.open(out) as reread:
-        assert_image_similar(reread.convert("RGB"), im, 50)
+        assert_image_similar(reread.convert("RGB"), im, 10)
 
     # Multiframe image
     with Image.open("Tests/images/dispose_bgnd.gif") as im:
@@ -399,7 +432,7 @@ def test_seek() -> None:
     with Image.open("Tests/images/dispose_none.gif") as img:
         assert isinstance(img, GifImagePlugin.GifImageFile)
         frame_count = 0
-        with pytest.raises(EOFError):
+        with pytest.raises(EOFError, match="no more images in GIF file"):
             while True:
                 frame_count += 1
                 img.seek(img.tell() + 1)
@@ -789,6 +822,21 @@ def test_dispose2_without_transparency(tmp_path: Path) -> None:
         assert reloaded.tile[0].extents == (0, 0, 100, 100)
 
 
+def test_no_duplicate_header() -> None:
+    out = BytesIO()
+    im = Image.new("L", (1, 2))
+    im.putpixel((0, 0), 1)
+    im.save(
+        out,
+        "GIF",
+        save_all=True,
+        append_images=[Image.new("L", (1, 2))],
+        transparency=0,
+        disposal=2,
+    )
+    assert out.getvalue().count(b"GIF89a") == 1
+
+
 def test_transparency_in_second_frame(tmp_path: Path) -> None:
     out = tmp_path / "temp.gif"
     with Image.open("Tests/images/different_transparency.gif") as im:
@@ -952,7 +1000,7 @@ def test_identical_frames(tmp_path: Path) -> None:
         1500,
     ),
 )
-def test_identical_frames_to_single_frame(
+def test_identical_frames_to_single_frame_duration(
     duration: int | list[int], tmp_path: Path
 ) -> None:
     out = tmp_path / "temp.gif"
@@ -971,6 +1019,20 @@ def test_identical_frames_to_single_frame(
 
         # Assert that the new duration is the total of the identical frames
         assert reread.info["duration"] == 4500
+
+
+@pytest.mark.parametrize("disposal", ([2, 2], (2, 2)))
+def test_identical_frames_to_single_frame_disposal(
+    disposal: list[int] | tuple[int, ...], tmp_path: Path
+) -> None:
+    im = Image.new("L", (1, 1))
+    out = tmp_path / "temp.gif"
+    im.save(out, save_all=True, append_images=[im.copy()], disposal=disposal)
+
+    with Image.open(out) as reread:
+        assert isinstance(reread, GifImagePlugin.GifImageFile)
+        assert reread.n_frames == 1
+        assert reread.disposal_method == 2
 
 
 @pytest.mark.parametrize("first_duration", (None, 0))
@@ -1478,8 +1540,6 @@ def test_extents(
 
         im.seek(1)
         assert im.size == (150, 150)
-
-        im.load()
         assert im.im.size == (150, 150)
 
 

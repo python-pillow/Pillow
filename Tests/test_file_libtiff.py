@@ -11,6 +11,7 @@ from typing import NamedTuple
 import pytest
 
 from PIL import (
+    ExifTags,
     Image,
     ImageFile,
     ImageFilter,
@@ -399,21 +400,23 @@ class TestFileLibTiff(LibTiffTestCase):
         "tiffinfo",
         (
             {TiffImagePlugin.IMAGEWIDTH: 1 << 27},
+            {TiffImagePlugin.IMAGELENGTH: 1 << 27},
             {TiffImagePlugin.SAMPLESPERPIXEL: 3},
+            {TiffImagePlugin.PLANAR_CONFIGURATION: 2},
         ),
     )
     def test_geometry_tags(
         self, tiffinfo: dict[int, int], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
-        # libtiff reads a scanline of the size described by the IMAGEWIDTH,
-        # SAMPLESPERPIXEL and BITSPERSAMPLE tags from a buffer that only holds one
-        # row of the image, so a tag describing a larger row must be rejected.
+        # The geometry of the image is used, not the geometry from tiffinfo.
+        # Otherwise libtiff would read past the end of the row buffer.
         monkeypatch.setattr(TiffImagePlugin, "WRITE_LIBTIFF", True)
 
         out = tmp_path / "temp.tif"
         im = hopper("L")
-        with pytest.raises(OSError, match="encoder error -8"):
-            im.save(out, tiffinfo=tiffinfo)
+        im.save(out, tiffinfo=tiffinfo)
+
+        assert_image_equal_tofile(im, out)
 
     @pytest.mark.parametrize(
         "tag, value",
@@ -451,6 +454,18 @@ class TestFileLibTiff(LibTiffTestCase):
             assert isinstance(reloaded, TiffImagePlugin.TiffImageFile)
             assert reloaded.tag_v2[50740] == b"private"
             assert reloaded.tag_v2[50829] == (0, 0, 1, 1)
+
+    def test_documentname(self, tmp_path: Path) -> None:
+        # DocumentName is read by libtiff as a string, regardless of the tag type
+        ifd = TiffImagePlugin.ImageFileDirectory_v2()
+        ifd[269] = 1
+        ifd.tagtype[269] = TiffTags.LONG
+
+        im = Image.new("L", (1, 1))
+        with pytest.raises(
+            ValueError, match="Tag value does not match libtiff field definition"
+        ):
+            im.save(tmp_path / "temp2.tif", tiffinfo=ifd, compression="tiff_lzw")
 
     def test_transferfunction_not_saved(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
@@ -707,6 +722,10 @@ class TestFileLibTiff(LibTiffTestCase):
             im.save(out, compression="jpeg", quality="good")
         im.save(out, compression="jpeg", quality=0)
         im.save(out, compression="jpeg", quality=100)
+
+    def test_l_ycbcr(self) -> None:
+        with Image.open("Tests/images/l_ycbcr.tif") as im:
+            assert im.mode == "L"
 
     def test_cmyk_save(self, tmp_path: Path) -> None:
         im = hopper("CMYK")
@@ -1476,6 +1495,22 @@ class TestFileLibTiff(LibTiffTestCase):
             with pytest.raises(OSError, match="decoder error -9"):
                 im.load()
 
+    def test_rgba_rows_per_strip_greater_than_height(self) -> None:
+        # 1000x1 Deflate YCbCr strip with RowsPerStrip of 1,000,000
+        data = (
+            b"SUkqAAgAAAALAAABBAABAAAA6AMAAAEBBAABAAAAAQAAAAIBAwADAAAAkgAA"
+            b"AAMBAwABAAAACAAAAAYBAwABAAAABgAAABEBBAABAAAAmAAAABUBAwABAAAA"
+            b"AwAAABYBBAABAAAAQEIPABcBBAABAAAAGgAAABwBAwABAAAAAQAAABICAwAC"
+            b"AAAAAQABAAAAAAAIAAgACAB42u3BMQEAAADCoOqLbg0PoAAAgHcDDP7cTA=="
+        )
+        with Image.open(io.BytesIO(base64.b64decode(data))) as im:
+            assert isinstance(im, TiffImagePlugin.TiffImageFile)
+            assert im.tag_v2[TiffImagePlugin.ROWSPERSTRIP] == 1_000_000
+
+            # The decoding buffer is limited to the image height
+            im.load()
+            assert im.getpixel((0, 0)) == (128, 128, 128)
+
     def test_unpacker_row_wider_than_libtiff_row(self) -> None:
         for data in (
             # 16x16 8-bit greyscale tile, with a PhotometricInterpretation tag that
@@ -1605,3 +1640,12 @@ class TestFileLibTiff(LibTiffTestCase):
             w = sizes[i]
             expected = Image.new("RGB", (w, w), "#f00")
             assert_image_similar(im, expected, 1)
+
+    def test_get_child_images_duplicate_offsets(self) -> None:
+        with Image.open("Tests/images/child_ifd.tiff") as im:
+            exif = im.getexif()
+            first_subifd_offset = exif[ExifTags.Base.SubIFDs][0]
+            exif[ExifTags.Base.SubIFDs] = (first_subifd_offset,) * 2
+
+            ims = im.get_child_images()
+        assert len(ims) == 1

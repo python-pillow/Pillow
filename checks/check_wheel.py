@@ -3,6 +3,8 @@ from __future__ import annotations
 import platform
 import sys
 
+import pytest
+
 from PIL import features
 
 
@@ -22,8 +24,8 @@ def test_wheel_modules() -> None:
         if platform.machine() == "ARM64":
             expected_modules.remove("avif")
 
-    elif sys.platform == "ios":
-        # tkinter is not available on iOS
+    elif sys.platform in {"android", "ios"}:
+        # tkinter is not available on mobile devices
         expected_modules.remove("tkinter")
 
     assert set(features.get_supported_modules()) == expected_modules
@@ -33,6 +35,15 @@ def test_wheel_codecs() -> None:
     expected_codecs = {"jpg", "jpg_2000", "zlib", "libtiff"}
 
     assert set(features.get_supported_codecs()) == expected_codecs
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux-only check")
+def test_wheel_zlib_ng_linked_statically() -> None:
+    # The Linux wheels link zlib-ng statically, so the version at runtime
+    # should be from zlib-ng, whichever zlib the system has
+    version = features.version_codec("zlib")
+    assert version is not None
+    assert version.endswith(".zlib-ng")
 
 
 def test_wheel_features() -> None:
@@ -47,7 +58,11 @@ def test_wheel_features() -> None:
 
     if sys.platform == "win32":
         expected_features.remove("xcb")
-    elif sys.platform == "ios":
+
+    elif sys.platform in {"android", "ios"}:
+        # There's no X server on mobile devices.
+        expected_features.remove("xcb")
+
         # Can't distribute raqm due to licensing, and there's no system version;
         # fribidi and harfbuzz won't be available if raqm isn't available.
         expected_features -= {"raqm", "fribidi", "harfbuzz"}

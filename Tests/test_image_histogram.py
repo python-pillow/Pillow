@@ -16,8 +16,8 @@ def test_histogram() -> None:
     assert histogram("L") == (256, 0, 662)
     assert histogram("LA") == (512, 0, 16384)
     assert histogram("La") == (512, 0, 16384)
-    assert histogram("I") == (256, 0, 662)
-    assert histogram("F") == (256, 0, 662)
+    for mode in ("I", "I;16", "I;16L", "I;16B", "I;16N", "F"):
+        assert histogram(mode) == (256, 0, 662)
     assert histogram("P") == (256, 0, 1551)
     assert histogram("PA") == (512, 0, 16384)
     assert histogram("RGB") == (768, 4, 675)
@@ -53,16 +53,22 @@ def test_histogram_masked() -> None:
     assert histogram("YCbCr") == (768, 0, 1009)
 
 
-@pytest.mark.parametrize("mode", ("I", "F"))
+@pytest.mark.parametrize("mode", ("I", "I;16", "F"))
 def test_histogram_masked_unsupported_mode(mode: str) -> None:
     mask = Image.new("1", (128, 128))
-    with pytest.raises(ValueError, match="image has wrong mode"):
+    with pytest.raises(
+        ValueError,
+        match=(
+            "only modes 1, L, LA, La, P, PA, RGB, RGBX, RGBA, CMYK, YCbCr, LAB or "
+            "HSV supported"
+        ),
+    ):
         hopper(mode).histogram(mask)
 
 
 def test_histogram_mask_size_mismatch() -> None:
     mask = Image.new("1", (1, 1))
-    with pytest.raises(ValueError, match="images do not match"):
+    with pytest.raises(ValueError, match="mask must have the same size as the image"):
         hopper("L").histogram(mask)
 
 

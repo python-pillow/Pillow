@@ -5,6 +5,7 @@ import io
 import pytest
 
 from PIL import BmpImagePlugin, Image, _binary
+from PIL._binary import i32le as i32
 from PIL._binary import o16le as o16
 from PIL._binary import o32le as o32
 
@@ -20,19 +21,17 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
-@pytest.mark.parametrize("mode", ("1", "L", "P", "RGB"))
+@pytest.mark.parametrize("mode", ("1", "L", "P", "RGB", "RGBA"))
 def test_sanity(mode: str, tmp_path: Path) -> None:
     outfile = tmp_path / "temp.bmp"
 
     im = hopper(mode)
-    im.save(outfile, "BMP")
+    im.save(outfile)
 
     with Image.open(outfile) as reloaded:
-        reloaded.load()
-        assert im.mode == reloaded.mode
-        assert im.size == reloaded.size
         assert reloaded.format == "BMP"
         assert reloaded.get_format_mimetype() == "image/bmp"
+        assert_image_equal(im, reloaded)
 
 
 def test_invalid_file() -> None:
@@ -46,6 +45,16 @@ def test_fallback_if_mmap_errors() -> None:
     # so that the buffer is not large enough when using mmap
     with Image.open("Tests/images/mmap_error.bmp") as im:
         assert_image_equal_tofile(im, "Tests/images/bmp/g/pal8.bmp")
+
+
+def test_large_palette() -> None:
+    with open("Tests/images/hopper_rle8.bmp", "rb") as fp:
+        data = bytearray(fp.read())
+    data[46:50] = o32(257)
+
+    b = io.BytesIO(data)
+    with pytest.raises(OSError, match=r"Unsupported BMP Palette size \(257\)"):
+        Image.open(b)
 
 
 def test_save_to_bytes() -> None:
@@ -295,6 +304,19 @@ def test_rle8_eof(file_name: str, length: int) -> None:
 def test_rle_delta() -> None:
     with Image.open("Tests/images/bmp/q/pal8rletrns.bmp") as im:
         assert_image_equal_tofile(im, "Tests/images/pal8rletrns.png")
+
+
+@pytest.mark.parametrize(
+    "file_name",
+    ("Tests/images/bmp/g/pal4rle.bmp", "Tests/images/bmp/q/pal8rletrns.bmp"),
+)
+def test_rle_absolute_mode_align(file_name: str) -> None:
+    with open(file_name, "rb") as fp:
+        data = fp.read()
+    offset = i32(data[10:14])
+    data = data[:10] + o32(offset + 1) + data[14:offset] + b" " + data[offset:]
+    with Image.open(io.BytesIO(data)) as im:
+        assert_image_equal_tofile(im, file_name)
 
 
 def test_unsupported_bmp_bitfields_layout() -> None:

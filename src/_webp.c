@@ -74,6 +74,30 @@ HandleMuxError(WebPMuxError err, char *chunk) {
 }
 
 /* -------------------------------------------------------------------- */
+/* WebP Encoder Error Mapping                                           */
+/* -------------------------------------------------------------------- */
+
+#define WEBP_STR_HELPER(x) #x
+#define WEBP_STR(x) WEBP_STR_HELPER(x)
+
+static const char *const kEncoderErrorMessages[VP8_ENC_ERROR_LAST] = {
+    "ok",
+    "Out of memory allocating objects",
+    "Out of memory re-allocating byte buffer",
+    "NULL parameter passed to function",
+    "configuration is invalid",
+    "Image size exceeds WebP limit of " WEBP_STR(WEBP_MAX_DIMENSION) " pixels",
+    "Partition #0 is too big to fit 512k",
+    "Partition too big to fit 16M",
+    "Picture writer returned an I/O error",
+    "File would be too big to fit in 4G",
+    "encoding abort requested by user"
+};
+
+#undef WEBP_STR
+#undef WEBP_STR_HELPER
+
+/* -------------------------------------------------------------------- */
 /* Frame import                                                         */
 /* -------------------------------------------------------------------- */
 
@@ -133,7 +157,7 @@ typedef struct {
     PyObject_HEAD WebPAnimDecoder *dec;
     WebPAnimInfo info;
     WebPData data;
-    ModeID mode;
+    int has_alpha;
 } WebPAnimDecoderObject;
 
 static PyTypeObject WebPAnimDecoder_Type;
@@ -390,7 +414,6 @@ _anim_decoder_new(PyObject *self, PyObject *args) {
     const uint8_t *webp;
     Py_ssize_t size;
     WebPData webp_src;
-    ModeID mode;
     WebPDecoderConfig config;
     WebPAnimDecoderObject *decp = NULL;
     WebPAnimDecoder *dec = NULL;
@@ -402,18 +425,13 @@ _anim_decoder_new(PyObject *self, PyObject *args) {
     webp_src.bytes = webp;
     webp_src.size = size;
 
-    // Sniff the mode, since the decoder API doesn't tell us
-    mode = IMAGING_MODE_RGBA;
-    if (WebPGetFeatures(webp, size, &config.input) == VP8_STATUS_OK) {
-        if (!config.input.has_alpha) {
-            mode = IMAGING_MODE_RGBX;
-        }
-    }
-
     // Create the decoder (default mode is RGBA, if no options passed)
     decp = PyObject_New(WebPAnimDecoderObject, &WebPAnimDecoder_Type);
     if (decp) {
-        decp->mode = mode;
+        decp->has_alpha = WebPGetFeatures(webp, size, &config.input) == VP8_STATUS_OK
+                              ? config.input.has_alpha
+                              : 1;
+
         if (WebPDataCopy(&webp_src, &(decp->data))) {
             dec = WebPAnimDecoderNew(&(decp->data), NULL);
             if (dec) {
@@ -443,6 +461,20 @@ _anim_decoder_get_info(PyObject *self, PyObject *args) {
     WebPAnimDecoderObject *decp = (WebPAnimDecoderObject *)self;
     WebPAnimInfo *info = &(decp->info);
 
+    // Sniff the mode, since the decoder API doesn't tell us
+    ModeID mode = IMAGING_MODE_RGBA;
+    if (!decp->has_alpha) {
+        WebPIterator iter;
+        const WebPDemuxer *demux = WebPAnimDecoderGetDemuxer(decp->dec);
+        if (WebPDemuxGetFrame(demux, 1, &iter)) {
+            if (iter.x_offset == 0 && iter.y_offset == 0 &&
+                iter.width == info->canvas_width &&
+                iter.height == info->canvas_height) {
+                mode = IMAGING_MODE_RGBX;
+            }
+            WebPDemuxReleaseIterator(&iter);
+        }
+    }
     return Py_BuildValue(
         "(II)IIIs",
         info->canvas_width,
@@ -450,24 +482,24 @@ _anim_decoder_get_info(PyObject *self, PyObject *args) {
         info->loop_count,
         info->bgcolor,
         info->frame_count,
-        getModeData(decp->mode)->name
+        getModeData(mode)->name
     );
 }
 
 PyObject *
 _anim_decoder_get_chunk(PyObject *self, PyObject *args) {
-    char *mode;
+    char *fourcc;
     WebPAnimDecoderObject *decp = (WebPAnimDecoderObject *)self;
     const WebPDemuxer *demux;
     WebPChunkIterator iter;
     PyObject *ret;
 
-    if (!PyArg_ParseTuple(args, "s", &mode)) {
+    if (!PyArg_ParseTuple(args, "s", &fourcc)) {
         return NULL;
     }
 
     demux = WebPAnimDecoderGetDemuxer(decp->dec);
-    if (!WebPDemuxGetChunk(demux, mode, 1, &iter)) {
+    if (!WebPDemuxGetChunk(demux, fourcc, 1, &iter)) {
         Py_RETURN_NONE;
     }
 
@@ -647,17 +679,18 @@ WebPEncode_wrapper(PyObject *self, PyObject *args) {
     ret_size = writer.size;
 
     if (!ok) {
-        int error_code = (&pic)->error_code;
-        char message[50] = "";
-        if (error_code == VP8_ENC_ERROR_BAD_DIMENSION) {
-            sprintf(
-                message,
-                ": Image size exceeds WebP limit of %d pixels",
-                WEBP_MAX_DIMENSION
-            );
-        }
-        PyErr_Format(PyExc_ValueError, "encoding error %d%s", error_code, message);
         free(output);
+        WebPEncodingError error_code = pic.error_code;
+        if (error_code > VP8_ENC_OK && error_code < VP8_ENC_ERROR_LAST) {
+            PyErr_Format(
+                PyExc_ValueError,
+                "encoding error %d: %s",
+                error_code,
+                kEncoderErrorMessages[error_code]
+            );
+        } else {
+            PyErr_Format(PyExc_ValueError, "encoding error %d", error_code);
+        }
         return NULL;
     }
 
