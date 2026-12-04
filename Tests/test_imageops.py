@@ -800,6 +800,32 @@ def test_invert_keeps_transparent_pixels(
     assert result.info["transparency"] == opaque
 
 
+@pytest.mark.parametrize(
+    "mode, transparent, opaque, mapped",
+    (
+        ("L", 31, 224, 16),
+        ("RGB", (250, 10, 10), (10, 250, 10), (240, 0, 0)),
+    ),
+)
+def test_posterize_updates_transparency(
+    mode: str,
+    transparent: int | tuple[int, ...],
+    opaque: int | tuple[int, ...],
+    mapped: int | tuple[int, ...],
+) -> None:
+    im = Image.new(mode, (2, 1), transparent)
+    im.putpixel((1, 0), opaque)
+    im.info["transparency"] = transparent
+
+    result = ImageOps.posterize(im, 4)
+
+    assert result.mode == mode
+    assert result.getpixel((0, 0)) == mapped
+    assert result.info["transparency"] == mapped
+    assert result.convert("RGBA").getchannel("A").get_flattened_data() == (0, 255)
+    assert im.info["transparency"] == transparent
+
+
 def test_palette_histogram_operation_not_supported() -> None:
     im = hopper("P")
     with pytest.raises(NotImplementedError, match="mode P support coming soon"):

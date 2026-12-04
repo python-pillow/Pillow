@@ -777,6 +777,14 @@ def neon(
     return Image.blend(image.convert("RGB"), neon, alpha)
 
 
+def _remap_transparency(image: Image.Image, lut: list[int]) -> None:
+    transparency = image.info.get("transparency")
+    if image.mode in {"1", "L"} and isinstance(transparency, int):
+        image.info["transparency"] = lut[transparency]
+    elif image.mode == "RGB" and isinstance(transparency, (tuple, list)):
+        image.info["transparency"] = tuple(lut[channel] for channel in transparency)
+
+
 def invert(image: Image.Image) -> Image.Image:
     """
     Invert (negate) the image.
@@ -787,11 +795,7 @@ def invert(image: Image.Image) -> Image.Image:
     lut = list(range(255, -1, -1))
     out = image.point(lut) if image.mode == "1" else _lut(image, lut, palette=True)
 
-    transparency = out.info.get("transparency")
-    if image.mode in {"1", "L"} and isinstance(transparency, int):
-        out.info["transparency"] = lut[transparency]
-    elif image.mode == "RGB" and isinstance(transparency, (tuple, list)):
-        out.info["transparency"] = tuple(lut[channel] for channel in transparency)
+    _remap_transparency(out, lut)
     return out
 
 
@@ -818,7 +822,9 @@ def posterize(image: Image.Image, bits: int) -> Image.Image:
         raise ValueError(msg)
     mask = ~(2 ** (8 - bits) - 1)
     lut = [i & mask for i in range(256)]
-    return _lut(image, lut, palette=True)
+    out = _lut(image, lut, palette=True)
+    _remap_transparency(out, lut)
+    return out
 
 
 def solarize(image: Image.Image, threshold: int = 128) -> Image.Image:

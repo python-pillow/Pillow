@@ -93,6 +93,13 @@ Two new image processing operations are available in ImageOps.
 Other changes
 =============
 
+Update the transparency key when posterizing images
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+:py:func:`~PIL.ImageOps.posterize` now maps the transparency key of ``L`` and ``RGB``
+images to its posterized value. Colors that map to the same value share the
+same transparency key.
+
 PCX and ZIP decoder row sizes
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
