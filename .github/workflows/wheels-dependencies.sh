@@ -506,15 +506,23 @@ fi
 popd > /dev/null
 
 # Append licenses
+if git rev-parse --git-dir > /dev/null 2>&1; then
+    IN_GIT_REPO=1
+fi
 (
-    git show :LICENSE  # The colon means show staged content.
+    if [[ -n "$IN_GIT_REPO" ]]; then
+        git show :LICENSE  # The colon means show staged content.
+    else
+        # docker-images runs this script outside of a Git repository.
+        cat LICENSE
+    fi
     for filename in wheels/dependency_licenses/*; do
         echo -e "\n\n----\n\n$(basename $filename | cut -f 1 -d '.')\n"
         cat $filename
     done
 ) > LICENSE.tmp
 
-if git diff --exit-code LICENSE > /dev/null; then
+if [[ -z "$IN_GIT_REPO" ]] || git diff --exit-code LICENSE > /dev/null; then
     # LICENSE is unmodified. Replace it with the appended copy.
     mv LICENSE.tmp LICENSE
 elif diff LICENSE.tmp LICENSE > /dev/null; then
