@@ -113,7 +113,7 @@ def _write_image(
         ]
         procset = "ImageI"  # indexed color
 
-        if "transparency" in im.info:
+        if im.has_transparency_data:
             smask = im.convert("LA").getchannel("A")
             smask.encoderinfo = {}
 
