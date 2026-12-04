@@ -396,8 +396,7 @@ def _new_with_fill(
     out = Image.new(image.mode, size, color)
     if palette:
         out.putpalette(palette.palette, mode)
-    if "transparency" in image.info:
-        out.info["transparency"] = image.info["transparency"]
+    out.info = image._copy_info()
     return out
 
 
