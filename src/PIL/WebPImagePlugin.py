@@ -49,11 +49,12 @@ def _get_size(s: bytes) -> tuple[int, int] | None:
     return None
 
 
-class WebPImageFile(ImageFile.ImageFile):
+class WebPImageFile(ImageFile.SeekableImageFile):
     format = "WEBP"
     format_description = "WebP image"
     __loaded = 0
     __logical_frame = 0
+    _constant_mode_and_size = True
 
     def _open(self) -> None:
         assert self.fp is not None
@@ -104,11 +105,12 @@ class WebPImageFile(ImageFile.ImageFile):
             return None
         return self.getexif()._get_merged_dict()
 
-    def seek(self, frame: int) -> None:
-        if not self._seek_check(frame):
-            return
-        self.info.pop("timestamp", None)
-        self.info.pop("duration", None)
+    def _seek_to(self, frame: int) -> None:
+        if self.__loaded == self.__logical_frame:
+            self.__loaded_info = {
+                "timestamp": self.info.pop("timestamp"),
+                "duration": self.info.pop("duration"),
+            }
 
         # Set logical frame to requested position
         self.__logical_frame = frame
@@ -154,7 +156,13 @@ class WebPImageFile(ImageFile.ImageFile):
             self._get_next()  # Advance to the requested frame
 
     def load(self) -> Image.core.PixelAccess | None:
-        if self.__loaded != self.__logical_frame:
+        if self.__loaded == self.__logical_frame:
+            if "timestamp" not in self.info:
+                # If the user seeked to a different frame,
+                # and then back without loading in between,
+                # timestamp and duration will have been deleted by seek()
+                self.info.update(self.__loaded_info)
+        else:
             self._seek(self.__logical_frame)
 
             # We need to load the image data for this frame
@@ -210,8 +218,8 @@ def _save_all(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
             else:
                 background = (background, background, background, 255)
 
-    duration = im.encoderinfo.get("duration", im.info.get("duration", 0))
-    loop = im.encoderinfo.get("loop", 0)
+    duration = im.encoderinfo.get("duration")
+    loop = im.encoderinfo.get("loop", im.info.get("loop", 0))
     minimize_size = im.encoderinfo.get("minimize_size", False)
     kmin = im.encoderinfo.get("kmin", None)
     kmax = im.encoderinfo.get("kmax", None)
@@ -287,8 +295,10 @@ def _save_all(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
                 # Update timestamp and frame index
                 if isinstance(duration, (list, tuple)):
                     timestamp += duration[frame_idx]
-                else:
+                elif duration is not None:
                     timestamp += duration
+                else:
+                    timestamp += ims.info.get("duration", 0)
                 frame_idx += 1
 
     finally:

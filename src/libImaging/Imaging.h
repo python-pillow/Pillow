@@ -272,9 +272,9 @@ ImagingSectionLeave(ImagingSectionCookie *cookie);
 extern void *
 ImagingError_MemoryError(void);
 extern void *
-ImagingError_ModeError(void); /* maps to ValueError by default */
+ImagingError_ModeError(const char *message); /* maps to ValueError */
 extern void *
-ImagingError_Mismatch(void); /* maps to ValueError by default */
+ImagingError_Mismatch(const char *message); /* maps to ValueError */
 extern void *
 ImagingError_ValueError(const char *message);
 
@@ -661,6 +661,8 @@ ImagingJpegUseJCSExtensions(void);
 
 extern int
 ImagingJpegEncode(Imaging im, ImagingCodecState state, UINT8 *buffer, int bytes);
+extern void
+ImagingJpegEncodeCleanup(ImagingCodecState state);
 #endif
 #ifdef HAVE_OPENJPEG
 extern int

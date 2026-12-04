@@ -359,14 +359,14 @@ ImagingError_MemoryError(void) {
 }
 
 void *
-ImagingError_Mismatch(void) {
-    PyErr_SetString(PyExc_ValueError, "images do not match");
+ImagingError_Mismatch(const char *message) {
+    PyErr_SetString(PyExc_ValueError, message);
     return NULL;
 }
 
 void *
-ImagingError_ModeError(void) {
-    PyErr_SetString(PyExc_ValueError, "image has wrong mode");
+ImagingError_ModeError(const char *message) {
+    PyErr_SetString(PyExc_ValueError, message);
     return NULL;
 }
 
@@ -1061,6 +1061,9 @@ _convert_impl(ImagingObject *self, PyObject *args) {
     }
 
     const ModeID mode = findModeID(mode_name);
+    if (mode == IMAGING_MODE_UNKNOWN) {
+        return ImagingError_ValueError(wrong_mode);
+    }
 
     return PyImagingNew(ImagingConvertUsingAllocator(
         self->image,
@@ -1090,7 +1093,7 @@ _convert_block(ImagingObject *self, PyObject *args) {
 
     const ModeID mode = findModeID(mode_name);
     if (mode == IMAGING_MODE_UNKNOWN) {
-        return ImagingError_ValueError("unrecognized image mode");
+        return ImagingError_ValueError(wrong_mode);
     }
 
     Py_BEGIN_CRITICAL_SECTION(self);
@@ -2043,7 +2046,7 @@ _putpalette_impl(ImagingObject *self, PyObject *args) {
 
     if (self->image->mode != IMAGING_MODE_L && self->image->mode != IMAGING_MODE_LA &&
         self->image->mode != IMAGING_MODE_P && self->image->mode != IMAGING_MODE_PA) {
-        PyErr_SetString(PyExc_ValueError, wrong_mode);
+        PyErr_SetString(PyExc_ValueError, "illegal image mode");
         return NULL;
     }
 
@@ -2377,7 +2380,7 @@ static PyObject *
 im_setalpha_impl(ImagingObject *self, PyObject *args) {
     Imaging im = self->image;
     if (im->mode != IMAGING_MODE_RGB && im->mode != IMAGING_MODE_RGBX) {
-        return ImagingError_ModeError();
+        return ImagingError_ModeError("only modes RGB or RGBX supported");
     }
     im->mode = IMAGING_MODE_RGBA;
     im->bands = 4;

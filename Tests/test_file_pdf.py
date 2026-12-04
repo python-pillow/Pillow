@@ -66,7 +66,8 @@ def test_p_alpha(tmp_path: Path) -> None:
     outfile = tmp_path / "temp.pdf"
     with Image.open("Tests/images/pil123p.png") as im:
         assert im.mode == "P"
-        assert isinstance(im.info["transparency"], bytes)
+        assert im.palette is not None
+        assert im.palette.mode == "RGBA"
 
         # Act
         im.save(outfile)

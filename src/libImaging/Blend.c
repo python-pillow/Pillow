@@ -29,15 +29,18 @@ ImagingBlend(Imaging imIn1, Imaging imIn2, float alpha) {
     int x, y;
 
     /* Check arguments */
-    if (!imIn1 || !imIn2 ||
-        (imIn1->type != IMAGING_TYPE_UINT8 && imIn1->type != IMAGING_TYPE_I16) ||
+    if (!imIn1 || !imIn2) {
+        return ImagingError_ValueError(NULL);
+    }
+
+    if ((imIn1->type != IMAGING_TYPE_UINT8 && imIn1->type != IMAGING_TYPE_I16) ||
         imIn1->palette || imIn1->mode == IMAGING_MODE_1) {
-        return ImagingError_ModeError();
+        return ImagingError_ModeError("modes 1, P, PA, I and F not supported");
     }
 
     if (imIn1->mode != imIn2->mode || imIn1->xsize != imIn2->xsize ||
         imIn1->ysize != imIn2->ysize) {
-        return ImagingError_Mismatch();
+        return ImagingError_Mismatch("images must have the same mode and size");
     }
 
     /* Shortcuts */

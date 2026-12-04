@@ -26,8 +26,12 @@ ImagingModeFilter(Imaging im, int size) {
     UINT8 maxpixel;
     int histogram[256];
 
-    if (!im || im->bands != 1 || im->type != IMAGING_TYPE_UINT8) {
-        return (Imaging)ImagingError_ModeError();
+    if (!im) {
+        return (Imaging)ImagingError_ValueError(NULL);
+    }
+
+    if (im->bands != 1 || im->type != IMAGING_TYPE_UINT8) {
+        return (Imaging)ImagingError_ModeError("only modes 1, L or P supported");
     }
 
     imOut = ImagingNewDirty(im->mode, im->xsize, im->ysize);

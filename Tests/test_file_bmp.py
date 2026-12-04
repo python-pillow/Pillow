@@ -5,6 +5,7 @@ import io
 import pytest
 
 from PIL import BmpImagePlugin, Image, _binary
+from PIL._binary import i32le as i32
 from PIL._binary import o16le as o16
 from PIL._binary import o32le as o32
 
@@ -303,6 +304,19 @@ def test_rle8_eof(file_name: str, length: int) -> None:
 def test_rle_delta() -> None:
     with Image.open("Tests/images/bmp/q/pal8rletrns.bmp") as im:
         assert_image_equal_tofile(im, "Tests/images/pal8rletrns.png")
+
+
+@pytest.mark.parametrize(
+    "file_name",
+    ("Tests/images/bmp/g/pal4rle.bmp", "Tests/images/bmp/q/pal8rletrns.bmp"),
+)
+def test_rle_absolute_mode_align(file_name: str) -> None:
+    with open(file_name, "rb") as fp:
+        data = fp.read()
+    offset = i32(data[10:14])
+    data = data[:10] + o32(offset + 1) + data[14:offset] + b" " + data[offset:]
+    with Image.open(io.BytesIO(data)) as im:
+        assert_image_equal_tofile(im, file_name)
 
 
 def test_unsupported_bmp_bitfields_layout() -> None:

@@ -42,10 +42,11 @@ def _accept(prefix: bytes) -> bool:
 # method to load individual frames.
 
 
-class FliImageFile(ImageFile.ImageFile):
+class FliImageFile(ImageFile.SeekableImageFile):
     format = "FLI"
     format_description = "Autodesk FLI/FLC Animation"
     _close_exclusive_fp_after_loading = False
+    _constant_mode_and_size = True
 
     def _open(self) -> None:
         # HEAD
@@ -135,9 +136,7 @@ class FliImageFile(ImageFile.ImageFile):
                 palette[i] = (r, g, b)
                 i += 1
 
-    def seek(self, frame: int) -> None:
-        if not self._seek_check(frame):
-            return
+    def _seek_to(self, frame: int) -> None:
         if frame < self.__frame:
             self._seek(0)
 
@@ -171,7 +170,6 @@ class FliImageFile(ImageFile.ImageFile):
 
         framesize = i32(s)
 
-        self.decodermaxblock = framesize
         self.tile = [ImageFile._Tile("fli", None, self.__offset)]
 
         self.__offset += framesize

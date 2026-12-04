@@ -1355,6 +1355,23 @@ font_getvarnames(FontObject *self, PyObject *args) {
         }
     }
 
+    /* A named instance may refer to a name ID that is not in the name table.
+       Leave an empty name rather than a NULL item in the list. */
+    for (j = 0; j < num_namedstyles; j++) {
+        if (list_names_filled[j]) {
+            continue;
+        }
+
+        PyBytesWriter *writer = PyBytesWriter_Create(0);
+        if (writer == NULL) {
+            PyMem_Free(list_names_filled);
+            Py_DECREF(list_names);
+            FT_Done_MM_Var(library, master);
+            return NULL;
+        }
+        PyList_SetItem(list_names, j, PyBytesWriter_Finish(writer));
+    }
+
     PyMem_Free(list_names_filled);
     FT_Done_MM_Var(library, master);
     return list_names;

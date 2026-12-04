@@ -445,6 +445,9 @@ median_cut(PixelList *hl[3], uint32_t imPixelCount, int nPixels) {
     BoxNode *thisNode;
 
     h = ImagingQuantHeapNew(box_heap_cmp);
+    if (!h) {
+        return NULL;
+    }
     /* malloc check ok, small constant allocation */
     root = malloc(sizeof(BoxNode));
     if (!root) {
@@ -461,7 +464,11 @@ median_cut(PixelList *hl[3], uint32_t imPixelCount, int nPixels) {
     root->volume = -1;
     root->pixelCount = imPixelCount;
 
-    ImagingQuantHeapAdd(h, (void *)root);
+    if (!ImagingQuantHeapAdd(h, (void *)root)) {
+        free(root);
+        ImagingQuantHeapFree(h);
+        return NULL;
+    }
     while (--nPixels) {
         do {
             if (!ImagingQuantHeapRemove(h, (void **)&thisNode)) {
@@ -469,11 +476,16 @@ median_cut(PixelList *hl[3], uint32_t imPixelCount, int nPixels) {
             }
         } while (compute_box_volume(thisNode) == 1);
         if (!split(thisNode)) {
+            free(root);
             ImagingQuantHeapFree(h);
             return NULL;
         }
-        ImagingQuantHeapAdd(h, (void *)(thisNode->l));
-        ImagingQuantHeapAdd(h, (void *)(thisNode->r));
+        if (!ImagingQuantHeapAdd(h, (void *)(thisNode->l)) ||
+            !ImagingQuantHeapAdd(h, (void *)(thisNode->r))) {
+            free(root);
+            ImagingQuantHeapFree(h);
+            return NULL;
+        }
     }
 done:
     ImagingQuantHeapFree(h);
@@ -1276,7 +1288,7 @@ ImagingQuantize(Imaging im, int colors, ImagingQuantizeMethod method, int kmeans
     ImagingSectionCookie cookie;
 
     if (!im) {
-        return ImagingError_ModeError();
+        return ImagingError_ValueError(NULL);
     }
     if (colors < 1 || colors > 256) {
         /* FIXME: for colors > 256, consider returning an RGB image
@@ -1286,13 +1298,16 @@ ImagingQuantize(Imaging im, int colors, ImagingQuantizeMethod method, int kmeans
 
     if (im->mode != IMAGING_MODE_L && im->mode != IMAGING_MODE_P &&
         im->mode != IMAGING_MODE_RGB && im->mode != IMAGING_MODE_RGBA) {
-        return ImagingError_ModeError();
+        return ImagingError_ModeError("only modes L, P, RGB or RGBA supported");
     }
 
     /* only octree and imagequant supports RGBA */
     if (im->mode == IMAGING_MODE_RGBA && method != IMAGING_QUANTIZE_FASTOCTREE &&
         method != IMAGING_QUANTIZE_LIBIMAGEQUANT) {
-        return ImagingError_ModeError();
+        return ImagingError_ModeError(
+            "Fast Octree (method == 2) and libimagequant (method == 3) "
+            "are the only valid methods for quantizing RGBA images"
+        );
     }
 
     // Hoisted here as these are invariant over the loops below.

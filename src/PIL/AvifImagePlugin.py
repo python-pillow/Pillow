@@ -63,9 +63,10 @@ def _get_default_max_threads() -> int:
         return os.cpu_count() or 1
 
 
-class AvifImageFile(ImageFile.ImageFile):
+class AvifImageFile(ImageFile.SeekableImageFile):
     format = "AVIF"
     format_description = "AVIF image"
+    _constant_mode_and_size = True
     __frame = -1
 
     def _open(self) -> None:
@@ -111,9 +112,7 @@ class AvifImageFile(ImageFile.ImageFile):
             self.info["exif"] = exif
         self.seek(0)
 
-    def seek(self, frame: int) -> None:
-        if not self._seek_check(frame):
-            return
+    def _seek_to(self, frame: int) -> None:
         self.info.pop("timestamp", None)
         self.info.pop("duration", None)
 
@@ -171,7 +170,7 @@ def _save(
         msg = "Invalid quality setting"
         raise ValueError(msg)
 
-    duration = info.get("duration", 0)
+    duration = info.get("duration")
     subsampling = info.get("subsampling", "4:0:0" if grayscale else "4:2:0")
     speed = info.get("speed", 6)
     max_threads = info.get("max_threads", _get_default_max_threads())
@@ -248,7 +247,6 @@ def _save(
 
     # Add each frame
     frame_idx = 0
-    frame_duration = 0
     cur_idx = im.tell()
     is_single_frame = not append_images and not getattr(im, "is_animated", False)
     try:
@@ -264,16 +262,20 @@ def _save(
                     else:
                         rawmode = "RGB"
                     frame = frame.convert(rawmode)
+                # Load the frame before reading duration
+                data = frame.tobytes("raw", rawmode)
 
                 # Update frame duration
                 if isinstance(duration, (list, tuple)):
                     frame_duration = duration[frame_idx]
-                else:
+                elif duration is not None:
                     frame_duration = duration
+                else:
+                    frame_duration = round(frame.info.get("duration", 0))
 
                 # Append the frame to the animation encoder
                 enc.add(
-                    frame.tobytes("raw", rawmode),
+                    data,
                     frame_duration,
                     frame.size,
                     rawmode,
