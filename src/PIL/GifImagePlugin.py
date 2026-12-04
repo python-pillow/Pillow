@@ -649,7 +649,7 @@ def _getbbox(
 
 class _Frame(NamedTuple):
     im: Image.Image
-    bbox: tuple[int, int, int, int] | None
+    offset: tuple[int, int]
     encoderinfo: dict[str, Any]
 
 
@@ -687,6 +687,7 @@ def _write_multiple_frames(
             frame_count += 1
 
             diff_frame = None
+            offset = (0, 0)
             if im_frames and previous_im:
                 # delta frame
                 delta, bbox = _getbbox(previous_im, im_frame)
@@ -711,7 +712,7 @@ def _write_multiple_frames(
                             first_palette = im_frames[0].im.palette
                             assert first_palette is not None
                             background_im.putpalette(first_palette)
-                        bbox = _getbbox(background_im, im_frame)[1] or (0, 0, 1, 1)
+                        bbox = _getbbox(background_im, im_frame)[1]
                     else:
                         bbox = (0, 0, *im_frame.size)
                 elif encoderinfo.get("optimize") and im_frame.mode != "1":
@@ -737,10 +738,11 @@ def _write_multiple_frames(
                         unchanged = delta.point([255, *(0,) * 255], "1")
                         diff_frame = im_frame.copy()
                         diff_frame.paste(encoderinfo["transparency"], mask=unchanged)
-            else:
-                bbox = None
+                if bbox and bbox != (0, 0, *im_frame.size):
+                    diff_frame = (diff_frame or im_frame).crop(bbox)
+                    offset = bbox[:2]
             previous_im = im_frame
-            im_frames.append(_Frame(diff_frame or im_frame, bbox, encoderinfo))
+            im_frames.append(_Frame(diff_frame or im_frame, offset, encoderinfo))
 
     if len(im_frames) == 1:
         encoderinfo = im_frames[0].encoderinfo
@@ -757,17 +759,10 @@ def _write_multiple_frames(
             # global header
             for s in _get_global_header(im_frame, frame_data.encoderinfo):
                 fp.write(s)
-            offset = (0, 0)
-        else:
-            # compress difference
-            if not palette:
-                frame_data.encoderinfo["include_color_table"] = True
+        elif not palette:
+            frame_data.encoderinfo["include_color_table"] = True
 
-            bbox = frame_data.bbox or (0, 0, *im_frame.size)
-            if bbox != (0, 0, *im_frame.size):
-                im_frame = im_frame.crop(bbox)
-            offset = bbox[:2]
-        _write_frame_data(fp, im_frame, offset, frame_data.encoderinfo)
+        _write_frame_data(fp, im_frame, frame_data.offset, frame_data.encoderinfo)
     return True
 
 
