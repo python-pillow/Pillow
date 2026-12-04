@@ -227,7 +227,7 @@ def test_rle4() -> None:
             assert_image_equal(im.convert("RGB"), im2.convert("RGB"))
 
 
-def encode_rle4(width: int, palette: bytes, rle: bytes) -> io.BytesIO:
+def encode_rle4(width: int, palette: bytes, rle: bytes, gap: int = 0) -> io.BytesIO:
     header = (
         o32(40)  # header size
         + o32(width)  # width
@@ -237,10 +237,10 @@ def encode_rle4(width: int, palette: bytes, rle: bytes) -> io.BytesIO:
         + o32(2)  # BI_RLE4 compression
         + o32(len(rle))  # image size
         + o32(0) * 2  # pixels per meter
-        + o32(1)  # used colors
+        + o32(len(palette) // 4)  # used colors
         + o32(0)  # important colors
     )
-    offset = 14 + len(header) + len(palette)
+    offset = 14 + len(header) + len(palette) + gap
     return io.BytesIO(
         b"BM"
         + o32(offset + len(rle))  # file size
@@ -248,6 +248,7 @@ def encode_rle4(width: int, palette: bytes, rle: bytes) -> io.BytesIO:
         + o32(offset)  # data offset
         + header
         + palette
+        + bytes(gap)
         + rle
     )
 
@@ -305,6 +306,24 @@ def test_rle4_absolute_odd() -> None:
 
     with Image.open(b) as im:
         assert [im.getpixel((x, 0)) for x in range(im.width)] == [1, 2, 3]
+
+
+@pytest.mark.parametrize("gap", (0, 1))
+def test_rle4_absolute_word_align(gap: int) -> None:
+    # Absolute-mode padding is based on the run's byte count, not the file
+    # position. A 3-pixel RLE4 absolute run is 2 bytes (already word-aligned),
+    # so an odd data offset must not consume the next command as a pad byte.
+    palette = b"".join(bytes([i]) * 4 for i in range(4))
+    rle = (
+        b"\x00\x03"  # absolute mode, 3 pixels
+        b"\x12\x30"  # nibbles 1, 2, 3 and a padding nibble
+        b"\x02\x22"  # encoded 2 of color 2
+        b"\x00\x01"  # end of bitmap
+    )
+    b = encode_rle4(5, palette, rle, gap)
+
+    with Image.open(b) as im:
+        assert [im.getpixel((x, 0)) for x in range(im.width)] == [1, 2, 3, 2, 2]
 
 
 @pytest.mark.parametrize("gap", (0, 1))
