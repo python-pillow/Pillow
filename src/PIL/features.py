@@ -151,12 +151,15 @@ def check_feature(feature: str) -> bool | None:
 
     try:
         imported_module = __import__(module, fromlist=["PIL"])
-        return getattr(imported_module, flag)
+        present = getattr(imported_module, flag)
     except ModuleNotFoundError:
         return None
     except ImportError as ex:
         warnings.warn(str(ex))
         return None
+    if not present and feature == "zlib_ng":
+        return Image.core.zlib_version.endswith(".zlib-ng")
+    return present
 
 
 def version_feature(feature: str) -> str | None:
@@ -173,7 +176,12 @@ def version_feature(feature: str) -> str | None:
     if ver is None:
         return None
 
-    return getattr(__import__(module, fromlist=[ver]), ver)
+    try:
+        return getattr(__import__(module, fromlist=[ver]), ver)
+    except AttributeError:
+        if feature == "zlib_ng":
+            return Image.core.zlib_version
+        raise
 
 
 def get_supported_features() -> list[str]:

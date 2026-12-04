@@ -827,7 +827,17 @@ class Image:
 
     def __getstate__(self) -> list[Any]:
         im_data = self.tobytes()  # load image first
-        return [self.info, self.mode, self.size, self.getpalette(), im_data]
+        palette = None
+        if self.palette:
+            if (
+                self.palette.mode == "RGBA"
+                and self.palette.rawmode is None
+                and len(self.palette.palette) > 768
+            ):
+                palette = self.palette.palette
+            else:
+                palette = self.getpalette()
+        return [self.info, self.mode, self.size, palette, im_data]
 
     def __setstate__(self, state: list[Any]) -> None:
         Image.__init__(self)
@@ -836,8 +846,8 @@ class Image:
         self._mode = mode
         self._size = size
         self.im = core.new(mode, size)
-        if mode in ("L", "LA", "P", "PA") and palette:
-            self.putpalette(palette)
+        if mode in {"L", "LA", "P", "PA"} and palette:
+            self.putpalette(palette, "RGBA" if len(palette) > 768 else "RGB")
         self.frombytes(data)
 
     def tobytes(self, encoder_name: str = "raw", *args: Any) -> bytes:
@@ -1809,7 +1819,7 @@ class Image:
         :returns: A boolean.
         """
         if (
-            self.mode in ("LA", "La", "PA", "RGBA", "RGBa")
+            self.mode in {"LA", "La", "PA", "RGBA", "RGBa"}
             or "transparency" in self.info
         ):
             return True

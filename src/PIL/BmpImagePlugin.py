@@ -393,7 +393,7 @@ class BmpRleDecoder(ImageFile.PyDecoder):
                     x += byte[0]
 
                     # align to 16-bit word boundary
-                    if self.fd.tell() % 2 != 0:
+                    if byte_count % 2 != 0:
                         self.fd.seek(1, os.SEEK_CUR)
         rawmode = "L" if self.mode in {"1", "L"} else "P"
         self.set_as_raw(bytes(data), rawmode, (0, self.args[-1]))

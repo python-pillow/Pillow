@@ -5,8 +5,8 @@ set -e
 if [ -n "$CIBUILDWHEEL_BUILD_IDENTIFIER" ]; then
     # CIBUILDWHEEL_BUILD_IDENTIFIER has the format {python_version}-{os}_{arch}
     CIBW_OS_ARCH=${CIBUILDWHEEL_BUILD_IDENTIFIER#*-}
-elif [ -n "$LIB_FUZZING_ENGINE" ] && [ $(uname -s) = "Linux" ]; then
-    # CIFuzz runs this script outside of cibuildwheel.
+elif [ $(uname -s) = "Linux" ]; then
+    # CIFuzz and docker-images run this script outside of cibuildwheel.
     CIBW_OS_ARCH="manylinux_$(uname -m)"
 else
     echo "Unable to determine operating system and architecture"
@@ -446,21 +446,20 @@ cross_pth="$site_packages/_cross_venv.pth"
 if [ -e "$cross_pth" ]; then
     mv "$cross_pth" "$cross_pth.disabled"
 fi
-python3 -m pip install cmake meson ninja pkgconf
+python3 -m pip install cmake meson ninja
+if [ -z "$IS_LINUX" ]; then
+    python3 -m pip install pkgconf
+fi
 if [ -e "$cross_pth.disabled" ]; then
     mv "$cross_pth.disabled" "$cross_pth"
 fi
 
-if [ -n "$IS_LINUX" ]; then
-    # This command will fall back to the system pkg-config executable if something isn't
-    # found on PKG_CONFIG_PATH. This is necessary for libraries such as libXau.
-    export PKG_CONFIG=$(which pkgconf-pypi)
-else
+if [ -z "$IS_LINUX" ]; then
     # This command only searches PKG_CONFIG_PATH.
     export PKG_CONFIG=$(which pkgconf)
     export PKG_CONFIG_LIBDIR=""  # https://github.com/pypackaging-native/pkgconf-pypi/issues/110#issuecomment-6402850060
+    export PKG_CONFIG_PATH="$BUILD_PREFIX/lib/pkgconfig:$BUILD_PREFIX/share/pkgconfig"
 fi
-export PKG_CONFIG_PATH="$BUILD_PREFIX/lib/pkgconfig:$BUILD_PREFIX/share/pkgconfig"
 
 if [[ -n "$IS_MACOS" ]]; then
     # Ensure the basic structure of the build prefix directory exists.

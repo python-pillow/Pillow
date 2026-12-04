@@ -822,6 +822,21 @@ def test_dispose2_without_transparency(tmp_path: Path) -> None:
         assert reloaded.tile[0].extents == (0, 0, 100, 100)
 
 
+def test_no_duplicate_header() -> None:
+    out = BytesIO()
+    im = Image.new("L", (1, 2))
+    im.putpixel((0, 0), 1)
+    im.save(
+        out,
+        "GIF",
+        save_all=True,
+        append_images=[Image.new("L", (1, 2))],
+        transparency=0,
+        disposal=2,
+    )
+    assert out.getvalue().count(b"GIF89a") == 1
+
+
 def test_transparency_in_second_frame(tmp_path: Path) -> None:
     out = tmp_path / "temp.gif"
     with Image.open("Tests/images/different_transparency.gif") as im:
