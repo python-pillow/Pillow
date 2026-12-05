@@ -965,7 +965,16 @@ class PyDecoder(PyCodec):
         :param data: Bytes to be set
         :param rawmode: The rawmode to be used for the decoder.
             If not specified, it will default to the mode of the image
-        :param extra: Extra arguments for the decoder.
+        :param extra: Optional extra arguments for the decoder, such as
+            ``(stride,)`` or ``(stride, orientation)``.
+
+            Stride is the distance in bytes between two consecutive lines in
+            the image. If 0, the image is assumed to be packed (no padding
+            between lines). If omitted, the stride defaults to 0.
+
+            Orientation is whether the first line in the image is the top line
+            on the screen (1), or the bottom line (-1). If omitted, the
+            orientation defaults to 1.
         :returns: None
         """
 
