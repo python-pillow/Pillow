@@ -1137,7 +1137,7 @@ class Image:
                 p = rgb.quantize(colors)
                 return merge("PA", (p, a))
 
-        if "LAB" in (self.mode, mode):
+        if "LAB" in {self.mode, mode}:
             im = self
             if mode == "LAB":
                 if im.mode not in {"RGB", "RGBA", "RGBX"}:
@@ -1279,7 +1279,7 @@ class Image:
                 raise ValueError(msg) from e
 
         new_im = self._new(im)
-        if mode in ("P", "PA") and palette != Palette.ADAPTIVE:
+        if mode in {"P", "PA"} and palette != Palette.ADAPTIVE:
             from . import ImagePalette
 
             new_im.palette = ImagePalette.raw("RGB", im.getpalette("RGB"))
@@ -1340,24 +1340,34 @@ class Image:
         :returns: A new image
         """
 
-        self.load()
+        im = self
+        if "transparency" in im.info and im.mode in {"L", "P", "RGB"} and not palette:
+            if method not in {None, Quantize.FASTOCTREE, Quantize.LIBIMAGEQUANT}:
+                msg = (
+                    "Fast Octree (method == 2) and libimagequant (method == 3) are "
+                    "the only valid methods for quantizing images with transparency"
+                )
+                raise ValueError(msg)
+            im = im.convert("RGBA")
 
         if method is None:
             # defaults:
             method = Quantize.MEDIANCUT
-            if self.mode == "RGBA":
+            if im.mode == "RGBA":
                 method = Quantize.FASTOCTREE
 
-        if self.mode == "RGBA" and method not in (
+        if im.mode == "RGBA" and method not in {
             Quantize.FASTOCTREE,
             Quantize.LIBIMAGEQUANT,
-        ):
+        }:
             # Caller specified an invalid mode.
             msg = (
-                "Fast Octree (method == 2) and libimagequant (method == 3) "
-                "are the only valid methods for quantizing RGBA images"
+                "Fast Octree (method == 2) and libimagequant (method == 3) are "
+                "the only valid methods for quantizing RGBA images"
             )
             raise ValueError(msg)
+
+        im.load()
 
         if palette:
             # use palette from reference image
@@ -1365,71 +1375,28 @@ class Image:
             if palette.mode != "P":
                 msg = "bad mode for palette image"
                 raise ValueError(msg)
-            if self.mode not in {"RGB", "L"}:
+            if im.mode not in {"RGB", "L"}:
                 msg = "only RGB or L mode images can be quantized to a palette"
                 raise ValueError(msg)
-            im = self.im.convert("P", dither, palette.im)
-            new_im = self._new(im)
+            im_p = im.im.convert("P", dither, palette.im)
+            new_im = im._new(im_p)
             assert palette.palette is not None
             new_im.palette = palette.palette.copy()
-            if self.mode != "L":
-                # L pixel values are used as the palette indexes,
-                # so the transparency is still correct
-                self._quantize_transparency(new_im)
             return new_im
 
         if kmeans < 0:
             msg = "kmeans must not be negative"
             raise ValueError(msg)
 
-        im = self._new(self.im.quantize(colors, method, kmeans))
+        im = im._new(im.im.quantize(colors, method, kmeans))
 
         from . import ImagePalette
 
         mode = im.im.getpalettemode()
         palette_data = im.im.getpalette()[: colors * len(mode)]
         im.palette = ImagePalette.ImagePalette(mode, palette_data)
-        self._quantize_transparency(im)
 
         return im
-
-    def _quantize_transparency(self, im: Image) -> None:
-        # The transparency of this image does not apply to the new palette
-        t = im.info.pop("transparency", None)
-        if t is None:
-            return
-        assert im.palette is not None
-
-        if isinstance(t, bytes):
-            # Alpha values for each entry of the old palette.
-            # Give each color the same alpha in the new palette
-            if self.mode != "P":
-                return
-            palette = self.getpalette()
-            assert palette is not None
-            alpha = bytearray(b"\xff" * len(im.palette.colors))
-            for i in reversed(range(min(len(t), len(palette) // 3))):
-                index = im.palette.colors.get(tuple(palette[i * 3 : i * 3 + 3]))
-                if index is not None:
-                    alpha[index] = t[i]
-            if alpha.count(255) != len(alpha):
-                im.info["transparency"] = bytes(alpha)
-            return
-
-        # Find the transparent color in the new palette
-        trns: tuple[int, ...]
-        if isinstance(t, tuple):
-            trns = t
-        elif self.mode == "P":
-            palette = self.getpalette()
-            assert palette is not None
-            trns = tuple(palette[t * 3 : t * 3 + 3])
-        else:
-            trns = (t, t, t)
-
-        index = im.palette.colors.get(trns)
-        if index is not None:
-            im.info["transparency"] = index
 
     def copy(self) -> Image:
         """

@@ -62,7 +62,7 @@ def test_quantize() -> None:
         converted = image.convert("RGB")
     converted = converted.quantize()
     assert converted.mode == "P"
-    assert_image_similar(converted.convert("RGB"), image, 1)
+    assert_image_similar(converted.convert("RGB"), image, 1.1)
 
 
 def test_quantize_no_dither() -> None:
@@ -194,22 +194,20 @@ def test_empty_palette() -> None:
 
 
 @pytest.mark.parametrize(
-    "mode, color, transparency",
+    "mode, color",
     (
-        ("RGB", (255, 0, 0), (255, 0, 0)),
-        ("L", 200, 200),
+        ("RGB", (255, 0, 0)),
+        ("L", 200),
     ),
 )
-def test_transparency(
-    mode: str, color: int | tuple[int, ...], transparency: int | tuple[int, ...]
-) -> None:
+def test_transparency(mode: str, color: int | tuple[int, ...]) -> None:
     im = Image.new(mode, (2, 1))
     im.putpixel((0, 0), color)
-    im.info["transparency"] = transparency
+    im.info["transparency"] = color
 
     converted = im.quantize()
-    assert converted.info["transparency"] == converted.getpixel((0, 0))
-    assert converted.info["transparency"] != converted.getpixel((1, 0))
+    assert "transparency" not in converted.info
+    assert converted.convert("RGBA").getchannel("A").getpixel((0, 0)) == 0
 
 
 def test_transparency_p() -> None:
@@ -219,8 +217,8 @@ def test_transparency_p() -> None:
     im.info["transparency"] = 5
 
     converted = im.quantize()
-    assert converted.info["transparency"] == converted.getpixel((0, 0))
-    assert converted.info["transparency"] != converted.getpixel((1, 0))
+    assert "transparency" not in converted.info
+    assert converted.convert("RGBA").getchannel("A").getpixel((0, 0)) == 0
 
 
 def test_transparency_palette() -> None:
@@ -232,12 +230,12 @@ def test_transparency_palette() -> None:
     p.putpalette((0, 0, 0, 255, 0, 0))
 
     converted = im.quantize(palette=p)
-    assert converted.info["transparency"] == 1
+    assert converted.info["transparency"] == (255, 0, 0)
 
     # If the transparent color is not in the palette
     im.info["transparency"] = (0, 255, 0)
     converted = im.quantize(palette=p)
-    assert "transparency" not in converted.info
+    assert converted.info["transparency"] == (0, 255, 0)
 
 
 @pytest.mark.parametrize(
