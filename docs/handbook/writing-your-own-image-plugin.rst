@@ -161,8 +161,6 @@ not just a single descriptor.
 Decoders
 ========
 
-.. _plugin-raw-decoder:
-
 The raw decoder
 ---------------
 
@@ -443,10 +441,7 @@ Python-based file codec:
 
    In ``decode``, once the data has been interpreted,
    :py:meth:`~PIL.ImageFile.PyDecoder.set_as_raw` can be used to populate the
-   image. The ``rawmode`` argument describes the layout of those bytes, not the
-   destination image; it defaults to the image mode. Pass
-   ``extra=(stride, orientation)`` for padded rows or bottom-up data. See
-   :ref:`plugin-raw-decoder` for the raw decoder arguments.
+   image.
 
 3. Cleanup: The instance's ``cleanup`` method is called once the transformation
    is complete. This can be used to clean up any resources used by the codec.
