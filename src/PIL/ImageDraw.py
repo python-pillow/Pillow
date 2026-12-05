@@ -646,12 +646,9 @@ class ImageDraw:
             if stroke_width:
                 image_text.stroke(stroke_width, stroke_fill)
 
-        def getink(fill: _Ink | None) -> int:
+        def getink(fill: _Ink | None) -> int | None:
             ink, fill_ink = self._getink(fill)
-            if ink is None:
-                assert fill_ink is not None
-                return fill_ink
-            return ink
+            return fill_ink if ink is None else ink
 
         ink = getink(fill)
         if ink is None:
