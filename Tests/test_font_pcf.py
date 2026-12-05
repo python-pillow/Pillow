@@ -141,31 +141,28 @@ def test_decompression_bomb() -> None:
         PcfFontFile.PcfFontFile(b)
 
 
-def test_properties_exceed_string_table() -> None:
+def test_properties() -> None:
     with open(fontname, "rb") as fp:
         data = fp.read(152)  # up to the properties table
+    data += _binary.o32le(0)  # format
+
+    b = BytesIO(data + _binary.o32le(72))  # nprops
+    with pytest.raises(OSError, match="PCF property count exceeds table size"):
+        PcfFontFile.PcfFontFile(b)
+
+    data += _binary.o32le(1)  # nprops
+    b = BytesIO(data)
+    with pytest.raises(OSError, match="Truncated PCF properties"):
+        PcfFontFile.PcfFontFile(b)
+
     b = BytesIO(
         data
-        + _binary.o32le(0)  # format
-        + _binary.o32le(1)  # number of properties
-        + _binary.o32le(0)  # name offset
-        + b"\x01"  # value is a string
-        + _binary.o32le(1)  # value offset
-        + b"\0" * 3  # pad
+        + _binary.o32le(0)  # name_offset
+        + b"\x01"  # isStringProp
+        + _binary.o32le(1)  # value
+        + b"\0" * 3  # padding
         + _binary.o32le(4)  # string table size
         + b"abc\0"
     )
-    with pytest.raises(OSError):
-        PcfFontFile.PcfFontFile(b)
-
-
-def test_properties_exceed_table_size() -> None:
-    with open(fontname, "rb") as fp:
-        data = fp.read(152)  # up to the properties table
-    b = BytesIO(
-        data
-        + _binary.o32le(0)  # format
-        + _binary.o32le(1_000_000)  # number of properties
-    )
-    with pytest.raises(OSError, match="exceeds table size"):
+    with pytest.raises(OSError, match="PCF property strings exceed string table size"):
         PcfFontFile.PcfFontFile(b)

@@ -77,8 +77,9 @@ class PcfFontFile(FontFile.FontFile):
 
         count = l32(fp.read(4))
         self.toc = {}
-        for i in range(count):
+        for _ in range(count):
             type = l32(fp.read(4))
+            # format, size, offset
             self.toc[type] = l32(fp.read(4)), l32(fp.read(4)), l32(fp.read(4))
 
         self.fp = fp
@@ -135,56 +136,53 @@ class PcfFontFile(FontFile.FontFile):
         properties = {}
 
         fp, format, i16, i32 = self._getformat(PCF_PROPERTIES)
-        table_size = self.toc[PCF_PROPERTIES][1]
+        size = self.toc[PCF_PROPERTIES][1]
 
         nprops = i32(fp.read(4))
-
-        # Each property record is 9 bytes. The table also holds the format,
-        # the property count and the string table size, so the count cannot
-        # be more than the table has room for.
-        if nprops * 9 > table_size - 12:
+        pad_length = (4 - (nprops & 3)) if nprops & 3 else 0
+        if 4 + nprops * 9 + pad_length + 4 > size:
+            # Even before knowing how many "strings" there will be,
+            # based on "nprops", there is more to read than the advertised "size"
             msg = "PCF property count exceeds table size"
             raise OSError(msg)
 
         # read property description
-        records = fp.read(nprops * 9)
-        if len(records) < nprops * 9:
+        props = fp.read(nprops * 9)
+        if len(props) < nprops * 9:
             msg = "Truncated PCF properties"
             raise OSError(msg)
 
-        if nprops & 3:
-            fp.seek(4 - (nprops & 3), io.SEEK_CUR)  # pad
+        if pad_length:
+            fp.seek(pad_length, io.SEEK_CUR)
 
-        data = fp.read(i32(fp.read(4)))
+        string_size = i32(fp.read(4))
+        strings = fp.read(string_size)
 
         # Property names and string values are offsets into the string table.
-        # Read each distinct string only once, and do not let the strings add
-        # up to more than the table holds, so the work here stays bounded by
-        # the size of the table rather than the number of properties.
-        strings: dict[int, bytes] = {}
-        remaining = len(data)
+        # Determine each distinct string only once,
+        # and do not let the strings add up to more than the table holds,
+        # so processing is limited by string_size, rather than nprops.
+        cached_strings: dict[int, bytes] = {}
 
-        def string_at(o: int) -> bytes:
-            nonlocal remaining
-            if o not in strings:
-                if o >= len(data):
+        def string_at(offset: int) -> bytes:
+            nonlocal string_size
+            if offset not in cached_strings:
+                if offset >= len(strings):
                     msg = "PCF property string offset out of range"
                     raise OSError(msg)
-                strings[o] = sz(data, o)
-                remaining -= len(strings[o]) + 1
-                if remaining < 0:
+                cached_strings[offset] = sz(strings, offset)
+                string_size -= len(cached_strings[offset]) + 1
+                if string_size < 0:
                     msg = "PCF property strings exceed string table size"
                     raise OSError(msg)
-            return strings[o]
+            return cached_strings[offset]
 
-        for i in range(0, len(records), 9):
-            k, s, v = (
-                i32(records[i : i + 4]),
-                records[i + 4],
-                i32(records[i + 5 : i + 9]),
-            )
-            property_value: bytes | int = string_at(v) if s else v
-            properties[string_at(k)] = property_value
+        for i in range(0, len(props), 9):
+            name_offset = i32(props[i : i + 4])
+            isStringProp = props[i + 4]
+            value = i32(props[i + 5 : i + 9])
+            property_value: bytes | int = string_at(value) if isStringProp else value
+            properties[string_at(name_offset)] = property_value
 
         return properties
 
