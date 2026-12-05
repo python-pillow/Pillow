@@ -256,13 +256,6 @@ RGBA images saved as BMP are now written with a BITMAPV4HEADER, bitfields
 compression and channel masks, so the alpha channel is preserved when the file
 is reloaded instead of being silently dropped. Other modes are unchanged.
 
-Reading BMP images with grayscale palettes
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-Uncompressed BMP images with a grayscale palette were read incorrectly if the bit depth
-of the file did not match the mode chosen for the palette, such as an 8-bit image with
-only black and white in the palette. This has been fixed.
-
 Kerning in the basic layout engine
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
