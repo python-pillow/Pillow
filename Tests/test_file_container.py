@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import io
+
 import pytest
 
 from PIL import ContainerIO, Image
@@ -151,6 +153,18 @@ def test_readlines(bytesmode: bool) -> None:
         if bytesmode:
             data = [line.decode() for line in data]
         assert data == expected[:2]
+
+
+def test_io() -> None:
+    container = ContainerIO.ContainerIO(io.BytesIO(), 0, 0)
+
+    assert container.read() == b""
+    assert container.readline() == b""
+
+    container2 = ContainerIO.ContainerIO(io.StringIO(), 0, 0)
+
+    assert container2.read() == ""
+    assert container2.readline() == ""
 
 
 @pytest.mark.parametrize("bytesmode", (True, False))
