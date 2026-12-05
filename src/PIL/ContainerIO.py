@@ -99,7 +99,7 @@ class ContainerIO(IO[AnyStr]):
         """
         n = self._read_length(n)
         if n <= 0:  # EOF
-            return b"" if "b" in self.fh.mode else ""  # type: ignore[return-value]
+            return self.fh.read(0)
         self.pos += n
         return self.fh.read(n)
 
@@ -113,7 +113,7 @@ class ContainerIO(IO[AnyStr]):
         """
         n = self._read_length(n)
         if n <= 0:  # EOF
-            return b"" if "b" in self.fh.mode else ""  # type: ignore[return-value]
+            return self.fh.read(0)
         s = self.fh.readline(n)
         self.pos += len(s)
         return s
