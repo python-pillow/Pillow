@@ -96,6 +96,29 @@ def test_write_icc_metadata() -> None:
         assert webp_icc_profile == expected_icc_profile, "Webp ICC didn't match"
 
 
+@pytest.mark.parametrize("save_all", (False, True))
+def test_write_icc_metadata_from_info(save_all: bool) -> None:
+    test_buffer = BytesIO()
+    with Image.open("Tests/images/flower2.jpg") as image:
+        expected_icc_profile = image.info["icc_profile"]
+
+        image.save(test_buffer, "webp", save_all=save_all, append_images=[image])
+
+    with Image.open(test_buffer) as webp_image:
+        assert webp_image.info.get("icc_profile") == expected_icc_profile
+
+
+def test_write_icc_metadata_from_info_converted_mode() -> None:
+    test_buffer = BytesIO()
+    with Image.open("Tests/images/pport_g4.tif") as image:
+        assert image.info["icc_profile"][16:20] == b"GRAY"
+
+        image.save(test_buffer, "webp")
+
+    with Image.open(test_buffer) as webp_image:
+        assert "icc_profile" not in webp_image.info
+
+
 def test_read_no_exif() -> None:
     file_path = "Tests/images/flower.jpg"
     test_buffer = BytesIO()
