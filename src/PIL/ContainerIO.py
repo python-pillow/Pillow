@@ -64,7 +64,7 @@ class ContainerIO(IO[AnyStr]):
         :returns: Offset from start of region, in bytes.
         """
         if mode == 1:
-            self.pos = self.pos + offset
+            self.pos += offset
         elif mode == 2:
             self.pos = self.length + offset
         else:
@@ -98,8 +98,6 @@ class ContainerIO(IO[AnyStr]):
         :returns: An 8-bit string.
         """
         n = self._read_length(n)
-        if n <= 0:  # EOF
-            return self.fh.read(0)
         self.pos += n
         return self.fh.read(n)
 
@@ -112,8 +110,6 @@ class ContainerIO(IO[AnyStr]):
         :returns: An 8-bit string.
         """
         n = self._read_length(n)
-        if n <= 0:  # EOF
-            return self.fh.read(0)
         s = self.fh.readline(n)
         self.pos += len(s)
         return s
