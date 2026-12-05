@@ -69,6 +69,28 @@ def test_save_to_bytes() -> None:
         assert reloaded.format == "BMP"
 
 
+def test_empty_palette(tmp_path: Path) -> None:
+    im = Image.new("P", (8, 8))
+
+    out = tmp_path / "temp.bmp"
+    im.save(out)
+
+    with Image.open(out) as reloaded:
+        assert_image_equal(im.convert("1"), reloaded)
+
+
+def test_black_and_white_palette(tmp_path: Path) -> None:
+    im = Image.new("P", (2, 1))
+    im.putpalette((0, 0, 0, 255, 255, 255))
+    im.putdata((0, 1))
+
+    out = tmp_path / "temp.bmp"
+    im.save(out, "BMP")
+
+    with Image.open(out) as reloaded:
+        assert_image_equal(im.convert("RGB"), reloaded.convert("RGB"))
+
+
 def test_small_palette(tmp_path: Path) -> None:
     im = Image.new("P", (1, 1))
     colors = [0, 0, 0, 125, 125, 125, 255, 255, 255]
@@ -79,16 +101,6 @@ def test_small_palette(tmp_path: Path) -> None:
 
     with Image.open(out) as reloaded:
         assert reloaded.getpalette() == colors
-
-
-def test_empty_palette(tmp_path: Path) -> None:
-    im = Image.new("P", (8, 8))
-
-    out = tmp_path / "temp.bmp"
-    im.save(out)
-
-    with Image.open(out) as reloaded:
-        assert_image_equal(im.convert("1"), reloaded)
 
 
 def test_save_too_large(tmp_path: Path) -> None:

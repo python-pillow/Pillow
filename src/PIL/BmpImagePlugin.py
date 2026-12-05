@@ -288,7 +288,7 @@ class BmpImageFile(ImageFile.ImageFile):
                 if _grayscale_palette(file_info["colors"], padding).startswith(palette):
                     # ------- If all colors are gray, white or black, ditch palette
                     self._mode = "1" if file_info["colors"] <= 2 else "L"
-                    raw_mode = self.mode
+                    raw_mode = raw_mode.replace("P", "L")
                 else:
                     self._mode = "P"
                     self.palette = ImagePalette.raw(
