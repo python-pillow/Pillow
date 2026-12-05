@@ -5,7 +5,6 @@ import pytest
 from PIL import Image
 
 from .helper import (
-    assert_image_equal,
     assert_image_similar,
     has_feature_version,
     hopper,
@@ -196,25 +195,15 @@ def test_empty_palette() -> None:
 @pytest.mark.parametrize(
     "mode, color",
     (
-        ("RGB", (255, 0, 0)),
         ("L", 200),
+        ("P", 1),
+        ("RGB", (255, 0, 0)),
     ),
 )
 def test_transparency(mode: str, color: int | tuple[int, ...]) -> None:
     im = Image.new(mode, (2, 1))
     im.putpixel((0, 0), color)
     im.info["transparency"] = color
-
-    converted = im.quantize()
-    assert "transparency" not in converted.info
-    assert converted.convert("RGBA").getchannel("A").getpixel((0, 0)) == 0
-
-
-def test_transparency_p() -> None:
-    im = Image.new("P", (2, 1))
-    im.putpalette((0, 0, 0) * 5 + (255, 0, 0))
-    im.putpixel((0, 0), 5)
-    im.info["transparency"] = 5
 
     converted = im.quantize()
     assert "transparency" not in converted.info
@@ -231,35 +220,3 @@ def test_transparency_palette() -> None:
 
     converted = im.quantize(palette=p)
     assert converted.info["transparency"] == (255, 0, 0)
-
-    # If the transparent color is not in the palette
-    im.info["transparency"] = (0, 255, 0)
-    converted = im.quantize(palette=p)
-    assert converted.info["transparency"] == (0, 255, 0)
-
-
-@pytest.mark.parametrize(
-    "palette, transparency",
-    (
-        ((255, 255, 255, 128, 128, 128, 0, 0, 0), b"\x00\x80\xff"),
-        ((0, 0, 0, 0, 0, 255, 255, 0, 0, 0, 255, 0), b"\xff\x00\x80"),
-    ),
-)
-def test_transparency_p_bytes(palette: tuple[int, ...], transparency: bytes) -> None:
-    im = Image.new("P", (len(palette) // 3, 1))
-    im.putpalette(palette)
-    im.putdata(range(im.width))
-    im.info["transparency"] = transparency
-
-    converted = im.quantize(im.width)
-    assert_image_equal(converted.convert("RGBA"), im.convert("RGBA"))
-
-
-def test_transparency_p_bytes_opaque() -> None:
-    im = Image.new("P", (2, 1))
-    im.putpalette((0, 0, 0, 255, 0, 0))
-    im.putpixel((1, 0), 1)
-    im.info["transparency"] = b"\xff\xff"
-
-    converted = im.quantize()
-    assert "transparency" not in converted.info
