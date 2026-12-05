@@ -995,6 +995,17 @@ class TestFileLibTiff(LibTiffTestCase):
             assert isinstance(reloaded, TiffImagePlugin.TiffImageFile)
             assert reloaded.tag_v2[34665] == 125456
 
+    def test_exif_ifd_dict(self) -> None:
+        out = io.BytesIO()
+        exif_ifd_dict = {34855: (400, 0)}
+        with Image.open("Tests/images/tiff_adobe_deflate.tif") as im:
+            assert isinstance(im, TiffImagePlugin.TiffImageFile)
+            im.save(out, "TIFF", tiffinfo={34665: exif_ifd_dict})
+
+        with Image.open(out) as reloaded:
+            assert isinstance(reloaded, TiffImagePlugin.TiffImageFile)
+            assert reloaded.getexif().get_ifd(34665) == exif_ifd_dict
+
     def test_crashing_metadata(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
