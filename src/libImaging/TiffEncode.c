@@ -204,11 +204,6 @@ ImagingLibTiffMergeFieldInfo(
 
 int
 ImagingLibTiffWriteTags(TIFFSTATE *clientstate, PyObject *tags, PyObject *types) {
-    if (!PyList_Check(tags)) {
-        PyErr_SetString(PyExc_ValueError, "Invalid tags list");
-        return -1;
-    }
-
     PyObject *item;
     Py_ssize_t pos;
     Py_ssize_t tags_size = PyList_Size(tags);
@@ -224,11 +219,6 @@ ImagingLibTiffWriteTags(TIFFSTATE *clientstate, PyObject *tags, PyObject *types)
             return -1;
         }
         Py_DECREF(item);
-    }
-
-    if (!PyDict_Check(types)) {
-        PyErr_SetString(PyExc_ValueError, "Invalid types dictionary");
-        return -1;
     }
 
     // This list also exists in TiffTags.py
@@ -276,7 +266,7 @@ ImagingLibTiffWriteTags(TIFFSTATE *clientstate, PyObject *tags, PyObject *types)
             }
         }
 
-        if (!is_core_tag) {
+        if (!is_core_tag && types != NULL) {
             PyObject *tag_type;
             if (PyDict_GetItemRef(types, key, &tag_type) < 0) {
                 Py_DECREF(item);

@@ -715,10 +715,28 @@ PyImaging_LibTiffEncoderNew(PyObject *self, PyObject *args) {
     char *rawmode_name;
     char *filename;
     Py_ssize_t fp;
-    PyObject *tags, *types;
+    PyObject *tags, *types, *exif_tags;
     if (!PyArg_ParseTuple(
-            args, "ssnsOO", &mode_name, &rawmode_name, &fp, &filename, &tags, &types
+            args,
+            "ssnsOOO",
+            &mode_name,
+            &rawmode_name,
+            &fp,
+            &filename,
+            &tags,
+            &types,
+            &exif_tags
         )) {
+        return NULL;
+    }
+
+    if (!PyList_Check(tags)) {
+        PyErr_SetString(PyExc_ValueError, "Invalid tags list");
+        return NULL;
+    }
+
+    if (!PyDict_Check(types)) {
+        PyErr_SetString(PyExc_ValueError, "Invalid types dictionary");
         return NULL;
     }
 
@@ -726,6 +744,8 @@ PyImaging_LibTiffEncoderNew(PyObject *self, PyObject *args) {
     if (encoder == NULL) {
         return NULL;
     }
+
+    encoder->cleanup = ImagingLibTiffEncodeCleanup;
 
     const ModeID mode = findModeID(mode_name);
     const RawModeID rawmode = findRawModeID(rawmode_name);
@@ -740,9 +760,40 @@ PyImaging_LibTiffEncoderNew(PyObject *self, PyObject *args) {
         return NULL;
     }
 
-    encoder->cleanup = ImagingLibTiffEncodeCleanup;
-
     TIFFSTATE *clientstate = (TIFFSTATE *)encoder->state.context;
+    if (exif_tags != Py_None) {
+        if (!PyList_Check(exif_tags)) {
+            Py_DECREF(encoder);
+            PyErr_SetString(PyExc_ValueError, "Invalid EXIF tags list");
+            return NULL;
+        }
+
+#if TIFFLIB_VERSION >= 20120615
+        TIFF *tiff = clientstate->tiff;
+        TIFFCreateEXIFDirectory(tiff);
+
+        if (ImagingLibTiffWriteTags(clientstate, exif_tags, NULL) == -1) {
+            Py_DECREF(encoder);
+            return NULL;
+        }
+
+        uint64_t dir_offset;
+        if (!TIFFWriteCustomDirectory(tiff, &dir_offset)) {
+            Py_DECREF(encoder);
+            PyErr_SetString(PyExc_RuntimeError, "Error writing directory");
+            return NULL;
+        }
+        TIFFCreateDirectory(tiff);
+        if (!TIFFSetField(tiff, TIFFTAG_EXIFIFD, dir_offset)) {
+            Py_DECREF(encoder);
+            PyErr_SetString(PyExc_RuntimeError, "Error setting from dictionary");
+            return NULL;
+        }
+#else
+        PyErr_WarnEx(PyExc_UserWarning, "Saving EXIF IFD requires libtiff >= 4.0.2", 1);
+#endif
+    }
+
     if (ImagingLibTiffWriteTags(clientstate, tags, types) == -1) {
         Py_DECREF(encoder);
         return NULL;
