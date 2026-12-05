@@ -717,6 +717,21 @@ class ImageDraw:
                             color, (x, y, x + mask.size[0], y + mask.size[1]), mask
                         )
                 else:
+                    if self.mode == "RGBA" and self._image.mode == "RGB":
+                        ink_alpha = struct.pack("i", ink)[3]
+                        if not ink_alpha:
+                            return
+                        if ink_alpha != 255:
+                            # The bitmap combines glyph coverage and ink opacity.
+                            if mask.mode != "L":
+                                mask = mask.convert("L")
+                            mask = mask.point(
+                                [
+                                    (coverage * ink_alpha + 127) // 255
+                                    for coverage in range(256)
+                                ],
+                                "L",
+                            )
                     self.draw.draw_bitmap((x, y), mask, ink)
 
             if stroke_ink is not None:
