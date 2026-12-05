@@ -1895,3 +1895,36 @@ def test_dash_empty(dash: tuple[int, ...]) -> None:
         ValueError, match="dash must be a non-empty tuple of positive ints"
     ):
         draw.rectangle([10, 10, 90, 90], dash=dash)
+
+
+@pytest.mark.parametrize("alpha", (0, 128, 255))
+@pytest.mark.parametrize("bitmap", (False, True))
+def test_text_blends_fill_alpha_on_rgb(alpha: int, bitmap: bool) -> None:
+    if bitmap:
+        font: ImageFont.ImageFont | ImageFont.FreeTypeFont = (
+            ImageFont.load_default_imagefont()
+        )
+    else:
+        if not features.check("freetype2"):
+            pytest.skip("FreeType is not available")
+        font = ImageFont.load_default(size=40)
+
+    image = Image.new("RGB", (80, 80))
+    ImageDraw.Draw(image, "RGBA").text(
+        (10, 10), "H", font=font, fill=(255, 255, 255, alpha)
+    )
+    assert image.getextrema() == ((0, alpha),) * 3
+
+
+@skip_unless_feature("freetype2")
+def test_text_blends_stroke_alpha_on_rgb() -> None:
+    image = Image.new("RGB", (80, 80))
+    ImageDraw.Draw(image, "RGBA").text(
+        (10, 10),
+        "H",
+        font=ImageFont.load_default(size=40),
+        fill=(8, 8, 8, 255),
+        stroke_width=3,
+        stroke_fill=(64, 64, 64, 128),
+    )
+    assert image.getextrema() == ((0, 32),) * 3
