@@ -155,14 +155,20 @@ def test_properties() -> None:
     with pytest.raises(OSError, match="Truncated PCF properties"):
         PcfFontFile.PcfFontFile(b)
 
-    b = BytesIO(
-        data
-        + _binary.o32le(0)  # name_offset
+    data += (
+        _binary.o32le(0)  # name_offset
         + b"\x01"  # isStringProp
         + _binary.o32le(1)  # value
         + b"\0" * 3  # padding
-        + _binary.o32le(4)  # string table size
-        + b"abc\0"
     )
+    b = BytesIO(data + _binary.o32le(4))  # string table size
+    with pytest.raises(OSError, match="Truncated PCF properties"):
+        PcfFontFile.PcfFontFile(b)
+
+    b = BytesIO(data + _binary.o32le(0))
+    with pytest.raises(OSError, match="PCF property string offset out of range"):
+        PcfFontFile.PcfFontFile(b)
+
+    b = BytesIO(data + _binary.o32le(4) + b"abc\0")
     with pytest.raises(OSError, match="PCF property strings exceed string table size"):
         PcfFontFile.PcfFontFile(b)

@@ -157,6 +157,9 @@ class PcfFontFile(FontFile.FontFile):
 
         string_size = i32(fp.read(4))
         strings = fp.read(string_size)
+        if len(strings) < string_size:
+            msg = "Truncated PCF properties"
+            raise OSError(msg)
 
         # Property names and string values are offsets into the string table.
         # Determine each distinct string only once,
