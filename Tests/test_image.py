@@ -17,6 +17,7 @@ from PIL import (
     ImageDraw,
     ImageFile,
     ImagePalette,
+    NotSupportedError,
     UnidentifiedImageError,
     features,
 )
@@ -62,6 +63,15 @@ class TestImage:
 
     def test_exception_inheritance(self) -> None:
         assert issubclass(UnidentifiedImageError, OSError)
+        assert issubclass(NotSupportedError, NotImplementedError)
+        assert issubclass(NotSupportedError, ValueError)
+
+    def test_not_supported_error(self) -> None:
+        im = Image.new("I", (1, 1))
+        with pytest.raises(
+            NotSupportedError, match="modes 1, P, PA, I and F not supported"
+        ):
+            Image.blend(im, im, 0.5)
 
     def test_sanity(self) -> None:
         im = Image.new("L", (100, 100))

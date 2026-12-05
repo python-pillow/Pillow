@@ -1562,7 +1562,7 @@ ImagingReduce(Imaging imIn, int xscale, int yscale, int box[4]) {
     Imaging imOut = NULL;
 
     if (imIn->mode == IMAGING_MODE_1 || imIn->mode == IMAGING_MODE_P) {
-        return (Imaging)ImagingError_ModeError("modes 1 and P not supported");
+        return (Imaging)ImagingError_NotSupportedError("modes 1 and P not supported");
     }
 
     /* Round the size up. Dividing before adding avoids overflowing for a

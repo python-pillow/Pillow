@@ -355,7 +355,7 @@ ImagingBoxBlur(Imaging imOut, Imaging imIn, float xradius, float yradius, int n)
            imIn->mode == IMAGING_MODE_CMYK || imIn->mode == IMAGING_MODE_L ||
            imIn->mode == IMAGING_MODE_LA || imIn->mode == IMAGING_MODE_La)) &&
         imIn->type != IMAGING_TYPE_I16) {
-        return ImagingError_ModeError(
+        return ImagingError_NotSupportedError(
             "only modes L, LA, La, RGB, RGBA, RGBa, RGBX, CMYK or I;16 variants "
             "supported"
         );

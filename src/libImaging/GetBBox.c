@@ -281,7 +281,7 @@ ImagingGetExtrema(Imaging im, void *extrema) {
             memcpy(((char *)extrema) + sizeof(v), &v, sizeof(v));
         } break;
         default:
-            (void)ImagingError_ModeError("mode not supported");
+            (void)ImagingError_NotSupportedError("mode not supported");
             return -1;
     }
     return 1; /* ok */

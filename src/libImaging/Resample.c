@@ -770,7 +770,7 @@ ImagingResample(
     ResampleFunction ResampleVertical;
 
     if (imIn->mode == IMAGING_MODE_1 || imIn->mode == IMAGING_MODE_P) {
-        return (Imaging)ImagingError_ModeError("modes 1 and P not supported");
+        return (Imaging)ImagingError_NotSupportedError("modes 1 and P not supported");
     }
 
     if (imIn->type == IMAGING_TYPE_I16) {
@@ -791,7 +791,8 @@ ImagingResample(
                 ResampleVertical = _ImagingResampleVertical_32bpc;
                 break;
             default:
-                return (Imaging)ImagingError_ModeError("mode not supported");
+                /* safety net (we shouldn't end up here) */
+                return (Imaging)ImagingError_NotSupportedError("mode not supported");
         }
     }
 

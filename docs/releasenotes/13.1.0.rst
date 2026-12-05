@@ -90,6 +90,16 @@ Two new image processing operations are available in ImageOps.
 * :py:func:`~PIL.ImageOps.neon`: apply a neon glow effect, with arguments for color and
   alpha
 
+PIL.NotSupportedError
+^^^^^^^^^^^^^^^^^^^^^
+
+Errors for operations that are currently not supported,
+for instance for the mode of the image, are now raised as :py:exc:`PIL.NotSupportedError`
+instead of :py:exc:`ValueError`.
+
+This is a subclass of both :py:exc:`ValueError` and :py:exc:`NotImplementedError`,
+so existing ``except ValueError`` handlers still catch them.
+
 Other changes
 =============
 

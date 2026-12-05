@@ -31,7 +31,9 @@ ImagingModeFilter(Imaging im, int size) {
     }
 
     if (im->bands != 1 || im->type != IMAGING_TYPE_UINT8) {
-        return (Imaging)ImagingError_ModeError("only modes 1, L or P supported");
+        return (Imaging)ImagingError_NotSupportedError(
+            "only modes 1, L or P supported"
+        );
     }
 
     imOut = ImagingNewDirty(im->mode, im->xsize, im->ysize);

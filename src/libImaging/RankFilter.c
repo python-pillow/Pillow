@@ -193,7 +193,7 @@ ImagingRankFilter(Imaging im, int size, int rank) {
     } else {
         /* safety net (we shouldn't end up here) */
         ImagingDelete(imOut);
-        return (Imaging)ImagingError_ModeError("mode not supported");
+        return (Imaging)ImagingError_NotSupportedError("mode not supported");
     }
 
     ImagingCopyPalette(imOut, im);

@@ -35,7 +35,7 @@ ImagingBlend(Imaging imIn1, Imaging imIn2, float alpha) {
 
     if ((imIn1->type != IMAGING_TYPE_UINT8 && imIn1->type != IMAGING_TYPE_I16) ||
         imIn1->palette || imIn1->mode == IMAGING_MODE_1) {
-        return ImagingError_ModeError("modes 1, P, PA, I and F not supported");
+        return ImagingError_NotSupportedError("modes 1, P, PA, I and F not supported");
     }
 
     if (imIn1->mode != imIn2->mode || imIn1->xsize != imIn2->xsize ||

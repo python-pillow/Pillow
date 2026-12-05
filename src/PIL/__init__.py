@@ -85,3 +85,15 @@ class UnidentifiedImageError(OSError):
     """
 
     pass
+
+
+class NotSupportedError(NotImplementedError, ValueError):
+    """
+    Raised when an operation is not currently supported,
+    for instance for the mode of the image it is applied to.
+
+    This is a subclass of both :py:exc:`NotImplementedError` and :py:exc:`ValueError`,
+    for compatibility with code that catches :py:exc:`ValueError`.
+    """
+
+    pass

@@ -277,6 +277,10 @@ extern void *
 ImagingError_Mismatch(const char *message); /* maps to ValueError */
 extern void *
 ImagingError_ValueError(const char *message);
+extern void *
+ImagingError_NotSupportedError(
+    const char *message
+); /* derives from NotImplementedError and ValueError */
 
 /* Helpers */
 /* ------- */

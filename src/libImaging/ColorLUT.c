@@ -92,7 +92,7 @@ ImagingColorLUT3D_linear(
     }
 
     if (imIn->type != IMAGING_TYPE_UINT8 || imOut->type != IMAGING_TYPE_UINT8) {
-        return (Imaging)ImagingError_ModeError(
+        return (Imaging)ImagingError_NotSupportedError(
             "only modes 1, L, LA, La, P, PA, RGB, RGBX, RGBA, CMYK, YCbCr, LAB or "
             "HSV supported"
         );
@@ -103,12 +103,11 @@ ImagingColorLUT3D_linear(
     }
 
     if (imOut->bands < table_channels) {
-        return (Imaging)ImagingError_ModeError(
+        return (Imaging)ImagingError_ValueError(
             "mode needs at least as many bands as the number of channels"
         );
     }
 
-    /* In case we have one extra band in imOut and don't have in imIn.*/
     if (imOut->bands > table_channels && imOut->bands > imIn->bands) {
         return (Imaging)ImagingError_ModeError(
             "mode has more bands than the image and the number of channels"

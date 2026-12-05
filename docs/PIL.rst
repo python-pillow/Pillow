@@ -12,6 +12,9 @@ can be found here.
 .. autoexception:: UnidentifiedImageError
     :show-inheritance:
 
+.. autoexception:: NotSupportedError
+    :show-inheritance:
+
 :mod:`~PIL.BdfFontFile` module
 ------------------------------
 

@@ -86,7 +86,9 @@ ImagingFillLinearGradient(const ModeID mode) {
 
     if (mode != IMAGING_MODE_1 && mode != IMAGING_MODE_L && mode != IMAGING_MODE_P &&
         mode != IMAGING_MODE_I && mode != IMAGING_MODE_F) {
-        return (Imaging)ImagingError_ModeError("only modes 1, L, P, I or F supported");
+        return (Imaging)ImagingError_NotSupportedError(
+            "only modes 1, L, P, I or F supported"
+        );
     }
 
     im = ImagingNewDirty(mode, 256, 256);
@@ -125,7 +127,9 @@ ImagingFillRadialGradient(const ModeID mode) {
 
     if (mode != IMAGING_MODE_1 && mode != IMAGING_MODE_L && mode != IMAGING_MODE_P &&
         mode != IMAGING_MODE_I && mode != IMAGING_MODE_F) {
-        return (Imaging)ImagingError_ModeError("only modes 1, L, P, I or F supported");
+        return (Imaging)ImagingError_NotSupportedError(
+            "only modes 1, L, P, I or F supported"
+        );
     }
 
     im = ImagingNewDirty(mode, 256, 256);

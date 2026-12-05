@@ -42,7 +42,7 @@ ImagingGetBand(Imaging imIn, int band) {
     }
 
     if (imIn->type != IMAGING_TYPE_UINT8) {
-        return (Imaging)ImagingError_ModeError("only 8-bit images supported");
+        return (Imaging)ImagingError_NotSupportedError("only 8-bit images supported");
     }
 
     /* Special case for LXXA etc */
@@ -99,7 +99,7 @@ ImagingSplit(Imaging imIn, Imaging bands[4]) {
     }
 
     if (imIn->type != IMAGING_TYPE_UINT8) {
-        (void)ImagingError_ModeError("only 8-bit images supported");
+        (void)ImagingError_NotSupportedError("only 8-bit images supported");
         return -1;
     }
 
@@ -268,7 +268,7 @@ ImagingFillBand(Imaging imOut, int band, int color) {
     }
 
     if (imOut->type != IMAGING_TYPE_UINT8) {
-        return (Imaging)ImagingError_ModeError(
+        return (Imaging)ImagingError_NotSupportedError(
             "only modes 1, L, LA, La, P, PA, RGB, RGBX, RGBA, CMYK, YCbCr, LAB or HSV "
             "supported"
         );

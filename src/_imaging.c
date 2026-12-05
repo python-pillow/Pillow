@@ -370,6 +370,18 @@ ImagingError_ModeError(const char *message) {
     return NULL;
 }
 
+// Derives from both NotImplementedError and ValueError
+// (as the functions above raise ValueErrors).
+static PyObject *ImagingNotSupportedError = NULL;
+
+void *
+ImagingError_NotSupportedError(const char *message) {
+    PyErr_SetString(
+        ImagingNotSupportedError ? ImagingNotSupportedError : PyExc_ValueError, message
+    );
+    return NULL;
+}
+
 void *
 ImagingError_ValueError(const char *message) {
     PyErr_SetString(
@@ -2046,8 +2058,7 @@ _putpalette_impl(ImagingObject *self, PyObject *args) {
 
     if (self->image->mode != IMAGING_MODE_L && self->image->mode != IMAGING_MODE_LA &&
         self->image->mode != IMAGING_MODE_P && self->image->mode != IMAGING_MODE_PA) {
-        PyErr_SetString(PyExc_ValueError, "illegal image mode");
-        return NULL;
+        return ImagingError_ModeError("illegal image mode");
     }
 
     const ModeID palette_mode = findModeID(palette_mode_name);
@@ -2380,7 +2391,7 @@ static PyObject *
 im_setalpha_impl(ImagingObject *self, PyObject *args) {
     Imaging im = self->image;
     if (im->mode != IMAGING_MODE_RGB && im->mode != IMAGING_MODE_RGBX) {
-        return ImagingError_ModeError("only modes RGB or RGBX supported");
+        return ImagingError_NotSupportedError("only modes RGB or RGBX supported");
     }
     im->mode = IMAGING_MODE_RGBA;
     im->bands = 4;
@@ -5166,6 +5177,22 @@ setup_module(PyObject *m) {
     }
     if (display_setup() < 0) {
         return -1;
+    }
+    if (ImagingNotSupportedError == NULL) {
+        // The exception type is declared in Python, in PIL/__init__.py.
+        // Not having it (exceedingly unlikely) is not fatal:
+        // ImagingError_NotSupportedError will fall back to ValueError.
+        PyObject *pil = PyImport_ImportModule("PIL");
+        if (pil != NULL) {
+            PyObject *exc = PyObject_GetAttrString(pil, "NotSupportedError");
+            Py_DECREF(pil);
+            if (exc != NULL && PyExceptionClass_Check(exc)) {
+                ImagingNotSupportedError = exc;
+            } else {
+                Py_XDECREF(exc);
+            }
+        }
+        PyErr_Clear();
     }
 
 #ifdef HAVE_LIBJPEG
