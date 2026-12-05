@@ -783,6 +783,10 @@ PyImaging_LibTiffEncoderNew(PyObject *self, PyObject *args) {
             PyErr_SetString(PyExc_RuntimeError, "Error writing directory");
             return NULL;
         }
+#if TIFFLIB_VERSION < 20240911
+        // libtiff before 4.7.0
+        TIFFFreeDirectory(tiff);
+#endif
         TIFFCreateDirectory(tiff);
         if (!TIFFSetField(tiff, TIFFTAG_EXIFIFD, dir_offset)) {
             Py_DECREF(encoder);
