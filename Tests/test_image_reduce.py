@@ -69,6 +69,23 @@ def test_large_factor(
     assert im.reduce(factor).size == expected
 
 
+@pytest.mark.parametrize("mode", ("L", "RGB"))
+@pytest.mark.parametrize(
+    "size, factor",
+    (
+        ((300, 300), 300),
+        ((300, 300), 400),
+        ((1, 100000), (1, 100000)),
+        ((100000, 1), (100000, 1)),
+    ),
+)
+def test_large_factor_value(
+    size: tuple[int, int], factor: int | tuple[int, int], mode: str
+) -> None:
+    im = Image.new(mode, size, "white")
+    assert im.reduce(factor).getpixel((0, 0)) == im.getpixel((0, 0))
+
+
 @pytest.mark.parametrize(
     "size, expected_error", ((0, ValueError), (2.0, TypeError), ((0, 10), ValueError))
 )
