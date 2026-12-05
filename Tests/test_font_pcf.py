@@ -139,3 +139,36 @@ def test_decompression_bomb() -> None:
     )
     with pytest.raises(Image.DecompressionBombError):
         PcfFontFile.PcfFontFile(b)
+
+
+def test_properties() -> None:
+    with open(fontname, "rb") as fp:
+        data = fp.read(152)  # up to the properties table
+    data += _binary.o32le(0)  # format
+
+    b = BytesIO(data + _binary.o32le(72))  # nprops
+    with pytest.raises(OSError, match="PCF property count exceeds table size"):
+        PcfFontFile.PcfFontFile(b)
+
+    data += _binary.o32le(1)  # nprops
+    b = BytesIO(data)
+    with pytest.raises(OSError, match="Truncated PCF properties"):
+        PcfFontFile.PcfFontFile(b)
+
+    data += (
+        _binary.o32le(0)  # name_offset
+        + b"\x01"  # isStringProp
+        + _binary.o32le(1)  # value
+        + b"\0" * 3  # padding
+    )
+    b = BytesIO(data + _binary.o32le(4))  # string table size
+    with pytest.raises(OSError, match="Truncated PCF properties"):
+        PcfFontFile.PcfFontFile(b)
+
+    b = BytesIO(data + _binary.o32le(0))
+    with pytest.raises(OSError, match="PCF property string offset out of range"):
+        PcfFontFile.PcfFontFile(b)
+
+    b = BytesIO(data + _binary.o32le(4) + b"abc\0")
+    with pytest.raises(OSError, match="PCF property strings exceed string table size"):
+        PcfFontFile.PcfFontFile(b)
