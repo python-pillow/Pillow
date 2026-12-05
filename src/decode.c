@@ -525,7 +525,7 @@ PyImaging_HexDecoderNew(PyObject *self, PyObject *args) {
 
 #ifdef HAVE_LIBTIFF
 
-#include "libImaging/TiffDecode.h"
+#include "libImaging/TiffCodecs.h"
 
 #include <string.h>
 

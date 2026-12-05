@@ -827,7 +827,17 @@ class Image:
 
     def __getstate__(self) -> list[Any]:
         im_data = self.tobytes()  # load image first
-        return [self.info, self.mode, self.size, self.getpalette(), im_data]
+        palette = None
+        if self.palette:
+            if (
+                self.palette.mode == "RGBA"
+                and self.palette.rawmode is None
+                and len(self.palette.palette) > 768
+            ):
+                palette = self.palette.palette
+            else:
+                palette = self.getpalette()
+        return [self.info, self.mode, self.size, palette, im_data]
 
     def __setstate__(self, state: list[Any]) -> None:
         Image.__init__(self)
@@ -836,8 +846,8 @@ class Image:
         self._mode = mode
         self._size = size
         self.im = core.new(mode, size)
-        if mode in ("L", "LA", "P", "PA") and palette:
-            self.putpalette(palette)
+        if mode in {"L", "LA", "P", "PA"} and palette:
+            self.putpalette(palette, "RGBA" if len(palette) > 768 else "RGB")
         self.frombytes(data)
 
     def tobytes(self, encoder_name: str = "raw", *args: Any) -> bytes:
@@ -1050,9 +1060,9 @@ class Image:
         (white), all other values to 0 (black). To use other thresholds, use the
         :py:meth:`~PIL.Image.Image.point` method.
 
-        When converting from "RGBA" to "P" without a ``matrix`` argument,
-        this passes the operation to :py:meth:`~PIL.Image.Image.quantize`,
-        and ``dither`` and ``palette`` are ignored.
+        When converting from "RGBA" to "P", this passes the operation to
+        :py:meth:`~PIL.Image.Image.quantize`, and ``dither`` and ``palette`` are
+        ignored.
 
         When converting from "PA", if an "RGBA" palette is present, the alpha
         channel from the image will be used instead of the values from the palette.
@@ -1064,7 +1074,7 @@ class Image:
         :param dither: Dithering method, used when converting from
            mode "RGB" to "P" or from "RGB" or "L" to "1".
            Available methods are :data:`Dither.NONE` or :data:`Dither.FLOYDSTEINBERG`
-           (default). Note that this is not used when ``matrix`` is supplied.
+           (default).
         :param palette: Palette to use when converting from mode "RGB"
            to "P".  Available palettes are :data:`Palette.WEB` or
            :data:`Palette.ADAPTIVE`.
@@ -1127,7 +1137,7 @@ class Image:
                 p = rgb.quantize(colors)
                 return merge("PA", (p, a))
 
-        if "LAB" in (self.mode, mode):
+        if "LAB" in {self.mode, mode}:
             im = self
             if mode == "LAB":
                 if im.mode not in {"RGB", "RGBA", "RGBX"}:
@@ -1269,7 +1279,7 @@ class Image:
                 raise ValueError(msg) from e
 
         new_im = self._new(im)
-        if mode in ("P", "PA") and palette != Palette.ADAPTIVE:
+        if mode in {"P", "PA"} and palette != Palette.ADAPTIVE:
             from . import ImagePalette
 
             new_im.palette = ImagePalette.raw("RGB", im.getpalette("RGB"))
@@ -1330,24 +1340,34 @@ class Image:
         :returns: A new image
         """
 
-        self.load()
+        im = self
+        if "transparency" in im.info and im.mode in {"L", "P", "RGB"} and not palette:
+            if method not in {None, Quantize.FASTOCTREE, Quantize.LIBIMAGEQUANT}:
+                msg = (
+                    "Fast Octree (method == 2) and libimagequant (method == 3) are "
+                    "the only valid methods for quantizing images with transparency"
+                )
+                raise ValueError(msg)
+            im = im.convert("RGBA")
 
         if method is None:
             # defaults:
             method = Quantize.MEDIANCUT
-            if self.mode == "RGBA":
+            if im.mode == "RGBA":
                 method = Quantize.FASTOCTREE
 
-        if self.mode == "RGBA" and method not in (
+        if im.mode == "RGBA" and method not in {
             Quantize.FASTOCTREE,
             Quantize.LIBIMAGEQUANT,
-        ):
+        }:
             # Caller specified an invalid mode.
             msg = (
-                "Fast Octree (method == 2) and libimagequant (method == 3) "
-                "are the only valid methods for quantizing RGBA images"
+                "Fast Octree (method == 2) and libimagequant (method == 3) are "
+                "the only valid methods for quantizing RGBA images"
             )
             raise ValueError(msg)
+
+        im.load()
 
         if palette:
             # use palette from reference image
@@ -1355,11 +1375,11 @@ class Image:
             if palette.mode != "P":
                 msg = "bad mode for palette image"
                 raise ValueError(msg)
-            if self.mode not in {"RGB", "L"}:
+            if im.mode not in {"RGB", "L"}:
                 msg = "only RGB or L mode images can be quantized to a palette"
                 raise ValueError(msg)
-            im = self.im.convert("P", dither, palette.im)
-            new_im = self._new(im)
+            im_p = im.im.convert("P", dither, palette.im)
+            new_im = im._new(im_p)
             assert palette.palette is not None
             new_im.palette = palette.palette.copy()
             return new_im
@@ -1368,7 +1388,7 @@ class Image:
             msg = "kmeans must not be negative"
             raise ValueError(msg)
 
-        im = self._new(self.im.quantize(colors, method, kmeans))
+        im = im._new(im.im.quantize(colors, method, kmeans))
 
         from . import ImagePalette
 
@@ -1766,7 +1786,7 @@ class Image:
         :returns: A boolean.
         """
         if (
-            self.mode in ("LA", "La", "PA", "RGBA", "RGBa")
+            self.mode in {"LA", "La", "PA", "RGBA", "RGBa"}
             or "transparency" in self.info
         ):
             return True
@@ -2083,7 +2103,7 @@ class Image:
 
         if callable(lut):
             # if it isn't a list, it should be a function
-            if self.mode in ("I", "I;16", "I;16L", "I;16B", "I;16N", "F"):
+            if self.mode in {"I", "I;16", "I;16L", "I;16B", "I;16N", "F"}:
                 # check if the function can be used with point_transform
                 # UNDONE wiredfool -- I think this prevents us from ever doing
                 # a gamma function point transform on > 8bit images.
@@ -2094,8 +2114,7 @@ class Image:
         else:
             flatLut = lut
 
-        if self.mode == "F":
-            # FIXME: _imaging returns a confusing error message for this case
+        if self.mode in {"I;16", "I;16L", "I;16B", "I;16N", "F"}:
             msg = "point operation not supported for this mode"
             raise ValueError(msg)
 
@@ -2208,7 +2227,7 @@ class Image:
         """
         from . import ImagePalette
 
-        if self.mode not in ("L", "LA", "P", "PA"):
+        if self.mode not in {"L", "LA", "P", "PA"}:
             msg = "illegal image mode"
             raise ValueError(msg)
         if isinstance(data, ImagePalette.ImagePalette):
@@ -2530,7 +2549,7 @@ class Image:
         if box is None:
             box = (0, 0, *self.size)
 
-        if self.mode in ["LA", "RGBA"]:
+        if self.mode in {"LA", "RGBA"}:
             im = self.convert({"LA": "La", "RGBA": "RGBa"}[self.mode])
             im = im.reduce(factor, box)
             return im.convert(self.mode)
@@ -2749,10 +2768,6 @@ class Image:
             self.load()
 
         save_all = params.pop("save_all", None)
-        self._default_encoderinfo = params
-        encoderinfo = getattr(self, "encoderinfo", {})
-        self._attach_default_encoderinfo(self)
-        self.encoderconfig: tuple[Any, ...] = ()
 
         if format.upper() not in SAVE:
             init()
@@ -2777,6 +2792,10 @@ class Image:
         else:
             fp = cast("IO[bytes]", fp)
 
+        self._default_encoderinfo = params
+        encoderinfo = getattr(self, "encoderinfo", {})
+        self._attach_default_encoderinfo(self)
+        self.encoderconfig: tuple[Any, ...] = ()
         try:
             save_handler(self, fp, filename)
         except Exception:

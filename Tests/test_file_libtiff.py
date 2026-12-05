@@ -455,6 +455,18 @@ class TestFileLibTiff(LibTiffTestCase):
             assert reloaded.tag_v2[50740] == b"private"
             assert reloaded.tag_v2[50829] == (0, 0, 1, 1)
 
+    def test_documentname(self, tmp_path: Path) -> None:
+        # DocumentName is read by libtiff as a string, regardless of the tag type
+        ifd = TiffImagePlugin.ImageFileDirectory_v2()
+        ifd[269] = 1
+        ifd.tagtype[269] = TiffTags.LONG
+
+        im = Image.new("L", (1, 1))
+        with pytest.raises(
+            ValueError, match="Tag value does not match libtiff field definition"
+        ):
+            im.save(tmp_path / "temp2.tif", tiffinfo=ifd, compression="tiff_lzw")
+
     def test_transferfunction_not_saved(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
@@ -982,6 +994,17 @@ class TestFileLibTiff(LibTiffTestCase):
         with Image.open(out) as reloaded:
             assert isinstance(reloaded, TiffImagePlugin.TiffImageFile)
             assert reloaded.tag_v2[34665] == 125456
+
+    def test_exif_ifd_dict(self) -> None:
+        out = io.BytesIO()
+        exif_ifd_dict = {34855: (400, 0)}
+        with Image.open("Tests/images/tiff_adobe_deflate.tif") as im:
+            assert isinstance(im, TiffImagePlugin.TiffImageFile)
+            im.save(out, "TIFF", tiffinfo={34665: exif_ifd_dict})
+
+        with Image.open(out) as reloaded:
+            assert isinstance(reloaded, TiffImagePlugin.TiffImageFile)
+            assert reloaded.getexif().get_ifd(34665) == exif_ifd_dict
 
     def test_crashing_metadata(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path

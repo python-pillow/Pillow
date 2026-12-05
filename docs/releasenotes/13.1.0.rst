@@ -75,6 +75,12 @@ skips 2, draws 3, skips 1, draws 2, and so on).
 
 When ``dash`` is set, ``width`` is ignored.
 
+Saving PCX dpi
+^^^^^^^^^^^^^^
+
+PCX images can now be saved with a ``dpi`` argument. Previously, the resolution was
+written as 100 dpi.
+
 ImageOps sepia and neon
 ^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -118,6 +124,17 @@ Coordinates ending in .5 were rounded to the nearest even integer, so a box of t
 size could give an image one pixel larger or smaller depending on where it was. They
 are now always rounded up.
 
+Android
+^^^^^^^
+
+Android ARM64 and x86_64 wheels are now built for Python 3.13 and later. Free-threaded
+wheels are not currently included for this platform.
+
+iOS
+^^^
+
+iOS wheels no longer include XCB, because there's no X server on iOS devices.
+
 Scaling empty text
 ^^^^^^^^^^^^^^^^^^
 
@@ -153,6 +170,13 @@ On little-endian systems, :py:meth:`~PIL.Image.Image.resize` read and wrote
 I;16B and I;16N pixel values in the wrong byte order when using a resampling
 filter other than ``Resampling.NEAREST``. This has been fixed.
 
+Reducing I;16 images
+^^^^^^^^^^^^^^^^^^^^
+
+:py:meth:`~PIL.Image.Image.reduce` now supports I;16, I;16L, I;16B and I;16N
+images. This also allows :py:meth:`~PIL.Image.Image.thumbnail` and
+:py:meth:`~PIL.Image.Image.resize` to use the reducing gap for these modes.
+
 Blurring I;16 images
 ^^^^^^^^^^^^^^^^^^^^
 
@@ -173,6 +197,13 @@ When building against a Python build tree, Pillow now skips the extra library an
 include directory lookups based on Python's installation prefix. This avoids
 adding unprefixed installation paths in cross-compilation environments. Builds
 against an installed Python retain the existing lookups.
+
+Bounding recursion when writing PDFs
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Serializing a deeply nested value with ``PIL.PdfParser`` could exhaust the call
+stack and raise ``RecursionError``. It is now limited by ``PdfParser.MAX_NESTING``
+and raises ``PdfFormatError`` instead.
 
 APNG frames with previous disposal
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -269,3 +300,23 @@ rectangle. Previously, if ``width`` was more than the size of the rectangle, the
 outline could extend outside it, drawing a larger rectangle than requested. The
 rectangle is now filled with the outline color instead. Wide outlines are also drawn
 faster.
+
+GIMP gradients
+^^^^^^^^^^^^^^
+
+:py:class:`~PIL.GimpGradientFile.GimpGradientFile` can now read gradient segments that
+blend in HSV, as several of the gradients included with GIMP do, and segments that use
+the step blending function added in GIMP 2.10.8. Previously, these raised errors.
+
+More descriptive errors
+^^^^^^^^^^^^^^^^^^^^^^^
+
+Some errors raised by Pillow now describe the problem, rather than only saying
+"image has wrong mode" or "images do not match". Code that matches on those messages
+may need to be updated.
+
+PyPy 3.11
+^^^^^^^^^
+
+Pillow is no longer tested on PyPy 3.11, and wheels are no longer built for it. Wheels
+are still built for PyPy 3.12.

@@ -3,8 +3,6 @@ Pillow
 
 Pillow is the friendly PIL fork by `Jeffrey 'Alex' Clark and contributors <https://github.com/python-pillow/Pillow/graphs/contributors>`_. PIL is the Python Imaging Library by Fredrik Lundh and contributors.
 
-Pillow for enterprise is available via the Tidelift Subscription. `Learn more <https://tidelift.com/lifter/search/pypi/pillow>`_.
-
 .. image:: https://app.readthedocs.org/projects/pillow/badge/?version=latest
    :target: https://pillow.readthedocs.io/?badge=latest
    :alt: Documentation Status
@@ -40,10 +38,6 @@ Pillow for enterprise is available via the Tidelift Subscription. `Learn more <h
 .. image:: https://zenodo.org/badge/17549/python-pillow/Pillow.svg
    :target: https://zenodo.org/badge/latestdoi/17549/python-pillow/Pillow
    :alt: Zenodo
-
-.. image:: https://tidelift.com/badges/package/pypi/pillow?style=flat
-   :target: https://tidelift.com/lifter/search/pypi/pillow
-   :alt: Tidelift
 
 .. image:: https://oss-fuzz-build-logs.storage.googleapis.com/badges/pillow.svg
    :target: https://issues.oss-fuzz.com/issues?q=title:pillow

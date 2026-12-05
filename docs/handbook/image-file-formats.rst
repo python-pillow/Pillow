@@ -888,6 +888,15 @@ The :py:func:`~PIL.Image.open` function sets the following
 **dpi**
     A tuple of ``(x_resolution, y_resolution)``, with inches as the resolution unit.
 
+Saving
+~~~~~~
+
+The :py:meth:`~PIL.Image.Image.save` method can take the following keyword arguments:
+
+**dpi**
+    A tuple of ``(x_resolution, y_resolution)``, with inches as the resolution unit.
+    Values are rounded to the nearest integer. Defaults to ``(100, 100)``.
+
 PNG
 ^^^
 
@@ -1560,7 +1569,8 @@ will be saved, and the following options will also be available.
     duration for each frame separately.
 
 **loop**
-    Number of times to repeat the animation. Defaults to [0 = infinite].
+    Number of times to repeat the animation. Defaults to the ``loop`` value in
+    :py:attr:`~PIL.Image.Image.info`, or 0 (infinite) if there is none.
 
 **background**
     Background color of the canvas, as an RGBA tuple with values in

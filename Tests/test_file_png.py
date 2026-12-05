@@ -279,16 +279,17 @@ class TestFilePng:
     def test_save_p_transparent_palette(self, tmp_path: Path) -> None:
         in_file = "Tests/images/pil123p.png"
         with Image.open(in_file) as im:
-            # 'transparency' contains a byte string with the opacity for
-            # each palette entry
-            assert len(im.info["transparency"]) == 256
+            assert im.palette is not None
+            assert im.palette.mode == "RGBA"
+            assert len(im.palette.palette) == 256 * 4
 
             test_file = tmp_path / "temp.png"
             im.save(test_file)
 
-        # check if saved image contains same transparency
         with Image.open(test_file) as im:
-            assert len(im.info["transparency"]) == 256
+            assert im.palette is not None
+            assert im.palette.mode == "RGBA"
+            assert len(im.palette.palette) == 256 * 4
 
             assert_image(im, "P", (162, 150))
 
@@ -342,7 +343,9 @@ class TestFilePng:
 
         # check if saved image contains same transparency
         with Image.open(test_file) as im:
-            assert len(im.info["transparency"]) == 256
+            assert im.palette is not None
+            assert im.palette.mode == "RGBA"
+            assert len(im.palette.palette) == 256 * 4
             assert_image(im, "P", (10, 10))
             im = im.convert("RGBA")
         assert_image(im, "RGBA", (10, 10))
@@ -764,7 +767,17 @@ class TestFilePng:
 
     @pytest.mark.parametrize(
         "cid",
-        (b"IHDR", b"gAMA", b"cHRM", b"sRGB", b"pHYs", b"acTL", b"fcTL", b"fdAT"),
+        (
+            b"iCCP",
+            b"IHDR",
+            b"gAMA",
+            b"cHRM",
+            b"sRGB",
+            b"pHYs",
+            b"acTL",
+            b"fcTL",
+            b"fdAT",
+        ),
     )
     def test_truncated_chunks(
         self, cid: bytes, monkeypatch: pytest.MonkeyPatch
@@ -776,6 +789,20 @@ class TestFilePng:
 
             monkeypatch.setattr(ImageFile, "LOAD_TRUNCATED_IMAGES", True)
             png.call(cid, 0, 0)
+
+    @pytest.mark.parametrize("payload", (b"", b"profile", b"profile\0"))
+    def test_truncated_iccp_chunk(
+        self, payload: bytes, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        fp = BytesIO()
+        with PngImagePlugin.PngStream(fp) as png:
+            with pytest.raises(ValueError, match="Truncated iCCP chunk"):
+                png.call(b"iCCP", 0, 0)
+
+        data = HEAD + chunk(b"iCCP", payload) + TAIL
+        monkeypatch.setattr(ImageFile, "LOAD_TRUNCATED_IMAGES", True)
+        with Image.open(BytesIO(data)) as im:
+            assert "icc_profile" not in im.info
 
     @pytest.mark.parametrize("mode", ("1", "L", "I;16", "RGB"))
     def test_truncated_trns_chunk(

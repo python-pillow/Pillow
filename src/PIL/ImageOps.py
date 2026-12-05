@@ -80,7 +80,7 @@ def _lut(image: Image.Image, lut: list[int], palette: bool = False) -> Image.Ima
             palette_mode,
         )
         return im
-    elif image.mode in ("L", "RGB"):
+    elif image.mode in {"L", "RGB"}:
         if image.mode == "RGB" and len(lut) == 256:
             lut = lut + lut + lut
         return image.point(lut)
@@ -349,7 +349,7 @@ def cover(
     covered, while maintaining the original aspect ratio.
 
     :param image: The image to resize.
-    :param size: The requested output size in pixels, given as a
+    :param size: The requested minimum output size in pixels, given as a
                  (width, height) tuple.
     :param method: Resampling method to use. Default is
                    :py:attr:`~PIL.Image.Resampling.BICUBIC`.
@@ -362,9 +362,7 @@ def cover(
     if image.height == 0:
         return image.crop((0, 0, size[0], 0))
     im_ratio = image.width / image.height
-    if size[1] == 0:
-        return image.crop((0, 0, 0, 0))
-    dest_ratio = size[0] / size[1]
+    dest_ratio = size[0] / size[1] if size[1] != 0 else im_ratio + 1
 
     if im_ratio != dest_ratio:
         if im_ratio < dest_ratio:
@@ -398,8 +396,7 @@ def _new_with_fill(
     out = Image.new(image.mode, size, color)
     if palette:
         out.putpalette(palette.palette, mode)
-    if "transparency" in image.info:
-        out.info["transparency"] = image.info["transparency"]
+    out.info = image._copy_info()
     return out
 
 
@@ -788,7 +785,14 @@ def invert(image: Image.Image) -> Image.Image:
     :return: An image.
     """
     lut = list(range(255, -1, -1))
-    return image.point(lut) if image.mode == "1" else _lut(image, lut, palette=True)
+    out = image.point(lut) if image.mode == "1" else _lut(image, lut, palette=True)
+
+    transparency = out.info.get("transparency")
+    if image.mode in {"1", "L"} and isinstance(transparency, int):
+        out.info["transparency"] = lut[transparency]
+    elif image.mode == "RGB" and isinstance(transparency, (tuple, list)):
+        out.info["transparency"] = tuple(lut[channel] for channel in transparency)
+    return out
 
 
 def mirror(image: Image.Image) -> Image.Image:

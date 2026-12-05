@@ -11,7 +11,7 @@ division_UINT32(int divider, int result_bits) {
     return (UINT32)(max_int / max_dividend);
 }
 
-void
+static void
 ImagingReduceNxN(Imaging imOut, Imaging imIn, int box[4], int xscale, int yscale) {
     /* The most general implementation for any xscale and yscale
      */
@@ -182,7 +182,7 @@ ImagingReduceNxN(Imaging imOut, Imaging imIn, int box[4], int xscale, int yscale
     }
 }
 
-void
+static void
 ImagingReduce1xN(Imaging imOut, Imaging imIn, int box[4], int yscale) {
     /* Optimized implementation for xscale = 1.
      */
@@ -292,7 +292,7 @@ ImagingReduce1xN(Imaging imOut, Imaging imIn, int box[4], int yscale) {
     }
 }
 
-void
+static void
 ImagingReduceNx1(Imaging imOut, Imaging imIn, int box[4], int xscale) {
     /* Optimized implementation for yscale = 1.
      */
@@ -392,7 +392,7 @@ ImagingReduceNx1(Imaging imOut, Imaging imIn, int box[4], int xscale) {
     }
 }
 
-void
+static void
 ImagingReduce1x2(Imaging imOut, Imaging imIn, int box[4]) {
     /* Optimized implementation for xscale = 1 and yscale = 2.
      */
@@ -459,7 +459,7 @@ ImagingReduce1x2(Imaging imOut, Imaging imIn, int box[4]) {
     }
 }
 
-void
+static void
 ImagingReduce2x1(Imaging imOut, Imaging imIn, int box[4]) {
     /* Optimized implementation for xscale = 2 and yscale = 1.
      */
@@ -524,7 +524,7 @@ ImagingReduce2x1(Imaging imOut, Imaging imIn, int box[4]) {
     }
 }
 
-void
+static void
 ImagingReduce2x2(Imaging imOut, Imaging imIn, int box[4]) {
     /* Optimized implementation for xscale = 2 and yscale = 2.
      */
@@ -600,7 +600,7 @@ ImagingReduce2x2(Imaging imOut, Imaging imIn, int box[4]) {
     }
 }
 
-void
+static void
 ImagingReduce1x3(Imaging imOut, Imaging imIn, int box[4]) {
     /* Optimized implementation for xscale = 1 and yscale = 3.
      */
@@ -678,7 +678,7 @@ ImagingReduce1x3(Imaging imOut, Imaging imIn, int box[4]) {
     }
 }
 
-void
+static void
 ImagingReduce3x1(Imaging imOut, Imaging imIn, int box[4]) {
     /* Optimized implementation for xscale = 3 and yscale = 1.
      */
@@ -752,7 +752,7 @@ ImagingReduce3x1(Imaging imOut, Imaging imIn, int box[4]) {
     }
 }
 
-void
+static void
 ImagingReduce3x3(Imaging imOut, Imaging imIn, int box[4]) {
     /* Optimized implementation for xscale = 3 and yscale = 3.
      */
@@ -850,7 +850,7 @@ ImagingReduce3x3(Imaging imOut, Imaging imIn, int box[4]) {
     }
 }
 
-void
+static void
 ImagingReduce4x4(Imaging imOut, Imaging imIn, int box[4]) {
     /* Optimized implementation for xscale = 4 and yscale = 4.
      */
@@ -969,7 +969,7 @@ ImagingReduce4x4(Imaging imOut, Imaging imIn, int box[4]) {
     }
 }
 
-void
+static void
 ImagingReduce5x5(Imaging imOut, Imaging imIn, int box[4]) {
     /* Fast special case for xscale = 5 and yscale = 5.
      */
@@ -1129,7 +1129,7 @@ ImagingReduce5x5(Imaging imOut, Imaging imIn, int box[4]) {
     }
 }
 
-void
+static void
 ImagingReduceCorners(Imaging imOut, Imaging imIn, int box[4], int xscale, int yscale) {
     /* Fill the last row and the last column for any xscale and yscale.
      */
@@ -1270,7 +1270,116 @@ ImagingReduceCorners(Imaging imOut, Imaging imIn, int box[4], int xscale, int ys
     }
 }
 
-void
+static UINT16
+_i16_get(Imaging im, int y, int x) {
+    UINT8 *pixel = &im->image8[y][x * 2];
+    if (isImageI16BigEndian(im)) {
+        return (pixel[0] << 8) | pixel[1];
+    }
+    return pixel[0] | (pixel[1] << 8);
+}
+
+static void
+ImagingReduceNxN_16bpc(
+    Imaging imOut, Imaging imIn, int box[4], int xscale, int yscale
+) {
+    /* The most general implementation for any xscale and yscale
+     */
+    int x, y, xx, yy;
+    double multiplier = 1.0 / (yscale * xscale);
+
+    int bigendian = isImageI16BigEndian(imIn);
+    for (y = 0; y < box[3] / yscale; y++) {
+        UINT8 *lineOut = imOut->image8[y];
+        int yy_from = box[1] + y * yscale;
+        for (x = 0; x < box[2] / xscale; x++) {
+            int xx_from = box[0] + x * xscale;
+            double ss = 0;
+            for (yy = yy_from; yy < yy_from + yscale - 1; yy += 2) {
+                for (xx = xx_from; xx < xx_from + xscale - 1; xx += 2) {
+                    ss += _i16_get(imIn, yy, xx) + _i16_get(imIn, yy, xx + 1) +
+                          _i16_get(imIn, yy + 1, xx) + _i16_get(imIn, yy + 1, xx + 1);
+                }
+                if (xscale & 0x01) {
+                    ss += _i16_get(imIn, yy, xx) + _i16_get(imIn, yy + 1, xx);
+                }
+            }
+            if (yscale & 0x01) {
+                for (xx = xx_from; xx < xx_from + xscale - 1; xx += 2) {
+                    ss += _i16_get(imIn, yy, xx) + _i16_get(imIn, yy, xx + 1);
+                }
+                if (xscale & 0x01) {
+                    ss += _i16_get(imIn, yy, xx);
+                }
+            }
+            int ss_int = CLIP16(ROUND_UP(ss * multiplier));
+            lineOut[x * 2 + (bigendian ? 1 : 0)] = ss_int & 0xFF;
+            lineOut[x * 2 + (bigendian ? 0 : 1)] = ss_int >> 8;
+        }
+    }
+}
+
+static void
+ImagingReduceCorners_16bpc(
+    Imaging imOut, Imaging imIn, int box[4], int xscale, int yscale
+) {
+    /* Fill the last row and the last column for any xscale and yscale.
+     */
+    int x, y, xx, yy;
+
+    int bigendian = isImageI16BigEndian(imIn);
+    if (box[2] % xscale) {
+        double multiplier = 1.0 / ((box[2] % xscale) * yscale);
+        for (y = 0; y < box[3] / yscale; y++) {
+            int yy_from = box[1] + y * yscale;
+            double ss = 0;
+            x = box[2] / xscale;
+            for (yy = yy_from; yy < yy_from + yscale; yy++) {
+                for (xx = box[0] + x * xscale; xx < box[0] + box[2]; xx++) {
+                    ss += _i16_get(imIn, yy, xx);
+                }
+            }
+            UINT8 *lineOut = imOut->image8[y];
+            int ss_int = CLIP16(ROUND_UP(ss * multiplier));
+            lineOut[x * 2 + (bigendian ? 1 : 0)] = ss_int & 0xFF;
+            lineOut[x * 2 + (bigendian ? 0 : 1)] = ss_int >> 8;
+        }
+    }
+    if (box[3] % yscale) {
+        double multiplier = 1.0 / (xscale * (box[3] % yscale));
+        y = box[3] / yscale;
+        UINT8 *lineOut = imOut->image8[y];
+        for (x = 0; x < box[2] / xscale; x++) {
+            int xx_from = box[0] + x * xscale;
+            double ss = 0;
+            for (yy = box[1] + y * yscale; yy < box[1] + box[3]; yy++) {
+                for (xx = xx_from; xx < xx_from + xscale; xx++) {
+                    ss += _i16_get(imIn, yy, xx);
+                }
+            }
+            int ss_int = CLIP16(ROUND_UP(ss * multiplier));
+            lineOut[x * 2 + (bigendian ? 1 : 0)] = ss_int & 0xFF;
+            lineOut[x * 2 + (bigendian ? 0 : 1)] = ss_int >> 8;
+        }
+    }
+    if (box[2] % xscale && box[3] % yscale) {
+        double multiplier = 1.0 / ((box[2] % xscale) * (box[3] % yscale));
+        double ss = 0;
+        x = box[2] / xscale;
+        y = box[3] / yscale;
+        for (yy = box[1] + y * yscale; yy < box[1] + box[3]; yy++) {
+            for (xx = box[0] + x * xscale; xx < box[0] + box[2]; xx++) {
+                ss += _i16_get(imIn, yy, xx);
+            }
+        }
+        UINT8 *lineOut = imOut->image8[y];
+        int ss_int = CLIP16(ROUND_UP(ss * multiplier));
+        lineOut[x * 2 + (bigendian ? 1 : 0)] = ss_int & 0xFF;
+        lineOut[x * 2 + (bigendian ? 0 : 1)] = ss_int >> 8;
+    }
+}
+
+static void
 ImagingReduceNxN_32bpc(
     Imaging imOut, Imaging imIn, int box[4], int xscale, int yscale
 ) {
@@ -1344,7 +1453,7 @@ ImagingReduceNxN_32bpc(
     }
 }
 
-void
+static void
 ImagingReduceCorners_32bpc(
     Imaging imOut, Imaging imIn, int box[4], int xscale, int yscale
 ) {
@@ -1452,9 +1561,8 @@ ImagingReduce(Imaging imIn, int xscale, int yscale, int box[4]) {
     ImagingSectionCookie cookie;
     Imaging imOut = NULL;
 
-    if (imIn->mode == IMAGING_MODE_P || imIn->mode == IMAGING_MODE_1 ||
-        imIn->type == IMAGING_TYPE_I16) {
-        return (Imaging)ImagingError_ModeError();
+    if (imIn->mode == IMAGING_MODE_1 || imIn->mode == IMAGING_MODE_P) {
+        return (Imaging)ImagingError_ModeError("modes 1 and P not supported");
     }
 
     /* Round the size up. Dividing before adding avoids overflowing for a
@@ -1504,6 +1612,12 @@ ImagingReduce(Imaging imIn, int xscale, int yscale, int box[4]) {
             }
 
             ImagingReduceCorners(imOut, imIn, box, xscale, yscale);
+            break;
+
+        case IMAGING_TYPE_I16:
+            ImagingReduceNxN_16bpc(imOut, imIn, box, xscale, yscale);
+
+            ImagingReduceCorners_16bpc(imOut, imIn, box, xscale, yscale);
             break;
 
         case IMAGING_TYPE_INT32:

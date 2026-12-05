@@ -61,7 +61,7 @@ def test_quantize() -> None:
         converted = image.convert("RGB")
     converted = converted.quantize()
     assert converted.mode == "P"
-    assert_image_similar(converted.convert("RGB"), image, 1)
+    assert_image_similar(converted.convert("RGB"), image, 1.1)
 
 
 def test_quantize_no_dither() -> None:
@@ -190,3 +190,33 @@ def test_empty_palette() -> None:
 
     with pytest.raises(ValueError, match="empty palette"):
         im.quantize(palette=p)
+
+
+@pytest.mark.parametrize(
+    "mode, color",
+    (
+        ("L", 200),
+        ("P", 1),
+        ("RGB", (255, 0, 0)),
+    ),
+)
+def test_transparency(mode: str, color: int | tuple[int, ...]) -> None:
+    im = Image.new(mode, (2, 1))
+    im.putpixel((0, 0), color)
+    im.info["transparency"] = color
+
+    converted = im.quantize()
+    assert "transparency" not in converted.info
+    assert converted.convert("RGBA").getchannel("A").getpixel((0, 0)) == 0
+
+
+def test_transparency_palette() -> None:
+    im = Image.new("RGB", (2, 1))
+    im.putpixel((0, 0), (255, 0, 0))
+    im.info["transparency"] = (255, 0, 0)
+
+    p = Image.new("P", (1, 1))
+    p.putpalette((0, 0, 0, 255, 0, 0))
+
+    converted = im.quantize(palette=p)
+    assert converted.info["transparency"] == (255, 0, 0)

@@ -646,12 +646,9 @@ class ImageDraw:
             if stroke_width:
                 image_text.stroke(stroke_width, stroke_fill)
 
-        def getink(fill: _Ink | None) -> int:
+        def getink(fill: _Ink | None) -> int | None:
             ink, fill_ink = self._getink(fill)
-            if ink is None:
-                assert fill_ink is not None
-                return fill_ink
-            return ink
+            return fill_ink if ink is None else ink
 
         ink = getink(fill)
         if ink is None:
@@ -678,9 +675,9 @@ class ImageDraw:
                     mask, offset = image_text.font.getmask2(
                         line.text,
                         mode,
-                        direction,
-                        features,
-                        language,
+                        image_text.direction,
+                        image_text.features,
+                        image_text.language,
                         stroke_width,
                         line.anchor,
                         ink,
@@ -696,9 +693,9 @@ class ImageDraw:
                         mask = image_text.font.getmask(
                             line.text,
                             mode,
-                            direction,
-                            features,
-                            language,
+                            image_text.direction,
+                            image_text.features,
+                            image_text.language,
                             stroke_width,
                             line.anchor,
                             ink,
@@ -898,10 +895,10 @@ def floodfill(
     :param xy: Seed position (a 2-item coordinate tuple). See
         :ref:`coordinate-system`.
     :param value: Fill color.
-    :param border: Optional border value.  If given, the region consists of
-        pixels with a color different from the border color.  If not given,
-        the region consists of pixels having the same color as the seed
-        pixel.
+    :param border: Optional border value. If given, the region consists of
+        pixels with a color different from both the border color and the fill
+        color. If not given, the region consists of pixels having the same
+        color as the seed pixel.
     :param thresh: Optional threshold value which specifies a maximum
         tolerable difference of a pixel value from the 'background' in
         order for it to be replaced. Useful for filling regions of

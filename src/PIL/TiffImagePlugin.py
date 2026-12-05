@@ -2078,12 +2078,19 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
         if im.mode in ("I;16", "I;16B", "I;16L"):
             rawmode = "I;16N"
 
+        exif_tags = None
+        if EXIFIFD in atts and isinstance(atts[EXIFIFD], dict):
+            exif_tags = atts.pop(EXIFIFD)
+
         # Pass tags as sorted list so that the tags are set in a fixed order.
         # This is required by libtiff for some tags. For example, the JPEGQUALITY
         # pseudo tag requires that the COMPRESS tag was already set.
         tags = list(atts.items())
         tags.sort()
-        a = (rawmode, _fp, filename, tags, types)
+        if exif_tags:
+            exif_tags = list(exif_tags.items())
+            exif_tags.sort()
+        a = (rawmode, _fp, filename, tags, types, exif_tags)
         encoder = Image._getencoder(im.mode, "libtiff", a, encoderconfig)
         try:
             encoder.setimage(im.im)
@@ -2189,7 +2196,7 @@ class AppendingTiffWriter(io.BytesIO):
         self.goToEnd()
 
     def finalize(self) -> None:
-        if self.isFirst:
+        if self.offsetOfNewPage == 0:
             return
 
         # fix offsets

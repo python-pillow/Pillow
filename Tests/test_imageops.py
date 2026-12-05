@@ -158,7 +158,7 @@ def test_zero() -> None:
 
     _check((0, 10), lambda im: ImageOps.cover(im, (5, 5)), (0, 5))
     _check((10, 0), lambda im: ImageOps.cover(im, (5, 5)), (5, 0))
-    _check((5, 5), lambda im: ImageOps.cover(im, (2, 0)), (0, 0))
+    _check((5, 5), lambda im: ImageOps.cover(im, (2, 0)), (2, 2))
 
     _check((10, 1), lambda im: ImageOps.scale(im, 0.4), (4, 0))
     _check((1, 10), lambda im: ImageOps.scale(im, 0.4), (0, 4))
@@ -321,21 +321,24 @@ def test_rgba_palette() -> None:
     assert expanded_im.convert("RGBA").getpixel((0, 0)) == translucent_black
 
 
-def test_transparency() -> None:
+def test_info() -> None:
     im = Image.new("P", (1, 1))
     im.info["transparency"] = 0
+    im.info["icc_profile"] = b"test"
 
     expanded_im = ImageOps.expand(im, 1, "blue")
     assert expanded_im.info["transparency"] == 0
     expanded_im_rgba = expanded_im.convert("RGBA")
     assert expanded_im_rgba.getpixel((0, 0)) == (0, 0, 255, 255)
     assert expanded_im_rgba.getpixel((1, 1)) == (0, 0, 0, 0)
+    assert expanded_im.info["icc_profile"] == b"test"
 
     padded_im = ImageOps.pad(im, (3, 1), color="blue")
     assert padded_im.info["transparency"] == 0
     padded_im_rgba = padded_im.convert("RGBA")
     assert padded_im_rgba.getpixel((0, 0)) == (0, 0, 255, 255)
     assert padded_im_rgba.getpixel((1, 0)) == (0, 0, 0, 0)
+    assert padded_im.info["icc_profile"] == b"test"
 
 
 def test_pil163() -> None:
@@ -773,6 +776,28 @@ def test_palette_operation_keeps_alpha() -> None:
     palette = result.getpalette("RGBA")
     assert palette is not None
     assert palette == [255, 255, 255, 0, 0, 255, 255, 128]
+
+
+@pytest.mark.parametrize(
+    "mode, transparent, opaque",
+    (
+        ("1", 0, 255),
+        ("L", 31, 224),
+        ("RGB", (1, 12, 32), (254, 243, 223)),
+    ),
+)
+def test_invert_keeps_transparent_pixels(
+    mode: str, transparent: int | tuple[int, ...], opaque: int | tuple[int, ...]
+) -> None:
+    im = Image.new(mode, (2, 1), transparent)
+    im.putpixel((1, 0), opaque)
+    im.info["transparency"] = transparent
+
+    result = ImageOps.invert(im)
+
+    assert result.mode == mode
+    assert result.get_flattened_data() == (opaque, transparent)
+    assert result.info["transparency"] == opaque
 
 
 def test_palette_histogram_operation_not_supported() -> None:

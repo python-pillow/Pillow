@@ -457,6 +457,11 @@ class PngStream(ChunkStream):
         # Compression method    1 byte (0)
         # Compressed profile    n bytes (zlib with deflate compression)
         i = s.find(b"\0")
+        if i == -1 or i + 1 == len(s):
+            if ImageFile.LOAD_TRUNCATED_IMAGES:
+                return s
+            msg = "Truncated iCCP chunk"
+            raise ValueError(msg)
         logger.debug("iCCP profile name %r", s[:i])
         comp_method = s[i + 1]
         logger.debug("Compression method %s", comp_method)
@@ -535,10 +540,13 @@ class PngStream(ChunkStream):
                 i = s.find(b"\0")
                 if i >= 0:
                     self.im_info["transparency"] = i
-            else:
+            elif self.im_palette:
                 # otherwise, we have a byte string with one alpha value
                 # for each palette entry
-                self.im_info["transparency"] = s
+                self.im_palette = "RGBA", b"".join(
+                    self.im_palette[1][i * 3 : i * 3 + 3] + s[i : i + 1]
+                    for i in range(256)
+                )
         elif self.im_mode in ("1", "L", "I;16", "RGB"):
             # 2 bytes for greyscale, 6 for truecolour
             if length < (6 if self.im_mode == "RGB" else 2):
@@ -809,6 +817,7 @@ def _accept(prefix: bytes) -> bool:
 class PngImageFile(ImageFile.SeekableImageFile):
     format = "PNG"
     format_description = "Portable network graphics"
+    _constant_mode_and_size = True
 
     def _open(self) -> None:
         assert self.fp is not None
@@ -859,8 +868,9 @@ class PngImageFile(ImageFile.SeekableImageFile):
         self.default_image = self.info.get("default_image", False)
 
         if self.png.im_palette:
-            rawmode, data = self.png.im_palette
-            self.palette = ImagePalette.raw(rawmode, data)
+            mode, data = self.png.im_palette
+            self.palette = ImagePalette.ImagePalette(mode, data)
+            self.palette.dirty = 1
 
         if cid == b"fdAT":
             self.__prepare_idat = length - 4
@@ -914,14 +924,8 @@ class PngImageFile(ImageFile.SeekableImageFile):
         if frame < self.__frame:
             self._seek(0, True)
 
-        last_frame = self.__frame
-        try:
-            for f in range(self.__frame + 1, frame + 1):
-                self._seek(f)
-        except EOFError as e:
-            self.seek(last_frame)
-            msg = "no more images in APNG file"
-            raise EOFError(msg) from e
+        for f in range(self.__frame + 1, frame + 1):
+            self._seek(f)
 
     def _seek(self, frame: int, rewind: bool = False) -> None:
         assert self.png is not None
@@ -1385,7 +1389,13 @@ def _save(
         different_palette = None
         append_images = im.encoderinfo.get("append_images", [])
         for im_seq in itertools.chain([im], append_images):
-            for im_frame in ImageSequence.Iterator(im_seq):
+            im_frames = (
+                ImageSequence.Iterator(im_seq)
+                if isinstance(im_seq, ImageFile.SeekableImageFile)
+                and not im_seq._constant_mode_and_size
+                else [im_seq]
+            )
+            for im_frame in im_frames:
                 modes.add(im_frame.mode)
                 sizes.add(im_frame.size)
                 if im_frame.mode == "P":
