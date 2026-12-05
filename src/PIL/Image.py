@@ -283,6 +283,14 @@ def getmodebase(mode: str) -> str:
     return ImageMode.getmode(mode).basemode
 
 
+def _get_color_space(mode: str) -> str:
+    # The color space described by an ICC profile for an image in this mode.
+    # YCbCr and HSV are derived from RGB, so an RGB profile still applies.
+    if mode in {"CMYK", "LAB"}:
+        return mode
+    return "RGB" if mode == "P" else getmodebase(mode)
+
+
 def getmodetype(mode: str) -> str:
     """
     Gets the storage type mode.  Given a mode, this function returns a
@@ -1067,6 +1075,10 @@ class Image:
         When converting from "PA", if an "RGBA" palette is present, the alpha
         channel from the image will be used instead of the values from the palette.
 
+        If the conversion changes the color space, such as from "L" or "CMYK" to
+        "RGB", an ICC profile in :py:attr:`~PIL.Image.Image.info` is not copied to
+        the new image, since it would not describe the converted pixels.
+
         :param mode: The requested mode. See: :ref:`concept-modes`.
         :param matrix: An optional conversion matrix containing floating point values.
            When converting to L mode, the sequence should have length 4. For RGB, it
@@ -1083,6 +1095,25 @@ class Image:
         :returns: An :py:class:`~PIL.Image.Image` object.
         """
 
+        new_im = self._convert(mode, matrix, dither, palette, colors)
+        icc_profile = self.info.get("icc_profile")
+        if (
+            icc_profile is not None
+            # ImageCms conversions to and from LAB set their own profile
+            and new_im.info.get("icc_profile") == icc_profile
+            and _get_color_space(new_im.mode) != _get_color_space(self.mode)
+        ):
+            del new_im.info["icc_profile"]
+        return new_im
+
+    def _convert(
+        self,
+        mode: str | None,
+        matrix: list[float] | tuple[float, ...] | None,
+        dither: Dither | None,
+        palette: Palette,
+        colors: int,
+    ) -> Image:
         self.load()
 
         has_transparency = "transparency" in self.info
@@ -2368,7 +2399,7 @@ class Image:
         # UNDONE -- this is part of the general issue with palettes
         m_im.im.putpalette(palette_mode, palette_mode + ";L", m_im.palette.tobytes())
 
-        m_im = m_im.convert("L")
+        m_im = m_im._convert("L", None, None, Palette.WEB, 256)
 
         m_im.putpalette(palette_bytes, palette_mode)
 
