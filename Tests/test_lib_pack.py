@@ -45,6 +45,11 @@ class TestLibPack:
 
     def test_L(self) -> None:
         self.assert_pack("L", "L", 1, 1, 2, 3, 4)
+        self.assert_pack("L", "L;1", b"\x61", 0, 255, 128, 127, 0, 0, 0, 255)
+        self.assert_pack("L", "L;2", b"\xe4", 255, 170, 85, 0)
+        self.assert_pack("L", "L;2", b"\xe4", 200, 130, 70, 60)
+        self.assert_pack("L", "L;4", b"\x02\xef", 0, 34, 238, 255)
+        self.assert_pack("L", "L;4", b"\x02\xef", 15, 47, 224, 240)
         self.assert_pack("L", "L;16", b"\x00\xc6\x00\xaf", 198, 175)
         self.assert_pack("L", "L;16B", b"\xc6\x00\xaf\x00", 198, 175)
 
