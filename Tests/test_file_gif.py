@@ -1543,6 +1543,26 @@ def test_extents(
         assert im.im.size == (150, 150)
 
 
+@pytest.mark.parametrize(
+    "loading_strategy",
+    (
+        GifImagePlugin.LoadingStrategy.RGB_AFTER_FIRST,
+        GifImagePlugin.LoadingStrategy.RGB_AFTER_DIFFERENT_PALETTE_ONLY,
+    ),
+)
+def test_extents_transparency(
+    loading_strategy: GifImagePlugin.LoadingStrategy, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(GifImagePlugin, "LOADING_STRATEGY", loading_strategy)
+    with Image.open("Tests/images/test_extents_transparency.gif") as im:
+        im.seek(1)
+
+        # Neither frame covers this corner of the expanded image
+        px = im.convert("RGBA").getpixel((149, 0))
+        assert isinstance(px, tuple)
+        assert px[3] == 0
+
+
 def test_missing_background() -> None:
     # The Global Color Table Flag isn't set, so there is no background color index,
     # but the disposal method is "Restore to background color"
