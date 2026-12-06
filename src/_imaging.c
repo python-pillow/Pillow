@@ -3433,7 +3433,7 @@ failed:
 static PyObject *
 _font_getmask(ImagingFontObject *self, PyObject *args) {
     PyObject *result;
-    Py_BEGIN_CRITICAL_SECTION2(self, self->bitmap);
+    Py_BEGIN_CRITICAL_SECTION2(self, self->ref);
     result = _font_getmask_impl(self, args);
     Py_END_CRITICAL_SECTION2();
     return result;
