@@ -136,25 +136,28 @@ class TgaImageFile(ImageFile.ImageFile):
         # setup tile descriptor
         try:
             rawmode = MODES[(imagetype & 7, depth)]
-            if imagetype & 8:
-                # compressed
-                self.tile = [
-                    ImageFile._Tile(
-                        "tga_rle", None, self.fp.tell(), (rawmode, orientation, depth)
-                    )
-                ]
-            else:
-                self.tile = [
-                    ImageFile._Tile(
-                        "raw", None, self.fp.tell(), (rawmode, 0, orientation)
-                    )
-                ]
         except KeyError:
-            pass  # cannot decode
+            return  # cannot decode
+        if imagetype & 8:
+            # compressed
+            self.tile = [
+                ImageFile._Tile(
+                    "tga_rle", None, self.fp.tell(), (rawmode, orientation, depth)
+                )
+            ]
+        else:
+            self.tile = [
+                ImageFile._Tile("raw", None, self.fp.tell(), (rawmode, 0, orientation))
+            ]
 
     def load_end(self) -> None:
+        if self._flip_horizontally:
+            self.im = self.im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+
         if self.mode == "RGBA":
             assert self.fp is not None
+            if self._get_fp_length() < 18 + 26:
+                return
             self.fp.seek(-26, os.SEEK_END)
             footer = self.fp.read(26)
             if footer.endswith(b"TRUEVISION-XFILE.\x00"):
@@ -166,9 +169,6 @@ class TgaImageFile(ImageFile.ImageFile):
                     if attributes_type == b"\x00":
                         # No alpha
                         self.im.fillband(3, 255)
-
-        if self._flip_horizontally:
-            self.im = self.im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
 
 
 #

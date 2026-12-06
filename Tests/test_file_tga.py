@@ -142,6 +142,23 @@ def test_v2_no_alpha() -> None:
         assert_image_equal(im, expected)
 
 
+def test_rgba_smaller_than_footer(tmp_path: Path) -> None:
+    im = Image.new("RGBA", (1, 1))
+    b = BytesIO()
+    im.save(b, "TGA")
+
+    # Remove footer, leaving a file shorter than 26 bytes
+    data = b.getvalue().split(b"\000" * 8 + b"TRUEVISION-XFILE." + b"\000")[0]
+    assert len(data) < 26
+
+    out = tmp_path / "temp.tga"
+    with open(out, "wb") as fp:
+        fp.write(data)
+
+    with Image.open(out) as reloaded:
+        assert_image_equal(im, reloaded)
+
+
 def test_id_field() -> None:
     # tga file with id field
     test_file = "Tests/images/tga_id_field.tga"
