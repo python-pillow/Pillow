@@ -834,9 +834,7 @@ class ImageFileDirectory_v2(_IFDv2Base):
 
     @_register_loader(2, 1)
     def load_string(self, data: bytes, legacy_api: bool = True) -> str:
-        if data.endswith(b"\0"):
-            data = data[:-1]
-        return data.decode("latin-1", "replace")
+        return data.rstrip(b"\0").decode("latin-1", "replace")
 
     @_register_writer(2)
     def write_string(self, value: str | bytes | int) -> bytes:

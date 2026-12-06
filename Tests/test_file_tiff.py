@@ -547,9 +547,9 @@ class TestFileTiff:
         ret = ifd.load_byte(data, legacy_api)
         assert ret == b"abc"
 
-    def test_load_string(self) -> None:
+    @pytest.mark.parametrize("data", (b"abc\0", b"abc\0\0\0"))
+    def test_load_string(self, data: bytes) -> None:
         ifd = TiffImagePlugin.ImageFileDirectory_v2()
-        data = b"abc\0"
         ret = ifd.load_string(data, False)
         assert ret == "abc"
 
