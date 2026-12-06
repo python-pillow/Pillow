@@ -155,7 +155,8 @@ class TgaImageFile(ImageFile.ImageFile):
     def load_end(self) -> None:
         if self.mode == "RGBA":
             assert self.fp is not None
-            self.fp.seek(-26, os.SEEK_END)
+            self.fp.seek(0, os.SEEK_END)
+            self.fp.seek(max(self.fp.tell() - 26, 0))
             footer = self.fp.read(26)
             if footer.endswith(b"TRUEVISION-XFILE.\x00"):
                 # version 2

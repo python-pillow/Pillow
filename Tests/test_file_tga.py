@@ -142,6 +142,19 @@ def test_v2_no_alpha() -> None:
         assert_image_equal(im, expected)
 
 
+def test_rgba_smaller_than_footer(tmp_path: Path) -> None:
+    im = Image.new("RGBA", (1, 1), (1, 2, 3, 4))
+    out = tmp_path / "temp.tga"
+    im.save(out)
+
+    # Remove the v2 footer, leaving a file shorter than the footer
+    with open(out, "r+b") as fp:
+        fp.truncate(os.path.getsize(out) - 26)
+
+    with Image.open(out) as reloaded:
+        assert_image_equal(reloaded, im)
+
+
 def test_id_field() -> None:
     # tga file with id field
     test_file = "Tests/images/tga_id_field.tga"
