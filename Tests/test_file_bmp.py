@@ -103,15 +103,13 @@ def test_small_palette(tmp_path: Path) -> None:
         assert reloaded.getpalette() == colors
 
 
-def test_rgba_palette(tmp_path: Path) -> None:
+def test_save_rgba_palette(tmp_path: Path) -> None:
     im = Image.new("P", (1, 1))
-    im.putpalette([255, 0, 0, 0, 0, 255, 0, 128, 0, 0, 255, 255], "RGBA")
+    im.putpalette([], "RGBA")
 
-    out = tmp_path / "temp.bmp"
-    im.save(out)
-
-    with Image.open(out) as reloaded:
-        assert reloaded.getpalette() == [255, 0, 0, 0, 255, 0, 0, 0, 255]
+    outfile = tmp_path / "temp.bmp"
+    with pytest.raises(OSError, match="cannot write RGBA palette as BMP"):
+        im.save(outfile)
 
 
 def test_save_too_large(tmp_path: Path) -> None:

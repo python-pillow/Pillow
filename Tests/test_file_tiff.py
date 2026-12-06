@@ -903,13 +903,11 @@ class TestFileTiff:
     def test_palette_rgba(self, tmp_path: Path) -> None:
         outfile = tmp_path / "temp.tif"
 
-        im = Image.new("P", (2, 1))
-        im.putpalette([255, 255, 255, 0, 0, 0, 0, 128], "RGBA")
-        im.putdata([0, 1])
-        im.save(outfile)
+        im = Image.new("P", (1, 1))
+        im.putpalette([], "RGBA")
 
-        with Image.open(outfile) as reloaded:
-            assert reloaded.getpalette() == [255, 255, 255] + [0, 0, 0] * 255
+        with pytest.raises(OSError, match="cannot write RGBA palette as TIFF"):
+            im.save(outfile)
 
     def test_tiff_save_all(self) -> None:
         mp = BytesIO()
