@@ -156,7 +156,7 @@ class TgaImageFile(ImageFile.ImageFile):
 
         if self.mode == "RGBA":
             assert self.fp is not None
-            if self._get_fp_length() < 26:
+            if self._get_fp_length() < 18 + 26:
                 return
             self.fp.seek(-26, os.SEEK_END)
             footer = self.fp.read(26)
