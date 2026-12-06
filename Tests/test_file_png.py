@@ -856,6 +856,38 @@ class TestFilePng:
             assert colors is not None
             assert len(colors) == 16
 
+    @pytest.mark.parametrize(
+        "bits, expected",
+        (
+            (1, (0, 0, 0, 255, 255, 255)),
+            (2, (0, 0, 0, 170, 255, 255)),
+            (4, (0, 17, 51, 136, 204, 255)),
+        ),
+    )
+    def test_specify_bits_l_values(
+        self, bits: int, expected: list[int], tmp_path: Path
+    ) -> None:
+        im = Image.new("L", (6, 1))
+        im.putdata([0, 17, 58, 128, 200, 255])
+
+        out = tmp_path / "temp.png"
+        im.save(out, bits=bits)
+
+        with Image.open(out) as reloaded:
+            assert reloaded.convert("L").get_flattened_data() == expected
+
+    def test_specify_bits_l_transparency(self, tmp_path: Path) -> None:
+        im = Image.new("L", (2, 1))
+        im.putdata([0, 58])
+        im.info["transparency"] = 58
+
+        out = tmp_path / "temp.png"
+        im.save(out, bits=4)
+
+        with Image.open(out) as reloaded:
+            assert reloaded.info["transparency"] == 51
+            assert reloaded.getpixel((1, 0)) == 51
+
     def test_specify_bits_fewer_palette_entries(self, tmp_path: Path) -> None:
         im = Image.new("P", (1, 1))
         data = (0, 0, 0, 10, 10, 10, 20, 20, 20, 30, 30, 30, 40, 40, 40)
