@@ -900,6 +900,15 @@ class TestFileTiff:
 
             assert reloaded.getpalette() == [255, 255, 255] + [0, 0, 0] * 255
 
+    def test_palette_rgba(self, tmp_path: Path) -> None:
+        outfile = tmp_path / "temp.tif"
+
+        im = Image.new("P", (1, 1))
+        im.putpalette([], "RGBA")
+
+        with pytest.raises(OSError, match="cannot write RGBA palette as TIFF"):
+            im.save(outfile)
+
     def test_tiff_save_all(self) -> None:
         mp = BytesIO()
         with Image.open("Tests/images/multipage.tiff") as im:

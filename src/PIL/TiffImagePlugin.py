@@ -1756,7 +1756,7 @@ class TiffImageFile(ImageFile.SeekableImageFile):
 
         # fixup palette descriptor
 
-        if self.mode in ["P", "PA"]:
+        if self.mode in {"P", "PA"}:
             palette = tuple(b // 256 for b in self.tag_v2[COLORMAP])
             self.palette = ImagePalette.raw("RGB;L", palette)
         else:
@@ -1953,7 +1953,10 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
     elif im.mode in ("1", "L") and ifd[PHOTOMETRIC_INTERPRETATION] == 0:
         im = ImageOps.invert(im)
 
-    if im.mode in ["P", "PA"]:
+    if im.mode in {"P", "PA"}:
+        if im.palette and im.palette.mode != "RGB":
+            msg = f"cannot write {im.palette.mode} palette as TIFF"
+            raise OSError(msg)
         lut = im.im.getpalette("RGB;L")
         colormap = []
         colors = len(lut) // 3
