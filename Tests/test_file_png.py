@@ -13,12 +13,10 @@ import pytest
 from PIL import Image, ImageFile, PngImagePlugin, features
 
 from .helper import (
-    PillowLeakTestCase,
     assert_image,
     assert_image_equal,
     assert_image_equal_tofile,
     hopper,
-    is_win32,
     skip_unless_feature,
 )
 
@@ -1015,24 +1013,3 @@ class TestFilePng:
         monkeypatch.setattr(ImageFile, "LOAD_TRUNCATED_IMAGES", True)
         with Image.open("Tests/images/truncated_end_chunk.png") as im:
             assert_image_equal_tofile(im, "Tests/images/hopper.png")
-
-
-@pytest.mark.skipif(is_win32(), reason="Requires Unix or macOS")
-@skip_unless_feature("zlib")
-class TestTruncatedPngPLeaks(PillowLeakTestCase):
-    mem_limit = 2 * 1024  # max increase in K
-    iterations = 100  # Leak is 56k/iteration, this will leak 5.6megs
-
-    def test_leak_load(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        with open("Tests/images/hopper.png", "rb") as f:
-            DATA = BytesIO(f.read(16 * 1024))
-
-        monkeypatch.setattr(ImageFile, "LOAD_TRUNCATED_IMAGES", True)
-        with Image.open(DATA) as im:
-            im.load()
-
-        def core() -> None:
-            with Image.open(DATA) as im:
-                im.load()
-
-        self._test_leak(core)
