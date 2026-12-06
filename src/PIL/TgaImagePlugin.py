@@ -153,10 +153,14 @@ class TgaImageFile(ImageFile.ImageFile):
             pass  # cannot decode
 
     def load_end(self) -> None:
+        if self._flip_horizontally:
+            self.im = self.im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+
         if self.mode == "RGBA":
             assert self.fp is not None
-            self.fp.seek(0, os.SEEK_END)
-            self.fp.seek(max(self.fp.tell() - 26, 0))
+            if self._get_fp_length() < 26:
+                return
+            self.fp.seek(-26, os.SEEK_END)
             footer = self.fp.read(26)
             if footer.endswith(b"TRUEVISION-XFILE.\x00"):
                 # version 2
@@ -167,9 +171,6 @@ class TgaImageFile(ImageFile.ImageFile):
                     if attributes_type == b"\x00":
                         # No alpha
                         self.im.fillband(3, 255)
-
-        if self._flip_horizontally:
-            self.im = self.im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
 
 
 #
