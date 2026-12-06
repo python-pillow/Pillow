@@ -136,21 +136,19 @@ class TgaImageFile(ImageFile.ImageFile):
         # setup tile descriptor
         try:
             rawmode = MODES[(imagetype & 7, depth)]
-            if imagetype & 8:
-                # compressed
-                self.tile = [
-                    ImageFile._Tile(
-                        "tga_rle", None, self.fp.tell(), (rawmode, orientation, depth)
-                    )
-                ]
-            else:
-                self.tile = [
-                    ImageFile._Tile(
-                        "raw", None, self.fp.tell(), (rawmode, 0, orientation)
-                    )
-                ]
         except KeyError:
-            pass  # cannot decode
+            return  # cannot decode
+        if imagetype & 8:
+            # compressed
+            self.tile = [
+                ImageFile._Tile(
+                    "tga_rle", None, self.fp.tell(), (rawmode, orientation, depth)
+                )
+            ]
+        else:
+            self.tile = [
+                ImageFile._Tile("raw", None, self.fp.tell(), (rawmode, 0, orientation))
+            ]
 
     def load_end(self) -> None:
         if self._flip_horizontally:
