@@ -55,6 +55,14 @@
 #define RANK_IDENTITY(v) (v)
 #define RANK_BSWAP16(v) ((UINT16)(((v) >> 8) | ((v) << 8)))
 
+#include "RankMedianNetworks.h"
+
+DEFINE_RANK_MEDIAN_KERNELS(u8, UINT8, RANK_IDENTITY)
+DEFINE_RANK_MEDIAN_KERNELS(u16, UINT16, RANK_IDENTITY)
+DEFINE_RANK_MEDIAN_KERNELS(u16_bswap, UINT16, RANK_BSWAP16)
+DEFINE_RANK_MEDIAN_KERNELS(i32, INT32, RANK_IDENTITY)
+DEFINE_RANK_MEDIAN_KERNELS(f32, FLOAT32, RANK_IDENTITY)
+
 // MINMAX_BODY and RANK_BODY are only meant to be expanded
 // inside ImagingRankFilter as they use its locals and labels.
 //
@@ -160,15 +168,27 @@ ImagingRankFilter(Imaging im, int size, int rank) {
         return NULL;
     }
 
-#define RANK_DISPATCH(type, pixel)              \
-    do {                                        \
-        if (rank == 0) {                        \
-            MINMAX_BODY(type, RANK_MIN, pixel); \
-        } else if (rank == size2 - 1) {         \
-            MINMAX_BODY(type, RANK_MAX, pixel); \
-        } else {                                \
-            RANK_BODY(type, pixel);             \
-        }                                       \
+#define RANK_DISPATCH(tag, type, pixel)                   \
+    do {                                                  \
+        if (rank == 0) {                                  \
+            MINMAX_BODY(type, RANK_MIN, pixel);           \
+        } else if (rank == size2 - 1) {                   \
+            MINMAX_BODY(type, RANK_MAX, pixel);           \
+        } else if (rank == size2 / 2 && size == 3) {      \
+            ImagingSectionEnter(&cookie);                 \
+            rank_median_3_##tag(im, imOut, xsize, ysize); \
+            ImagingSectionLeave(&cookie);                 \
+        } else if (rank == size2 / 2 && size == 5) {      \
+            ImagingSectionEnter(&cookie);                 \
+            rank_median_5_##tag(im, imOut, xsize, ysize); \
+            ImagingSectionLeave(&cookie);                 \
+        } else if (rank == size2 / 2 && size == 7) {      \
+            ImagingSectionEnter(&cookie);                 \
+            rank_median_7_##tag(im, imOut, xsize, ysize); \
+            ImagingSectionLeave(&cookie);                 \
+        } else {                                          \
+            RANK_BODY(type, pixel);                       \
+        }                                                 \
     } while (0)
 
     if (im->type == IMAGING_TYPE_I16) {
@@ -180,16 +200,16 @@ ImagingRankFilter(Imaging im, int size, int rank) {
             im->mode == IMAGING_MODE_I_16B
 #endif
         ) {
-            RANK_DISPATCH(UINT16, RANK_BSWAP16);
+            RANK_DISPATCH(u16_bswap, UINT16, RANK_BSWAP16);
         } else {
-            RANK_DISPATCH(UINT16, RANK_IDENTITY);
+            RANK_DISPATCH(u16, UINT16, RANK_IDENTITY);
         }
     } else if (im->image8) {
-        RANK_DISPATCH(UINT8, RANK_IDENTITY);
+        RANK_DISPATCH(u8, UINT8, RANK_IDENTITY);
     } else if (im->type == IMAGING_TYPE_INT32) {
-        RANK_DISPATCH(INT32, RANK_IDENTITY);
+        RANK_DISPATCH(i32, INT32, RANK_IDENTITY);
     } else if (im->type == IMAGING_TYPE_FLOAT32) {
-        RANK_DISPATCH(FLOAT32, RANK_IDENTITY);
+        RANK_DISPATCH(f32, FLOAT32, RANK_IDENTITY);
     } else {
         /* safety net (we shouldn't end up here) */
         ImagingDelete(imOut);

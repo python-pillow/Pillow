@@ -364,3 +364,78 @@ def test_rankfilter_size_1() -> None:
     assert im.filter(ImageFilter.MaxFilter(1)).getpixel((1, 1)) == 128
     assert im.filter(ImageFilter.MedianFilter(1)).getpixel((1, 1)) == 128
     assert im.filter(ImageFilter.RankFilter(1, 0)).getpixel((1, 1)) == 128
+
+
+def test_medianfilter_zero_one_exhaustive() -> None:
+    # Exhaustive 3x3: all 2^9 = 512 binary patterns (Zero-One Principle).
+    w3, h3 = 32 * 3, 16 * 3
+    buf3 = bytearray(w3 * h3)
+    for m in range(512):
+        py, px = (m // 32) * 3, (m % 32) * 3
+        for dy in range(3):
+            for dx in range(3):
+                buf3[(py + dy) * w3 + px + dx] = (m >> (dy * 3 + dx)) & 1
+    out3 = (
+        Image.frombytes("L", (w3, h3), bytes(buf3))
+        .filter(ImageFilter.MedianFilter(3))
+        .tobytes()
+    )
+    for m in range(512):
+        assert out3[((m // 32) * 3 + 1) * w3 + (m % 32) * 3 + 1] == int(
+            m.bit_count() >= 5
+        )
+
+    # Exhaustive 5x5: all 6^5 = 7,776 row-sorted binary patterns.
+    rows5 = [b"\x01" * c + b"\x00" * (5 - c) for c in range(6)]
+    w5, h5 = 108 * 5, 72 * 5
+    buf5 = bytearray(w5 * h5)
+    for idx in range(6**5):
+        py, px, t = (idx // 108) * 5, (idx % 108) * 5, idx
+        for dy in range(5):
+            off = (py + dy) * w5 + px
+            buf5[off : off + 5] = rows5[t % 6]
+            t //= 6
+    out5 = (
+        Image.frombytes("L", (w5, h5), bytes(buf5))
+        .filter(ImageFilter.MedianFilter(5))
+        .tobytes()
+    )
+    for idx in range(6**5):
+        t, ones = idx, 0
+        for _ in range(5):
+            ones += t % 6
+            t //= 6
+        assert out5[((idx // 108) * 5 + 2) * w5 + (idx % 108) * 5 + 2] == int(
+            ones >= 13
+        )
+
+    # 7x7 binary edge & critical-threshold (24 vs 25 ones) patterns.
+    rows7 = [b"\x01" * c + b"\x00" * (7 - c) for c in range(8)]
+    cols7, n7 = 64, 64 * 32
+    w7, h7 = cols7 * 7, 32 * 7
+    buf7 = bytearray(w7 * h7)
+    expected7 = bytearray(n7)
+    for idx in range(n7):
+        h = (idx * 2654435761) & 0xFFFFFFFF
+        c = [
+            (
+                idx * 7
+                if idx < 2
+                else (((r + idx) & 1) * 7 if idx < 8 else (h >> (r * 3)) & 7)
+            )
+            for r in range(6)
+        ]
+        c.append(idx * 7 if idx < 2 else max(0, min(7, 24 + (idx & 1) - sum(c))))
+        expected7[idx] = int(sum(c) >= 25)
+        py, px = (idx // cols7) * 7, (idx % cols7) * 7
+        for r, cr in enumerate(c):
+            off = (py + r) * w7 + px
+            buf7[off : off + 7] = rows7[cr]
+    out7 = (
+        Image.frombytes("L", (w7, h7), bytes(buf7))
+        .filter(ImageFilter.MedianFilter(7))
+        .tobytes()
+    )
+    for idx in range(n7):
+        got = out7[((idx // cols7) * 7 + 3) * w7 + (idx % cols7) * 7 + 3]
+        assert got == expected7[idx]
