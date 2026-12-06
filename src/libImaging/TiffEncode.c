@@ -13,8 +13,8 @@
 #include "Imaging.h"
 
 #ifdef HAVE_LIBTIFF
+
 #include "TiffCodecs.h"
-#endif
 
 /* C type that TIFFSetField reads from its arguments for a single value of
    the given type: int, uint64_t, double or char * */
@@ -690,3 +690,5 @@ ImagingLibTiffEncode(Imaging im, ImagingCodecState state, UINT8 *buffer, int byt
     state->errcode = IMAGING_CODEC_END;
     return 0;
 }
+
+#endif
