@@ -34,6 +34,11 @@ only work on L and RGB images.
 Resize relative to a given size
 -------------------------------
 
+When resizing images in modes ``1``, ``P``, and ``PA``, these operations use
+nearest-neighbor resampling regardless of the requested filter. To use another
+filter, convert the image to a mode such as ``RGB`` or ``RGBA`` before resizing.
+See :py:meth:`PIL.Image.Image.resize` for the resampling rules.
+
 ::
 
     from PIL import Image, ImageOps

@@ -2955,6 +2955,8 @@ class Image:
            :py:data:`Resampling.MKS2013`, or :py:data:`Resampling.MKS2021`.
            If omitted, it defaults to :py:data:`Resampling.BICUBIC`.
            (was :py:data:`Resampling.NEAREST` prior to version 2.5.0).
+           For images in modes ``1``, ``P``, and ``PA``, resizing uses
+           :py:data:`Resampling.NEAREST` regardless of this argument.
            See: :ref:`concept-filters`.
         :param reducing_gap: Apply optimization by resizing the image
            in two steps. First, reducing the image by integer times
