@@ -542,8 +542,8 @@ class PngStream(ChunkStream):
                     self.im_info["transparency"] = i
             elif self.im_palette:
                 # otherwise, we have a byte string with one alpha value
-                # for each palette entry. Entries after the end of the
-                # chunk are opaque
+                # for each palette entry.
+                # Entries after the end of the chunk are opaque
                 palette = self.im_palette[1]
                 self.im_palette = "RGBA", b"".join(
                     palette[i * 3 : i * 3 + 3] + (s[i : i + 1] or b"\xff")

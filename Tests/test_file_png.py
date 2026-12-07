@@ -312,20 +312,14 @@ def test_save_p_transparent_palette(tmp_path: Path) -> None:
 
 
 def test_p_transparency_shorter_than_palette() -> None:
-    im = Image.new("P", (3, 1))
-    im.putpalette((255, 0, 0, 0, 255, 0, 0, 0, 255))
-    im.putdata([0, 1, 2])
+    im = Image.new("P", (1, 1))
+    im.putpalette((255, 0, 0, 0, 255, 0))
 
-    b = BytesIO()
-    im.save(b, "PNG", transparency=b"\x80")
+    im = roundtrip(im, transparency=b"\x80")
 
-    with Image.open(b) as reloaded:
-        assert reloaded.palette is not None
-        assert reloaded.palette.mode == "RGBA"
-        rgba = reloaded.convert("RGBA")
-    assert rgba.getpixel((0, 0)) == (255, 0, 0, 128)
-    assert rgba.getpixel((1, 0)) == (0, 255, 0, 255)
-    assert rgba.getpixel((2, 0)) == (0, 0, 255, 255)
+    assert im.palette is not None
+    assert im.palette.mode == "RGBA"
+    assert im.palette.colors == {(255, 0, 0, 128): 0, (0, 255, 0, 255): 1}
 
 
 def test_save_p_single_transparency(tmp_path: Path) -> None:
