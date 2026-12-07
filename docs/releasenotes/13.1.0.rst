@@ -320,3 +320,11 @@ PyPy 3.11
 
 Pillow is no longer tested on PyPy 3.11, and wheels are no longer built for it. Wheels
 are still built for PyPy 3.12.
+
+Semi-transparent text on RGB images
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When drawing text on an RGB image with :py:class:`~PIL.ImageDraw.ImageDraw` in
+``RGBA`` mode, the alpha of the ``fill`` color was ignored and the text was drawn
+fully opaque. The text is now blended according to the alpha, like other drawing
+operations.
