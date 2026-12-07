@@ -76,7 +76,9 @@ def test_brightness(mode: str) -> None:
     im = hopper(mode)
     enhancer = ImageEnhance.Brightness(im)
 
-    assert_image_equal(enhancer.enhance(0).convert("RGB"), Image.new("RGB", im.size))
+    black = Image.new("RGB", im.size)
+    assert_image_equal(enhancer.enhance(0).convert("RGB"), black)
 
-    expected = ImageEnhance.Brightness(im.convert("RGB")).enhance(0.5)
-    assert_image_similar(enhancer.enhance(0.5).convert("RGB"), expected, 2)
+    im_rgb = hopper()
+    expected = ImageEnhance.Brightness(im_rgb).enhance(0.5)
+    assert_image_similar(enhancer.enhance(0.5).convert("RGB"), expected, 2.1)

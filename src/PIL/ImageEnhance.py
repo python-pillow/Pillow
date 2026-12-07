@@ -101,13 +101,10 @@ class Brightness(_Enhance):
     def __init__(self, image: Image.Image) -> None:
         self.image = image
         if image.mode == "CMYK":
-            # Zero is white in CMYK, so use full black ink instead.
-            # Keeping the other inks scales the RGB values linearly
-            cyan, magenta, yellow, _ = image.split()
+            c, m, y, _ = image.split()
             black = Image.new("L", image.size, 255)
-            self.degenerate = Image.merge("CMYK", (cyan, magenta, yellow, black))
+            self.degenerate = Image.merge(image.mode, (c, m, y, black))
         elif image.mode == "YCbCr":
-            # Black has neutral chroma
             self.degenerate = Image.new(image.mode, image.size, (0, 128, 128))
         else:
             self.degenerate = Image.new(image.mode, image.size, 0)
