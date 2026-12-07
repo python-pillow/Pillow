@@ -4,7 +4,7 @@ import pytest
 
 from PIL import Image, ImageEnhance
 
-from .helper import assert_image_equal, hopper
+from .helper import assert_image_equal, assert_image_similar, hopper
 
 
 def test_sanity() -> None:
@@ -69,3 +69,14 @@ def test_i16(mode: str) -> None:
     for size in ((0, 0), (1, 1)):
         im = Image.new(mode, size, 1000)
         assert_image_equal(ImageEnhance.Contrast(im).enhance(0.5), im)
+
+
+@pytest.mark.parametrize("mode", ("CMYK", "YCbCr"))
+def test_brightness(mode: str) -> None:
+    im = hopper(mode)
+    enhancer = ImageEnhance.Brightness(im)
+
+    assert_image_equal(enhancer.enhance(0).convert("RGB"), Image.new("RGB", im.size))
+
+    expected = ImageEnhance.Brightness(im.convert("RGB")).enhance(0.5)
+    assert_image_similar(enhancer.enhance(0.5).convert("RGB"), expected, 2)

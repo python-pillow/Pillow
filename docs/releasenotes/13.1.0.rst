@@ -285,6 +285,13 @@ ImageEnhance with I;16 images
 :py:class:`~PIL.ImageEnhance.Brightness` and :py:class:`~PIL.ImageEnhance.Sharpness`
 now support I;16, I;16L, I;16B and I;16N images.
 
+ImageEnhance Brightness with CMYK and YCbCr images
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+:py:class:`~PIL.ImageEnhance.Brightness` blended images towards zero values, which are
+white for CMYK and green for YCbCr. Lower factors therefore made CMYK images lighter,
+and a factor of 0.0 did not give a black image for either mode. This has been fixed.
+
 BLP2 DXT images with a width of 1 or 2
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
