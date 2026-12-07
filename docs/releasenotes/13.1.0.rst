@@ -301,6 +301,12 @@ outline could extend outside it, drawing a larger rectangle than requested. The
 rectangle is now filled with the outline color instead. Wide outlines are also drawn
 faster.
 
+ImageDraw text opacity on RGB images
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+``ImageDraw`` text on RGB images now respects the alpha of semi-transparent
+ink when the drawing context uses RGBA. This also applies to text strokes.
+
 GIMP gradients
 ^^^^^^^^^^^^^^
 
