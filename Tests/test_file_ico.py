@@ -238,6 +238,16 @@ def test_save_1x2(tmp_path: Path) -> None:
         assert_image_equal(im, reloaded)
 
 
+def test_save_wide(tmp_path: Path) -> None:
+    im = Image.new("RGB", (640, 16), "#f00")
+    outfile = tmp_path / "temp.ico"
+    im.save(outfile)
+
+    with Image.open(outfile) as reloaded:
+        assert reloaded.size == (16, 1)
+        assert reloaded.getpixel((0, 0)) == (255, 0, 0)
+
+
 def test_save_256x256(tmp_path: Path) -> None:
     """Issue #2264 https://github.com/python-pillow/Pillow/issues/2264"""
     # Arrange

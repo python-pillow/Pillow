@@ -108,6 +108,11 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
             # TODO: invent a more convenient method for proportional scalings
             frame = source.copy()
             frame.thumbnail(size, Image.Resampling.LANCZOS, reducing_gap=None)
+            if 0 in frame.size:
+                frame = source.resize(
+                    (max(frame.width, 1), max(frame.height, 1)),
+                    Image.Resampling.LANCZOS,
+                )
             frames.append(frame)
     if not frames:
         msg = "All sizes too large for image"
