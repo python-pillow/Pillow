@@ -23,14 +23,7 @@ TYPE_CHECKING = False
 if TYPE_CHECKING:
     from collections.abc import Sequence
     from pathlib import Path
-    from types import ModuleType
     from typing import Any
-
-psutil: ModuleType | None
-try:
-    import psutil
-except ImportError:
-    psutil = None
 
 logger = logging.getLogger(__name__)
 
