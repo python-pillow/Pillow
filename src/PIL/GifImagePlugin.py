@@ -279,7 +279,7 @@ class GifImageFile(ImageFile.SeekableImageFile):
 
                     if self._im is not None and update_image:
                         expanded_im = Image.core.fill(
-                            self.im.mode, self.size, self.info.get("transparency", 0)
+                            self.im.mode, self.size, frame_transparency or 0
                         )
                         if self.mode == "P":
                             expanded_im.putpalette("RGB", "RGB", self.im.getpalette())
