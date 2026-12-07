@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from typing import assert_type
-
 import pytest
 
 from PIL import ExifTags, Image, ImageDraw, ImageOps, ImageStat, features
@@ -609,24 +607,6 @@ def test_exif_transpose_raw_profile() -> None:
     transposed_exif = transposed_im.copy().getexif()
     assert 0x0112 not in transposed_exif
     assert transposed_exif[ExifTags.Base.UserComment] == "Pillow"
-
-
-@pytest.mark.parametrize("in_place", (False, True))
-def test_exif_transpose_in_place_flag(in_place: bool) -> None:
-    image = Image.new("L", (2, 3))
-    image.getexif()[ExifTags.Base.Orientation] = 6
-
-    result = assert_type(
-        ImageOps.exif_transpose(image, in_place=in_place), Image.Image | None
-    )
-
-    if in_place:
-        assert result is None
-        assert image.size == (3, 2)
-    else:
-        assert result is not None
-        assert result.size == (3, 2)
-        assert image.size == (2, 3)
 
 
 def test_exif_transpose_in_place() -> None:

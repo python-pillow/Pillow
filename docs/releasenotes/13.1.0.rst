@@ -93,13 +93,6 @@ Two new image processing operations are available in ImageOps.
 Other changes
 =============
 
-Type hint for a boolean exif_transpose flag
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-:py:func:`PIL.ImageOps.exif_transpose` now accepts a variable of type ``bool``
-for ``in_place`` in type checkers. Its return type is ``Image | None`` when
-the flag's value is unknown.
-
 PCX and ZIP decoder row sizes
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

@@ -849,7 +849,9 @@ def exif_transpose(
 
 
 @overload
-def exif_transpose(image: Image.Image, *, in_place: bool) -> Image.Image | None: ...
+def exif_transpose(
+    image: Image.Image, *, in_place: bool = False
+) -> Image.Image | None: ...
 
 
 def exif_transpose(image: Image.Image, *, in_place: bool = False) -> Image.Image | None:
