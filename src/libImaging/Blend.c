@@ -17,6 +17,11 @@
 
 #include "Imaging.h"
 
+// 0.49999997F is the largest float below 0.5.
+// Adding it and truncating rounds non-negative values
+// (which are what we deal with here) without using libm's roundf().
+#define ROUND_BIAS 0.49999997F
+
 /**
  * Interpolate (or, for alpha outside [0, 1], extrapolate) between imIn1 and
  * imIn2 by `alpha`, returning a newly allocated result.
@@ -67,9 +72,8 @@ ImagingBlend(Imaging imIn1, Imaging imIn2, float alpha) {
                 UINT8 *restrict in2 = (UINT8 *)imIn2->image[y];
                 UINT8 *restrict out = (UINT8 *)imOut->image[y];
                 for (x = 0; x < linesize; x++) {
-                    out[x] = (UINT8)roundf(
-                        (int)in1[x] + alpha * ((int)in2[x] - (int)in1[x])
-                    );
+                    out[x] = (UINT8)((int)in1[x] + alpha * ((int)in2[x] - (int)in1[x]) +
+                                     ROUND_BIAS);
                 }
             }
         } else {
@@ -82,7 +86,7 @@ ImagingBlend(Imaging imIn1, Imaging imIn2, float alpha) {
                 UINT8 *restrict out = (UINT8 *)imOut->image[y];
                 for (x = 0; x < linesize; x++) {
                     out[x] = (UINT8)CLIP8(
-                        roundf((int)in1[x] + alpha * ((int)in2[x] - (int)in1[x]))
+                        (int)in1[x] + alpha * ((int)in2[x] - (int)in1[x]) + ROUND_BIAS
                     );
                 }
             }
@@ -101,7 +105,7 @@ ImagingBlend(Imaging imIn1, Imaging imIn2, float alpha) {
                                ((int)in1[x * 2 + (bigendian ? 0 : 1)] << 8);
                     float v2 = (int)in2[x * 2 + (bigendian ? 1 : 0)] +
                                ((int)in2[x * 2 + (bigendian ? 0 : 1)] << 8);
-                    UINT16 v = roundf(v1 + alpha * (v2 - v1));
+                    UINT16 v = v1 + alpha * (v2 - v1) + ROUND_BIAS;
                     out[x * 2 + (bigendian ? 1 : 0)] = (UINT8)(v & 0xff);
                     out[x * 2 + (bigendian ? 0 : 1)] = (UINT8)(v >> 8);
                 }
@@ -117,7 +121,7 @@ ImagingBlend(Imaging imIn1, Imaging imIn2, float alpha) {
                                ((int)in1[x * 2 + (bigendian ? 0 : 1)] << 8);
                     float v2 = (int)in2[x * 2 + (bigendian ? 1 : 0)] +
                                ((int)in2[x * 2 + (bigendian ? 0 : 1)] << 8);
-                    UINT16 v = CLIP16(roundf(v1 + alpha * (v2 - v1)));
+                    UINT16 v = CLIP16(v1 + alpha * (v2 - v1) + ROUND_BIAS);
                     out[x * 2 + (bigendian ? 1 : 0)] = (UINT8)(v & 0xff);
                     out[x * 2 + (bigendian ? 0 : 1)] = (UINT8)(v >> 8);
                 }
