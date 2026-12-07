@@ -21,16 +21,9 @@ from PIL import Image, ImageFile, ImageMath, features
 
 TYPE_CHECKING = False
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Sequence
     from pathlib import Path
-    from types import ModuleType
     from typing import Any
-
-psutil: ModuleType | None
-try:
-    import psutil
-except ImportError:
-    psutil = None
 
 logger = logging.getLogger(__name__)
 
@@ -204,41 +197,6 @@ def mark_if_feature_version(
 
 def is_pypy() -> bool:
     return sys.implementation.name == "pypy"
-
-
-@pytest.mark.skipif(psutil is None, reason="psutil not installed")
-@pytest.mark.skipif(
-    sys.platform.startswith("win32"),
-    reason="Leak limits are not calibrated for Windows",
-)
-# Per https://stackoverflow.com/a/29007723/51685, due to JIT compilation,
-# RSS utilization is known to grow in PyPy.
-@pytest.mark.skipif(is_pypy(), reason="max RSS utilization is not stable on PyPy")
-class PillowLeakTestCase:
-    iterations = 100  # count
-    mem_limit = 512  # k
-
-    def _get_mem_usage(self) -> float:
-        """
-        Gets the resident set size currently used by this process.
-
-        :returns: memory usage in kilobytes
-        """
-
-        assert psutil is not None
-        return psutil.Process().memory_info().rss / 1024
-
-    def _test_leak(self, core: Callable[[], None]) -> None:
-        # Warm up so allocator arenas, caches, etc. are allocated,
-        # before taking the baseline measurement.
-        core()
-
-        start_mem = self._get_mem_usage()
-        for cycle in range(self.iterations):
-            core()
-            mem = self._get_mem_usage() - start_mem
-            msg = f"memory usage limit exceeded in iteration {cycle}"
-            assert mem < self.mem_limit, msg
 
 
 # helpers
