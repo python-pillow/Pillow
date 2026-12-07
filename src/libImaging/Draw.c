@@ -923,6 +923,34 @@ ImagingDrawPolygon(
 
 int
 ImagingDrawBitmap(Imaging im, int x0, int y0, Imaging bitmap, const void *ink, int op) {
+    if (op && (bitmap->mode == IMAGING_MODE_L || bitmap->mode == IMAGING_MODE_1)) {
+        /* Blending (RGBA draw mode on an RGB image): scale the mask by
+           the ink alpha, so that semi-transparent ink blends like the
+           other drawing operations instead of drawing fully opaque. */
+        UINT8 alpha = ((const UINT8 *)ink)[3];
+        if (alpha != 255) {
+            Imaging scaled = ImagingNew(IMAGING_MODE_L, bitmap->xsize, bitmap->ysize);
+            if (!scaled) {
+                (void)ImagingError_MemoryError();
+                return -1;
+            }
+            for (int y = 0; y < bitmap->ysize; y++) {
+                UINT8 *src = bitmap->image8[y];
+                UINT8 *dst = scaled->image8[y];
+                for (int x = 0; x < bitmap->xsize; x++) {
+                    UINT8 value =
+                        bitmap->mode == IMAGING_MODE_1 ? (src[x] ? 255 : 0) : src[x];
+                    unsigned int tmp;
+                    dst[x] = (UINT8)MULDIV255(value, alpha, tmp);
+                }
+            }
+            int result = ImagingFill2(
+                im, ink, scaled, x0, y0, x0 + bitmap->xsize, y0 + bitmap->ysize
+            );
+            ImagingDelete(scaled);
+            return result;
+        }
+    }
     return ImagingFill2(
         im, ink, bitmap, x0, y0, x0 + bitmap->xsize, y0 + bitmap->ysize
     );
