@@ -858,6 +858,12 @@ def exif_transpose(
 ) -> Image.Image: ...
 
 
+@overload
+def exif_transpose(
+    image: Image.Image, *, in_place: bool = False
+) -> Image.Image | None: ...
+
+
 def exif_transpose(image: Image.Image, *, in_place: bool = False) -> Image.Image | None:
     """
     If an image has an EXIF Orientation tag, other than 1, transpose the image
