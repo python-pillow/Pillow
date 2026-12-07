@@ -311,6 +311,23 @@ def test_save_p_transparent_palette(tmp_path: Path) -> None:
     assert len(colors) == 124
 
 
+def test_p_transparency_shorter_than_palette() -> None:
+    im = Image.new("P", (3, 1))
+    im.putpalette((255, 0, 0, 0, 255, 0, 0, 0, 255))
+    im.putdata([0, 1, 2])
+
+    b = BytesIO()
+    im.save(b, "PNG", transparency=b"\x80")
+
+    with Image.open(b) as reloaded:
+        assert reloaded.palette is not None
+        assert reloaded.palette.mode == "RGBA"
+        rgba = reloaded.convert("RGBA")
+    assert rgba.getpixel((0, 0)) == (255, 0, 0, 128)
+    assert rgba.getpixel((1, 0)) == (0, 255, 0, 255)
+    assert rgba.getpixel((2, 0)) == (0, 0, 255, 255)
+
+
 def test_save_p_single_transparency(tmp_path: Path) -> None:
     in_file = "Tests/images/p_trns_single.png"
     with Image.open(in_file) as im:
