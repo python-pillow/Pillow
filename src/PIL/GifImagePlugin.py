@@ -464,17 +464,6 @@ class GifImageFile(ImageFile.SeekableImageFile):
             return
         if not self._prev_im:
             return
-        if self.size != self._prev_im.size:
-            if self._frame_transparency is not None:
-                expanded_im = Image.core.fill("RGBA", self.size)
-            else:
-                expanded_im = Image.core.fill("P", self.size)
-                expanded_im.putpalette("RGB", "RGB", self.im.getpalette())
-                expanded_im = expanded_im.convert("RGB")
-            expanded_im.paste(self._prev_im, (0, 0, *self._prev_im.size))
-
-            self._prev_im = expanded_im
-            assert self._prev_im is not None
         if self._frame_transparency is not None:
             if self.mode == "L":
                 frame_im = self.im.convert_transparent("LA", self._frame_transparency)
