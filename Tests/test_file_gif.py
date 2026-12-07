@@ -1543,6 +1543,16 @@ def test_extents(
         assert im.im.size == (150, 150)
 
 
+def test_extents_transparency() -> None:
+    with Image.open("Tests/images/test_extents_transparency.gif") as im:
+        im.seek(1)
+
+        # Neither frame covers this corner of the expanded image
+        # Assert that it is transparent
+        assert im.mode == "RGBA"
+        assert im.getchannel("A").getpixel((im.width - 1, 0)) == 0
+
+
 def test_missing_background() -> None:
     # The Global Color Table Flag isn't set, so there is no background color index,
     # but the disposal method is "Restore to background color"
