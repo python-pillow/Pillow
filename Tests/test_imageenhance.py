@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from PIL import Image, ImageEnhance
+from PIL import Image, ImageEnhance, ImageFilter
 
 from .helper import assert_image_equal, assert_image_similar, hopper
 
@@ -82,3 +82,31 @@ def test_brightness(mode: str) -> None:
     im_rgb = hopper()
     expected = ImageEnhance.Brightness(im_rgb).enhance(0.5)
     assert_image_similar(enhancer.enhance(0.5).convert("RGB"), expected, 2.1)
+
+
+@pytest.mark.parametrize("mode", ("La", "RGBa"))
+def test_brightness_premultiplied_alpha(mode: str) -> None:
+    original = _half_transparent_image().convert("LA" if mode == "La" else "RGBA")
+    original = original.convert(mode)
+    alpha = original.getchannel(len(original.getbands()) - 1)
+
+    for amount in [0, 0.5, 1.0]:
+        im = ImageEnhance.Brightness(original).enhance(amount)
+        assert im.mode == mode
+        assert_image_equal(im.getchannel(len(im.getbands()) - 1), alpha)
+
+
+def test_brightness_lab() -> None:
+    im = hopper("LAB")
+    enhancer = ImageEnhance.Brightness(im)
+
+    assert_image_equal(enhancer.enhance(0), Image.new("LAB", im.size, (0, 128, 128)))
+    assert_image_equal(enhancer.enhance(1), im)
+
+
+def test_sharpness_lab() -> None:
+    im = hopper("LAB")
+    enhancer = ImageEnhance.Sharpness(im)
+
+    assert_image_equal(enhancer.enhance(0), im.filter(ImageFilter.SMOOTH))
+    assert_image_equal(enhancer.enhance(1), im)
