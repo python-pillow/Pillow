@@ -263,19 +263,27 @@ class TestImageFile:
                 self._frame = frame
 
                 if frame == 3:
+                    self._mode = "L"
+
                     msg = "Seek error"
                     raise ValueError(msg)
 
             def tell(self) -> int:
                 return self._frame
 
+            def load(self) -> Image.core.PixelAccess | None:
+                self.frombytes(b"\x00")
+                return super().load()
+
         fp = BytesIO()
         im = RewindImageFile(fp)
         im.seek(1)
+        im.load()
 
         with pytest.raises(ValueError, match="Seek error"):
             im.seek(3)
         assert im.tell() == 1
+        assert im._im is None
 
     @pytest.mark.parametrize("size", ((1, 0), (0, 1), (0, 0)))
     def test_zero_dimension_seek(self, size: tuple[int, int]) -> None:

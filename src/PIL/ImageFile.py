@@ -551,14 +551,15 @@ class SeekableImageFile(ImageFile):
         except Exception:
             self._seek_to(original_frame)
             raise
-
-        if self._im is not None and (
-            self.im.size != (self._tile_size or self.size)
-            or self.im.mode != self.mode
-            # If there is an unloaded tile, then drop the current read-only core image
-            or (self.tile and self.readonly)
-        ):
-            self._im = None
+        finally:
+            if self._im is not None and (
+                self.im.size != (self._tile_size or self.size)
+                or self.im.mode != self.mode
+                # If there is an unloaded tile,
+                # then drop the current read-only core image
+                or (self.tile and self.readonly)
+            ):
+                self._im = None
 
     @abc.abstractmethod
     def _seek_to(self, frame: int) -> None:
