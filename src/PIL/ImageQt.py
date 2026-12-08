@@ -163,8 +163,6 @@ def _toqclass_helper(im: Image.Image | str | QByteArray) -> dict[str, Any]:
             r, g, b, a = palette[index * 4 : (index + 1) * 4]
             if index == transparency:
                 a = 0
-            elif isinstance(transparency, bytes) and index < len(transparency):
-                a = transparency[index]
             colortable.append(rgb(r, g, b, a))
     elif im.mode == "RGB":
         # Populate the 4th channel with 255

@@ -49,8 +49,8 @@ def test_sanity(mode: str, tmp_path: Path) -> None:
     assert_image_equal_tofile(src, tempfile)
 
 
-@pytest.mark.parametrize("transparency", (1, b"\x80\x00", None))
-def test_palette_transparency(transparency: int | bytes | None) -> None:
+@pytest.mark.parametrize("transparency", (1, None))
+def test_palette_transparency(transparency: int | None) -> None:
     im = Image.frombytes("P", (3, 1), b"\x02\x00\x01")
     if transparency is None:
         im.putpalette((255, 0, 0, 128, 0, 255, 0, 0, 0, 0, 255, 255), "RGBA")
