@@ -157,11 +157,17 @@ class IptcImageFile(ImageFile.ImageFile):
                     size -= len(s)
 
             with Image.open(o, formats=formats) as _im:
+                if _im.size != self.size:
+                    msg = "Unexpected image size"
+                    raise ValueError(msg)
                 if band is not None:
                     bands = [Image.new("L", _im.size)] * Image.getmodebands(self.mode)
                     bands[band] = _im
                     im = Image.merge(self.mode, bands)
                 else:
+                    if _im.mode != self.mode:
+                        msg = "Unexpected image mode"
+                        raise ValueError(msg)
                     im = _im
                     im.load()
                 self.im = im.im
