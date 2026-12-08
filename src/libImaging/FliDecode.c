@@ -68,6 +68,7 @@ ImagingFliDecode(Imaging im, ImagingCodecState state, UINT8 *buf, Py_ssize_t byt
     chunks = I16(ptr + 6);
     ptr += 16;
     bytes -= 16;
+    int black = 0;
 
     /* Process subchunks */
     for (c = 0; c < chunks; c++) {
@@ -77,7 +78,11 @@ ImagingFliDecode(Imaging im, ImagingCodecState state, UINT8 *buf, Py_ssize_t byt
             return -1;
         }
         data = ptr + 6;
-        switch (I16(ptr + 4)) {
+        int chunk_type = I16(ptr + 4);
+        if (chunk_type != 13) {
+            black = 0;
+        }
+        switch (chunk_type) {
             case 4:
             case 11:
                 /* FLI COLOR chunk */
@@ -188,8 +193,13 @@ ImagingFliDecode(Imaging im, ImagingCodecState state, UINT8 *buf, Py_ssize_t byt
                 break;
             case 13:
                 /* FLI BLACK chunk */
-                for (y = 0; y < state->ysize; y++) {
-                    memset(im->image[y], 0, state->xsize);
+                // If this is immediately after another BLACK chunk,
+                // the image is already completely black, so there is nothing to do
+                if (!black) {
+                    black = 1;
+                    for (y = 0; y < state->ysize; y++) {
+                        memset(im->image[y], 0, state->xsize);
+                    }
                 }
                 break;
             case 15:
