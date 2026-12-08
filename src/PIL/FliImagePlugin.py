@@ -75,7 +75,7 @@ class FliImageFile(ImageFile.SeekableImageFile):
         }[magic]
         if self.size > max_size:
             size = "x".join(str(d) for d in max_size)
-            msg = f"{file_type} is cannot have a size greater than {size}"
+            msg = f"{file_type} cannot have a size greater than {size}"
             raise ValueError(msg)
 
         # animation speed
