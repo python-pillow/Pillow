@@ -93,6 +93,12 @@ Two new image processing operations are available in ImageOps.
 Other changes
 =============
 
+CUR cursor selection
+^^^^^^^^^^^^^^^^^^^^
+
+When a CUR file lists a smaller cursor before a 256x256 cursor, Pillow now selects
+the 256x256 cursor.
+
 PCX and ZIP decoder row sizes
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

@@ -55,7 +55,7 @@ class CurImageFile(BmpImagePlugin.BmpImageFile):
             s = self.fp.read(16)
             if not m:
                 m = s
-            elif s[0] > m[0] and s[1] > m[1]:
+            elif (s[0] or 256) > (m[0] or 256) and (s[1] or 256) > (m[1] or 256):
                 m = s
         if not m:
             msg = "No cursors were found"

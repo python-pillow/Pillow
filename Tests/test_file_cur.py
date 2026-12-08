@@ -40,6 +40,26 @@ def test_largest_cursor() -> None:
         assert im.size == (8, 8)
 
 
+def test_largest_cursor_256() -> None:
+    # A width and height of 0 in the directory mean 256
+    magic = b"\x00\x00\x02\x00"
+    sizes = ((32, 32), (0, 0))
+    data = magic + o16(len(sizes))
+    for i, (w, h) in enumerate(sizes):
+        image_offset = 6 + len(sizes) * 16 + i * 12
+        data += o8(w) + o8(h) + o8(0) * 10 + o32(image_offset)
+    for size in (32, 256):
+        data += (
+            o32(12)  # header size
+            + o16(size)  # width
+            + o16(size * 2)  # height
+            + o16(0)  # planes
+            + o16(1)  # bits
+        )
+    with Image.open(BytesIO(data)) as im:
+        assert im.size == (256, 256)
+
+
 @pytest.mark.parametrize("mode", ("1", "L"))
 def test_mask(mode: str) -> None:
     with Image.open("Tests/images/mask_" + mode + ".cur") as im:
