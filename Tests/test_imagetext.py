@@ -286,6 +286,17 @@ def test_wrap_scaling_unsupported() -> None:
 
 
 @skip_unless_feature("freetype2")
+@pytest.mark.parametrize("scaling", ("shink", ("shink", 30), ""))
+def test_wrap_invalid_scaling(scaling: str | tuple[str, int]) -> None:
+    text = ImageText.Text("Hello World!")
+    original_font = text.font
+    with pytest.raises(ValueError, match="'scaling' must be 'grow' or 'shrink'"):
+        text.wrap(50, 50, scaling)
+    assert text.text == "Hello World!"
+    assert text.font is original_font
+
+
+@skip_unless_feature("freetype2")
 def test_wrap_shrink() -> None:
     # No scaling required
     text = ImageText.Text("Hello World!")

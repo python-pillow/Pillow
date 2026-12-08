@@ -320,3 +320,10 @@ PyPy 3.11
 
 Pillow is no longer tested on PyPy 3.11, and wheels are no longer built for it. Wheels
 are still built for PyPy 3.12.
+
+Reject invalid text scaling directions
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+:py:meth:`~PIL.ImageText.Text.wrap` now raises :py:exc:`ValueError` if the
+scaling direction is neither ``"grow"`` nor ``"shrink"``. Previously, an
+unrecognized direction was treated as ``"grow"``.

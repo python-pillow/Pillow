@@ -212,8 +212,9 @@ class Text(Generic[AnyStr]):
         :returns: A :py:class:`.Text` object, or None.
         :exception ValueError: If the font is a
                                :py:class:`~PIL.ImageFont.TransposedFont`, the
-                               direction is not "ltr" or None, or the text cannot be
-                               scaled as requested.
+                               direction is not "ltr" or None, the scaling direction
+                               is not "grow" or "shrink", or the text cannot be scaled
+                               as requested.
         """
         if isinstance(self.font, ImageFont.TransposedFont):
             msg = "TransposedFont not supported"
@@ -239,6 +240,10 @@ class Text(Generic[AnyStr]):
                 limit = 1
             else:
                 scaling, limit = scaling
+
+            if scaling not in ("grow", "shrink"):
+                msg = "'scaling' must be 'grow' or 'shrink'"
+                raise ValueError(msg)
 
             font = self.font
             wrap = _Wrap(self, width, height, font)
