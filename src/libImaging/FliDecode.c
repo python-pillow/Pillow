@@ -54,7 +54,7 @@ ImagingFliDecode(Imaging im, ImagingCodecState state, UINT8 *buf, Py_ssize_t byt
     }
 
     /* Make sure this is a frame chunk.  The Python driver takes
-       case of other chunk types. */
+       care of other chunk types. */
 
     if (bytes < 8) {
         state->errcode = IMAGING_CODEC_OVERRUN;
