@@ -22,9 +22,6 @@
     ((ptr)[0] + ((unsigned long)(ptr)[1] << 8) + ((unsigned long)(ptr)[2] << 16) + \
      ((unsigned long)(ptr)[3] << 24))
 
-/* Upper bound on the number of subchunks in one frame chunk */
-#define FLI_MAX_CHUNKS 64
-
 #define ERR_IF_DATA_OOB(offset)                 \
     if ((data + (offset)) > ptr + bytes) {      \
         state->errcode = IMAGING_CODEC_OVERRUN; \
@@ -56,7 +53,7 @@ ImagingFliDecode(Imaging im, ImagingCodecState state, UINT8 *buf, Py_ssize_t byt
         return 0;
     }
 
-    /* Make sure this is a frame chunk.  The Python driver takes
+    /* Make sure this is a frame chunk. The Python driver takes
        care of other chunk types. */
 
     if (bytes < 8) {
@@ -69,9 +66,8 @@ ImagingFliDecode(Imaging im, ImagingCodecState state, UINT8 *buf, Py_ssize_t byt
     }
 
     chunks = I16(ptr + 6);
-    if (chunks > FLI_MAX_CHUNKS) {
-        // A frame normally has only a few subchunks, and tiny BLACK chunks can
-        // otherwise force whole-image clears over and over again.
+    if (chunks > 64) {
+        // Add a realistic, rather than theoretical, limit to the number of subchunks
         state->errcode = IMAGING_CODEC_BROKEN;
         return -1;
     }

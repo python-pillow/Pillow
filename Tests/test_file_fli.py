@@ -6,6 +6,8 @@ import warnings
 import pytest
 
 from PIL import FliImagePlugin, Image, ImageFile
+from PIL._binary import o16le as o16
+from PIL._binary import o32le as o32
 
 from .helper import (
     assert_image_equal,
@@ -226,24 +228,19 @@ def test_timeouts(test_file: str) -> None:
         Image.open(test_file)
 
 
-@timeout_unless_slower_valgrind(3)
-def test_repeated_black_chunks() -> None:
-    size = 2000
-    n_chunks = 65535
+def test_many_chunks() -> None:
     header = (
-        b"\x00\x00\x00\x00\x12\xaf\x01\x00"
-        + size.to_bytes(2, "little") * 2
-        + b"\x08\x00\x00\x00"
+        b"\x00" * 4 + b"\x12\xaf" + o16(1) + o16(1) * 2  # 1 frame, 1x1 size
     ).ljust(128, b"\x00")
-    black = b"\x0a\x00\x00\x00\x0d\x00\x00\x00\x00\x00"
+    n_chunks = 65
     frame = (
-        (16 + len(black) * n_chunks).to_bytes(4, "little")
-        + b"\xfa\xf1"
-        + n_chunks.to_bytes(2, "little")
-        + b"\x00" * 8
+        o32(16 + 16 * n_chunks)  #  frame length ("ChunkSize")
+        + b"\xfa\xf1"  # frame ChunkType
+        + o16(n_chunks)  # NumberOfChunks
+        + b"\x00" * 8  # Reserved
     )
-    with Image.open(io.BytesIO(header + frame + black * n_chunks)) as im:
-        with pytest.raises(OSError):
+    with Image.open(io.BytesIO(header + frame + b"\x00" * 16 * n_chunks)) as im:
+        with pytest.raises(OSError, match="broken data stream when reading image file"):
             im.load()
 
 
