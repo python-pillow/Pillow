@@ -1410,7 +1410,7 @@ def _save(
                                 different_palette = True
                         else:
                             palette = frame_palette
-                elif im_frame.mode in ("RGBA", "LA"):
+                elif im_frame.mode in {"RGBA", "RGB", "LA"}:
                     if im_frame.mode == "LA":
                         modes.add("RGBA")
                     different_palette = False
