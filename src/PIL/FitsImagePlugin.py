@@ -128,7 +128,7 @@ class FitsImageFile(ImageFile.ImageFile):
         if decoder_name == "raw":
             args = (rawmode, 0, -1)
         else:
-            args = (number_of_bits,)
+            args = (rawmode, number_of_bits)
         return decoder_name, offset, args
 
 
@@ -137,6 +137,7 @@ class FitsGzipDecoder(ImageFile.PyDecoder):
 
     def decode(self, buffer: Image.DecoderInput) -> tuple[int, int]:
         assert self.fd is not None
+        rawmode, number_of_bits = self.args
         with gzip.open(self.fd) as fp:
             try:
                 value = fp.read(self.state.xsize * self.state.ysize * 4)
@@ -147,16 +148,14 @@ class FitsGzipDecoder(ImageFile.PyDecoder):
                 msg = "Corrupt FITS gzip data"
                 raise OSError(msg) from e
 
-            data = bytearray()
-            offset = 0
-            number_of_bytes = abs(self.args[0]) // 8
-            for y in range(self.state.ysize):
-                for x in range(self.state.xsize):
-                    data += value[
-                        offset + 4 - 1 : offset + (4 - number_of_bytes) - 1 : -1
-                    ]
-                    offset += 4
-        self.set_as_raw(data, extra=(0, -1))
+        data = bytearray()
+        offset = 0
+        number_of_bytes = abs(number_of_bits) // 8
+        for y in range(self.state.ysize):
+            for x in range(self.state.xsize):
+                data += value[offset + (4 - number_of_bytes) : offset + 4]
+                offset += 4
+        self.set_as_raw(data, rawmode, (0, -1))
         return -1, 0
 
 
