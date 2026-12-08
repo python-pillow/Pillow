@@ -3110,10 +3110,17 @@ class Image:
                 from . import ImageColor
 
                 fillcolor = ImageColor.getcolor(fillcolor, self.mode)
-            if isinstance(fillcolor, tuple) and all(
-                isinstance(i, int) for i in fillcolor
+            if (
+                isinstance(fillcolor, tuple)
+                and len(fillcolor) in (3, 4)
+                and all(isinstance(i, int) for i in fillcolor)
             ):
-                fillcolor = palette.getcolor(cast("tuple[int, ...]", fillcolor), self)
+                color = cast("tuple[int, ...]", fillcolor)
+                if self.mode == "PA":
+                    alpha = color[3] if len(color) == 4 else 255
+                    fillcolor = (palette.getcolor(color[:3], self), alpha)
+                else:
+                    fillcolor = palette.getcolor(color, self)
 
         im = new(self.mode, size, fillcolor)
         im.info = self._copy_info()
