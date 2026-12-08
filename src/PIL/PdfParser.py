@@ -729,11 +729,11 @@ class PdfParser:
             self.read_prev_trailer(self.trailer_dict[b"Prev"])
 
     def read_prev_trailer(
-        self, xref_section_offset: int, processed_offsets: list[int] | None = None
+        self, xref_section_offset: int, processed_offsets: set[int] | None = None
     ) -> None:
         assert self.buf is not None
         if processed_offsets is None:
-            processed_offsets = []
+            processed_offsets = set()
         while True:
             check_format_condition(
                 xref_section_offset not in processed_offsets, "trailer loop found"
@@ -755,7 +755,7 @@ class PdfParser:
             trailer_dict = self.interpret_trailer(trailer_data)
             if b"Prev" not in trailer_dict:
                 break
-            processed_offsets.append(xref_section_offset)
+            processed_offsets.add(xref_section_offset)
             xref_section_offset = trailer_dict[b"Prev"]
 
     re_whitespace_optional = re.compile(whitespace_optional)
