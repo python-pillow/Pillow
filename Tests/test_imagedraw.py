@@ -254,15 +254,15 @@ def test_text_translucent() -> None:
         im = Image.new("RGB", (300, 120), (0, 0, 0))
         draw = ImageDraw.Draw(im, "RGBA")
         draw.text((10, 10), "H", font=font, fill=(255, 255, 255, alpha))
-        text_max = max(hi for _, hi in im.getextrema())
+        text_extrema = im.getextrema()
 
         im = Image.new("RGB", (300, 120), (0, 0, 0))
         draw = ImageDraw.Draw(im, "RGBA")
         draw.rectangle((10, 10, 100, 100), fill=(255, 255, 255, alpha))
-        rect_max = max(hi for _, hi in im.getextrema())
 
         # Assert
-        assert text_max == rect_max == alpha
+        assert text_extrema == im.getextrema()
+        assert text_extrema == ((0, alpha), (0, alpha), (0, alpha))
 
 
 def test_bitmap_translucent() -> None:
@@ -276,7 +276,7 @@ def test_bitmap_translucent() -> None:
         draw.bitmap((10, 10), mask, fill=(255, 255, 255, 128))
 
         # Assert
-        assert max(hi for _, hi in im.getextrema()) == 128
+        assert im.getextrema() == ((0, 128), (0, 128), (0, 128))
 
 
 @pytest.mark.parametrize("mode", ("RGB", "L"))

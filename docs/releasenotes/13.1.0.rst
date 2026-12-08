@@ -324,7 +324,6 @@ are still built for PyPy 3.12.
 Semi-transparent text on RGB images
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-When drawing text on an RGB image with :py:class:`~PIL.ImageDraw.ImageDraw` in
-``RGBA`` mode, the alpha of the ``fill`` color was ignored and the text was drawn
-fully opaque. The text is now blended according to the alpha, like other drawing
-operations.
+When drawing text on an RGB image in ``RGBA`` mode, the alpha of the ``fill``
+color was ignored and the text was drawn fully opaque. The text is now blended
+according to the alpha, like other drawing operations.
