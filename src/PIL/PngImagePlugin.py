@@ -1410,11 +1410,25 @@ def _save(
                                 different_palette = True
                         else:
                             palette = frame_palette
-                elif im_frame.mode in ("RGBA", "RGBA"):
+                elif im_frame.mode in {"RGBA", "RGB", "LA"}:
                     different_palette = False
         if different_palette:
             # APNG can only contain a single PLTE, so use another mode.
             mode = "RGBA" if palette_frame_with_alpha else "RGB"
+        elif "LA" in modes:
+            grayscale_modes = {
+                "1",
+                "L",
+                "LA",
+                "La",
+                "I",
+                "I;16",
+                "I;16L",
+                "I;16B",
+                "I;16N",
+                "F",
+            }
+            mode = "LA" if modes.issubset(grayscale_modes) else "RGBA"
         else:
             for mode in ("RGBA", "RGB", "P"):
                 if mode in modes:
