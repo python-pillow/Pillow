@@ -919,6 +919,20 @@ def test_different_modes_in_later_frames(
         assert reloaded.mode == mode
 
 
+def test_different_modes_in_later_frames_la_preserves_alpha(tmp_path: Path) -> None:
+    test_file = tmp_path / "temp.png"
+
+    Image.new("L", (1, 1), 20).save(
+        test_file,
+        save_all=True,
+        append_images=[Image.new("LA", (1, 1), (123, 64))],
+    )
+    with Image.open(test_file) as reloaded:
+        reloaded.seek(1)
+        assert reloaded.mode == "RGBA"
+        assert reloaded.getpixel((0, 0)) == (123, 123, 123, 64)
+
+
 def test_different_durations(tmp_path: Path) -> None:
     test_file = tmp_path / "temp.png"
 
