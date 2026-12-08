@@ -534,9 +534,9 @@ class PdfParser:
                     self.pages[j] = new_page_ref
         # delete redundant Pages tree nodes from xref table
         for pages_tree_node_ref in pages_tree_nodes_to_delete:
-            processed_refs = []
+            processed_refs = set()
             while pages_tree_node_ref and pages_tree_node_ref not in processed_refs:
-                processed_refs.append(pages_tree_node_ref)
+                processed_refs.add(pages_tree_node_ref)
                 if pages_tree_node_ref.object_id in self.xref_table:
                     del self.xref_table[pages_tree_node_ref.object_id]
                 pages_tree_node_ref = self.cached_objects.get(
@@ -729,11 +729,11 @@ class PdfParser:
             self.read_prev_trailer(self.trailer_dict[b"Prev"])
 
     def read_prev_trailer(
-        self, xref_section_offset: int, processed_offsets: list[int] | None = None
+        self, xref_section_offset: int, processed_offsets: set[int] | None = None
     ) -> None:
         assert self.buf is not None
         if processed_offsets is None:
-            processed_offsets = []
+            processed_offsets = set()
         while True:
             check_format_condition(
                 xref_section_offset not in processed_offsets, "trailer loop found"
@@ -755,7 +755,7 @@ class PdfParser:
             trailer_dict = self.interpret_trailer(trailer_data)
             if b"Prev" not in trailer_dict:
                 break
-            processed_offsets.append(xref_section_offset)
+            processed_offsets.add(xref_section_offset)
             xref_section_offset = trailer_dict[b"Prev"]
 
     re_whitespace_optional = re.compile(whitespace_optional)
