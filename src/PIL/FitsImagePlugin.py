@@ -147,18 +147,16 @@ class FitsGzipDecoder(ImageFile.PyDecoder):
                 msg = "Corrupt FITS gzip data"
                 raise OSError(msg) from e
 
-            rows = []
+            data = bytearray()
             offset = 0
             number_of_bytes = abs(self.args[0]) // 8
             for y in range(self.state.ysize):
-                row = bytearray()
                 for x in range(self.state.xsize):
-                    row += value[
+                    data += value[
                         offset + 4 - 1 : offset + (4 - number_of_bytes) - 1 : -1
                     ]
                     offset += 4
-                rows.append(row)
-        self.set_as_raw(bytes([pixel for row in rows[::-1] for pixel in row]))
+        self.set_as_raw(data, extra=(0, -1))
         return -1, 0
 
 
