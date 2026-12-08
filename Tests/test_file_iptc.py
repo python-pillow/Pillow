@@ -4,7 +4,7 @@ from io import BytesIO
 
 import pytest
 
-from PIL import Image, IptcImagePlugin, TiffImagePlugin, TiffTags
+from PIL import Image, IptcImagePlugin, TiffImagePlugin, TiffTags, _binary
 
 from .helper import assert_image_equal
 
@@ -13,14 +13,15 @@ TEST_FILE = "Tests/images/iptc.jpg"
 
 def create_iptc_image(info: dict[str, int] = {}, image: bytes = b"\x00") -> BytesIO:
     def field(tag: tuple[int, int], value: bytes) -> bytes:
-        return bytes((0x1C,) + tag + (0, len(value))) + value
+        return bytes((0x1C,) + tag) + _binary.o16be(len(value)) + value
 
     data = field((3, 60), bytes((info.get("layers", 1), info.get("component", 0))))
     data += field((3, 120), bytes((info.get("compression", 1),)))
     if "band" in info:
         data += field((3, 65), bytes((info["band"] + 1,)))
-    data += field((3, 20), b"\x01")  # width
-    data += field((3, 30), b"\x01")  # height
+    size = bytes((info.get("size", 1),))
+    data += field((3, 20), size)  # width
+    data += field((3, 30), size)  # height
     data += field((8, 10), image)
 
     return BytesIO(data)
@@ -60,6 +61,24 @@ def test_layers(layers: int, mode: str) -> None:
             data = [0] * layers
             data[max(band, 0)] = 5
             assert im.getpixel((0, 0)) == tuple(data)
+
+
+def test_unexpected_image_mode() -> None:
+    with open("Tests/images/app13.jpg", "rb") as fp:
+        data = fp.read()
+    f = create_iptc_image({"compression": 5, "size": 4}, data)
+    with Image.open(f) as im:
+        with pytest.raises(ValueError, match="Unexpected image mode"):
+            im.load()
+
+
+def test_unexpected_image_size() -> None:
+    with open("Tests/images/icc-after-SOF.jpg", "rb") as fp:
+        data = fp.read()
+    f = create_iptc_image({"compression": 5}, data)
+    with Image.open(f) as im:
+        with pytest.raises(ValueError, match="Unexpected image size"):
+            im.load()
 
 
 def test_unexpected_image_format() -> None:
