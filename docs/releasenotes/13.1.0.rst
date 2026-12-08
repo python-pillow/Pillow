@@ -315,6 +315,13 @@ Some errors raised by Pillow now describe the problem, rather than only saying
 "image has wrong mode" or "images do not match". Code that matches on those messages
 may need to be updated.
 
+Palette transparency in ImageQt
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+:py:class:`~PIL.ImageQt.ImageQt` now preserves transparency when converting a
+palette image to a Qt image. Previously, transparent and partially transparent
+palette entries became opaque.
+
 PyPy 3.11
 ^^^^^^^^^
 
