@@ -1437,7 +1437,8 @@ ImagingReduceCorners_32bpc(
                 }
             }
             if (box[2] % xscale && box[3] % yscale) {
-                double multiplier = 1.0 / ((double)(box[2] % xscale) * (box[3] % yscale));
+                double multiplier =
+                    1.0 / ((double)(box[2] % xscale) * (box[3] % yscale));
                 double ss = 0;
                 x = box[2] / xscale;
                 y = box[3] / yscale;
@@ -1483,7 +1484,8 @@ ImagingReduceCorners_32bpc(
                 }
             }
             if (box[2] % xscale && box[3] % yscale) {
-                double multiplier = 1.0 / ((double)(box[2] % xscale) * (box[3] % yscale));
+                double multiplier =
+                    1.0 / ((double)(box[2] % xscale) * (box[3] % yscale));
                 double ss = 0;
                 x = box[2] / xscale;
                 y = box[3] / yscale;
