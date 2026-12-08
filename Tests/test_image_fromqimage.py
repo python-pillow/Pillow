@@ -36,7 +36,9 @@ def roundtrip(expected: Image.Image) -> None:
     result = ImageQt.fromqimage(intermediate)
 
     if intermediate.hasAlphaChannel():
-        assert_image_equal(result, expected.convert("RGBA"))
+        # Qt can store the transparency in a PNG palette as well as an alpha channel.
+        actual = result.convert("RGBA") if result.mode == "P" else result
+        assert_image_equal(actual, expected.convert("RGBA"))
     else:
         assert_image_equal(result, expected.convert("RGB"))
 
