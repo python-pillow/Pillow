@@ -128,7 +128,7 @@ class FitsImageFile(ImageFile.ImageFile):
         if decoder_name == "raw":
             args = (rawmode, 0, -1)
         else:
-            args = (number_of_bits,)
+            args = (rawmode, number_of_bits)
         return decoder_name, offset, args
 
 
@@ -137,9 +137,11 @@ class FitsGzipDecoder(ImageFile.PyDecoder):
 
     def decode(self, buffer: Image.DecoderInput) -> tuple[int, int]:
         assert self.fd is not None
+        rawmode, number_of_bits = self.args
+        pixel_count = self.state.xsize * self.state.ysize
         with gzip.open(self.fd) as fp:
             try:
-                value = fp.read(self.state.xsize * self.state.ysize * 4)
+                value = fp.read(pixel_count * 4)
             except EOFError as e:
                 msg = "Truncated FITS gzip data"
                 raise OSError(msg) from e
@@ -147,18 +149,19 @@ class FitsGzipDecoder(ImageFile.PyDecoder):
                 msg = "Corrupt FITS gzip data"
                 raise OSError(msg) from e
 
-            rows = []
-            offset = 0
-            number_of_bytes = abs(self.args[0]) // 8
-            for y in range(self.state.ysize):
-                row = bytearray()
-                for x in range(self.state.xsize):
-                    row += value[
-                        offset + 4 - 1 : offset + (4 - number_of_bytes) - 1 : -1
-                    ]
-                    offset += 4
-                rows.append(row)
-        self.set_as_raw(bytes([pixel for row in rows[::-1] for pixel in row]))
+        data: bytes | bytearray
+        number_of_bytes = abs(number_of_bits) // 8
+        if number_of_bytes == 4:
+            data = value
+        else:
+            if len(value) < pixel_count * 4:
+                msg = "not enough image data"
+                raise ValueError(msg)
+            data = bytearray(pixel_count * number_of_bytes)
+            for i in range(number_of_bytes):
+                data[i::number_of_bytes] = value[4 - number_of_bytes + i :: 4]
+            del value
+        self.set_as_raw(data, rawmode, (0, -1))
         return -1, 0
 
 
