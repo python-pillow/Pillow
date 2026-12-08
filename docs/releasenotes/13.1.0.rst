@@ -364,3 +364,11 @@ ICC profiles without a model
 
 When an ICC profile has a manufacturer but no model,
 :py:func:`~PIL.ImageCms.getProfileName` now returns the manufacturer name alone.
+
+Saving GIF images with a palette and transparency
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When saving a GIF image with the ``palette`` argument, the image is remapped to the
+new palette, but the transparency index from :py:attr:`~PIL.Image.Image.info` was not,
+so the wrong color could become transparent. This has been fixed. A ``transparency``
+argument passed when saving is still used as an index into the new palette.
