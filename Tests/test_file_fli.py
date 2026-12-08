@@ -220,10 +220,10 @@ def test_seek() -> None:
 )
 @timeout_unless_slower_valgrind(3)
 def test_timeouts(test_file: str) -> None:
-    with open(test_file, "rb") as f:
-        with Image.open(f) as im:
-            with pytest.raises(OSError):
-                im.load()
+    with pytest.raises(
+        ValueError, match="FLI is cannot have a size greater than 320x200"
+    ):
+        Image.open(test_file)
 
 
 @pytest.mark.parametrize(

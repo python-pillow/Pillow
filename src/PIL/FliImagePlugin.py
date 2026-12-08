@@ -32,8 +32,8 @@ from ._util import DeferredError
 def _accept(prefix: bytes) -> bool:
     return (
         len(prefix) >= 16
-        and i16(prefix, 4) in [0xAF11, 0xAF12]
-        and i16(prefix, 14) in [0, 3]  # flags
+        and i16(prefix, 4) in {0xAF11, 0xAF12}
+        and i16(prefix, 14) in {0, 3}  # flags
     )
 
 
@@ -68,10 +68,18 @@ class FliImageFile(ImageFile.SeekableImageFile):
         # image characteristics
         self._mode = "P"
         self._size = i16(s, 8), i16(s, 10)
+        magic = i16(s, 4)
+        file_type, max_size = {
+            0xAF11: ("FLI", (320, 200)),
+            0xAF12: ("FLC", (64000, 64000)),
+        }[magic]
+        if self.size > max_size:
+            size = "x".join(str(d) for d in max_size)
+            msg = f"{file_type} is cannot have a size greater than {size}"
+            raise ValueError(msg)
 
         # animation speed
         duration = i32(s, 16)
-        magic = i16(s, 4)
         if magic == 0xAF11:
             duration = (duration * 1000) // 70
         self.info["duration"] = duration
@@ -97,7 +105,7 @@ class FliImageFile(ImageFile.SeekableImageFile):
                     self.fp.seek(chunk_size - 6, os.SEEK_CUR)
                 s = self.fp.read(6)
                 chunk_type = i16(s, 4)
-                if chunk_type in (4, 11):
+                if chunk_type in {4, 11}:
                     self._palette(palette, 2 if chunk_type == 11 else 0)
                     break
                 chunk_size = i32(s)
