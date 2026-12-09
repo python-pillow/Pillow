@@ -313,13 +313,3 @@ ImagingPaletteCachePrepare(ImagingPalette palette) {
 
     return 0;
 }
-
-void
-ImagingPaletteCacheDelete(ImagingPalette palette) {
-    /* Release the colour cache, if any */
-
-    if (palette && palette->cache) {
-        free(palette->cache);
-        palette->cache = NULL;
-    }
-}
