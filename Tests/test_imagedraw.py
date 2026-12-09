@@ -988,6 +988,41 @@ def test_rounded_rectangle_large_radius(w: int, h: int) -> None:
 
 
 @pytest.mark.parametrize(
+    "xy, corners, half",
+    (
+        ((0, 0, 40, 100), (True, True, False, False), (0, 0, 41, 50)),
+        ((0, 0, 100, 40), (True, False, False, True), (0, 0, 50, 41)),
+    ),
+)
+@pytest.mark.parametrize(
+    "fill, outline", ((None, "red"), ("red", None), ("green", "red"))
+)
+def test_rounded_rectangle_joined_corners_on_one_side(
+    xy: tuple[int, int, int, int],
+    corners: tuple[bool, bool, bool, bool],
+    half: tuple[int, int, int, int],
+    fill: str | None,
+    outline: str | None,
+) -> None:
+    im = Image.new("RGB", (101, 101))
+    draw = ImageDraw.Draw(im)
+    draw.rounded_rectangle(xy, 20, fill, outline, corners=corners)
+
+    # The rounded half matches a rounded rectangle with all corners,
+    # and the rest matches a plain rectangle
+    rounded = Image.new("RGB", (101, 101))
+    draw = ImageDraw.Draw(rounded)
+    draw.rounded_rectangle(xy, 20, fill, outline)
+
+    expected = Image.new("RGB", (101, 101))
+    draw = ImageDraw.Draw(expected)
+    draw.rectangle(xy, fill, outline)
+    expected.paste(rounded.crop(half), half[:2])
+
+    assert_image_equal(im, expected)
+
+
+@pytest.mark.parametrize(
     "xy, suffix",
     [
         ((20, 10, 80, 90), "x"),
