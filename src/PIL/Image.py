@@ -3113,7 +3113,7 @@ class Image:
             if isinstance(fillcolor, tuple) and all(
                 isinstance(i, int) for i in fillcolor
             ):
-                fillcolor = palette.getcolor(cast("tuple[int, ...]", fillcolor), self)
+                fillcolor = palette._get_fill(cast("tuple[int, ...]", fillcolor), self)
 
         im = new(self.mode, size, fillcolor)
         im.info = self._copy_info()
