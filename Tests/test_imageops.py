@@ -232,9 +232,9 @@ def test_cover_decompression_bomb(monkeypatch: pytest.MonkeyPatch) -> None:
     assert ImageOps.cover(im, (64, 64)).size == (64, 64)
 
 
-@pytest.mark.parametrize("size", ((-5, 10), (10, -5), (-5, -5)))
-def test_contain_cover_negative_size(size: tuple[int, int]) -> None:
-    im = Image.new("RGB", (10, 8))
+@pytest.mark.parametrize("size", ((-1, 0), (0, -1), (-1, -1)))
+def test_negative_size(size: tuple[int, int]) -> None:
+    im = Image.new("L", (1, 1))
     with pytest.raises(ValueError, match="Width and height must be >= 0"):
         ImageOps.contain(im, size)
     with pytest.raises(ValueError, match="Width and height must be >= 0"):
