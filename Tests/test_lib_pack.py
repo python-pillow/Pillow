@@ -78,6 +78,9 @@ class TestLibPack:
             "RGB", "BGRX", b"\x01\x02\x03\x00\x05\x06\x07\x00", (3, 2, 1), (7, 6, 5)
         )
         self.assert_pack(
+            "RGB", "BGRA", b"\x01\x02\x03\xff\x05\x06\x07\xff", (3, 2, 1), (7, 6, 5)
+        )
+        self.assert_pack(
             "RGB", "XBGR", b"\x00\x02\x03\x04\x00\x06\x07\x08", (4, 3, 2), (8, 7, 6)
         )
         self.assert_pack("RGB", "RGB;L", 3, (1, 4, 7), (2, 5, 8), (3, 6, 9))
