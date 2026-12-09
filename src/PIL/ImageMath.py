@@ -61,7 +61,7 @@ class _Operand:
         im_1 = self.__fixup(im1)
         if im2 is None:
             # unary operation
-            out = Image.new(mode or im_1.mode, im_1.size, None)
+            out = Image.new(im_1.mode, im_1.size, None)
             try:
                 op = getattr(_imagingmath, f"{op}_{im_1.mode}")
             except AttributeError as e:
@@ -87,13 +87,15 @@ class _Operand:
                     im_1 = im_1.crop((0, 0, *size))
                 if im_2.size != size:
                     im_2 = im_2.crop((0, 0, *size))
-            out = Image.new(mode or im_1.mode, im_1.size, None)
+            out = Image.new(im_1.mode, im_1.size, None)
             try:
                 op = getattr(_imagingmath, f"{op}_{im_1.mode}")
             except AttributeError as e:
                 msg = f"bad operand type for '{op}'"
                 raise TypeError(msg) from e
             _imagingmath.binop(op, out.getim(), im_1.getim(), im_2.getim())
+        if mode is not None and out.mode != mode:
+            out = out.convert(mode)
         return _Operand(out)
 
     # unary operators
