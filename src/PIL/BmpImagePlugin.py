@@ -285,7 +285,12 @@ class BmpImageFile(ImageFile.ImageFile):
                 padding = file_info["palette_padding"]
                 palette = read(padding * file_info["colors"])
 
-                if _grayscale_palette(file_info["colors"], padding).startswith(palette):
+                # Uncompressed 4-bit indices cannot be unpacked as 1 or L
+                if (
+                    decoder_name == "bmp_rle" or file_info["bits"] != 4
+                ) and _grayscale_palette(file_info["colors"], padding).startswith(
+                    palette
+                ):
                     # ------- If all colors are gray, white or black, ditch palette
                     self._mode = "1" if file_info["colors"] <= 2 else "L"
                     raw_mode = raw_mode.replace("P", "L")

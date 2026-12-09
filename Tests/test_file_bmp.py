@@ -91,6 +91,45 @@ def test_black_and_white_palette(tmp_path: Path) -> None:
         assert_image_equal(im.convert("RGB"), reloaded.convert("RGB"))
 
 
+@pytest.mark.parametrize(
+    "colors, expected",
+    (
+        ((0, 255), (0, 255, 255, 0)),
+        (tuple(range(16)), (1, 2, 3, 4)),
+    ),
+)
+def test_4bit_grayscale_palette(
+    colors: tuple[int, ...], expected: tuple[int, ...]
+) -> None:
+    data = b"\x01\x10" if len(colors) == 2 else b"\x12\x34"
+    header = (
+        o32(40)  # header size
+        + o32(4)  # width
+        + o32(1)  # height
+        + o16(1)  # planes
+        + o16(4)  # bits per pixel
+        + o32(0)  # no compression
+        + o32(4)  # image size
+        + o32(0) * 2  # pixels per meter
+        + o32(len(colors))  # used colors
+        + o32(0)  # important colors
+    )
+    palette = b"".join(bytes((color, color, color, 0)) for color in colors)
+    offset = 14 + len(header) + len(palette)
+    b = io.BytesIO(
+        b"BM"
+        + o32(offset + 4)  # file size
+        + o32(0)  # reserved
+        + o32(offset)  # data offset
+        + header
+        + palette
+        + data.ljust(4, b"\x00")
+    )
+
+    with Image.open(b) as im:
+        assert im.convert("L").tobytes() == bytes(expected)
+
+
 def test_small_palette(tmp_path: Path) -> None:
     im = Image.new("P", (1, 1))
     colors = [0, 0, 0, 125, 125, 125, 255, 255, 255]
