@@ -913,7 +913,7 @@ def test_specify_bits_l(tmp_path: Path) -> None:
     ),
 )
 def test_specify_bits_l_values(
-    bits: int, expected: list[int], tmp_path: Path
+    bits: int, expected: tuple[int, ...], tmp_path: Path
 ) -> None:
     im = Image.new("L", (6, 1))
     im.putdata([0, 17, 58, 128, 200, 255])
