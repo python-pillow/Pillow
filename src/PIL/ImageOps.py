@@ -389,12 +389,8 @@ def _new_with_fill(
     if image.palette:
         mode = image.palette.mode
         palette = ImagePalette.ImagePalette(mode, image.getpalette(mode))
-        if isinstance(color, tuple) and len(color) in (3, 4):
-            if image.mode == "PA":
-                alpha = color[3] if len(color) == 4 else 255
-                color = (palette.getcolor(color[:3], image), alpha)
-            else:
-                color = palette.getcolor(color, image)
+        if isinstance(color, tuple):
+            color = palette._get_fill(color, image)
     else:
         palette = None
     out = Image.new(image.mode, size, color)

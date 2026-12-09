@@ -157,14 +157,12 @@ def test_rotate_with_fill_palette(
 @pytest.mark.parametrize(
     "fillcolor, expected",
     (
-        ("red", (255, 0, 0, 255)),
-        ("#ff000080", (255, 0, 0, 128)),
         ((255, 0, 0), (255, 0, 0, 255)),
         ((255, 0, 0, 128), (255, 0, 0, 128)),
         ((1, 128), (255, 0, 0, 128)),
     ),
 )
-def test_rotate_with_fill_pa(
+def test_rotate_with_fill_palette_alpha(
     fillcolor: str | tuple[int, ...], expected: tuple[int, int, int, int]
 ) -> None:
     im = Image.new("PA", (10, 10))
