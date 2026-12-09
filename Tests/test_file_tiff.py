@@ -681,6 +681,14 @@ class TestFileTiff:
             assert reloaded.size == (64, 128)
             assert_image_equal(reloaded, im.transpose(method))
 
+    def test_orientation_xmp(self, tmp_path: Path) -> None:
+        outfile = tmp_path / "temp.tif"
+        im = Image.new("1", (1, 2))
+        im.save(outfile, tiffinfo={700: b'tiff:Orientation="5"'})
+
+        with Image.open(outfile) as reloaded:
+            assert reloaded.size == (2, 1)
+
     @pytest.mark.parametrize("mode", ("1", "L"))
     def test_photometric(self, mode: str, tmp_path: Path) -> None:
         filename = tmp_path / "temp.tif"

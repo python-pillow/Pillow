@@ -1548,8 +1548,7 @@ class TiffImageFile(ImageFile.SeekableImageFile):
             raise ValueError(msg)
         self._tile_size = xsize, ysize
         Image._decompression_bomb_check(self._tile_size)
-        orientation = self.tag_v2.get(ExifTags.Base.Orientation)
-        if orientation in (5, 6, 7, 8):
+        if self.getexif().get(ExifTags.Base.Orientation) in {5, 6, 7, 8}:
             self._size = ysize, xsize
         else:
             self._size = xsize, ysize
