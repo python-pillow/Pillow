@@ -203,6 +203,13 @@ class GaussianBlur(MultibandFilter):
     name = "GaussianBlur"
 
     def __init__(self, radius: float | Sequence[float] = 2) -> None:
+        xy = radius if isinstance(radius, (tuple, list)) else (radius, radius)
+        if not all(value >= 0 for value in xy):
+            msg = "radius must be >= 0"
+            raise ValueError(msg)
+        if any(value >= 2**31 for value in xy):
+            msg = "radius too large"
+            raise ValueError(msg)
         self.radius = radius
 
     def filter(self, image: _imaging.ImagingCore) -> _imaging.ImagingCore:
@@ -211,6 +218,9 @@ class GaussianBlur(MultibandFilter):
             return image.copy()
         if isinstance(xy, (int, float)):
             xy = (xy, xy)
+        if not all(value >= 0 for value in xy):
+            msg = "radius must be >= 0"
+            raise ValueError(msg)
         return image.gaussian_blur(xy)
 
 
@@ -269,11 +279,17 @@ class UnsharpMask(MultibandFilter):
     def __init__(
         self, radius: float = 2, percent: int = 150, threshold: int = 3
     ) -> None:
+        if not radius >= 0:
+            msg = "radius must be >= 0"
+            raise ValueError(msg)
         self.radius = radius
         self.percent = percent
         self.threshold = threshold
 
     def filter(self, image: _imaging.ImagingCore) -> _imaging.ImagingCore:
+        if not self.radius >= 0:
+            msg = "radius must be >= 0"
+            raise ValueError(msg)
         return image.unsharp_mask(self.radius, self.percent, self.threshold)
 
 

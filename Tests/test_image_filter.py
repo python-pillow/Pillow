@@ -349,11 +349,28 @@ def test_invalid_box_blur_filter(size: int) -> None:
             im.filter(box_blur_filter)
 
 
-@pytest.mark.parametrize("radius", (math.nan, math.inf, 2**31))
+@pytest.mark.parametrize("radius", (-1, math.nan, math.inf, 2**31))
 def test_invalid_gaussian_blur_filter(radius: int) -> None:
     im = hopper()
+    for r in (radius, (radius, radius), (radius, 1), (1, radius)):
+        with pytest.raises(ValueError, match="radius"):
+            ImageFilter.GaussianBlur(r)  # type: ignore[arg-type]
+
+        gaussian_blur_filter = ImageFilter.GaussianBlur(2)
+        gaussian_blur_filter.radius = r
+        with pytest.raises(ValueError, match="radius"):
+            im.filter(gaussian_blur_filter)
+
+
+def test_invalid_unsharp_mask_filter() -> None:
+    im = hopper()
     with pytest.raises(ValueError, match="radius"):
-        im.filter(ImageFilter.GaussianBlur(radius))
+        ImageFilter.UnsharpMask(radius=-1)
+
+    unsharp_mask_filter = ImageFilter.UnsharpMask()
+    unsharp_mask_filter.radius = -1
+    with pytest.raises(ValueError, match="radius"):
+        im.filter(unsharp_mask_filter)
 
 
 def test_rankfilter_size_1() -> None:

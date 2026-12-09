@@ -320,3 +320,11 @@ PyPy 3.11
 
 Pillow is no longer tested on PyPy 3.11, and wheels are no longer built for it. Wheels
 are still built for PyPy 3.12.
+
+GaussianBlur and UnsharpMask negative radius
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+:py:class:`~PIL.ImageFilter.GaussianBlur` and
+:py:class:`~PIL.ImageFilter.UnsharpMask` now raise :py:exc:`ValueError` if the
+radius is negative, matching :py:class:`~PIL.ImageFilter.BoxBlur`. Previously, a
+negative radius was silently treated as its absolute value.
