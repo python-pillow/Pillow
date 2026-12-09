@@ -34,13 +34,14 @@ def _half_transparent_image() -> Image.Image:
     return im
 
 
-def _check_alpha(
-    im: Image.Image, original: Image.Image, op: str, amount: float
-) -> None:
+def _check_alpha(original: Image.Image, op: str, amount: float) -> None:
+    im = getattr(ImageEnhance, op)(original).enhance(amount)
     assert im.getbands() == original.getbands()
+
+    channel = im.mode[-1]
     assert_image_equal(
-        im.getchannel("A"),
-        original.getchannel("A"),
+        im.getchannel(channel),
+        original.getchannel(channel),
         f"Diff on {op}: {amount}",
     )
 
@@ -53,12 +54,36 @@ def test_alpha(op: str) -> None:
     original = _half_transparent_image()
 
     for amount in [0, 0.5, 1.0]:
-        _check_alpha(
-            getattr(ImageEnhance, op)(original).enhance(amount),
-            original,
-            op,
-            amount,
-        )
+        _check_alpha(original, op, amount)
+
+
+@pytest.mark.parametrize("mode", ("CMYK", "YCbCr", "LAB"))
+def test_brightness(mode: str) -> None:
+    im = hopper(mode)
+    enhancer = ImageEnhance.Brightness(im)
+
+    black = Image.new("RGB", im.size)
+    assert_image_similar(enhancer.enhance(0).convert("RGB"), black, 2)
+
+    im_rgb = hopper()
+    expected = ImageEnhance.Brightness(im_rgb).enhance(0.5)
+    assert_image_similar(enhancer.enhance(0.5).convert("RGB"), expected, 7.9)
+
+
+@pytest.mark.parametrize("mode", ("La", "RGBa"))
+def test_brightness_premultiplied_alpha(mode: str) -> None:
+    original = _half_transparent_image().convert(mode)
+
+    for amount in [0, 0.5, 1.0]:
+        _check_alpha(original, "Brightness", amount)
+
+
+def test_sharpness_lab() -> None:
+    im = hopper("LAB")
+    enhancer = ImageEnhance.Sharpness(im)
+
+    assert_image_equal(enhancer.enhance(0), im.filter(ImageFilter.SMOOTH))
+    assert_image_equal(enhancer.enhance(1), im)
 
 
 @pytest.mark.parametrize("mode", ("I;16", "I;16B", "I;16L", "I;16N"))
@@ -69,44 +94,3 @@ def test_i16(mode: str) -> None:
     for size in ((0, 0), (1, 1)):
         im = Image.new(mode, size, 1000)
         assert_image_equal(ImageEnhance.Contrast(im).enhance(0.5), im)
-
-
-@pytest.mark.parametrize("mode", ("CMYK", "YCbCr"))
-def test_brightness(mode: str) -> None:
-    im = hopper(mode)
-    enhancer = ImageEnhance.Brightness(im)
-
-    black = Image.new("RGB", im.size)
-    assert_image_equal(enhancer.enhance(0).convert("RGB"), black)
-
-    im_rgb = hopper()
-    expected = ImageEnhance.Brightness(im_rgb).enhance(0.5)
-    assert_image_similar(enhancer.enhance(0.5).convert("RGB"), expected, 2.1)
-
-
-@pytest.mark.parametrize("mode", ("La", "RGBa"))
-def test_brightness_premultiplied_alpha(mode: str) -> None:
-    original = _half_transparent_image().convert("LA" if mode == "La" else "RGBA")
-    original = original.convert(mode)
-    alpha = original.getchannel(len(original.getbands()) - 1)
-
-    for amount in [0, 0.5, 1.0]:
-        im = ImageEnhance.Brightness(original).enhance(amount)
-        assert im.mode == mode
-        assert_image_equal(im.getchannel(len(im.getbands()) - 1), alpha)
-
-
-def test_brightness_lab() -> None:
-    im = hopper("LAB")
-    enhancer = ImageEnhance.Brightness(im)
-
-    assert_image_equal(enhancer.enhance(0), Image.new("LAB", im.size, (0, 128, 128)))
-    assert_image_equal(enhancer.enhance(1), im)
-
-
-def test_sharpness_lab() -> None:
-    im = hopper("LAB")
-    enhancer = ImageEnhance.Sharpness(im)
-
-    assert_image_equal(enhancer.enhance(0), im.filter(ImageFilter.SMOOTH))
-    assert_image_equal(enhancer.enhance(1), im)

@@ -104,15 +104,13 @@ class Brightness(_Enhance):
             c, m, y, _ = image.split()
             black = Image.new("L", image.size, 255)
             self.degenerate = Image.merge(image.mode, (c, m, y, black))
-        elif image.mode in ("YCbCr", "LAB"):
+        elif image.mode in {"YCbCr", "LAB"}:
             self.degenerate = Image.new(image.mode, image.size, (0, 128, 128))
         else:
             self.degenerate = Image.new(image.mode, image.size, 0)
 
-        # Keep the alpha band, also when it is premultiplied ("a").
-        # The "A" band of LAB is a color band
-        if image.mode in ("LA", "La", "PA", "RGBA", "RGBa"):
-            *bands, _ = self.degenerate.split()
+        if image.mode in {"LA", "La", "PA", "RGBA", "RGBa"}:
+            bands = self.degenerate.split()[:-1]
             alpha = image.getchannel(len(bands))
             self.degenerate = Image.merge(image.mode, (*bands, alpha))
 
@@ -129,6 +127,5 @@ class Sharpness(_Enhance):
         self.image = image
         self.degenerate = image.filter(ImageFilter.SMOOTH)
 
-        # The "A" band of LAB is a color band
-        if image.mode in ("LA", "PA", "RGBA"):
+        if image.mode in {"LA", "PA", "RGBA"}:
             self.degenerate.putalpha(image.getchannel("A"))
