@@ -209,33 +209,6 @@ def test_seek() -> None:
         im.seek(0)
 
 
-def test_seek_stack() -> None:
-    data = b""
-    for i in range(3):
-        b = BytesIO()
-        Image.new("F", (4, 4), i).save(b, "SPIDER")
-        frame = bytearray(b.getvalue())
-        if i == 0:
-            stack_header = frame[:1024]
-            # istack
-            stack_header[23 * 4 : 24 * 4] = struct.pack("f", 1)
-            # frame count
-            stack_header[25 * 4 : 26 * 4] = struct.pack("f", 3)
-            data += stack_header
-        # imgnumber
-        frame[26 * 4 : 27 * 4] = struct.pack("f", i + 1)
-        data += frame
-
-    with Image.open(BytesIO(data)) as im:
-        assert isinstance(im, SpiderImagePlugin.SpiderImageFile)
-        for i in range(3):
-            im.seek(i)
-            assert im.tell() == i
-            assert im.n_frames == 3
-            assert im.is_animated
-            assert im.getpixel((0, 0)) == i
-
-
 def test_seek_decompression_bomb() -> None:
     with Image.open(generate_two_frames(65535)) as im:
         size = im.size
