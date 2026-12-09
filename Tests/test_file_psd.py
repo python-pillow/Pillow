@@ -130,6 +130,16 @@ def test_composite() -> None:
             assert im != im_composite
 
 
+def test_layer_channel_order() -> None:
+    with Image.open(test_file) as im:
+        composite = im.convert("RGBA")
+
+        # This layer is an opaque copy of the composite image,
+        # with the alpha channel data stored before the color channels
+        im.seek(2)
+        assert_image_equal(im, composite)
+
+
 def test_seek_mode_change() -> None:
     with Image.open(test_file) as im:
         im.load()
