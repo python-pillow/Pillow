@@ -87,14 +87,13 @@ class FliImageFile(ImageFile.SeekableImageFile):
         # look for palette
         palette = [(a, a, a) for a in range(256)]
 
+        self.__rewind = 128
+
         s = self.fp.read(16)
-
-        self.__offset = 128
-
         if i16(s, 4) == 0xF100:
             # prefix chunk; ignore it
-            self.__offset += i32(s)
-            self.fp.seek(self.__offset)
+            self.__rewind += i32(s)
+            self.fp.seek(self.__rewind)
             s = self.fp.read(16)
 
         if i16(s, 4) == 0xF1FA:
@@ -118,7 +117,6 @@ class FliImageFile(ImageFile.SeekableImageFile):
         # set things up to decode first frame
         self.__frame = -1
         self._fp = self.fp
-        self.__rewind = self.__offset
         self.seek(0)
 
     def _palette(self, palette: list[tuple[int, int, int]], shift: int) -> None:

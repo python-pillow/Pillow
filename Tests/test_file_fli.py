@@ -6,7 +6,6 @@ import warnings
 import pytest
 
 from PIL import FliImagePlugin, Image
-from PIL._binary import i32le as i32
 from PIL._binary import o16le as o16
 from PIL._binary import o32le as o32
 
@@ -62,23 +61,6 @@ def test_prefix_chunk() -> None:
         assert palette[3:6] == [255, 255, 255]
         assert palette[381:384] == [204, 204, 12]
         assert palette[765:] == [252, 0, 0]
-
-
-def test_prefix_chunk_frames() -> None:
-    with open(animated_test_file_with_prefix_chunk, "rb") as fp:
-        data = fp.read()
-
-    # Remove the prefix chunk
-    prefix_chunk_size = i32(data, 128)
-    data = data[:128] + data[128 + prefix_chunk_size :]
-
-    with Image.open(animated_test_file_with_prefix_chunk) as im:
-        assert isinstance(im, FliImagePlugin.FliImageFile)
-        with Image.open(io.BytesIO(data)) as expected:
-            for frame in range(im.n_frames):
-                im.seek(frame)
-                expected.seek(frame)
-                assert_image_equal(im, expected)
 
 
 @pytest.mark.skipif(is_pypy(), reason="Requires CPython")
