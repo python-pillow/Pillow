@@ -303,6 +303,18 @@ class TestImagingPaste:
 
         assert_image_equal(im.crop(rect), Image.new(mode, (128, 128), "white"))
 
+    @pytest.mark.parametrize("mode", ["P", "PA"])
+    @pytest.mark.parametrize("color", ["red", (255, 0, 0), (255, 0, 0, 255)])
+    def test_color_palette(self, mode: str, color: str | tuple[int, ...]) -> None:
+        im = Image.new(mode, (200, 200), "blue")
+
+        rect = (12, 23, 128 + 12, 128 + 23)
+        im.paste(color, rect)
+
+        expected = Image.new("RGBA", (200, 200), "blue")
+        expected.paste("red", rect)
+        assert_image_equal(im.convert("RGBA"), expected)
+
     @pytest.mark.parametrize("mode", ["RGBA", "RGB", "L"])
     def test_color_mask_1(self, mode: str) -> None:
         im = Image.new(mode, (200, 200), (50, 60, 70, 80)[: len(mode)])

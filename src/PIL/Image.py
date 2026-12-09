@@ -1933,7 +1933,8 @@ class Image:
         Instead of an image, the source can be a integer or tuple
         containing pixel values. The method then fills the region
         with the given color. When creating RGB images, you can
-        also use color strings as supported by the ImageColor module. See
+        also use color strings as supported by the ImageColor module.
+        RGB and RGBA tuples are also accepted for P and PA images. See
         :ref:`colors` for more information.
 
         If a mask is given, this method updates only the regions
@@ -2000,6 +2001,9 @@ class Image:
             source = im
 
         self._ensure_mutable()
+
+        if self.mode in {"P", "PA"} and isinstance(source, tuple):
+            source = self._get_palette_color(cast("tuple[int, ...]", source))
 
         if mask:
             mask.load()
