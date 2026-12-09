@@ -126,6 +126,27 @@ def test_rgba() -> None:
         assert_image_similar(im.convert("RGBa").convert("RGB"), im.convert("RGB"), 1.5)
 
 
+@pytest.mark.parametrize(
+    "mode, convert_mode",
+    (
+        ("La", "L"),
+        ("La", "RGB"),
+        ("La", "RGBA"),
+        ("La", "PA"),
+        ("RGBa", "LA"),
+    ),
+)
+def test_premultiplied(mode: str, convert_mode: str) -> None:
+    im = hopper("RGBA")
+    im.putalpha(hopper("L"))
+    if mode == "La":
+        im = im.convert("LA")
+    im = im.convert(mode)
+
+    expected = im.convert(mode.upper()).convert(convert_mode)
+    assert_image_equal(im.convert(convert_mode), expected)
+
+
 def test_rgba_p() -> None:
     im = hopper("RGBA")
     im.putalpha(hopper("L"))
