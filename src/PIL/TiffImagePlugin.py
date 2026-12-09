@@ -1452,7 +1452,7 @@ class TiffImageFile(ImageFile.SeekableImageFile):
             args_list[1] = fp
             args = tuple(args_list)
 
-        decoder = Image._getdecoder(self.mode, "libtiff", args, self.decoderconfig)
+        decoder = Image._getdecoder(self.mode, "libtiff", args)
         try:
             decoder.setimage(self.im, extents)
         except ValueError as e:
