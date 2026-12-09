@@ -143,7 +143,9 @@ class SpiderImageFile(ImageFile.SeekableImageFile):
         self.istack = int(h[24])
         self.imgnumber = int(h[27])
 
-        self.n_frames = 1
+        if self.stkoffset == 0:
+            # Frames reached through seek() keep the stack header's frame count
+            self.n_frames = 1
         if self.istack == 0 and self.imgnumber == 0:
             # stk=0, img=0: a regular 2D image
             offset = hdrlen
