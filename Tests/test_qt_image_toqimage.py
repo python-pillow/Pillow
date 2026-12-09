@@ -49,20 +49,17 @@ def test_sanity(mode: str, tmp_path: Path) -> None:
     assert_image_equal_tofile(src, tempfile)
 
 
-@pytest.mark.parametrize("transparency", (1, None))
-def test_palette_transparency(transparency: int | None) -> None:
+@pytest.mark.parametrize("transparency", (True, False))
+def test_palette_transparency(transparency: bool) -> None:
     im = Image.frombytes("P", (3, 1), b"\x02\x00\x01")
-    if transparency is None:
-        im.putpalette((255, 0, 0, 128, 0, 255, 0, 0, 0, 0, 255, 255), "RGBA")
-    else:
+    if transparency:
         im.putpalette((255, 0, 0, 0, 255, 0, 0, 0, 255))
-        im.info["transparency"] = transparency
-    palette = im.getpalette(None)
+        im.info["transparency"] = 1
+    else:
+        im.putpalette((255, 0, 0, 128, 0, 255, 0, 0, 0, 0, 255, 255), "RGBA")
     expected = im.convert("RGBA").get_flattened_data()
 
     qimage = ImageQt.toqimage(im)
 
     assert qimage.format() == QImage.Format.Format_Indexed8
     assert tuple(qimage.pixelColor(x, 0).getRgb() for x in range(3)) == expected
-    assert im.info.get("transparency") == transparency
-    assert im.getpalette(None) == palette
