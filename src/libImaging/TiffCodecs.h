@@ -25,11 +25,11 @@ typedef struct {
                    * Should be uint32 for libtiff 3.9.x
                    * uint64 for libtiff 4.0.x
                    */
-    TIFF *tiff;   /* Used in write */
-    toff_t eof;
-    int flrealloc; /* may we realloc */
     uint32_t expected_tile_width;
     uint32_t expected_tile_length;
+    TIFF *tiff; /* Used in write */
+    toff_t eof;
+    int flrealloc; /* may we realloc */
 } TIFFSTATE;
 
 /* Convert C file descriptor to WinApi HFILE if LibTiff was compiled with tif_win32.c
@@ -62,7 +62,13 @@ void
 _tiffUnmapProc(thandle_t hdata, tdata_t base, toff_t size);
 
 extern int
-ImagingLibTiffInit(ImagingCodecState state, int fp, uint32_t offset);
+ImagingLibTiffInit(
+    ImagingCodecState state,
+    int fp,
+    uint32_t offset,
+    uint32_t expected_tile_width,
+    uint32_t expected_tile_length
+);
 extern int
 ImagingLibTiffEncodeInit(ImagingCodecState state, char *filename, int fp);
 extern void
