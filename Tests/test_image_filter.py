@@ -354,7 +354,7 @@ def test_invalid_gaussian_blur_filter(radius: int) -> None:
     im = hopper()
     for r in (radius, (radius, radius), (radius, 1), (1, radius)):
         with pytest.raises(ValueError, match="radius"):
-            ImageFilter.GaussianBlur(r)  # type: ignore[arg-type]
+            ImageFilter.GaussianBlur(r)
 
         gaussian_blur_filter = ImageFilter.GaussianBlur(2)
         gaussian_blur_filter.radius = r
