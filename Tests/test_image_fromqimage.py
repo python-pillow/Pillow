@@ -29,40 +29,17 @@ def teardown_module() -> None:
         im.close()
 
 
-def roundtrip(expected: Image.Image) -> None:
-    # PIL -> Qt
-    intermediate = expected.toqimage()
-    # Qt -> PIL
-    result = ImageQt.fromqimage(intermediate)
-
-    if intermediate.hasAlphaChannel():
-        # Qt can store the transparency in a PNG palette as well as an alpha channel.
-        actual = result.convert("RGBA") if result.mode == "P" else result
-        assert_image_equal(actual, expected.convert("RGBA"))
-    else:
-        assert_image_equal(result, expected.convert("RGB"))
-
-
-def test_sanity_1() -> None:
+@pytest.mark.parametrize("mode", ("1", "L", "P", "RGB", "RGBA"))
+def test_sanity(mode: str) -> None:
     for im in ims:
-        roundtrip(im.convert("1"))
+        expected = im.convert(mode)
 
+        # PIL -> Qt
+        intermediate = expected.toqimage()
+        # Qt -> PIL
+        result = ImageQt.fromqimage(intermediate)
 
-def test_sanity_rgb() -> None:
-    for im in ims:
-        roundtrip(im.convert("RGB"))
-
-
-def test_sanity_rgba() -> None:
-    for im in ims:
-        roundtrip(im.convert("RGBA"))
-
-
-def test_sanity_l() -> None:
-    for im in ims:
-        roundtrip(im.convert("L"))
-
-
-def test_sanity_p() -> None:
-    for im in ims:
-        roundtrip(im.convert("P"))
+        if intermediate.hasAlphaChannel():
+            assert_image_equal(result.convert("RGBA"), expected.convert("RGBA"))
+        else:
+            assert_image_equal(result, expected.convert("RGB"))

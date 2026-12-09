@@ -56,10 +56,8 @@ def test_palette_transparency(transparency: bool) -> None:
         im.putpalette((255, 0, 0, 0, 255, 0, 0, 0, 255))
         im.info["transparency"] = 1
     else:
-        im.putpalette((255, 0, 0, 128, 0, 255, 0, 0, 0, 0, 255, 255), "RGBA")
-    expected = im.convert("RGBA").get_flattened_data()
+        im.putpalette((255, 0, 0, 0, 255, 0, 0, 128, 255, 0, 0, 255), "RGBA")
 
-    qimage = ImageQt.toqimage(im)
-
-    assert qimage.format() == QImage.Format.Format_Indexed8
-    assert tuple(qimage.pixelColor(x, 0).getRgb() for x in range(3)) == expected
+    im_roundtrip = ImageQt.fromqimage(ImageQt.toqimage(im))
+    assert im_roundtrip.mode == "P"
+    assert_image_equal(im_roundtrip.convert("RGBA"), im.convert("RGBA"))
