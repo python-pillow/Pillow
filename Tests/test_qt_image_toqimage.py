@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from PIL import ImageQt
+from PIL import Image, ImageQt
 
 from .helper import assert_image_equal, assert_image_equal_tofile, hopper
 
@@ -47,3 +47,17 @@ def test_sanity(mode: str, tmp_path: Path) -> None:
 
     # Check that it actually worked.
     assert_image_equal_tofile(src, tempfile)
+
+
+@pytest.mark.parametrize("transparency", (True, False))
+def test_palette_transparency(transparency: bool) -> None:
+    im = Image.frombytes("P", (3, 1), b"\x02\x00\x01")
+    if transparency:
+        im.putpalette((255, 0, 0, 0, 255, 0, 0, 0, 255))
+        im.info["transparency"] = 1
+    else:
+        im.putpalette((255, 0, 0, 0, 255, 0, 0, 128, 255, 0, 0, 255), "RGBA")
+
+    im_roundtrip = ImageQt.fromqimage(ImageQt.toqimage(im))
+    assert im_roundtrip.mode == "P"
+    assert_image_equal(im_roundtrip.convert("RGBA"), im.convert("RGBA"))
