@@ -194,7 +194,10 @@ def _save(
             exif_data.load(exif)
         if ExifTags.Base.Orientation in exif_data:
             exif_orientation = exif_data.pop(ExifTags.Base.Orientation)
-            exif = exif_data.tobytes() if exif_data else b""
+            try:
+                exif = exif_data.tobytes() if exif_data else b""
+            finally:
+                exif_data[ExifTags.Base.Orientation] = exif_orientation
         elif isinstance(exif, Image.Exif):
             exif = exif_data.tobytes()
 
