@@ -272,17 +272,15 @@ def _layerinfo(fp: IO[bytes], ct_bytes: int) -> list[_Layer]:
                 name = read(length).decode("latin-1", "replace")
 
             fp.seek(data_end)
-        layers.append((name, mode, (x0, y0, x1, y1), channels))
+        layers.append((name, mode, channels, (x0, y0, x1, y1)))
 
     # get tiles
     layerinfo = []
-    for name, mode, bbox, channels in layers:
+    for name, mode, channels, bbox in layers:
         tile = []
         if mode:
-            # The channel data is in the same order as the channel information,
-            # which may start with alpha
             for b in channels:
-                t = _maketile(fp, "L" if mode == "L" else b, bbox, 1)
+                t = _maketile(fp, b, bbox, 1)
                 if t:
                     tile.extend(t)
         layerinfo.append(_Layer(name, mode, bbox, tile))
