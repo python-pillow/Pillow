@@ -322,6 +322,9 @@ def contain(
     :return: An image.
     """
 
+    if size[0] < 0 or size[1] < 0:
+        msg = "Width and height must be >= 0"
+        raise ValueError(msg)
     if image.height == 0:
         return image.crop((0, 0, size[0], 0))
     im_ratio = image.width / image.height
@@ -361,6 +364,9 @@ def cover(
     :return: An image.
     """
 
+    if size[0] < 0 or size[1] < 0:
+        msg = "Width and height must be >= 0"
+        raise ValueError(msg)
     if image.width == 0:
         return image.crop((0, 0, 0, size[1]))
     if image.height == 0:

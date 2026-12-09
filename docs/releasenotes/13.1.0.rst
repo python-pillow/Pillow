@@ -320,3 +320,11 @@ PyPy 3.11
 
 Pillow is no longer tested on PyPy 3.11, and wheels are no longer built for it. Wheels
 are still built for PyPy 3.12.
+
+ImageOps.contain and ImageOps.cover negative size
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+:py:func:`~PIL.ImageOps.contain` and :py:func:`~PIL.ImageOps.cover` now raise
+:py:exc:`ValueError` if the requested size has a negative width or height.
+Previously, a negative dimension could be silently replaced, returning an image
+with a different size than requested.
