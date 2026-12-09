@@ -93,7 +93,8 @@ class FliImageFile(ImageFile.SeekableImageFile):
 
         if i16(s, 4) == 0xF100:
             # prefix chunk; ignore it
-            self.fp.seek(self.__offset + i32(s))
+            self.__offset += i32(s)
+            self.fp.seek(self.__offset)
             s = self.fp.read(16)
 
         if i16(s, 4) == 0xF1FA:
@@ -117,7 +118,7 @@ class FliImageFile(ImageFile.SeekableImageFile):
         # set things up to decode first frame
         self.__frame = -1
         self._fp = self.fp
-        self.__rewind = self.fp.tell()
+        self.__rewind = self.__offset
         self.seek(0)
 
     def _palette(self, palette: list[tuple[int, int, int]], shift: int) -> None:
@@ -156,8 +157,7 @@ class FliImageFile(ImageFile.SeekableImageFile):
             raise self._fp.ex
         if frame == 0:
             self.__frame = -1
-            self._fp.seek(self.__rewind)
-            self.__offset = 128
+            self.__offset = self.__rewind
         else:
             # ensure that the previous frame was loaded
             self.load()
