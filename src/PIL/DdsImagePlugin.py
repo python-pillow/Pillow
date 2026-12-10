@@ -585,21 +585,20 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
         if im.mode[0] == "L":
             pixel_flags = DDPF.LUMINANCE
             args = im.mode
-            if alpha:
-                rgba_mask = [0x000000FF, 0x000000FF, 0x000000FF]
-            else:
-                rgba_mask = [0xFF000000, 0xFF000000, 0xFF000000]
+            rgba_mask = [0x000000FF, 0x000000FF, 0x000000FF]
+            alpha_mask = 0x0000FF00
         else:
             pixel_flags = DDPF.RGB
             args = im.mode[::-1]
             rgba_mask = [0x00FF0000, 0x0000FF00, 0x000000FF]
+            alpha_mask = 0xFF000000
 
             if alpha:
                 r, g, b, a = im.split()
                 im = Image.merge("RGBA", (a, r, g, b))
         if alpha:
             pixel_flags |= DDPF.ALPHAPIXELS
-        rgba_mask.append(0xFF000000 if alpha else 0)
+        rgba_mask.append(alpha_mask if alpha else 0)
 
         fourcc = D3DFMT.UNKNOWN
     fp.write(
