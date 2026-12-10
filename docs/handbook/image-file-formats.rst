@@ -976,9 +976,10 @@ Saving
 The :py:meth:`~PIL.Image.Image.save` method supports the following options:
 
 **optimize**
-    If present and true, instructs the PNG writer to make the output file as
-    small as possible. This includes extra processing in order to find optimal
-    encoder settings.
+    If true, the PNG writer uses ZLIB compression level 9, overriding
+    ``compress_level``, and also considers the Average scanline filter (8-bit
+    indexed-color PNGs use unfiltered scanlines). The output mode and palette
+    are independent of this option.
 
 **transparency**
     For ``P``, ``1``, ``L``, ``I;16``, and ``RGB`` images, this option controls
