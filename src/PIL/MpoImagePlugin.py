@@ -165,7 +165,11 @@ class MpoImageFile(JpegImagePlugin.JpegImageFile, ImageFile.SeekableImageFile):
             msg = "No data found for frame"
             raise ValueError(msg)
         self.fp.seek(self.offset)
+        self.tile = []
         JpegImagePlugin.JpegImageFile._open(self)
+        if not self.tile:
+            msg = "No start of scan found for frame"
+            raise ValueError(msg)
         if self.info.get("exif") != original_exif:
             self._reload_exif()
 
