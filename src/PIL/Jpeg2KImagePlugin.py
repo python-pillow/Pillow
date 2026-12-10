@@ -188,7 +188,9 @@ def _parse_jp2_header(reader: BoxReader) -> tuple[
         elif tbox == b"ftyp":
             if reader.read_fields(">4s")[0] == b"jpx ":
                 mimetype = "image/jpx"
-    assert header is not None
+    if header is None:
+        msg = "Could not find JP2 header"
+        raise SyntaxError(msg)
 
     size = None
     mode = None

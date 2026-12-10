@@ -261,6 +261,19 @@ def test_oversized_box_length(tbox: bytes) -> None:
         Jpeg2KImagePlugin.Jpeg2KImageFile(BytesIO(data))
 
 
+def test_missing_jp2_header() -> None:
+    data = (
+        b"\x00\x00\x00\x0cjP  \x0d\x0a\x87\x0a"  # JP2 signature box
+        b"\x00\x00\x00\x00free"  # last box, without a JP2 header box before it
+    )
+    with pytest.raises(SyntaxError, match="Could not find JP2 header"):
+        Jpeg2KImagePlugin.Jpeg2KImageFile(BytesIO(data))
+
+    with pytest.raises(UnidentifiedImageError):
+        with Image.open(BytesIO(data)):
+            pass
+
+
 def test_large_skipped_box() -> None:
     xml = b" " * 2 * 1024 * 1024
     box = _binary.o32be(8 + len(xml)) + b"xml " + xml
