@@ -65,6 +65,17 @@ def test_invalid_tile_header_entry_length() -> None:
         Image.open(b)
 
 
+@pytest.mark.parametrize("offset", (3216, 3224))
+def test_invalid_size_type(offset: int) -> None:
+    with open("Tests/images/input_bw_one_band.fpx", "rb") as f:
+        data = bytearray(f.read())
+    # Change the width or height property from VT_UI4 to VT_R4
+    data[offset : offset + 4] = b"\x04\x00\x00\x00"
+    b = BytesIO(data)
+    with pytest.raises(OSError, match="Invalid image size"):
+        Image.open(b)
+
+
 def test_decompression_bomb() -> None:
     with open("Tests/images/input_bw_one_band.fpx", "rb") as f:
         data = bytearray(f.read())
