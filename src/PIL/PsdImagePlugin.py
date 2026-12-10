@@ -210,6 +210,10 @@ def _layerinfo(fp: IO[bytes], ct_bytes: int) -> list[_Layer]:
         msg = "Layer block too short for number of layers requested"
         raise SyntaxError(msg)
 
+    # The channel image data for each layer is stored after all of the layer
+    # records, so keep track of where the data for each layer starts
+    offset = 0
+
     for _ in range(abs(ct)):
         # bounding box
         y0 = si32(read(4))
@@ -219,11 +223,7 @@ def _layerinfo(fp: IO[bytes], ct_bytes: int) -> list[_Layer]:
 
         # image info
         ct_types = i16(read(2))
-        if ct_types > 4:
-            fp.seek(ct_types * 6 + 12, io.SEEK_CUR)
-            size = i32(read(4))
-            fp.seek(size, io.SEEK_CUR)
-            continue
+        layer_offset = offset
 
         channels = []
         for _ in range(ct_types):
@@ -237,7 +237,13 @@ def _layerinfo(fp: IO[bytes], ct_bytes: int) -> list[_Layer]:
                 b = ""
 
             channels.append(b)
-            read(4)  # size
+            offset += i32(read(4))  # size
+
+        if ct_types > 4:
+            fp.seek(12, io.SEEK_CUR)
+            size = i32(read(4))
+            fp.seek(size, io.SEEK_CUR)
+            continue
 
         # figure out the image mode
         bands = set(channels)
@@ -272,11 +278,13 @@ def _layerinfo(fp: IO[bytes], ct_bytes: int) -> list[_Layer]:
                 name = read(length).decode("latin-1", "replace")
 
             fp.seek(data_end)
-        layers.append((name, mode, channels, (x0, y0, x1, y1)))
+        layers.append((name, mode, channels, (x0, y0, x1, y1), layer_offset))
 
     # get tiles
     layerinfo = []
-    for name, mode, channels, bbox in layers:
+    start = fp.tell()
+    for name, mode, channels, bbox, offset in layers:
+        fp.seek(start + offset)
         tile = []
         if mode:
             for b in channels:

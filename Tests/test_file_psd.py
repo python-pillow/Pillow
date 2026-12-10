@@ -172,6 +172,10 @@ def test_layer_skip() -> None:
         assert isinstance(im, PsdImagePlugin.PsdImageFile)
         assert im.n_frames == 2
 
+        # The data of the skipped layer is not used for the next layer
+        im.seek(1)
+        assert im.getpixel((0, 0)) == (255, 0, 0, 255)
+
 
 def test_icc_profile() -> None:
     with Image.open(test_file) as im:
@@ -199,6 +203,23 @@ def test_unknown_channel_id() -> None:
 
         # unknown mode
         assert im.layers[0][1] == ""
+
+
+def test_unknown_mode_layer_skip() -> None:
+    with open("Tests/images/composite.psd", "rb") as fp:
+        data = fp.read()
+
+    # Set the first channel id of the first layer to -2, a user supplied layer mask
+    data = data[:806] + b"\xff\xfe" + data[808:]
+
+    b = io.BytesIO(data)
+    with Image.open(b) as im:
+        assert isinstance(im, PsdImagePlugin.PsdImageFile)
+        assert im.layers[0][1] == ""
+
+        # The data of the unknown mode layer is not used for the next layer
+        im.seek(2)
+        assert im.getpixel((0, 0)) == (0, 255, 0)
 
 
 @pytest.mark.parametrize("bbox", ((1, 0, 0, 1), (0, 1, 1, 0)))
