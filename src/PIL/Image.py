@@ -1269,9 +1269,12 @@ class Image:
         except ValueError:
             try:
                 # normalize source image and try again
-                modebase = getmodebase(self.mode)
-                if modebase == self.mode:
-                    raise
+                if self.mode in {"La", "RGBa"}:
+                    modebase = self.mode.replace("a", "A")
+                else:
+                    modebase = getmodebase(self.mode)
+                    if modebase == self.mode:
+                        raise
                 im = im.convert(modebase)
                 im = im.convert(mode, dither)
             except KeyError as e:
