@@ -484,6 +484,58 @@ def test_n_frames(path: str, n_frames: int) -> None:
         assert im.is_animated == (n_frames != 1)
 
 
+@pytest.mark.parametrize(
+    "length",
+    (
+        1,  # extension introducer only
+        5,  # inside graphic control extension
+        10,  # inside image descriptor
+        20,  # inside local color table
+        24,  # before LZW minimum code size
+    ),
+)
+@pytest.mark.parametrize(
+    "second_frame_size", (b"\x01\x00\x01\x00", b"\x03\x00\x02\x00")
+)
+def test_truncated_frame_header(length: int, second_frame_size: bytes) -> None:
+    # 1x1 GIF with a two color global palette and a single frame
+    data = (
+        b"GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff"
+        b",\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02\x44\x01\x00"
+    )
+    # Graphic control extension, then a frame with a local color table
+    second_frame = (
+        b"!\xf9\x04\x00\x00\x00\x00\x00"
+        b",\x00\x00\x00\x00" + second_frame_size + b"\x80\x00\x00\x00\xff\xff\xff"
+        b"\x02\x02\x44\x01\x00"
+    )
+    data += second_frame[:length]
+
+    with Image.open(BytesIO(data)) as im:
+        assert isinstance(im, GifImagePlugin.GifImageFile)
+        assert im.n_frames == 1
+        assert not im.is_animated
+
+    with Image.open(BytesIO(data)) as im:
+        im.load()
+        with pytest.raises(EOFError):
+            im.seek(1)
+        assert im.tell() == 0
+        assert im.size == (1, 1)
+
+
+def test_short_graphic_control_extension() -> None:
+    # Graphic control extension with a block size of 1 instead of 4
+    data = (
+        b"GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff"
+        b"!\xf9\x01\x01\x00"
+        b",\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02\x44\x01\x00;"
+    )
+    with Image.open(BytesIO(data)) as im:
+        im.load()
+        assert "transparency" not in im.info
+
+
 def test_no_change() -> None:
     # Test n_frames does not change the image
     with Image.open("Tests/images/dispose_bgnd.gif") as im:

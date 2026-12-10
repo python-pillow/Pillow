@@ -220,8 +220,10 @@ class GifImageFile(ImageFile.SeekableImageFile):
                 # extensions
                 #
                 s = self.fp.read(1)
+                if not s:
+                    break
                 block = self.data()
-                if s[0] == 249 and block is not None:
+                if s[0] == 249 and block is not None and len(block) >= 4:
                     #
                     # graphic control extension
                     #
@@ -268,6 +270,25 @@ class GifImageFile(ImageFile.SeekableImageFile):
                 # local image
                 #
                 s = self.fp.read(9)
+                if len(s) < 9:
+                    break
+                flags = s[8]
+
+                if flags & 128:
+                    bits = (flags & 7) + 1
+                    p = self.fp.read(3 << bits)
+                    if len(p) < 3 << bits:
+                        break
+                    if self._is_palette_needed(p):
+                        palette = ImagePalette.raw("RGB", p)
+                    else:
+                        palette = False
+
+                # image data
+                lzw_bits = self.fp.read(1)
+                if not lzw_bits:
+                    break
+                bits = lzw_bits[0]
 
                 # extent
                 x0, y0 = i16(s, 0), i16(s, 2)
@@ -287,20 +308,9 @@ class GifImageFile(ImageFile.SeekableImageFile):
 
                         self.im = expanded_im
                 frame_dispose_extent = x0, y0, x1, y1
-                flags = s[8]
 
                 interlace = (flags & 64) != 0
 
-                if flags & 128:
-                    bits = (flags & 7) + 1
-                    p = self.fp.read(3 << bits)
-                    if self._is_palette_needed(p):
-                        palette = ImagePalette.raw("RGB", p)
-                    else:
-                        palette = False
-
-                # image data
-                bits = self.fp.read(1)[0]
                 self.__offset = self.fp.tell()
                 break
             s = b""
