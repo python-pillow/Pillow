@@ -22,42 +22,33 @@ def test_sanity() -> None:
         assert im.getpixel((16, 16)) == (84, 87, 86, 255)
 
 
-def test_largest_cursor() -> None:
+@pytest.mark.parametrize(
+    "sizes, expected",
+    (
+        ([(1, 1), (8, 8), (4, 4)], (8, 8)),
+        ([(1, 1), (0, 0), (4, 4)], (256, 256)),
+    ),
+)
+def test_largest_cursor(
+    sizes: list[tuple[int, int]], expected: tuple[int, int]
+) -> None:
     magic = b"\x00\x00\x02\x00"
-    sizes = ((1, 1), (8, 8), (4, 4))
-    data = magic + o16(len(sizes))
-    for w, h in sizes:
-        image_offset = 6 + len(sizes) * 16 if (w, h) == max(sizes) else 0
-        data += o8(w) + o8(h) + o8(0) * 10 + o32(image_offset)
-    data += (
-        o32(12)  # header size
-        + o16(8)  # width
-        + o16(16)  # height
-        + o16(0)  # planes
-        + o16(1)  # bits
-    )
-    with Image.open(BytesIO(data)) as im:
-        assert im.size == (8, 8)
-
-
-def test_largest_cursor_256() -> None:
-    # A width and height of 0 in the directory mean 256
-    magic = b"\x00\x00\x02\x00"
-    sizes = ((32, 32), (0, 0))
     data = magic + o16(len(sizes))
     for i, (w, h) in enumerate(sizes):
         image_offset = 6 + len(sizes) * 16 + i * 12
         data += o8(w) + o8(h) + o8(0) * 10 + o32(image_offset)
-    for size in (32, 256):
+    for size in sizes:
+        if size == (0, 0):
+            size = (256, 256)
         data += (
             o32(12)  # header size
-            + o16(size)  # width
-            + o16(size * 2)  # height
+            + o16(size[0])  # width
+            + o16(size[1] * 2)  # height
             + o16(0)  # planes
             + o16(1)  # bits
         )
     with Image.open(BytesIO(data)) as im:
-        assert im.size == (256, 256)
+        assert im.size == expected
 
 
 @pytest.mark.parametrize("mode", ("1", "L"))
