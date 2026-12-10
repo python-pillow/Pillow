@@ -178,20 +178,12 @@ def mark_if_feature_version(
     mark: pytest.MarkDecorator,
     feature: str,
     version_blacklist: str,
-    reason: str | None = None,
 ) -> pytest.MarkDecorator:
     version = features.version(feature)
     if version is None:
         return pytest.mark.pil_noop_mark()
-    if reason is None:
-        reason = f"{feature} is {version_blacklist}"
-    version_required = parse_version(version_blacklist)
-    version_available = parse_version(version)
-    if (
-        version_available.major == version_required.major
-        and version_available.minor == version_required.minor
-    ):
-        return mark(reason=reason)
+    if version == version_blacklist:
+        return mark(reason=f"{feature} is {version_blacklist}")
     return pytest.mark.pil_noop_mark()
 
 
