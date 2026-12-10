@@ -138,6 +138,12 @@ def test_tiled_offset_too_small(card: ImageFile.ImageFile) -> None:
         roundtrip(card, tile_size=(128, 128), tile_offset=(0, 0), offset=(128, 32))
 
 
+@pytest.mark.parametrize("offset", ((32, 32), (0, 481), (641, 0), (641, 481)))
+def test_offset_rt(card: ImageFile.ImageFile, offset: tuple[int, int]) -> None:
+    im = roundtrip(card, offset=offset)
+    assert_image_equal(im, card)
+
+
 def test_irreversible_rt(card: ImageFile.ImageFile) -> None:
     im = roundtrip(card, irreversible=True, quality_layers=[20])
     assert_image_similar(im, card, 2.0)
