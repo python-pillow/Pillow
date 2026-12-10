@@ -67,20 +67,19 @@ class GdImageFile(ImageFile.ImageFile):
         Image._decompression_bomb_check(self.size)
 
         true_color = s[6]
-        true_color_offset = 2 if true_color else 0
+        # palette images store the number of colors before the transparency index
+        colors_offset = 0 if true_color else 2
 
         # transparency index
-        tindex = i32(s, 7 + true_color_offset)
+        tindex = i32(s, 7 + colors_offset)
         if tindex < 256:
             self.info["transparency"] = tindex
 
         self.palette = ImagePalette.raw(
-            "RGBX", s[7 + true_color_offset + 6 : 7 + true_color_offset + 6 + 256 * 4]
+            "RGBX", s[7 + colors_offset + 4 : 7 + colors_offset + 4 + 256 * 4]
         )
 
-        self.tile = [
-            ImageFile._Tile("raw", None, 7 + true_color_offset + 6 + 256 * 4, "L")
-        ]
+        self.tile = [ImageFile._Tile("raw", None, 7 + colors_offset + 4 + 256 * 4, "L")]
 
 
 def open(fp: StrOrBytesPath | IO[bytes], mode: str = "r") -> GdImageFile:
