@@ -1267,16 +1267,14 @@ class Image:
         try:
             im = im.convert(mode, dither)
         except ValueError:
-            if self.mode in {"La", "RGBa"}:
-                # unpremultiply alpha and try again, keeping the alpha channel
-                return self.convert({"La": "LA", "RGBa": "RGBA"}[self.mode]).convert(
-                    mode, dither=dither, palette=palette, colors=colors
-                )
             try:
                 # normalize source image and try again
-                modebase = getmodebase(self.mode)
-                if modebase == self.mode:
-                    raise
+                if self.mode in {"La", "RGBa"}:
+                    modebase = self.mode.replace("a", "A")
+                else:
+                    modebase = getmodebase(self.mode)
+                    if modebase == self.mode:
+                        raise
                 im = im.convert(modebase)
                 im = im.convert(mode, dither)
             except KeyError as e:

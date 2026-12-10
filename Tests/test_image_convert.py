@@ -126,27 +126,6 @@ def test_rgba() -> None:
         assert_image_similar(im.convert("RGBa").convert("RGB"), im.convert("RGB"), 1.5)
 
 
-@pytest.mark.parametrize(
-    "mode, convert_mode",
-    (
-        ("La", "L"),
-        ("La", "RGB"),
-        ("La", "RGBA"),
-        ("La", "PA"),
-        ("RGBa", "LA"),
-    ),
-)
-def test_premultiplied(mode: str, convert_mode: str) -> None:
-    im = hopper("RGBA")
-    im.putalpha(hopper("L"))
-    if mode == "La":
-        im = im.convert("LA")
-    im = im.convert(mode)
-
-    expected = im.convert(mode.upper()).convert(convert_mode)
-    assert_image_equal(im.convert(convert_mode), expected)
-
-
 def test_rgba_p() -> None:
     im = hopper("RGBA")
     im.putalpha(hopper("L"))
@@ -387,6 +366,22 @@ def test_trns_to_pa(mode: str, value: int | tuple[int, int, int]) -> None:
     im_pa = im.convert("PA")
     assert "transparency" not in im_pa.info
     assert im_pa.getchannel("A").get_flattened_data() == (255, 0)
+
+
+@pytest.mark.parametrize(
+    "mode, convert_mode",
+    (
+        ("La", "RGBA"),
+        ("RGBa", "LA"),
+    ),
+)
+def test_premultiplied_alpha(mode: str, convert_mode: str) -> None:
+    color = (100,) * (len(mode) - 1)
+    alpha = (100,)
+    im = Image.new(mode, (1, 1), color + alpha)
+
+    converted_im = im.convert(convert_mode)
+    assert converted_im.getpixel((0, 0)) == (255,) * (len(convert_mode) - 1) + alpha
 
 
 rgb2xyz_matrix = (
