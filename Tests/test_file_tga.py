@@ -115,6 +115,29 @@ def test_palette_depth_32(tmp_path: Path) -> None:
     assert reloaded_rgba.getpixel((0, 1)) == (0, 0, 255, 0)
 
 
+@pytest.mark.parametrize("mode", ("L", "LA", "RGB", "RGBA"))
+def test_unused_colormap(mode: str) -> None:
+    im = hopper(mode)
+    b = BytesIO()
+    im.save(b, "TGA")
+    data = b.getvalue()
+
+    # Add a color map, which is not used by grayscale or true-color image data
+    data = (
+        data[:1]
+        + b"\x01"  # color map type
+        + data[2:5]
+        + _binary.o16le(2)  # color map length
+        + b"\x18"  # color map entry size
+        + data[8:18]
+        + b"\x00\x00\xff" * 2
+        + data[18:]
+    )
+    with Image.open(BytesIO(data)) as reloaded:
+        assert reloaded.mode == mode
+        assert_image_equal(reloaded.convert("RGBA"), im.convert("RGBA"))
+
+
 def test_rgba_16() -> None:
     with Image.open("Tests/images/rgba16.tga") as im:
         assert im.mode == "RGBA"

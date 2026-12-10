@@ -117,7 +117,7 @@ class TgaImageFile(ImageFile.ImageFile):
         if id_len:
             self.info["id_section"] = self.fp.read(id_len)
 
-        if colormaptype:
+        if self.mode == "P":
             # read palette
             start, size, mapdepth = i16(s, 3), i16(s, 5), s[7] // 8
             try:
@@ -132,6 +132,10 @@ class TgaImageFile(ImageFile.ImageFile):
             )
             if "A" in rawmode:
                 self.palette.mode = "RGBA"
+        elif colormaptype:
+            # grayscale and true-color images may include a color map,
+            # but do not use it
+            self.fp.seek(i16(s, 5) * ((s[7] + 7) // 8), os.SEEK_CUR)
 
         # setup tile descriptor
         try:
