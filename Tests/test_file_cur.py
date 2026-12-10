@@ -81,3 +81,42 @@ def test_invalid_file() -> None:
     with open(no_cursors_file, "rb") as cur.fp:
         with pytest.raises(TypeError):
             cur._open()
+
+
+def test_multi_entry_32bit_rgba() -> None:
+    magic = b"\x00\x00\x02\x00"
+    entries = [(1, 1), (2, 2)]
+    # 40-byte BITMAPINFOHEADER + BGRA pixels + AND mask (4-byte aligned rows)
+    bmp_blocks: list[bytes] = []
+    for w, h in entries:
+        header = (
+            o32(40)  # header size
+            + o32(w)  # width
+            + o32(h * 2)  # height (XOR + AND)
+            + o16(1)  # planes
+            + o16(32)  # bits per pixel
+            + o32(0)  # BI_RGB (RAW)
+            + o32(0)  # image size
+            + o32(0)  # x ppm
+            + o32(0)  # y ppm
+            + o32(0)  # colors used
+            + o32(0)  # important colors
+        )
+        # Bottom-up BGRA pixels with distinct alpha values
+        pixels = b"".join(bytes([10, 20, 30, 128]) for _ in range(w * h))
+        and_mask = b"\x00" * (4 * h)
+        bmp_blocks.append(header + pixels + and_mask)
+
+    data = magic + o16(len(entries))
+    offset = 6 + len(entries) * 16
+    for (w, h), block in zip(entries, bmp_blocks):
+        data += (
+            o8(w) + o8(h) + o8(0) * 2 + o16(0) + o16(0) + o32(len(block)) + o32(offset)
+        )
+        offset += len(block)
+    data += b"".join(bmp_blocks)
+
+    with Image.open(BytesIO(data)) as im:
+        assert im.size == (2, 2)
+        assert im.mode == "RGBA"
+        assert im.getpixel((0, 0)) == (30, 20, 10, 128)
