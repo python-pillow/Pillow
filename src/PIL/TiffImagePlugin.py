@@ -1708,6 +1708,9 @@ class TiffImageFile(ImageFile.SeekableImageFile):
             if STRIPOFFSETS in self.tag_v2:
                 offsets = self.tag_v2[STRIPOFFSETS]
                 h = self.tag_v2.get(ROWSPERSTRIP, ysize)
+                if not isinstance(h, int):
+                    msg = "Invalid rows per strip"
+                    raise ValueError(msg)
                 w = xsize
             else:
                 # tiled image
@@ -1718,6 +1721,9 @@ class TiffImageFile(ImageFile.SeekableImageFile):
                     msg = "Invalid tile dimensions"
                     raise ValueError(msg)
                 w = tilewidth
+            if not all(isinstance(offset, int) for offset in offsets):
+                msg = "Invalid strip or tile offsets"
+                raise ValueError(msg)
 
             if w == xsize and h == ysize and self._planar_configuration != 2:
                 # Every tile covers the image. Only use the last offset

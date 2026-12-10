@@ -883,6 +883,31 @@ class TestFileTiff:
         with pytest.raises(ValueError):
             Image.open(b)
 
+    @pytest.mark.parametrize(
+        "tag, message",
+        (
+            (TiffImagePlugin.STRIPOFFSETS, "Invalid strip or tile offsets"),
+            (TiffImagePlugin.ROWSPERSTRIP, "Invalid rows per strip"),
+        ),
+    )
+    def test_non_integer_strip_tag(self, tag: int, message: str) -> None:
+        b = BytesIO()
+        Image.new("L", (4, 4)).save(b, "TIFF")
+        data = bytearray(b.getvalue())
+
+        # Change the type of the tag from LONG to FLOAT
+        ifd_offset = _binary.i32le(data, 4)
+        for i in range(_binary.i16le(data, ifd_offset)):
+            entry_offset = ifd_offset + 2 + i * 12
+            if _binary.i16le(data, entry_offset) == tag:
+                data[entry_offset + 2 : entry_offset + 4] = _binary.o16le(11)
+                break
+        else:
+            pytest.fail("Tag not found")
+
+        with pytest.raises(ValueError, match=message):
+            Image.open(BytesIO(data))
+
     @pytest.mark.parametrize("mode", ("P", "PA"))
     def test_palette(self, mode: str, tmp_path: Path) -> None:
         outfile = tmp_path / "temp.tif"
