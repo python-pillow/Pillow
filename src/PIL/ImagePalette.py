@@ -211,11 +211,13 @@ class ImagePalette:
     ) -> int | tuple[int, ...]:
         if len(color) not in {3, 4}:
             return color
+
+        # RGB or RGBA value for a P or PA image
         if image.mode == "PA":
             alpha = color[3] if len(color) == 4 else 255
-            return (self.getcolor(color[:3], image), alpha)
-        else:
-            return self.getcolor(color, image)
+            color = color[:3]
+        palette_index = self.getcolor(color, image)
+        return (palette_index, alpha) if image.mode == "PA" else palette_index
 
     def save(self, fp: str | IO[str]) -> None:
         """Save palette to text file.
