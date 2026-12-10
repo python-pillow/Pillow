@@ -5,7 +5,7 @@ import warnings
 
 import pytest
 
-from PIL import FliImagePlugin, Image, ImageFile
+from PIL import FliImagePlugin, Image
 from PIL._binary import o16le as o16
 from PIL._binary import o32le as o32
 
@@ -47,8 +47,7 @@ def test_sanity() -> None:
         assert im.is_animated
 
 
-def test_prefix_chunk(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(ImageFile, "LOAD_TRUNCATED_IMAGES", True)
+def test_prefix_chunk() -> None:
     with Image.open(animated_test_file_with_prefix_chunk) as im:
         assert isinstance(im, FliImagePlugin.FliImageFile)
         assert im.mode == "P"
