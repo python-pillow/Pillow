@@ -177,7 +177,65 @@ pack1L(UINT8 *out, const UINT8 *in, int pixels) {
 }
 
 static void
+packL1(UINT8 *out, const UINT8 *in, int pixels) {
+    int i, m, b;
+    /* grayscale, keeping the highest bit of each pixel */
+    b = 0;
+    m = 128;
+    for (i = 0; i < pixels; i++) {
+        if (in[i] & 128) {
+            b |= m;
+        }
+        m >>= 1;
+        if (m == 0) {
+            *out++ = b;
+            b = 0;
+            m = 128;
+        }
+    }
+    if (m != 128) {
+        *out++ = b;
+    }
+}
+
+static void
+packL2(UINT8 *out, const UINT8 *in, int pixels) {
+    /* grayscale, keeping the highest 2 bits of each pixel */
+    while (pixels >= 4) {
+        *out++ = (in[0] & 0xc0) | ((in[1] >> 2) & 0x30) | ((in[2] >> 4) & 0x0c) |
+                 (in[3] >> 6);
+        in += 4;
+        pixels -= 4;
+    }
+
+    switch (pixels) {
+        case 3:
+            out[0] = (in[0] & 0xc0) | ((in[1] >> 2) & 0x30) | ((in[2] >> 4) & 0x0c);
+            break;
+        case 2:
+            out[0] = (in[0] & 0xc0) | ((in[1] >> 2) & 0x30);
+            break;
+        case 1:
+            out[0] = in[0] & 0xc0;
+    }
+}
+
+static void
 packL4(UINT8 *out, const UINT8 *in, int pixels) {
+    /* grayscale, keeping the highest 4 bits of each pixel */
+    while (pixels >= 2) {
+        *out++ = (in[0] & 0xf0) | (in[1] >> 4);
+        in += 2;
+        pixels -= 2;
+    }
+
+    if (pixels) {
+        out[0] = in[0] & 0xf0;
+    }
+}
+
+static void
+packP4(UINT8 *out, const UINT8 *in, int pixels) {
     while (pixels >= 2) {
         *out++ = (in[0] << 4) | (in[1] & 15);
         in += 2;
@@ -190,7 +248,7 @@ packL4(UINT8 *out, const UINT8 *in, int pixels) {
 }
 
 static void
-packL2(UINT8 *out, const UINT8 *in, int pixels) {
+packP2(UINT8 *out, const UINT8 *in, int pixels) {
     while (pixels >= 4) {
         *out++ = (in[0] << 6) | ((in[1] & 3) << 4) | ((in[2] & 3) << 2) | (in[3] & 3);
         in += 4;
@@ -547,7 +605,7 @@ static struct {
 
     /* grayscale */
     {IMAGING_MODE_L, IMAGING_RAWMODE_L, 8, copy1},
-    {IMAGING_MODE_L, IMAGING_RAWMODE_L_1, 1, pack1},
+    {IMAGING_MODE_L, IMAGING_RAWMODE_L_1, 1, packL1},
     {IMAGING_MODE_L, IMAGING_RAWMODE_L_2, 2, packL2},
     {IMAGING_MODE_L, IMAGING_RAWMODE_L_4, 4, packL4},
     {IMAGING_MODE_L, IMAGING_RAWMODE_L_16, 16, packL16},
@@ -562,8 +620,8 @@ static struct {
 
     /* palette */
     {IMAGING_MODE_P, IMAGING_RAWMODE_P_1, 1, pack1},
-    {IMAGING_MODE_P, IMAGING_RAWMODE_P_2, 2, packL2},
-    {IMAGING_MODE_P, IMAGING_RAWMODE_P_4, 4, packL4},
+    {IMAGING_MODE_P, IMAGING_RAWMODE_P_2, 2, packP2},
+    {IMAGING_MODE_P, IMAGING_RAWMODE_P_4, 4, packP4},
     {IMAGING_MODE_P, IMAGING_RAWMODE_P, 8, copy1},
 
     /* palette w. alpha */

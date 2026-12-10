@@ -93,6 +93,19 @@ Two new image processing operations are available in ImageOps.
 Other changes
 =============
 
+Saving L images with fewer PNG bits
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When saving an L image as PNG with ``bits`` set to 1, 2 or 4, Pillow kept the low
+bits of each pixel, so a pixel value of 58 was written as 10 and read back as 170.
+The high bits are now kept, matching how these images are read, and a
+``transparency`` value is reduced in the same way.
+
+This comes from the ``L;1``, ``L;2`` and ``L;4`` raw modes, which now keep the high
+bits when packing L data, for example in
+:py:meth:`~PIL.Image.Image.tobytes`. Before, ``L;2`` and ``L;4`` kept the low bits,
+and ``L;1`` set a bit for any non-zero pixel.
+
 PCX and ZIP decoder row sizes
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
