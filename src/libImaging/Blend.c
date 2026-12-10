@@ -17,10 +17,11 @@
 
 #include "Imaging.h"
 
-// 0.49999997F is the largest float below 0.5.
-// Adding it and truncating rounds non-negative values
-// (which are what we deal with here) without using libm's roundf().
-#define ROUND_BIAS 0.49999997F
+// Adding 0.5 and truncating rounds non-negative values half away from zero
+// (which is what roundf() does) without calling into libm.
+// (0.49999997F would also be exact under strict float evaluation,
+// but not on x87, where the sum stays in extended precision and x.5 rounds down.)
+#define ROUND_BIAS 0.5F
 
 /**
  * Interpolate (or, for alpha outside [0, 1], extrapolate) between imIn1 and
