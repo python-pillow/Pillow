@@ -86,16 +86,16 @@ ImageDraw instance with the RGBA mode::
     d.rectangle((0, 0, 1, 1), (0, 255, 0, 127))
     assert im.getpixel((0, 0)) == (128, 127, 0)
 
-If you would like to combine translucent color with an RGBA image underneath, you will
-need to combine multiple images::
+To draw translucent color over an RGBA image, draw on a separate transparent image
+and combine the images with :py:func:`~PIL.Image.alpha_composite`::
 
     from PIL import Image, ImageDraw
-    im = Image.new("RGBA", (1, 1), (255, 0, 0, 255))
+    im = Image.new("RGBA", (1, 1), (255, 0, 0, 127))
     im2 = Image.new("RGBA", (1, 1))
     d = ImageDraw.Draw(im2)
     d.rectangle((0, 0, 1, 1), (0, 255, 0, 127))
-    im.paste(im2.convert("RGB"), mask=im2)
-    assert im.getpixel((0, 0)) == (128, 127, 0, 255)
+    out = Image.alpha_composite(im, im2)
+    assert out.getpixel((0, 0)) == (85, 170, 0, 191)
 
 Fonts
 ^^^^^
