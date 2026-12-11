@@ -21,7 +21,6 @@ def test_sanity() -> None:
 def test_transparency() -> None:
     with open(TEST_GD_FILE, "rb") as fp:
         data = bytearray(fp.read())
-    # The transparency index follows the two byte number of colors
     data[9:13] = b"\x00\x00\x00\x05"
     with GdImageFile.open(BytesIO(data)) as im:
         assert im.info["transparency"] == 5
