@@ -603,6 +603,12 @@ class TestFileJpeg:
             with pytest.raises(OSError, match="broken data stream"):
                 im.load()
 
+    def test_draft_lossless(self) -> None:
+        with Image.open("Tests/images/lossless.jpg") as im:
+            im.draft("L", (16, 16))
+            im.load()
+            assert im.size == (64, 64)
+
     def test_qtables(self) -> None:
         def _n_qtables_helper(n: int, test_file: str) -> None:
             b = BytesIO()
