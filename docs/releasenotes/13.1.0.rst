@@ -93,6 +93,12 @@ Two new image processing operations are available in ImageOps.
 Other changes
 =============
 
+Reducing by large factors
+^^^^^^^^^^^^^^^^^^^^^^^^^
+
+:py:meth:`~PIL.Image.Image.reduce` lost precision, and could overflow, when reducing
+by very large factors. Pixel values are now computed exactly in these cases.
+
 PCX and ZIP decoder row sizes
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
