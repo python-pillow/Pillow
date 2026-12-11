@@ -117,25 +117,24 @@ class TgaImageFile(ImageFile.ImageFile):
         if id_len:
             self.info["id_section"] = self.fp.read(id_len)
 
-        if self.mode == "P":
-            # read palette
+        if colormaptype:
             start, size, mapdepth = i16(s, 3), i16(s, 5), s[7] // 8
-            try:
-                rawmode = {2: "BGRA;15Z", 3: "BGR", 4: "BGRA"}[mapdepth]
-            except KeyError:
-                msg = "unknown TGA map depth"
-                raise SyntaxError(msg)
-            self.palette = ImagePalette.raw(
-                rawmode,
-                bytes(mapdepth * start)
-                + ImageFile._safe_read(self.fp, mapdepth * size),
-            )
-            if "A" in rawmode:
-                self.palette.mode = "RGBA"
-        elif colormaptype:
-            # grayscale and true-color images may include a color map,
-            # but do not use it
-            self.fp.seek(i16(s, 5) * ((s[7] + 7) // 8), os.SEEK_CUR)
+            if self.mode == "P":
+                # read palette
+                try:
+                    rawmode = {2: "BGRA;15Z", 3: "BGR", 4: "BGRA"}[mapdepth]
+                except KeyError:
+                    msg = "unknown TGA map depth"
+                    raise SyntaxError(msg)
+                self.palette = ImagePalette.raw(
+                    rawmode,
+                    bytes(mapdepth * start)
+                    + ImageFile._safe_read(self.fp, mapdepth * size),
+                )
+                if "A" in rawmode:
+                    self.palette.mode = "RGBA"
+            else:
+                self.fp.seek(mapdepth * size, os.SEEK_CUR)
 
         # setup tile descriptor
         try:
