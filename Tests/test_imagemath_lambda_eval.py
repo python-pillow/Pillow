@@ -467,6 +467,12 @@ def test_logical_equal() -> None:
         )
         == "I 0"
     )
+    assert (
+        pixel(
+            ImageMath.lambda_eval(lambda args: args["equal"](args["F"], args["F"]), F=F)
+        )
+        == "F 1.0"
+    )
 
 
 def test_logical_not_equal() -> None:
@@ -517,6 +523,14 @@ def test_logical_not_equal() -> None:
             )
         )
         == "I 1"
+    )
+    assert (
+        pixel(
+            ImageMath.lambda_eval(
+                lambda args: args["notequal"](args["F"], args["I"]), F=F, I=I
+            )
+        )
+        == "F 1.0"
     )
 
 
