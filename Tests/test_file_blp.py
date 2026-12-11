@@ -87,6 +87,18 @@ def test_save(tmp_path: Path) -> None:
         im.save(f)
 
 
+@pytest.mark.parametrize("version, header_size", (("BLP1", 28), ("BLP2", 20)))
+def test_save_mipmap_offset(tmp_path: Path, version: str, header_size: int) -> None:
+    f = tmp_path / "temp.blp"
+    im = hopper("P")
+    im.save(f, blp_version=version)
+
+    with open(f, "rb") as fp:
+        data = fp.read()
+    (offset,) = struct.unpack_from("<I", data, header_size)
+    assert data[offset:] == im.tobytes()
+
+
 @pytest.mark.parametrize(
     "test_file",
     [
