@@ -332,6 +332,7 @@ def test_combine(
         ("rm", "right"),  # pass with getsize
     ),
 )
+@mark_if_feature_version(pytest.mark.valgrind_known_leak, "freetype2", "2.14.2")
 def test_combine_multiline(anchor: str, align: str) -> None:
     # test that multiline text uses getlength, not getsize or getbbox
 
