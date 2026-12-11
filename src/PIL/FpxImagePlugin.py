@@ -86,8 +86,8 @@ class FpxImageFile(ImageFile.ImageFile):
 
         width, height = prop[0x1000002], prop[0x1000003]
         if not isinstance(width, int) or not isinstance(height, int):
-            msg = "Invalid image size"
-            raise OSError(msg)
+            msg = "Invalid dimensions"
+            raise ValueError(msg)
         self._size = width, height
         # The size bounds the number of tile descriptors read in _open_subimage()
         Image._decompression_bomb_check(self._size)
