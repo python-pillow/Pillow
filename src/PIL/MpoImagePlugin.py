@@ -167,13 +167,11 @@ class MpoImageFile(JpegImagePlugin.JpegImageFile, ImageFile.SeekableImageFile):
         self.fp.seek(self.offset)
         self.tile = []
         JpegImagePlugin.JpegImageFile._open(self)
-        if not self.tile:
-            msg = "No start of scan found for frame"
-            raise ValueError(msg)
         if self.info.get("exif") != original_exif:
             self._reload_exif()
 
-        self.tile = [ImageFile._Tile("jpeg", None, self.offset, self.tile[0].args)]
+        if self.tile:
+            self.tile = [self.tile[0]._replace(offset=self.offset)]
         self.__frame = frame
 
     def tell(self) -> int:
