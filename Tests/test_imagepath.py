@@ -127,6 +127,18 @@ def test_invalid_path_constructors() -> None:
     with pytest.raises(ValueError, match="incorrect coordinate type"):
         ImagePath.Path(("a", "b"))
 
+    class CustomList(list[int]):
+        pass
+
+    with pytest.raises(TypeError, match="argument must be list or tuple"):
+        ImagePath.Path(CustomList())
+
+    class CustomTuple(tuple[int]):
+        pass
+
+    with pytest.raises(TypeError, match="argument must be list or tuple"):
+        ImagePath.Path(CustomTuple())
+
 
 @pytest.mark.parametrize(
     "coords",
