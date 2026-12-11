@@ -31,6 +31,7 @@
  */
 
 #include "Imaging.h"
+#include "RgbSimd.h"
 #include "Convert.h"
 
 #define R 0
@@ -581,9 +582,46 @@ unpackP4L(UINT8 *out, const UINT8 *in, int pixels) {
 
 /* Unpack to "RGB" image */
 
+#ifdef RGB_SVE_TARGET
+RGB_SVE_TARGET static void
+unpackRGBSVE(UINT8 *out, const UINT8 *in, int pixels) {
+    const int lanes = (int)svcntb();
+    while (pixels > 0) {
+        svbool_t active = svwhilelt_b8_s32(0, pixels);
+        svuint8x3_t rgb = svld3_u8(active, in);
+        svuint8x4_t rgba = svcreate4_u8(
+            svget3_u8(rgb, 0), svget3_u8(rgb, 1), svget3_u8(rgb, 2), svdup_u8(255)
+        );
+        svst4_u8(active, out, rgba);
+        if (pixels <= lanes) {
+            break;
+        }
+        in += lanes * 3;
+        out += lanes * 4;
+        pixels -= lanes;
+    }
+}
+#endif
+
 void
 ImagingUnpackRGB(UINT8 *_out, const UINT8 *in, int pixels) {
     int i = 0;
+#ifdef RGB_SVE_TARGET
+    if (pixels >= 16 && RGB_HAS_SVE()) {
+        unpackRGBSVE(_out, in, pixels);
+        return;
+    }
+#endif
+#if defined(__aarch64__) && defined(__ARM_NEON)
+    while (pixels >= 16) {
+        uint8x16x3_t rgb = vld3q_u8(in);
+        uint8x16x4_t rgba = {{rgb.val[0], rgb.val[1], rgb.val[2], vdupq_n_u8(255)}};
+        vst4q_u8(_out, rgba);
+        in += 48;
+        _out += 64;
+        pixels -= 16;
+    }
+#endif
     /* RGB triplets */
     for (; i < pixels - 1; i++) {
         UINT32 iv;

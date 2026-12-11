@@ -26,6 +26,7 @@
  */
 
 #include "Imaging.h"
+#include "RgbSimd.h"
 
 #define R 0
 #define G 1
@@ -254,9 +255,46 @@ packLAL(UINT8 *out, const UINT8 *in, int pixels) {
     }
 }
 
+#ifdef RGB_SVE_TARGET
+RGB_SVE_TARGET static void
+packRGBSVE(UINT8 *out, const UINT8 *in, int pixels) {
+    const int lanes = (int)svcntb();
+    while (pixels > 0) {
+        svbool_t active = svwhilelt_b8_s32(0, pixels);
+        svuint8x4_t rgba = svld4_u8(active, in);
+        svuint8x3_t rgb = svcreate3_u8(
+            svget4_u8(rgba, 0), svget4_u8(rgba, 1), svget4_u8(rgba, 2)
+        );
+        svst3_u8(active, out, rgb);
+        if (pixels <= lanes) {
+            break;
+        }
+        in += lanes * 4;
+        out += lanes * 3;
+        pixels -= lanes;
+    }
+}
+#endif
+
 void
 ImagingPackRGB(UINT8 *out, const UINT8 *in, int pixels) {
     int i = 0;
+#ifdef RGB_SVE_TARGET
+    if (pixels >= 16 && RGB_HAS_SVE()) {
+        packRGBSVE(out, in, pixels);
+        return;
+    }
+#endif
+#if defined(__aarch64__) && defined(__ARM_NEON)
+    while (pixels >= 16) {
+        uint8x16x4_t rgba = vld4q_u8(in);
+        uint8x16x3_t rgb = {{rgba.val[0], rgba.val[1], rgba.val[2]}};
+        vst3q_u8(out, rgb);
+        in += 64;
+        out += 48;
+        pixels -= 16;
+    }
+#endif
     /* RGB triplets */
     for (; i < pixels - 1; i++) {
         memcpy(out, in + i * 4, 4);
