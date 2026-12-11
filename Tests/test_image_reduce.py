@@ -62,7 +62,7 @@ def test_args_factor(size: int | tuple[int, int], expected: tuple[int, int]) -> 
         ((1, 2**31 - 1), (10, 1)),
     ),
 )
-def test_large_factor(
+def test_large_factor_size(
     factor: int | tuple[int, int], expected: tuple[int, int], mode: str
 ) -> None:
     im = Image.new(mode, (10, 10))
@@ -70,7 +70,7 @@ def test_large_factor(
 
 
 @pytest.mark.parametrize("mode", ("L", "LA", "RGB", "RGBA", "I", "I;16", "F"))
-@pytest.mark.parametrize("color", (255, 200))
+@pytest.mark.parametrize("color", (200, 255))
 @pytest.mark.parametrize(
     "size, factor",
     (
@@ -83,7 +83,7 @@ def test_large_factor(
 def test_large_factor_value(
     size: tuple[int, int], factor: int | tuple[int, int], mode: str, color: int
 ) -> None:
-    im = Image.new("F" if mode == "F" else "I", size, color).convert(mode)
+    im = Image.new(mode, size, (color,) * Image.getmodebands(mode))
     assert im.reduce(factor).getpixel((0, 0)) == im.getpixel((0, 0))
 
 
