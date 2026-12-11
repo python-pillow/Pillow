@@ -666,7 +666,7 @@ map_image_pixels_from_quantized_pixels(
     uint32_t *avgDist,
     uint32_t **avgDistSortKey,
     uint32_t *pixelArray,
-    uint32_t *avg[3],
+    uint64_t *avg[3],
     uint32_t *count
 ) {
     uint32_t *aD, **aDSK;
@@ -782,7 +782,7 @@ compute_palette_from_median_cut(
     uint32_t i;
     uint32_t paletteEntry;
     Pixel *p;
-    uint32_t *avg[3];
+    uint64_t *avg[3];
     uint32_t *count;
 
     *palette = NULL;
@@ -795,7 +795,7 @@ compute_palette_from_median_cut(
     }
     for (i = 0; i < 3; i++) {
         /* malloc check ok, using calloc */
-        if (!(avg[i] = calloc(nPaletteEntries, sizeof(uint32_t)))) {
+        if (!(avg[i] = calloc(nPaletteEntries, sizeof(uint64_t)))) {
             for (i = 0; i < 3; i++) {
                 if (avg[i]) {
                     free(avg[i]);
@@ -849,7 +849,7 @@ compute_palette_from_median_cut(
 
 static int
 recompute_palette_from_averages(
-    Pixel *palette, uint32_t nPaletteEntries, uint32_t *avg[3], uint32_t *count
+    Pixel *palette, uint32_t nPaletteEntries, uint64_t *avg[3], uint32_t *count
 ) {
     uint32_t i;
 
@@ -867,7 +867,7 @@ compute_palette_from_quantized_pixels(
     uint32_t nPixels,
     Pixel *palette,
     uint32_t nPaletteEntries,
-    uint32_t *avg[3],
+    uint64_t *avg[3],
     uint32_t *count,
     uint32_t *qp
 ) {
@@ -875,7 +875,7 @@ compute_palette_from_quantized_pixels(
 
     memset(count, 0, sizeof(uint32_t) * nPaletteEntries);
     for (i = 0; i < 3; i++) {
-        memset(avg[i], 0, sizeof(uint32_t) * nPaletteEntries);
+        memset(avg[i], 0, sizeof(uint64_t) * nPaletteEntries);
     }
     for (i = 0; i < nPixels; i++) {
         if (qp[i] >= nPaletteEntries) {
@@ -903,7 +903,7 @@ k_means(
     uint32_t *qp,
     int threshold
 ) {
-    uint32_t *avg[3];
+    uint64_t *avg[3];
     uint32_t *count;
     uint32_t i;
     uint32_t *avgDist;
@@ -911,7 +911,7 @@ k_means(
     int changes;
     int built = 0;
 
-    if (nPaletteEntries > UINT32_MAX / (sizeof(uint32_t))) {
+    if (nPaletteEntries > UINT32_MAX / (sizeof(uint64_t))) {
         return 0;
     }
     /* malloc check ok, using calloc */
@@ -923,7 +923,7 @@ k_means(
     }
     for (i = 0; i < 3; i++) {
         /* malloc check ok, using calloc */
-        if (!(avg[i] = calloc(nPaletteEntries, sizeof(uint32_t)))) {
+        if (!(avg[i] = calloc(nPaletteEntries, sizeof(uint64_t)))) {
             goto error_1;
         }
     }
@@ -1180,7 +1180,7 @@ quantize2(
 ) {
     HashTable *h;
     uint32_t i;
-    uint32_t mean[3];
+    uint64_t mean[3];
     Pixel *p;
     DistanceData data;
 

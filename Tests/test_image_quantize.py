@@ -164,6 +164,18 @@ def test_palette(method: Image.Quantize, color: tuple[int, ...]) -> None:
     assert converted.getpixel((0, 0)) == converted.palette.colors[color]
 
 
+@pytest.mark.parametrize(
+    "method", (Image.Quantize.MEDIANCUT, Image.Quantize.MAXCOVERAGE)
+)
+def test_large_cluster(method: Image.Quantize) -> None:
+    # More than 2**32 // 255 pixels of a single colour,
+    # so the channel sum no longer fits in 32 bits
+    im = Image.new("RGB", (4200, 4100), (255, 255, 255))
+
+    converted = im.quantize(2, method, kmeans=1)
+    assert converted.convert("RGB").getpixel((0, 0)) == (255, 255, 255)
+
+
 def test_small_palette() -> None:
     # Arrange
     im = hopper()
