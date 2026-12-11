@@ -45,6 +45,16 @@ def test_invalid_file() -> None:
         FpxImagePlugin.FpxImageFile(ole_file)
 
 
+@pytest.mark.parametrize("offset", (3216, 3224))
+def test_invalid_size_type(offset: int) -> None:
+    with open("Tests/images/input_bw_one_band.fpx", "rb") as f:
+        data = bytearray(f.read())
+    data[offset : offset + 4] = b"\x04\x00\x00\x00"
+    b = BytesIO(data)
+    with pytest.raises(ValueError, match="Invalid dimensions"):
+        Image.open(b)
+
+
 def test_invalid_tile_size() -> None:
     with open("Tests/images/input_bw_one_band.fpx", "rb") as f:
         data = bytearray(f.read())

@@ -589,13 +589,12 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
             alpha_mask = 0x0000FF00
         else:
             pixel_flags = DDPF.RGB
-            args = im.mode[::-1]
+            args = "BGR"
             rgba_mask = [0x00FF0000, 0x0000FF00, 0x000000FF]
             alpha_mask = 0xFF000000
 
             if alpha:
-                r, g, b, a = im.split()
-                im = Image.merge("RGBA", (a, r, g, b))
+                args += "A"
         if alpha:
             pixel_flags |= DDPF.ALPHAPIXELS
         rgba_mask.append(alpha_mask if alpha else 0)

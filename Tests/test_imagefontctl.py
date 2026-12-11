@@ -8,6 +8,7 @@ from .helper import (
     assert_image_equal_tofile,
     assert_image_similar_tofile,
     has_feature_version,
+    mark_if_feature_version,
     skip_unless_feature,
 )
 
@@ -113,6 +114,7 @@ def test_text_direction_ttb() -> None:
     assert_image_similar_tofile(im, target, 2.8)
 
 
+@mark_if_feature_version(pytest.mark.valgrind_known_leak, "freetype2", "2.14.2")
 def test_text_direction_ttb_stroke() -> None:
     ttf = ImageFont.truetype("Tests/fonts/NotoSansJP-Regular.otf", 50)
 
@@ -330,6 +332,7 @@ def test_combine(
         ("rm", "right"),  # pass with getsize
     ),
 )
+@mark_if_feature_version(pytest.mark.valgrind_known_leak, "freetype2", "2.14.2")
 def test_combine_multiline(anchor: str, align: str) -> None:
     # test that multiline text uses getlength, not getsize or getbbox
 
