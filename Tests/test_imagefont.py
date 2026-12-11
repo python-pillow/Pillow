@@ -1060,6 +1060,7 @@ def test_bitmap_font_stroke(layout_engine: ImageFont.Layout) -> None:
 
 
 @pytest.mark.parametrize("embedded_color", (False, True))
+@mark_if_feature_version(pytest.mark.valgrind_known_leak, "freetype2", "2.14.2")
 def test_bitmap_blend(layout_engine: ImageFont.Layout, embedded_color: bool) -> None:
     font = ImageFont.truetype(
         "Tests/fonts/EBDTTestFont.ttf", size=64, layout_engine=layout_engine
