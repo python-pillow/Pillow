@@ -402,7 +402,7 @@ class DdsImageFile(ImageFile.ImageFile):
                 self._mode = "RGBA"
                 self.pixel_format = "DXT5"
                 n = 3
-            elif fourcc in (D3DFMT.BC4U, D3DFMT.ATI1):
+            elif fourcc in {D3DFMT.BC4U, D3DFMT.ATI1}:
                 self._mode = "L"
                 self.pixel_format = "BC4"
                 n = 4
@@ -410,7 +410,7 @@ class DdsImageFile(ImageFile.ImageFile):
                 self._mode = "RGB"
                 self.pixel_format = "BC5S"
                 n = 5
-            elif fourcc in (D3DFMT.BC5U, D3DFMT.ATI2):
+            elif fourcc in {D3DFMT.BC5U, D3DFMT.ATI2}:
                 self._mode = "RGB"
                 self.pixel_format = "BC5"
                 n = 5
@@ -419,26 +419,23 @@ class DdsImageFile(ImageFile.ImageFile):
                 # ignoring flags which pertain to volume textures and cubemaps
                 (dxgi_format,) = struct.unpack("<I", self.fp.read(4))
                 self.fp.read(16)
-                if dxgi_format in (
-                    DXGI_FORMAT.BC1_UNORM,
-                    DXGI_FORMAT.BC1_TYPELESS,
-                ):
+                if dxgi_format in {DXGI_FORMAT.BC1_UNORM, DXGI_FORMAT.BC1_TYPELESS}:
                     self._mode = "RGBA"
                     self.pixel_format = "BC1"
                     n = 1
-                elif dxgi_format in (DXGI_FORMAT.BC2_TYPELESS, DXGI_FORMAT.BC2_UNORM):
+                elif dxgi_format in {DXGI_FORMAT.BC2_TYPELESS, DXGI_FORMAT.BC2_UNORM}:
                     self._mode = "RGBA"
                     self.pixel_format = "BC2"
                     n = 2
-                elif dxgi_format in (DXGI_FORMAT.BC3_TYPELESS, DXGI_FORMAT.BC3_UNORM):
+                elif dxgi_format in {DXGI_FORMAT.BC3_TYPELESS, DXGI_FORMAT.BC3_UNORM}:
                     self._mode = "RGBA"
                     self.pixel_format = "BC3"
                     n = 3
-                elif dxgi_format in (DXGI_FORMAT.BC4_TYPELESS, DXGI_FORMAT.BC4_UNORM):
+                elif dxgi_format in {DXGI_FORMAT.BC4_TYPELESS, DXGI_FORMAT.BC4_UNORM}:
                     self._mode = "L"
                     self.pixel_format = "BC4"
                     n = 4
-                elif dxgi_format in (DXGI_FORMAT.BC5_TYPELESS, DXGI_FORMAT.BC5_UNORM):
+                elif dxgi_format in {DXGI_FORMAT.BC5_TYPELESS, DXGI_FORMAT.BC5_UNORM}:
                     self._mode = "RGB"
                     self.pixel_format = "BC5"
                     n = 5
@@ -454,21 +451,21 @@ class DdsImageFile(ImageFile.ImageFile):
                     self._mode = "RGB"
                     self.pixel_format = "BC6HS"
                     n = 6
-                elif dxgi_format in (
+                elif dxgi_format in {
                     DXGI_FORMAT.BC7_TYPELESS,
                     DXGI_FORMAT.BC7_UNORM,
                     DXGI_FORMAT.BC7_UNORM_SRGB,
-                ):
+                }:
                     self._mode = "RGBA"
                     self.pixel_format = "BC7"
                     n = 7
                     if dxgi_format == DXGI_FORMAT.BC7_UNORM_SRGB:
                         self.info["gamma"] = 1 / 2.2
-                elif dxgi_format in (
+                elif dxgi_format in {
                     DXGI_FORMAT.R8G8B8A8_TYPELESS,
                     DXGI_FORMAT.R8G8B8A8_UNORM,
                     DXGI_FORMAT.R8G8B8A8_UNORM_SRGB,
-                ):
+                }:
                     self._mode = "RGBA"
                     if dxgi_format == DXGI_FORMAT.R8G8B8A8_UNORM_SRGB:
                         self.info["gamma"] = 1 / 2.2
@@ -536,7 +533,7 @@ class DdsRgbDecoder(ImageFile.PyDecoder):
 
 
 def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
-    if im.mode not in ("RGB", "RGBA", "L", "LA"):
+    if im.mode not in {"RGB", "RGBA", "L", "LA"}:
         msg = f"cannot write mode {im.mode} as DDS"
         raise OSError(msg)
 
