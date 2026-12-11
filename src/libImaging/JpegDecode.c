@@ -222,6 +222,19 @@ ImagingJpegDecode(Imaging im, ImagingCodecState state, UINT8 *buf, Py_ssize_t by
                 context->cinfo.dct_method = JDCT_FASTEST;
             }
 
+            /* The JPEG header dimensions may differ from the tile extents, e.g.
+               when embedded in another format. Check them before
+               jpeg_start_decompress, which allocates memory based on them. */
+            jpeg_calc_output_dimensions(&context->cinfo);
+            if (context->cinfo.output_width > (JDIMENSION)state->xsize ||
+                context->cinfo.output_height > (JDIMENSION)state->ysize ||
+                (size_t)context->cinfo.output_components * context->cinfo.output_width >
+                    (size_t)state->bytes) {
+                jpeg_destroy_decompress(&context->cinfo);
+                state->errcode = IMAGING_CODEC_BROKEN;
+                return -1;
+            }
+
             state->state++;
             /* fall through */
 
@@ -231,17 +244,6 @@ ImagingJpegDecode(Imaging im, ImagingCodecState state, UINT8 *buf, Py_ssize_t by
                file if necessary to return data line by line) */
             if (!jpeg_start_decompress(&context->cinfo)) {
                 break;
-            }
-
-            /* The scanline buffer was sized from the tile extents and the
-               unpacker, not from the JPEG header, so make sure the lines
-               libjpeg is about to produce actually fit in it. */
-            if (context->cinfo.output_width > (JDIMENSION)state->xsize ||
-                (size_t)context->cinfo.output_components * context->cinfo.output_width >
-                    (size_t)state->bytes) {
-                jpeg_destroy_decompress(&context->cinfo);
-                state->errcode = IMAGING_CODEC_BROKEN;
-                return -1;
             }
 
             state->state++;
