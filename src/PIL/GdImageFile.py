@@ -68,6 +68,7 @@ class GdImageFile(ImageFile.ImageFile):
         true_color = s[6]
         offset = 7
         if not true_color:
+            palette_count = i16(s, offset)
             offset += 2
         tindex = i32(s, offset)
         if tindex < 256:
@@ -81,7 +82,7 @@ class GdImageFile(ImageFile.ImageFile):
             self._mode = "P"
             rawmode = "L"
 
-            self.palette = ImagePalette.raw("RGBX", self.fp.read(256 * 4))
+            self.palette = ImagePalette.raw("RGBX", self.fp.read(palette_count * 4))
             offset += 256 * 4
 
         self.tile = [ImageFile._Tile("raw", None, offset, rawmode)]
