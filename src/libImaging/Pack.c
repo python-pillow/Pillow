@@ -262,9 +262,8 @@ packRGBSVE(UINT8 *out, const UINT8 *in, int pixels) {
     while (pixels > 0) {
         svbool_t active = svwhilelt_b8_s32(0, pixels);
         svuint8x4_t rgba = svld4_u8(active, in);
-        svuint8x3_t rgb = svcreate3_u8(
-            svget4_u8(rgba, 0), svget4_u8(rgba, 1), svget4_u8(rgba, 2)
-        );
+        svuint8x3_t rgb =
+            svcreate3_u8(svget4_u8(rgba, 0), svget4_u8(rgba, 1), svget4_u8(rgba, 2));
         svst3_u8(active, out, rgb);
         if (pixels <= lanes) {
             break;
