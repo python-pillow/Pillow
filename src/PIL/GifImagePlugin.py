@@ -278,7 +278,9 @@ class GifImageFile(ImageFile.SeekableImageFile):
                     self._size = size
 
                     if self._im is not None and update_image:
-                        expanded_im = Image.core.fill(self.im.mode, self.size)
+                        expanded_im = Image.core.fill(
+                            self.im.mode, self.size, frame_transparency or 0
+                        )
                         if self.mode == "P":
                             expanded_im.putpalette("RGB", "RGB", self.im.getpalette())
                         expanded_im.paste(self.im, (0, 0, *self.im.size))
@@ -464,17 +466,6 @@ class GifImageFile(ImageFile.SeekableImageFile):
             return
         if not self._prev_im:
             return
-        if self.size != self._prev_im.size:
-            if self._frame_transparency is not None:
-                expanded_im = Image.core.fill("RGBA", self.size)
-            else:
-                expanded_im = Image.core.fill("P", self.size)
-                expanded_im.putpalette("RGB", "RGB", self.im.getpalette())
-                expanded_im = expanded_im.convert("RGB")
-            expanded_im.paste(self._prev_im, (0, 0, *self._prev_im.size))
-
-            self._prev_im = expanded_im
-            assert self._prev_im is not None
         if self._frame_transparency is not None:
             if self.mode == "L":
                 frame_im = self.im.convert_transparent("LA", self._frame_transparency)
@@ -649,7 +640,7 @@ def _getbbox(
 
 class _Frame(NamedTuple):
     im: Image.Image
-    bbox: tuple[int, int, int, int] | None
+    offset: tuple[int, int]
     encoderinfo: dict[str, Any]
 
 
@@ -687,6 +678,7 @@ def _write_multiple_frames(
             frame_count += 1
 
             diff_frame = None
+            offset = (0, 0)
             if im_frames and previous_im:
                 # delta frame
                 delta, bbox = _getbbox(previous_im, im_frame)
@@ -737,10 +729,11 @@ def _write_multiple_frames(
                         unchanged = delta.point([255, *(0,) * 255], "1")
                         diff_frame = im_frame.copy()
                         diff_frame.paste(encoderinfo["transparency"], mask=unchanged)
-            else:
-                bbox = None
+                if bbox and bbox != (0, 0, *im_frame.size):
+                    diff_frame = (diff_frame or im_frame).crop(bbox)
+                    offset = bbox[:2]
             previous_im = im_frame
-            im_frames.append(_Frame(diff_frame or im_frame, bbox, encoderinfo))
+            im_frames.append(_Frame(diff_frame or im_frame, offset, encoderinfo))
 
     if len(im_frames) == 1:
         encoderinfo = im_frames[0].encoderinfo
@@ -751,22 +744,16 @@ def _write_multiple_frames(
             im.encoderinfo["disposal"] = encoderinfo["disposal"]
         return False
 
-    for frame_data in im_frames:
+    for i, frame_data in enumerate(im_frames):
         im_frame = frame_data.im
-        if not frame_data.bbox:
+        if i == 0:
             # global header
             for s in _get_global_header(im_frame, frame_data.encoderinfo):
                 fp.write(s)
-            offset = (0, 0)
-        else:
-            # compress difference
-            if not palette:
-                frame_data.encoderinfo["include_color_table"] = True
+        elif not palette:
+            frame_data.encoderinfo["include_color_table"] = True
 
-            if frame_data.bbox != (0, 0, *im_frame.size):
-                im_frame = im_frame.crop(frame_data.bbox)
-            offset = frame_data.bbox[:2]
-        _write_frame_data(fp, im_frame, offset, frame_data.encoderinfo)
+        _write_frame_data(fp, im_frame, frame_data.offset, frame_data.encoderinfo)
     return True
 
 

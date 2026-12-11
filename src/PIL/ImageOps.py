@@ -315,11 +315,16 @@ def contain(
     :param size: The requested output size in pixels, given as a
                  (width, height) tuple.
     :param method: Resampling method to use. Default is
-                   :py:attr:`~PIL.Image.Resampling.BICUBIC`.
-                   See :ref:`concept-filters`.
+                   :py:attr:`~PIL.Image.Resampling.BICUBIC`. If the image has
+                   mode "1", "P" or "PA", it is always set to
+                   :py:attr:`~PIL.Image.Resampling.NEAREST`. See
+                   :ref:`concept-filters`.
     :return: An image.
     """
 
+    if size[0] < 0 or size[1] < 0:
+        msg = "Width and height must be >= 0"
+        raise ValueError(msg)
     if image.height == 0:
         return image.crop((0, 0, size[0], 0))
     im_ratio = image.width / image.height
@@ -352,11 +357,16 @@ def cover(
     :param size: The requested minimum output size in pixels, given as a
                  (width, height) tuple.
     :param method: Resampling method to use. Default is
-                   :py:attr:`~PIL.Image.Resampling.BICUBIC`.
-                   See :ref:`concept-filters`.
+                   :py:attr:`~PIL.Image.Resampling.BICUBIC`. If the image has
+                   mode "1", "P" or "PA", it is always set to
+                   :py:attr:`~PIL.Image.Resampling.NEAREST`. See
+                   :ref:`concept-filters`.
     :return: An image.
     """
 
+    if size[0] < 0 or size[1] < 0:
+        msg = "Width and height must be >= 0"
+        raise ValueError(msg)
     if image.width == 0:
         return image.crop((0, 0, 0, size[1]))
     if image.height == 0:
@@ -385,12 +395,8 @@ def _new_with_fill(
     if image.palette:
         mode = image.palette.mode
         palette = ImagePalette.ImagePalette(mode, image.getpalette(mode))
-        if isinstance(color, tuple) and len(color) in (3, 4):
-            if image.mode == "PA":
-                alpha = color[3] if len(color) == 4 else 255
-                color = (palette.getcolor(color[:3], image), alpha)
-            else:
-                color = palette.getcolor(color, image)
+        if isinstance(color, tuple):
+            color = palette._get_fill(color, image)
     else:
         palette = None
     out = Image.new(image.mode, size, color)
@@ -415,8 +421,10 @@ def pad(
     :param size: The requested output size in pixels, given as a
                  (width, height) tuple.
     :param method: Resampling method to use. Default is
-                   :py:attr:`~PIL.Image.Resampling.BICUBIC`.
-                   See :ref:`concept-filters`.
+                   :py:attr:`~PIL.Image.Resampling.BICUBIC`. If the image has
+                   mode "1", "P" or "PA", it is always set to
+                   :py:attr:`~PIL.Image.Resampling.NEAREST`. See
+                   :ref:`concept-filters`.
     :param color: The background color of the padded image.
     :param centering: Control the position of the original image within the
                       padded version.
@@ -470,8 +478,10 @@ def scale(
     :param image: The image to rescale.
     :param factor: The expansion factor, as a float.
     :param resample: Resampling method to use. Default is
-                     :py:attr:`~PIL.Image.Resampling.BICUBIC`.
-                     See :ref:`concept-filters`.
+                     :py:attr:`~PIL.Image.Resampling.BICUBIC`. If the image has
+                     mode "1", "P" or "PA", it is always set to
+                     :py:attr:`~PIL.Image.Resampling.NEAREST`. See
+                     :ref:`concept-filters`.
     :returns: An :py:class:`~PIL.Image.Image` object.
     """
     if factor == 1:
@@ -594,8 +604,10 @@ def fit(
     :param size: The requested output size in pixels, given as a
                  (width, height) tuple.
     :param method: Resampling method to use. Default is
-                   :py:attr:`~PIL.Image.Resampling.BICUBIC`.
-                   See :ref:`concept-filters`.
+                   :py:attr:`~PIL.Image.Resampling.BICUBIC`. If the image has
+                   mode "1", "P" or "PA", it is always set to
+                   :py:attr:`~PIL.Image.Resampling.NEAREST`. See
+                   :ref:`concept-filters`.
     :param bleed: Remove a border around the outside of the image from all
                   four edges. The value is a decimal percentage (use 0.01 for
                   one percent). The default value is 0 (no border).
@@ -846,6 +858,12 @@ def exif_transpose(image: Image.Image, *, in_place: Literal[True]) -> None: ...
 def exif_transpose(
     image: Image.Image, *, in_place: Literal[False] = False
 ) -> Image.Image: ...
+
+
+@overload
+def exif_transpose(
+    image: Image.Image, *, in_place: bool = False
+) -> Image.Image | None: ...
 
 
 def exif_transpose(image: Image.Image, *, in_place: bool = False) -> Image.Image | None:

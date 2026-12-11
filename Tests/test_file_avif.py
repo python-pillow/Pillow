@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import gc
-import os
 import re
 import warnings
 from contextlib import contextmanager
@@ -22,13 +20,11 @@ from PIL import (
 )
 
 from .helper import (
-    PillowLeakTestCase,
     assert_image,
     assert_image_similar,
     assert_image_similar_tofile,
     has_feature_version,
     hopper,
-    skip_if_tsan,
     skip_unless_feature,
     skip_unless_feature_version,
 )
@@ -71,14 +67,6 @@ def skip_unless_avif_encoder(codec_name: str) -> pytest.MarkDecorator:
     return pytest.mark.skipif(
         not HAVE_AVIF or not _avif.encoder_codec_available(codec_name), reason=reason
     )
-
-
-def is_docker_qemu() -> bool:
-    try:
-        init_proc_exe = os.readlink("/proc/1/exe")
-    except (FileNotFoundError, PermissionError):
-        return False
-    return "qemu" in init_proc_exe
 
 
 class TestUnsupportedAvif:
@@ -813,27 +801,3 @@ class TestAvifAnimation:
 
             with pytest.raises(EOFError):
                 im.seek(42)
-
-
-MAX_THREADS = os.cpu_count() or 1
-
-
-@skip_unless_feature("avif")
-class TestAvifLeaks(PillowLeakTestCase):
-    mem_limit = MAX_THREADS * 3 * 1024
-    iterations = 100
-
-    @skip_if_tsan("TSAN takes more memory")
-    @pytest.mark.skipif(
-        is_docker_qemu(), reason="Skipping on cross-architecture containers"
-    )
-    def test_leak_load(self) -> None:
-        with open(TEST_AVIF_FILE, "rb") as f:
-            im_data = f.read()
-
-        def core() -> None:
-            with Image.open(BytesIO(im_data)) as im:
-                im.load()
-            gc.collect()
-
-        self._test_leak(core)

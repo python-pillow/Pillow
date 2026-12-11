@@ -225,7 +225,7 @@ def _layerinfo(fp: IO[bytes], ct_bytes: int) -> list[_Layer]:
             fp.seek(size, io.SEEK_CUR)
             continue
 
-        bands = set()
+        channels = []
         for _ in range(ct_types):
             channel_id = si16(read(2))
 
@@ -236,10 +236,11 @@ def _layerinfo(fp: IO[bytes], ct_bytes: int) -> list[_Layer]:
             else:
                 b = ""
 
-            bands.add(b)
+            channels.append(b)
             read(4)  # size
 
         # figure out the image mode
+        bands = set(channels)
         if bands == {"R"}:
             mode = "L"
         elif bands == {"R", "G", "B"}:
@@ -271,16 +272,17 @@ def _layerinfo(fp: IO[bytes], ct_bytes: int) -> list[_Layer]:
                 name = read(length).decode("latin-1", "replace")
 
             fp.seek(data_end)
-        layers.append((name, mode, (x0, y0, x1, y1)))
+        layers.append((name, mode, channels, (x0, y0, x1, y1)))
 
     # get tiles
     layerinfo = []
-    for name, mode, bbox in layers:
+    for name, mode, channels, bbox in layers:
         tile = []
-        for m in mode:
-            t = _maketile(fp, m, bbox, 1)
-            if t:
-                tile.extend(t)
+        if mode:
+            for b in channels:
+                t = _maketile(fp, b, bbox, 1)
+                if t:
+                    tile.extend(t)
         layerinfo.append(_Layer(name, mode, bbox, tile))
 
     return layerinfo

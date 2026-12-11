@@ -155,9 +155,14 @@ def _toqclass_helper(im: Image.Image | str | QByteArray) -> dict[str, Any]:
         colortable = [rgb(i, i, i) for i in range(256)]
     elif im.mode == "P":
         format = getattr(qt_format, "Format_Indexed8")
-        palette = im.getpalette()
-        assert palette is not None
-        colortable = [rgb(*palette[i : i + 3]) for i in range(0, len(palette), 3)]
+        im.apply_transparency()
+        im.load()
+        assert im.palette is not None
+        color_length = len(im.palette.mode)
+        colortable = [
+            rgb(*im.palette.palette[i : i + color_length])
+            for i in range(0, len(im.palette.palette), color_length)
+        ]
     elif im.mode == "RGB":
         # Populate the 4th channel with 255
         im = im.convert("RGBA")

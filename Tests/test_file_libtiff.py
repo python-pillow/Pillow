@@ -995,6 +995,17 @@ class TestFileLibTiff(LibTiffTestCase):
             assert isinstance(reloaded, TiffImagePlugin.TiffImageFile)
             assert reloaded.tag_v2[34665] == 125456
 
+    def test_exif_ifd_dict(self) -> None:
+        out = io.BytesIO()
+        exif_ifd_dict = {34855: (400, 0)}
+        with Image.open("Tests/images/tiff_adobe_deflate.tif") as im:
+            assert isinstance(im, TiffImagePlugin.TiffImageFile)
+            im.save(out, "TIFF", tiffinfo={34665: exif_ifd_dict})
+
+        with Image.open(out) as reloaded:
+            assert isinstance(reloaded, TiffImagePlugin.TiffImageFile)
+            assert reloaded.getexif().get_ifd(34665) == exif_ifd_dict
+
     def test_crashing_metadata(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
@@ -1131,7 +1142,9 @@ class TestFileLibTiff(LibTiffTestCase):
         with Image.open(filename) as im:
             assert im.mode == "RGB"
             assert im.size == (256, 256)
-            assert im.tile == [("libtiff", (0, 0, 256, 256), 0, ("RGB", False, 5122))]
+            assert im.tile == [
+                ("libtiff", (0, 0, 256, 256), 0, ("RGB", False, 5122, 0, 0))
+            ]
             im.load()
 
             assert_image_equal_tofile(im, "Tests/images/pil168.png")
@@ -1354,7 +1367,7 @@ class TestFileLibTiff(LibTiffTestCase):
                 "tiff_wrong_bits_per_sample_3.tiff",
                 "RGBA",
                 (512, 256),
-                [("libtiff", (0, 0, 512, 256), 0, ("RGBA", False, 48782))],
+                [("libtiff", (0, 0, 512, 256), 0, ("RGBA", False, 48782, 0, 0))],
             ),
         ],
     )
@@ -1566,6 +1579,18 @@ class TestFileLibTiff(LibTiffTestCase):
         # the end of its buffer
         with pytest.raises(SyntaxError, match="unknown pixel mode"):
             TiffImagePlugin.TiffImageFile(io.BytesIO(base64.b64decode(data)))
+
+    def test_tile_decompression_bomb(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        infile = "Tests/images/tiff_16bit_RGB.tiff"
+
+        monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 256 * 256 - 1)
+        with pytest.warns(Image.DecompressionBombWarning):
+            with Image.open(infile) as im:
+                assert_image_equal_tofile(im, "Tests/images/tiff_16bit_RGB_target.png")
+
+        monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 128 * 256 - 1)
+        with pytest.raises(Image.DecompressionBombError):
+            Image.open(infile)
 
     @pytest.mark.parametrize("compression", ("tiff_adobe_deflate", "jpeg"))
     def test_save_multistrip(self, compression: str, tmp_path: Path) -> None:

@@ -3396,10 +3396,22 @@ _font_getmask_impl(ImagingFontObject *self, PyObject *args) {
     b = self->baseline;
     for (x = 0; text[i]; i++) {
         glyph = &self->glyphs[text[i]];
+        int w = glyph->dx1 - glyph->dx0;
+        int h = glyph->dy1 - glyph->dy0;
+        if (w != glyph->sx1 - glyph->sx0 || h != glyph->sy1 - glyph->sy0) {
+            // Raising an error from ImagingPaste() early
+            return ImagingError_Mismatch("box must match image size");
+        }
         if (i == 0 || text[i] != text[i - 1]) {
             ImagingDelete(bitmap);
+            if (glyph->dx0 + x + w > im->xsize) {
+                w = im->xsize - (glyph->dx0 + x);
+            }
+            if (glyph->dy0 + b + h > im->ysize) {
+                h = im->ysize - (glyph->dy0 + b);
+            }
             bitmap = ImagingCrop(
-                self->bitmap, glyph->sx0, glyph->sy0, glyph->sx1, glyph->sy1
+                self->bitmap, glyph->sx0, glyph->sy0, glyph->sx0 + w, glyph->sy0 + h
             );
             if (!bitmap) {
                 goto failed;
@@ -3411,8 +3423,8 @@ _font_getmask_impl(ImagingFontObject *self, PyObject *args) {
             NULL,
             glyph->dx0 + x,
             glyph->dy0 + b,
-            glyph->dx1 + x,
-            glyph->dy1 + b
+            glyph->dx0 + x + w,
+            glyph->dy0 + b + h
         );
         if (status < 0) {
             goto failed;
@@ -3433,7 +3445,7 @@ failed:
 static PyObject *
 _font_getmask(ImagingFontObject *self, PyObject *args) {
     PyObject *result;
-    Py_BEGIN_CRITICAL_SECTION2(self, self->bitmap);
+    Py_BEGIN_CRITICAL_SECTION2(self, self->ref);
     result = _font_getmask_impl(self, args);
     Py_END_CRITICAL_SECTION2();
     return result;

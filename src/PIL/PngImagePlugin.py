@@ -542,10 +542,12 @@ class PngStream(ChunkStream):
                     self.im_info["transparency"] = i
             elif self.im_palette:
                 # otherwise, we have a byte string with one alpha value
-                # for each palette entry
+                # for each palette entry.
+                # Entries after the end of the chunk are opaque
+                palette = self.im_palette[1]
                 self.im_palette = "RGBA", b"".join(
-                    self.im_palette[1][i * 3 : i * 3 + 3] + s[i : i + 1]
-                    for i in range(256)
+                    palette[i * 3 : i * 3 + 3] + (s[i : i + 1] or b"\xff")
+                    for i in range(len(palette) // 3)
                 )
         elif self.im_mode in ("1", "L", "I;16", "RGB"):
             # 2 bytes for greyscale, 6 for truecolour
@@ -1408,11 +1410,25 @@ def _save(
                                 different_palette = True
                         else:
                             palette = frame_palette
-                elif im_frame.mode in ("RGBA", "RGBA"):
+                elif im_frame.mode in {"RGBA", "RGB", "LA"}:
                     different_palette = False
         if different_palette:
             # APNG can only contain a single PLTE, so use another mode.
             mode = "RGBA" if palette_frame_with_alpha else "RGB"
+        elif "LA" in modes:
+            grayscale_modes = {
+                "1",
+                "L",
+                "LA",
+                "La",
+                "I",
+                "I;16",
+                "I;16L",
+                "I;16B",
+                "I;16N",
+                "F",
+            }
+            mode = "LA" if modes.issubset(grayscale_modes) else "RGBA"
         else:
             for mode in ("RGBA", "RGB", "P"):
                 if mode in modes:

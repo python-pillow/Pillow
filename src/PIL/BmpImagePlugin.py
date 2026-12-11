@@ -288,7 +288,7 @@ class BmpImageFile(ImageFile.ImageFile):
                 if _grayscale_palette(file_info["colors"], padding).startswith(palette):
                     # ------- If all colors are gray, white or black, ditch palette
                     self._mode = "1" if file_info["colors"] <= 2 else "L"
-                    raw_mode = self.mode
+                    raw_mode = raw_mode.replace("P", "L")
                 else:
                     self._mode = "P"
                     self.palette = ImagePalette.raw(
@@ -393,7 +393,7 @@ class BmpRleDecoder(ImageFile.PyDecoder):
                     x += byte[0]
 
                     # align to 16-bit word boundary
-                    if self.fd.tell() % 2 != 0:
+                    if byte_count % 2 != 0:
                         self.fd.seek(1, os.SEEK_CUR)
         rawmode = "L" if self.mode in {"1", "L"} else "P"
         self.set_as_raw(bytes(data), rawmode, (0, self.args[-1]))
@@ -474,6 +474,9 @@ def _save(
         palette = b"".join(o8(i) * 3 + b"\x00" for i in range(256))
     elif im.mode == "P":
         # Colors used should not be zero, as that is treated as the maximum
+        if im.palette and im.palette.mode != "RGB":
+            msg = f"cannot write {im.palette.mode} palette as BMP"
+            raise OSError(msg)
         palette = im.im.getpalette("BGRX") or b"\x00\x00\x00\x00"
         colors = len(palette) // 4
     else:

@@ -439,8 +439,9 @@ Python-based file codec:
    that freedom may mean increased memory usage if the entire file is held in
    memory at once by the codec.
 
-   In ``decode``, once the data has been interpreted, ``set_as_raw`` can be
-   used to populate the image.
+   In ``decode``, once the data has been interpreted,
+   :py:meth:`~PIL.ImageFile.PyDecoder.set_as_raw` can be used to populate the
+   image.
 
 3. Cleanup: The instance's ``cleanup`` method is called once the transformation
    is complete. This can be used to clean up any resources used by the codec.

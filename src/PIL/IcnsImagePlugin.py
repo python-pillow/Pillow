@@ -70,7 +70,7 @@ def read_32(
     if length == sizesq * 3:
         # uncompressed ("RGBRGBGB")
         indata = fobj.read(length)
-        im = Image.frombuffer("RGB", pixel_size, indata, "raw", "RGB", 0, 1)
+        im = Image.frombuffer("RGB", pixel_size, indata)
     else:
         # decode image
         im = Image.new("RGB", pixel_size, None)
@@ -95,7 +95,7 @@ def read_32(
             if bytesleft != 0:
                 msg = f"Error reading channel [{repr(bytesleft)} left]"
                 raise SyntaxError(msg)
-            band = Image.frombuffer("L", pixel_size, b"".join(data), "raw", "L", 0, 1)
+            band = Image.frombuffer("L", pixel_size, b"".join(data))
             im.im.putband(band.im, band_ix)
     return {"RGB": im}
 
@@ -108,7 +108,7 @@ def read_mk(
     fobj.seek(start)
     pixel_size = (size[0] * size[2], size[1] * size[2])
     sizesq = pixel_size[0] * pixel_size[1]
-    band = Image.frombuffer("L", pixel_size, fobj.read(sizesq), "raw", "L", 0, 1)
+    band = Image.frombuffer("L", pixel_size, fobj.read(sizesq))
     return {"A": band}
 
 

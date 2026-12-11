@@ -537,22 +537,25 @@ font_getlength_impl(FontObject *self, PyObject *args) {
     color = mode == IMAGING_MODE_RGBA;
 
     count = text_layout(string, self, dir, features, lang, &glyph_info, mask, color);
-    if (PyErr_Occurred()) {
-        return NULL;
-    }
+    int error = PyErr_Occurred() != NULL;
 
-    length = 0;
-    for (i = 0; i < count; i++) {
-        if (horizontal_dir) {
-            length += glyph_info[i].x_advance;
-        } else {
-            length -= glyph_info[i].y_advance;
+    if (!error) {
+        length = 0;
+        for (i = 0; i < count; i++) {
+            if (horizontal_dir) {
+                length += glyph_info[i].x_advance;
+            } else {
+                length -= glyph_info[i].y_advance;
+            }
         }
     }
 
     if (glyph_info) {
         PyMem_Free(glyph_info);
         glyph_info = NULL;
+    }
+    if (error) {
+        return NULL;
     }
 
     return PyLong_FromLong(length);
@@ -762,8 +765,7 @@ static PyObject *
 font_getsize_impl(FontObject *self, PyObject *args) {
     int64_t width, height, y_offset;
     int x_offset;
-    int load_flags; /* FreeType load_flags parameter */
-    int error;
+    int load_flags;               /* FreeType load_flags parameter */
     GlyphInfo *glyph_info = NULL; /* computed text layout */
     size_t count;                 /* glyph_info length */
     int horizontal_dir;           /* is primary axis horizontal? */
@@ -796,30 +798,30 @@ font_getsize_impl(FontObject *self, PyObject *args) {
     color = mode == IMAGING_MODE_RGBA;
 
     count = text_layout(string, self, dir, features, lang, &glyph_info, mask, color);
-    if (PyErr_Occurred()) {
-        return NULL;
-    }
+    int error = PyErr_Occurred() != NULL;
 
-    load_flags = FT_LOAD_DEFAULT;
-    if (mask) {
-        load_flags |= FT_LOAD_TARGET_MONO;
-    }
-    if (color) {
-        load_flags |= FT_LOAD_COLOR;
-    }
+    if (!error) {
+        load_flags = FT_LOAD_DEFAULT;
+        if (mask) {
+            load_flags |= FT_LOAD_TARGET_MONO;
+        }
+        if (color) {
+            load_flags |= FT_LOAD_COLOR;
+        }
 
-    error = bounding_box_and_anchors(
-        self->face,
-        anchor,
-        horizontal_dir,
-        glyph_info,
-        count,
-        load_flags,
-        &width,
-        &height,
-        &x_offset,
-        &y_offset
-    );
+        error = bounding_box_and_anchors(
+            self->face,
+            anchor,
+            horizontal_dir,
+            glyph_info,
+            count,
+            load_flags,
+            &width,
+            &height,
+            &x_offset,
+            &y_offset
+        );
+    }
     if (glyph_info) {
         PyMem_Free(glyph_info);
         glyph_info = NULL;
@@ -881,7 +883,7 @@ font_render_impl(FontObject *self, PyObject *args) {
     unsigned int bitmap_y;          /* glyph bitmap y index */
     unsigned char *source;          /* glyph bitmap source buffer */
     unsigned char convert_scale;    /* scale factor for non-8bpp bitmaps */
-    PyObject *image;
+    PyObject *image = NULL;
     Imaging im;
     int mask = 0;  /* is FT_LOAD_TARGET_MONO enabled? */
     int color = 0; /* is FT_LOAD_COLOR enabled? */
@@ -944,8 +946,8 @@ font_render_impl(FontObject *self, PyObject *args) {
 #endif
 
     count = text_layout(string, self, dir, features, lang, &glyph_info, mask, color);
-    if (PyErr_Occurred()) {
-        return NULL;
+    if (PyErr_Occurred() != NULL) {
+        goto glyph_error;
     }
 
     load_flags = stroke_width ? FT_LOAD_NO_BITMAP : FT_LOAD_DEFAULT;
@@ -971,29 +973,23 @@ font_render_impl(FontObject *self, PyObject *args) {
         &y_offset
     );
     if (error) {
-        PyMem_Del(glyph_info);
-        return NULL;
+        goto glyph_error;
     }
 
     width += ceil(stroke_width * 2 + x_start);
     height += ceil(stroke_width * 2 + y_start);
     image = PyObject_CallFunction(fill, "LL", width, height);
     if (image == NULL) {
-        PyMem_Del(glyph_info);
-        return NULL;
+        goto glyph_error;
     }
     PyObject *imagePtr = PyObject_GetAttrString(image, "ptr");
     if (!imagePtr) {
-        PyMem_Del(glyph_info);
-        Py_DECREF(image);
-        return NULL;
+        goto glyph_error;
     }
     im = (Imaging)PyCapsule_GetPointer(imagePtr, IMAGING_MAGIC);
     Py_DECREF(imagePtr);
     if (!im) {
-        PyMem_Del(glyph_info);
-        Py_DECREF(image);
-        return NULL;
+        goto glyph_error;
     }
 
     x_offset = round(x_offset - stroke_width);
@@ -1274,15 +1270,21 @@ font_render_impl(FontObject *self, PyObject *args) {
     return Py_BuildValue("N(iL)", image, x_offset, y_offset);
 
 glyph_error:
-    Py_DECREF(image);
+    if (image) {
+        Py_DECREF(image);
+    }
     if (glyph != NULL) {
         FT_Done_Glyph(glyph);
     }
     if (bitmap_converted_ready) {
         FT_Bitmap_Done(library, &bitmap_converted);
     }
-    FT_Stroker_Done(stroker);
-    PyMem_Del(glyph_info);
+    if (stroker != NULL) {
+        FT_Stroker_Done(stroker);
+    }
+    if (glyph_info) {
+        PyMem_Del(glyph_info);
+    }
     return NULL;
 }
 

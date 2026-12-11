@@ -1452,7 +1452,7 @@ class TiffImageFile(ImageFile.SeekableImageFile):
             args_list[1] = fp
             args = tuple(args_list)
 
-        decoder = Image._getdecoder(self.mode, "libtiff", args, self.decoderconfig)
+        decoder = Image._getdecoder(self.mode, "libtiff", args)
         try:
             decoder.setimage(self.im, extents)
         except ValueError as e:
@@ -1548,8 +1548,7 @@ class TiffImageFile(ImageFile.SeekableImageFile):
             raise ValueError(msg)
         self._tile_size = xsize, ysize
         Image._decompression_bomb_check(self._tile_size)
-        orientation = self.tag_v2.get(ExifTags.Base.Orientation)
-        if orientation in (5, 6, 7, 8):
+        if self.getexif().get(ExifTags.Base.Orientation) in {5, 6, 7, 8}:
             self._size = ysize, xsize
         else:
             self._size = xsize, ysize
@@ -1692,9 +1691,16 @@ class TiffImageFile(ImageFile.SeekableImageFile):
             elif rawmode.endswith((";16B", ";16L")):
                 rawmode = rawmode[:-1] + "N"
 
+            tilewidth = self.tag_v2.get(TILEWIDTH)
+            tilelength = self.tag_v2.get(TILELENGTH)
+            if isinstance(tilewidth, int) and isinstance(tilelength, int):
+                Image._decompression_bomb_check((tilewidth, tilelength))
+            else:
+                tilewidth, tilelength = 0, 0
+
             # Offset in the tile tuple is 0, we go from 0,0 to
             # w,h, and we only do this once -- eds
-            a = (rawmode, False, self.tag_v2.offset)
+            a = (rawmode, False, self.tag_v2.offset, tilewidth, tilelength)
             self.tile.append(ImageFile._Tile("libtiff", (0, 0, xsize, ysize), 0, a))
 
         elif STRIPOFFSETS in self.tag_v2 or TILEOFFSETS in self.tag_v2:
@@ -1756,7 +1762,7 @@ class TiffImageFile(ImageFile.SeekableImageFile):
 
         # fixup palette descriptor
 
-        if self.mode in ["P", "PA"]:
+        if self.mode in {"P", "PA"}:
             palette = tuple(b // 256 for b in self.tag_v2[COLORMAP])
             self.palette = ImagePalette.raw("RGB;L", palette)
         else:
@@ -1953,7 +1959,10 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
     elif im.mode in ("1", "L") and ifd[PHOTOMETRIC_INTERPRETATION] == 0:
         im = ImageOps.invert(im)
 
-    if im.mode in ["P", "PA"]:
+    if im.mode in {"P", "PA"}:
+        if im.palette and im.palette.mode != "RGB":
+            msg = f"cannot write {im.palette.mode} palette as TIFF"
+            raise OSError(msg)
         lut = im.im.getpalette("RGB;L")
         colormap = []
         colors = len(lut) // 3
@@ -2078,12 +2087,19 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
         if im.mode in ("I;16", "I;16B", "I;16L"):
             rawmode = "I;16N"
 
+        exif_tags = None
+        if EXIFIFD in atts and isinstance(atts[EXIFIFD], dict):
+            exif_tags = atts.pop(EXIFIFD)
+
         # Pass tags as sorted list so that the tags are set in a fixed order.
         # This is required by libtiff for some tags. For example, the JPEGQUALITY
         # pseudo tag requires that the COMPRESS tag was already set.
         tags = list(atts.items())
         tags.sort()
-        a = (rawmode, _fp, filename, tags, types)
+        if exif_tags:
+            exif_tags = list(exif_tags.items())
+            exif_tags.sort()
+        a = (rawmode, _fp, filename, tags, types, exif_tags)
         encoder = Image._getencoder(im.mode, "libtiff", a, encoderconfig)
         try:
             encoder.setimage(im.im)

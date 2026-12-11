@@ -446,21 +446,20 @@ cross_pth="$site_packages/_cross_venv.pth"
 if [ -e "$cross_pth" ]; then
     mv "$cross_pth" "$cross_pth.disabled"
 fi
-python3 -m pip install cmake meson ninja pkgconf
+python3 -m pip install cmake meson ninja
+if [ -z "$IS_LINUX" ]; then
+    python3 -m pip install pkgconf
+fi
 if [ -e "$cross_pth.disabled" ]; then
     mv "$cross_pth.disabled" "$cross_pth"
 fi
 
-if [ -n "$IS_LINUX" ]; then
-    # This command will fall back to the system pkg-config executable if something isn't
-    # found on PKG_CONFIG_PATH. This is necessary for libraries such as libXau.
-    export PKG_CONFIG=$(which pkgconf-pypi)
-else
+if [ -z "$IS_LINUX" ]; then
     # This command only searches PKG_CONFIG_PATH.
     export PKG_CONFIG=$(which pkgconf)
     export PKG_CONFIG_LIBDIR=""  # https://github.com/pypackaging-native/pkgconf-pypi/issues/110#issuecomment-6402850060
+    export PKG_CONFIG_PATH="$BUILD_PREFIX/lib/pkgconfig:$BUILD_PREFIX/share/pkgconfig"
 fi
-export PKG_CONFIG_PATH="$BUILD_PREFIX/lib/pkgconfig:$BUILD_PREFIX/share/pkgconfig"
 
 if [[ -n "$IS_MACOS" ]]; then
     # Ensure the basic structure of the build prefix directory exists.
@@ -507,15 +506,23 @@ fi
 popd > /dev/null
 
 # Append licenses
+if git rev-parse --git-dir > /dev/null 2>&1; then
+    IN_GIT_REPO=1
+fi
 (
-    git show :LICENSE  # The colon means show staged content.
+    if [[ -n "$IN_GIT_REPO" ]]; then
+        git show :LICENSE  # The colon means show staged content.
+    else
+        # docker-images runs this script outside of a Git repository.
+        cat LICENSE
+    fi
     for filename in wheels/dependency_licenses/*; do
         echo -e "\n\n----\n\n$(basename $filename | cut -f 1 -d '.')\n"
         cat $filename
     done
 ) > LICENSE.tmp
 
-if git diff --exit-code LICENSE > /dev/null; then
+if [[ -z "$IN_GIT_REPO" ]] || git diff --exit-code LICENSE > /dev/null; then
     # LICENSE is unmodified. Replace it with the appended copy.
     mv LICENSE.tmp LICENSE
 elif diff LICENSE.tmp LICENSE > /dev/null; then
