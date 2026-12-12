@@ -309,6 +309,14 @@ PyImaging_DisplayModeWin32(PyObject *self, PyObject *args) {
 /* -------------------------------------------------------------------- */
 /* Windows screen grabber */
 
+#ifndef PW_CLIENTONLY
+#define PW_CLIENTONLY 1
+#endif
+// added in Windows 8.1, but missing from some SDK versions
+#ifndef PW_RENDERFULLCONTENT
+#define PW_RENDERFULLCONTENT 2
+#endif
+
 typedef HANDLE(__stdcall *Func_GetWindowDpiAwarenessContext)(HANDLE);
 typedef HANDLE(__stdcall *Func_SetThreadDpiAwarenessContext)(HANDLE);
 
@@ -403,11 +411,21 @@ PyImaging_GrabScreenWin32(PyObject *self, PyObject *args) {
 
     /* step 2: copy bits into memory DC bitmap */
 
+    /* When a window handle was given, the content may be composited by DWM,
+       e.g. a hardware-accelerated browser window. That content is missing
+       from the window DC returned by GetDC, leaving a solid color (#10828),
+       so ask the window to print itself first, including composited content.
+       PW_CLIENTONLY keeps the previous client-area-only behaviour.
+       If PrintWindow fails, fall back to BitBlt. */
+    int printed = 0;
+    if (screens == -1) {
+        printed = PrintWindow(wnd, screen_copy, PW_CLIENTONLY | PW_RENDERFULLCONTENT);
+    }
     rop = SRCCOPY;
     if (includeLayeredWindows) {
         rop |= CAPTUREBLT;
     }
-    if (!BitBlt(screen_copy, 0, 0, width, height, screen, x, y, rop)) {
+    if (!printed && !BitBlt(screen_copy, 0, 0, width, height, screen, x, y, rop)) {
         PyErr_SetString(PyExc_OSError, "screen grab failed");
         goto error;
     }
