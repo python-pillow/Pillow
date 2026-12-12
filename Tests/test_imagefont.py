@@ -21,7 +21,6 @@ from .helper import (
     assert_image_similar_tofile,
     has_feature_version,
     is_win32,
-    mark_if_feature_version,
     skip_unless_feature,
     skip_unless_feature_version,
 )
@@ -61,7 +60,6 @@ def font(layout_engine: ImageFont.Layout) -> ImageFont.FreeTypeFont:
     return ImageFont.truetype(FONT_PATH, FONT_SIZE, layout_engine=layout_engine)
 
 
-@mark_if_feature_version(pytest.mark.valgrind_known_leak, "freetype2", "2.14.2")
 def test_font_properties(font: ImageFont.FreeTypeFont) -> None:
     assert font.path == FONT_PATH
     assert font.size == FONT_SIZE
@@ -130,7 +128,6 @@ def test_font_with_filelike(layout_engine: ImageFont.Layout) -> None:
     #   _render(shared_bytes)
 
 
-@mark_if_feature_version(pytest.mark.valgrind_known_leak, "freetype2", "2.14.2")
 def test_font_with_open_file(layout_engine: ImageFont.Layout) -> None:
     with open(FONT_PATH, "rb") as f:
         _render(f, layout_engine)
@@ -512,7 +509,6 @@ def test_free_type_font_get_mask(font: ImageFont.FreeTypeFont) -> None:
     assert mask.size == (108, 13)
 
 
-@mark_if_feature_version(pytest.mark.valgrind_known_leak, "freetype2", "2.14.2")
 def test_stroke_mask() -> None:
     # Arrange
     text = "i"
@@ -1043,7 +1039,6 @@ def test_bitmap_font(layout_engine: ImageFont.Layout, bpp: int) -> None:
     assert_image_equal_tofile(im, target)
 
 
-@mark_if_feature_version(pytest.mark.valgrind_known_leak, "freetype2", "2.14.2")
 def test_bitmap_font_stroke(layout_engine: ImageFont.Layout) -> None:
     text = "Bitmap Font"
     layout_name = ["basic", "raqm"][layout_engine]
@@ -1062,7 +1057,6 @@ def test_bitmap_font_stroke(layout_engine: ImageFont.Layout) -> None:
 
 
 @pytest.mark.parametrize("embedded_color", (False, True))
-@mark_if_feature_version(pytest.mark.valgrind_known_leak, "freetype2", "2.14.2")
 def test_bitmap_blend(layout_engine: ImageFont.Layout, embedded_color: bool) -> None:
     font = ImageFont.truetype(
         "Tests/fonts/EBDTTestFont.ttf", size=64, layout_engine=layout_engine
