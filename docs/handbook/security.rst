@@ -4,11 +4,11 @@ Security
 Pillow's primary attack surface is **parsing untrusted image data**.
 
 Pillow is released quarterly on January 2nd, April 1st, July 1st and October
-15th. Please use the latest version of Pillow. Security fixes should not be
-expected to be backported to earlier versions.
+15th. Use the latest version of Pillow. Security fixes are not
+backported to earlier versions.
 
-Fixes for critical vulnerabilities are merged on release day just prior to
-release. Due to a high volume of security reports, all other security fixes may
+Fixes for critical vulnerabilities are merged just prior to
+release. All other security fixes may
 be merged at any time between releases.
 
 This page documents the threat model for developers integrating Pillow into
