@@ -326,4 +326,4 @@ Semi-transparent text on RGB images
 
 When drawing text on an RGB image in ``RGBA`` mode, the alpha of the ``fill``
 color was ignored and the text was drawn fully opaque. The text is now blended
-according to the alpha, like other drawing operations.
+according to the alpha.

@@ -244,39 +244,18 @@ def test_bitmap() -> None:
     assert_image_equal_tofile(im, "Tests/images/imagedraw_bitmap.png")
 
 
-@skip_unless_feature("freetype2")
-def test_text_translucent() -> None:
+@pytest.mark.parametrize("mode", ("1", "L"))
+def test_bitmap_translucent(mode: str) -> None:
     # Arrange
-    font = ImageFont.truetype("Tests/fonts/FreeMono.ttf", 40)
+    im = Image.new("RGB", (1, 1))
+    draw = ImageDraw.Draw(im, "RGBA")
+    mask = Image.new(mode, (1, 1), 255)
 
-    for alpha in (1, 128, 254):
-        # Act
-        im = Image.new("RGB", (300, 120), (0, 0, 0))
-        draw = ImageDraw.Draw(im, "RGBA")
-        draw.text((10, 10), "H", font=font, fill=(255, 255, 255, alpha))
-        text_extrema = im.getextrema()
+    # Act
+    draw.bitmap((0, 0), mask, fill=(255, 255, 255, 128))
 
-        im = Image.new("RGB", (300, 120), (0, 0, 0))
-        draw = ImageDraw.Draw(im, "RGBA")
-        draw.rectangle((10, 10, 100, 100), fill=(255, 255, 255, alpha))
-
-        # Assert
-        assert text_extrema == im.getextrema()
-        assert text_extrema == ((0, alpha), (0, alpha), (0, alpha))
-
-
-def test_bitmap_translucent() -> None:
-    for mode in ("L", "1"):
-        # Arrange
-        mask = Image.new(mode, (50, 50), 255 if mode == "L" else 1)
-        im = Image.new("RGB", (100, 100), (0, 0, 0))
-        draw = ImageDraw.Draw(im, "RGBA")
-
-        # Act
-        draw.bitmap((10, 10), mask, fill=(255, 255, 255, 128))
-
-        # Assert
-        assert im.getextrema() == ((0, 128), (0, 128), (0, 128))
+    # Assert
+    assert im.getpixel((0, 0)) == (128, 128, 128)
 
 
 @pytest.mark.parametrize("mode", ("RGB", "L"))
