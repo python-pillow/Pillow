@@ -93,6 +93,14 @@ Two new image processing operations are available in ImageOps.
 Other changes
 =============
 
+Capturing composited windows
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+:py:meth:`PIL.ImageGrab.grab` with a ``window`` argument on Windows now asks the
+window to render itself, including content composited by DWM, such as
+hardware-accelerated browser windows. Previously such content was missing and
+the image contained a solid color.
+
 Reducing by large factors
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 
