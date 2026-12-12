@@ -57,6 +57,10 @@ class Color(_Enhance):
 
             if self.intermediate_mode != image.mode:
                 image = image.convert(self.intermediate_mode).convert(image.mode)
+            if image.mode == "HSV":
+                # Hue is an angle, so it cannot be blended. Keep it unchanged.
+                _, s, v = image.split()
+                image = Image.merge("HSV", (self.image.getchannel("H"), s, v))
         self.degenerate = image
 
 
@@ -85,6 +89,11 @@ class Contrast(_Enhance):
             self.degenerate = Image.new("L", image.size, mean)
             if self.degenerate.mode != self.image.mode:
                 self.degenerate = self.degenerate.convert(self.image.mode)
+            if self.image.mode == "HSV":
+                # Hue is an angle, so it cannot be blended. Keep it unchanged.
+                _, s, v = self.degenerate.split()
+                h = self.image.getchannel("H")
+                self.degenerate = Image.merge("HSV", (h, s, v))
 
             if "A" in self.image.getbands():
                 self.degenerate.putalpha(self.image.getchannel("A"))
@@ -106,6 +115,10 @@ class Brightness(_Enhance):
             self.degenerate = Image.merge(image.mode, (c, m, y, black))
         elif image.mode in {"YCbCr", "LAB"}:
             self.degenerate = Image.new(image.mode, image.size, (0, 128, 128))
+        elif image.mode == "HSV":
+            h, s, _ = image.split()
+            black = Image.new("L", image.size, 0)
+            self.degenerate = Image.merge(image.mode, (h, s, black))
         else:
             self.degenerate = Image.new(image.mode, image.size, 0)
 
