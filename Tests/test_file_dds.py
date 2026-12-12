@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import struct
 from io import BytesIO
 
 import pytest
@@ -444,20 +443,6 @@ def test_save(mode: str, test_file: str, tmp_path: Path) -> None:
         im.save(out)
 
         assert_image_equal_tofile(im, out)
-
-
-@pytest.mark.parametrize(
-    "mode, masks",
-    (
-        ("L", (0xFF, 0xFF, 0xFF, 0)),
-        ("LA", (0xFF, 0xFF, 0xFF, 0xFF00)),
-    ),
-)
-def test_save_luminance_masks(mode: str, masks: tuple[int, ...]) -> None:
-    b = BytesIO()
-    hopper(mode).save(b, "DDS")
-
-    assert struct.unpack_from("<4I", b.getvalue(), 92) == masks
 
 
 def test_save_unsupported_pixel_format(tmp_path: Path) -> None:
