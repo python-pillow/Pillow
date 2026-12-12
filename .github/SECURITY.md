@@ -12,9 +12,9 @@ Pillow is released quarterly on January 2nd, April 1st, July 1st and October 15t
 Please use the latest version of Pillow. Security fixes should not be expected to be
 backported to earlier versions.
 
-Due to a high volume of security reports, at the maintainer's discretion, fixes may be
-added to the main branch earlier than expected, in order to ensure that they are
-thoroughly road tested before release.
+Fixes for critical vulnerabilities are merged on release day just prior to release. Due
+to a high volume of security reports, all other security fixes may be merged at any
+time between releases.
 
 ## Threat model
 
