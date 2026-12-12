@@ -11,7 +11,6 @@ from .helper import (
     assert_image_equal_tofile,
     assert_image_similar_tofile,
     hopper,
-    mark_if_feature_version,
     skip_unless_feature,
     timeout_unless_slower_valgrind,
 )
@@ -1449,7 +1448,6 @@ def test_textbbox_stroke() -> None:
 
 
 @skip_unless_feature("freetype2")
-@mark_if_feature_version(pytest.mark.valgrind_known_leak, "freetype2", "2.14.2")
 def test_stroke() -> None:
     for suffix, stroke_fill in {"same": None, "different": "#0f0"}.items():
         # Arrange
@@ -1467,7 +1465,6 @@ def test_stroke() -> None:
 
 
 @skip_unless_feature("freetype2")
-@mark_if_feature_version(pytest.mark.valgrind_known_leak, "freetype2", "2.14.2")
 def test_stroke_float() -> None:
     # Arrange
     im = Image.new("RGB", (120, 130))
@@ -1482,7 +1479,6 @@ def test_stroke_float() -> None:
 
 
 @skip_unless_feature("freetype2")
-@mark_if_feature_version(pytest.mark.valgrind_known_leak, "freetype2", "2.14.2")
 def test_stroke_descender() -> None:
     # Arrange
     im = Image.new("RGB", (120, 130))
@@ -1497,7 +1493,6 @@ def test_stroke_descender() -> None:
 
 
 @skip_unless_feature("freetype2")
-@mark_if_feature_version(pytest.mark.valgrind_known_leak, "freetype2", "2.14.2")
 def test_stroke_inside_gap() -> None:
     # Arrange
     im = Image.new("RGB", (120, 130))
@@ -1541,7 +1536,6 @@ def test_split_word() -> None:
 
 
 @skip_unless_feature("freetype2")
-@mark_if_feature_version(pytest.mark.valgrind_known_leak, "freetype2", "2.14.2")
 def test_stroke_multiline() -> None:
     # Arrange
     im = Image.new("RGB", (100, 250))

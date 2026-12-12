@@ -8,7 +8,6 @@ from .helper import (
     assert_image_equal,
     assert_image_equal_tofile,
     assert_image_similar_tofile,
-    mark_if_feature_version,
     skip_unless_feature,
 )
 
@@ -44,7 +43,6 @@ def font(
         return ImageFont.truetype(FONT_PATH, 20, layout_engine=layout_engine)
 
 
-@mark_if_feature_version(pytest.mark.valgrind_known_leak, "freetype2", "2.14.2")
 def test_get_length(font: ImageFont.ImageFont | ImageFont.FreeTypeFont) -> None:
     factor = 1 if isinstance(font, ImageFont.ImageFont) else 2
     assert ImageText.Text("A", font).get_length() == 6 * factor
@@ -120,7 +118,6 @@ def test_cbdt(layout_engine: ImageFont.Layout) -> None:
 
 
 @skip_unless_feature("freetype2")
-@mark_if_feature_version(pytest.mark.valgrind_known_leak, "freetype2", "2.14.2")
 def test_stroke() -> None:
     for suffix, stroke_fill in {"same": None, "different": "#0f0"}.items():
         # Arrange
@@ -220,7 +217,6 @@ def test_wrap_long_word() -> None:
         text.wrap(25)
 
 
-@mark_if_feature_version(pytest.mark.valgrind_known_leak, "freetype2", "2.14.2")
 def test_wrap_unsupported(font: ImageFont.FreeTypeFont) -> None:
     transposed_font = ImageFont.TransposedFont(font)
     text = ImageText.Text("Hello World!", transposed_font)
