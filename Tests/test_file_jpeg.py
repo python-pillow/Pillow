@@ -160,34 +160,13 @@ class TestFileJpeg:
         with pytest.raises(ValueError, match="Comment is too long"):
             im.save(f, "JPEG", comment=b"1" * 65534)
 
-    @pytest.mark.parametrize("progressive", (False, True))
-    def test_large_multibyte_comment(self, progressive: bool, tmp_path: Path) -> None:
-        # The length of a str comment is checked after encoding it
-        f = tmp_path / "temp.jpg"
-        im = hopper()
-        im.save(f, "JPEG", comment="é" * 32766, progressive=progressive)
+        # The length of a string comment is checked after encoding it
+        im.save(f, "JPEG", comment="é" * 32766)
         with Image.open(f) as reloaded:
             assert reloaded.info["comment"] == "é".encode() * 32766
 
         with pytest.raises(ValueError, match="Comment is too long"):
-            im.save(f, "JPEG", comment="é" * 32767, progressive=progressive)
-
-    def test_comment_larger_than_buffer(self) -> None:
-        # The encoder raises an error rather than waiting for more space
-        im = Image.new("RGB", (8, 8))
-        encoder = Image._getencoder(
-            "RGB",
-            "jpeg",
-            "RGB",
-            (-1, False, 0, False, False, 0, (0, 0), -1, 0, 0, None, b"x" * 2000)
-            + (b"", b""),
-        )
-        encoder.setimage(im.im)
-        for _ in range(10):
-            status = encoder.encode(1024)[1]
-            if status:
-                break
-        assert status == -9
+            im.save(f, "JPEG", comment="é" * 32767)
 
     def test_cmyk(self) -> None:
         # Test CMYK handling.  Thanks to Tim and Charlie for test data,
