@@ -244,6 +244,20 @@ def test_bitmap() -> None:
     assert_image_equal_tofile(im, "Tests/images/imagedraw_bitmap.png")
 
 
+@pytest.mark.parametrize("mode", ("1", "L"))
+def test_bitmap_translucent(mode: str) -> None:
+    # Arrange
+    im = Image.new("RGB", (1, 1))
+    draw = ImageDraw.Draw(im, "RGBA")
+    mask = Image.new(mode, (1, 1), 255)
+
+    # Act
+    draw.bitmap((0, 0), mask, fill=(255, 255, 255, 128))
+
+    # Assert
+    assert im.getpixel((0, 0)) == (128, 128, 128)
+
+
 @pytest.mark.parametrize("mode", ("RGB", "L"))
 @pytest.mark.parametrize("bbox", BBOX)
 def test_chord(mode: str, bbox: Coords) -> None:

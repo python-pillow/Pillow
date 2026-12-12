@@ -1693,7 +1693,7 @@ _paste_impl(ImagingObject *self, PyObject *args) {
             return NULL;
         }
         status = ImagingFill2(
-            self->image, ink, (maskp) ? maskp->image : NULL, x0, y0, x1, y1
+            self->image, ink, (maskp) ? maskp->image : NULL, x0, y0, x1, y1, 0
         );
     }
 

@@ -450,7 +450,8 @@ fill_mask_1(
     int sy,
     int xsize,
     int ysize,
-    int pixelsize
+    int pixelsize,
+    int blend
 ) {
     /* fill with mode "1" mask */
 
@@ -475,8 +476,18 @@ fill_mask_1(
             }
         }
     } else {
-        INT32 ink32 = 0L;
-        memcpy(&ink32, ink, pixelsize);
+        INT32 ink32;
+        if (blend) {
+            if (ink[3] < 128) {
+                return;
+            }
+
+            float alpha = (float)ink[3] / 255;
+            ink32 = MAKE_UINT32(ink[0] * alpha, ink[1] * alpha, ink[2] * alpha, 255);
+        } else {
+            ink32 = 0L;
+            memcpy(&ink32, ink, pixelsize);
+        }
         for (y = 0; y < ysize; y++) {
             INT32 *out = imOut->image32[y + dy] + dx;
             UINT8 *mask = imMask->image8[y + sy] + sx;
@@ -501,7 +512,8 @@ fill_mask_L(
     int sy,
     int xsize,
     int ysize,
-    int pixelsize
+    int pixelsize,
+    int blend
 ) {
     /* fill with mode "L" matte */
 
@@ -531,6 +543,7 @@ fill_mask_L(
             imOut->mode == IMAGING_MODE_RGBa || imOut->mode == IMAGING_MODE_RGBA ||
             imOut->mode == IMAGING_MODE_La || imOut->mode == IMAGING_MODE_LA ||
             imOut->mode == IMAGING_MODE_PA;
+        float alpha = blend ? (float)ink[3] / 255 : 1;
         for (y = 0; y < ysize; y++) {
             UINT8 *out = (UINT8 *)imOut->image[y + dy] + dx * pixelsize;
             UINT8 *mask = (UINT8 *)imMask->image[y + sy] + sx;
@@ -541,7 +554,7 @@ fill_mask_L(
                         channel_mask =
                             255 - (255 - channel_mask) * (1 - (255 - out[3]) / 255);
                     }
-                    out[i] = BLEND(channel_mask, out[i], ink[i], tmp1);
+                    out[i] = BLEND(channel_mask * alpha, out[i], ink[i], tmp1);
                 }
                 out += pixelsize;
                 mask++;
@@ -644,7 +657,14 @@ fill_mask_RGBa(
 
 int
 ImagingFill2(
-    Imaging imOut, const void *ink, Imaging imMask, int dx0, int dy0, int dx1, int dy1
+    Imaging imOut,
+    const void *ink,
+    Imaging imMask,
+    int dx0,
+    int dy0,
+    int dx1,
+    int dy1,
+    int blend
 ) {
     ImagingSectionCookie cookie;
     int64_t xsize, ysize;
@@ -699,11 +719,15 @@ ImagingFill2(
         ImagingSectionLeave(&cookie);
     } else if (imMask->mode == IMAGING_MODE_1) {
         ImagingSectionEnter(&cookie);
-        fill_mask_1(imOut, ink, imMask, dx0, dy0, sx0, sy0, xsize, ysize, pixelsize);
+        fill_mask_1(
+            imOut, ink, imMask, dx0, dy0, sx0, sy0, xsize, ysize, pixelsize, blend
+        );
         ImagingSectionLeave(&cookie);
     } else if (imMask->mode == IMAGING_MODE_L) {
         ImagingSectionEnter(&cookie);
-        fill_mask_L(imOut, ink, imMask, dx0, dy0, sx0, sy0, xsize, ysize, pixelsize);
+        fill_mask_L(
+            imOut, ink, imMask, dx0, dy0, sx0, sy0, xsize, ysize, pixelsize, blend
+        );
         ImagingSectionLeave(&cookie);
     } else if (imMask->mode == IMAGING_MODE_RGBA) {
         ImagingSectionEnter(&cookie);

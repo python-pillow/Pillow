@@ -341,7 +341,14 @@ extern Imaging
 ImagingFill(Imaging im, const void *ink);
 extern int
 ImagingFill2(
-    Imaging into, const void *ink, Imaging mask, int x0, int y0, int x1, int y1
+    Imaging into,
+    const void *ink,
+    Imaging mask,
+    int x0,
+    int y0,
+    int x1,
+    int y1,
+    int blend
 );
 extern Imaging
 ImagingFillBand(Imaging im, int band, int color);
