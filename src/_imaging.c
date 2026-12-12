@@ -3402,6 +3402,9 @@ _font_getmask_impl(ImagingFontObject *self, PyObject *args) {
             // Raising an error from ImagingPaste() early
             return ImagingError_Mismatch("box must match image size");
         }
+        if (w > 256 || h > 256) {
+            return ImagingError_ValueError("glyph cannot be larger than 256 pixels");
+        }
         if (i == 0 || text[i] != text[i - 1]) {
             ImagingDelete(bitmap);
             if (glyph->dx0 + x + w > im->xsize) {

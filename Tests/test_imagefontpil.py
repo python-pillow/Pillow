@@ -90,6 +90,16 @@ def test_width_overflow(dx: int, expected: str) -> None:
         font.getlength("A" * 100_000)
 
 
+def test_large_glyph() -> None:
+    glyph = struct.pack(">hhhhhhhhhh", 1, 0, 0, 0, 257, 257, 0, 0, 257, 257)
+    fp = BytesIO(b"PILfont\n\nDATA\n" + glyph * 256)
+
+    font = ImageFont.ImageFont()
+    font._load_pilfont_data(fp, Image.new("L", (300, 300)))
+    with pytest.raises(ValueError, match="glyph cannot be larger than 256 pixels"):
+        font.getmask("A")
+
+
 def test_decompression_bomb() -> None:
     glyph = struct.pack(">hhhhhhhhhh", 1, 0, 0, 0, 256, 256, 0, 0, 256, 256)
     fp = BytesIO(b"PILfont\n\nDATA\n" + glyph * 256)
