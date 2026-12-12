@@ -513,12 +513,18 @@ class PdfParser:
         return root_ref
 
     def rewrite_pages(self) -> None:
+        page_indices: dict[IndirectReference, list[int]] = {}
+        for i, page_ref in enumerate(self.pages):
+            page_indices.setdefault(page_ref, []).append(i)
+
         pages_tree_nodes_to_delete = []
         for i, page_ref in enumerate(self.orig_pages):
             page_info = self.cached_objects[page_ref]
             del self.xref_table[page_ref.object_id]
             pages_tree_nodes_to_delete.append(page_info[PdfName(b"Parent")])
-            if page_ref not in self.pages:
+            try:
+                indices = page_indices.pop(page_ref)
+            except KeyError:
                 # the page has been deleted
                 continue
             # make dict keys into strings for passing to write_page
@@ -528,13 +534,12 @@ class PdfParser:
                 stringified_page_info[key.name_as_str()] = value
             stringified_page_info["Parent"] = self.pages_ref
             new_page_ref = self.write_page(None, **stringified_page_info)
-            for j, cur_page_ref in enumerate(self.pages):
-                if cur_page_ref == page_ref:
-                    # replace the page reference with the new one
-                    self.pages[j] = new_page_ref
+            for j in indices:
+                # replace the page reference with the new one
+                self.pages[j] = new_page_ref
         # delete redundant Pages tree nodes from xref table
+        processed_refs = set()
         for pages_tree_node_ref in pages_tree_nodes_to_delete:
-            processed_refs = set()
             while pages_tree_node_ref and pages_tree_node_ref not in processed_refs:
                 processed_refs.add(pages_tree_node_ref)
                 if pages_tree_node_ref.object_id in self.xref_table:
