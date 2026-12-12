@@ -48,10 +48,6 @@ jobs:
         include:
         - { python-version: "3.13", PYTHONOPTIMIZE: 1 }
         - { python-version: "3.12", PYTHONOPTIMIZE: 2 }
-        # Intel
-        - { os: "macos-26-intel", python-version: "3.11" }
-        exclude:
-        - { os: "macos-latest", python-version: "3.11" }
 
     runs-on: ${{ matrix.os }}
     name: ${{ matrix.os }} Python ${{ matrix.python-version }}
