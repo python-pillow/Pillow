@@ -16,7 +16,12 @@ if is_win32():
     import ctypes
     import ctypes.wintypes
 
-    WNDPROC = ctypes.WINFUNCTYPE(
+    # Windows-only attributes are invisible to mypy on other platforms, so
+    # they are reached through getattr, as in test_imagewin_pointers.py
+    windll = getattr(ctypes, "windll")
+    WINFUNCTYPE = getattr(ctypes, "WINFUNCTYPE")
+
+    WNDPROC = WINFUNCTYPE(
         ctypes.c_longlong,
         ctypes.wintypes.HWND,
         ctypes.c_uint,
@@ -78,7 +83,7 @@ if is_win32():
     ULW_ALPHA = 0x2
     GRAB_WINDOW_SIZE = 200
 
-    DefWindowProcW = ctypes.windll.user32.DefWindowProcW
+    DefWindowProcW = windll.user32.DefWindowProcW
     DefWindowProcW.restype = ctypes.c_ssize_t
     DefWindowProcW.argtypes = [
         ctypes.wintypes.HWND,
@@ -91,7 +96,7 @@ if is_win32():
     # native avoids running Python inside window message dispatch
     wndproc = WNDPROC(DefWindowProcW)
 
-    CreateWindowExW = ctypes.windll.user32.CreateWindowExW
+    CreateWindowExW = windll.user32.CreateWindowExW
     CreateWindowExW.restype = ctypes.wintypes.HWND
     CreateWindowExW.argtypes = [
         ctypes.wintypes.DWORD,
@@ -107,12 +112,12 @@ if is_win32():
         ctypes.wintypes.HINSTANCE,
         ctypes.c_void_p,
     ]
-    RegisterClassW = ctypes.windll.user32.RegisterClassW
+    RegisterClassW = windll.user32.RegisterClassW
     RegisterClassW.argtypes = [ctypes.POINTER(WNDCLASSW)]
     RegisterClassW.restype = ctypes.wintypes.ATOM
-    UnregisterClassW = ctypes.windll.user32.UnregisterClassW
+    UnregisterClassW = windll.user32.UnregisterClassW
     UnregisterClassW.argtypes = [ctypes.wintypes.LPCWSTR, ctypes.wintypes.HINSTANCE]
-    UpdateLayeredWindow = ctypes.windll.user32.UpdateLayeredWindow
+    UpdateLayeredWindow = windll.user32.UpdateLayeredWindow
     UpdateLayeredWindow.argtypes = [
         ctypes.wintypes.HWND,
         ctypes.wintypes.HDC,
@@ -124,12 +129,12 @@ if is_win32():
         ctypes.POINTER(BLENDFUNCTION),
         ctypes.wintypes.DWORD,
     ]
-    DestroyWindow = ctypes.windll.user32.DestroyWindow
+    DestroyWindow = windll.user32.DestroyWindow
     DestroyWindow.argtypes = [ctypes.wintypes.HWND]
-    GetModuleHandleW = ctypes.windll.kernel32.GetModuleHandleW
+    GetModuleHandleW = windll.kernel32.GetModuleHandleW
     GetModuleHandleW.restype = ctypes.wintypes.HMODULE
     GetModuleHandleW.argtypes = [ctypes.wintypes.LPCWSTR]
-    CreateDIBSection = ctypes.windll.gdi32.CreateDIBSection
+    CreateDIBSection = windll.gdi32.CreateDIBSection
     CreateDIBSection.argtypes = [
         ctypes.wintypes.HDC,
         ctypes.POINTER(BITMAPINFO),
@@ -139,19 +144,19 @@ if is_win32():
         ctypes.wintypes.DWORD,
     ]
     CreateDIBSection.restype = ctypes.wintypes.HBITMAP
-    CreateCompatibleDC = ctypes.windll.gdi32.CreateCompatibleDC
+    CreateCompatibleDC = windll.gdi32.CreateCompatibleDC
     CreateCompatibleDC.argtypes = [ctypes.wintypes.HDC]
     CreateCompatibleDC.restype = ctypes.wintypes.HDC
-    SelectObject = ctypes.windll.gdi32.SelectObject
+    SelectObject = windll.gdi32.SelectObject
     SelectObject.argtypes = [ctypes.wintypes.HDC, ctypes.wintypes.HGDIOBJ]
     SelectObject.restype = ctypes.wintypes.HGDIOBJ
-    DeleteObject = ctypes.windll.gdi32.DeleteObject
+    DeleteObject = windll.gdi32.DeleteObject
     DeleteObject.argtypes = [ctypes.wintypes.HGDIOBJ]
-    DeleteDC = ctypes.windll.gdi32.DeleteDC
+    DeleteDC = windll.gdi32.DeleteDC
     DeleteDC.argtypes = [ctypes.wintypes.HDC]
-    ReleaseDC = ctypes.windll.user32.ReleaseDC
+    ReleaseDC = windll.user32.ReleaseDC
     ReleaseDC.argtypes = [ctypes.wintypes.HWND, ctypes.wintypes.HDC]
-    GetDC = ctypes.windll.user32.GetDC
+    GetDC = windll.user32.GetDC
     GetDC.argtypes = [ctypes.wintypes.HWND]
     GetDC.restype = ctypes.wintypes.HDC
 
