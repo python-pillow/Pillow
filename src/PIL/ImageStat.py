@@ -109,7 +109,7 @@ class Stat:
 
     @cached_property
     def sum2(self) -> list[int]:
-        """Squared sum of all pixels for each band in the image."""
+        """Sum of squared pixel values for each band in the image."""
 
         v = []
         for i in range(0, len(self.h), 256):
