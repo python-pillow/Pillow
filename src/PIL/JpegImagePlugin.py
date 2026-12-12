@@ -229,6 +229,7 @@ def SOF(self: JpegImageFile, name: str, marker: int) -> None:
 
     if marker in {0xFFC2, 0xFFC6, 0xFFCA, 0xFFCE}:
         self.info["progressive"] = self.info["progression"] = 1
+    self._lossless = marker in {0xFFC3, 0xFFC7, 0xFFCB, 0xFFCF}
 
     if self.icclist:
         # fixup icc profile
@@ -366,6 +367,7 @@ class JpegImageFile(ImageFile.ImageFile):
 
         # Create attributes
         self.bits = self.layers = 0
+        self._lossless = False
         self._exif_offset = 0
 
         # JPEG specifics (internal)
@@ -442,6 +444,10 @@ class JpegImageFile(ImageFile.ImageFile):
         self, mode: str | None, size: tuple[int, int] | None
     ) -> tuple[str, tuple[int, int, float, float]] | None:
         if len(self.tile) != 1:
+            return None
+
+        # libjpeg-turbo cannot scale lossless images or convert their colorspace
+        if self._lossless:
             return None
 
         # Protect from second call

@@ -93,6 +93,14 @@ Two new image processing operations are available in ImageOps.
 Other changes
 =============
 
+Lossless JPEG draft
+^^^^^^^^^^^^^^^^^^^
+
+libjpeg-turbo cannot reduce the size of lossless JPEG images while decoding them, or
+convert their mode. :py:meth:`~PIL.Image.Image.draft` now leaves these images
+unchanged, so they load at their full size. Previously, ``draft()`` could make them
+fail to load, including when called by :py:meth:`~PIL.Image.Image.thumbnail`.
+
 Reducing by large factors
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 
