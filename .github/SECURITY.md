@@ -6,9 +6,20 @@ To report sensitive vulnerability information, report it [privately on GitHub](h
 
 **DO NOT report sensitive vulnerability information in public.**
 
+## Release
+
+Pillow is released quarterly on January 2nd, April 1st, July 1st and October 15th.
+Use the latest version of Pillow. Security fixes are not backported to earlier versions.
+
+Fixes for critical vulnerabilities are merged just prior to release. All other security
+fixes may be merged at any time between releases.
+
 ## Threat model
 
-Pillow's primary attack surface is parsing untrusted image data. A full STRIDE threat model covering spoofing, tampering, repudiation, information disclosure, denial of service, and elevation of privilege is maintained in the [Security handbook page](https://pillow.readthedocs.io/en/latest/handbook/security.html).
+Pillow's primary attack surface is parsing untrusted image data. A full STRIDE threat
+model covering spoofing, tampering, repudiation, information disclosure, denial of
+service, and elevation of privilege is maintained in the
+[Security handbook page](https://pillow.readthedocs.io/en/latest/handbook/security.html).
 
 Key risks to be aware of when using Pillow to process untrusted images:
 
