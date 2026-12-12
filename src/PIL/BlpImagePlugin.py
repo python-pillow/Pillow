@@ -464,8 +464,11 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
     if magic == b"BLP1":
         fp.write(struct.pack("<i", 5))
         fp.write(struct.pack("<i", 0))
+        offset = 28
+    else:
+        offset = 20
 
-    offset = 20 + 16 * 4 * 2 + 256 * 4
+    offset += 16 * 4 * 2 + 256 * 4
     fp.write(struct.pack("<16I", offset, *((0,) * 15)))
 
     fp.write(struct.pack("<16I", im.width * im.height, *((0,) * 15)))
