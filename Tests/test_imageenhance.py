@@ -102,3 +102,20 @@ def test_i16(mode: str) -> None:
     for size in ((0, 0), (1, 1)):
         im = Image.new(mode, size, 1000)
         assert_image_equal(ImageEnhance.Contrast(im).enhance(0.5), im)
+
+
+@pytest.mark.parametrize("op", ("Color", "Brightness", "Contrast"))
+@pytest.mark.parametrize("factor", (0.5, 1.5))
+def test_hsv_hue(op: str, factor: float) -> None:
+    im = hopper("HSV")
+    out = getattr(ImageEnhance, op)(im).enhance(factor)
+
+    assert_image_equal(out.getchannel("H"), im.getchannel("H"))
+
+
+def test_hsv_brightness() -> None:
+    im = hopper("HSV")
+    out = ImageEnhance.Brightness(im).enhance(0.5)
+
+    expected = ImageEnhance.Brightness(hopper()).enhance(0.5)
+    assert_image_similar(out.convert("RGB"), expected, 1)
