@@ -283,14 +283,6 @@ def getmodebase(mode: str) -> str:
     return ImageMode.getmode(mode).basemode
 
 
-def _get_color_space(mode: str) -> str:
-    # The color space described by an ICC profile for an image in this mode.
-    # YCbCr and HSV are derived from RGB, so an RGB profile still applies.
-    if mode in {"CMYK", "LAB"}:
-        return mode
-    return "RGB" if mode == "P" else getmodebase(mode)
-
-
 def getmodetype(mode: str) -> str:
     """
     Gets the storage type mode.  Given a mode, this function returns a
@@ -1091,9 +1083,20 @@ class Image:
             icc_profile is not None
             # ImageCms conversions to and from LAB set their own profile
             and new_im.info.get("icc_profile") == icc_profile
-            and _get_color_space(new_im.mode) != _get_color_space(self.mode)
         ):
-            del new_im.info["icc_profile"]
+            color_spaces = []
+            for im_mode in [new_im.mode, self.mode]:
+                if im_mode in {"CMYK", "LAB"}:
+                    color_space = im_mode
+                elif im_mode == "P":
+                    color_space = "RGB"
+                else:
+                    # YCbCr and HSV are derived from RGB,
+                    # so an RGB profile still applies.
+                    color_space = getmodebase(im_mode)
+                color_spaces.append(color_space)
+            if color_spaces[0] != color_spaces[1]:
+                del new_im.info["icc_profile"]
         return new_im
 
     def _convert(
