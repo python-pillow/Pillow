@@ -190,6 +190,16 @@ def _convert_frame(im: Image.Image) -> Image.Image:
     return im
 
 
+def _get_icc_profile(im: Image.Image) -> bytes | str:
+    if "icc_profile" in im.encoderinfo:
+        return im.encoderinfo["icc_profile"] or ""
+    if im.mode in {"RGB", "RGBA", "RGBX", "P", "PA"}:
+        # Other modes are converted to RGB, which a grayscale or CMYK profile
+        # would not describe
+        return im.info.get("icc_profile") or ""
+    return ""
+
+
 def _save_all(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
     encoderinfo = im.encoderinfo.copy()
     append_images = list(encoderinfo.get("append_images", []))
@@ -229,7 +239,7 @@ def _save_all(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
     quality = im.encoderinfo.get("quality", 80)
     alpha_quality = im.encoderinfo.get("alpha_quality", 100)
     method = im.encoderinfo.get("method", 0)
-    icc_profile = im.encoderinfo.get("icc_profile") or ""
+    icc_profile = _get_icc_profile(im)
     exif = im.encoderinfo.get("exif", "")
     if isinstance(exif, Image.Exif):
         exif = exif.tobytes()
@@ -320,7 +330,7 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
     lossless = im.encoderinfo.get("lossless", False)
     quality = im.encoderinfo.get("quality", 80)
     alpha_quality = im.encoderinfo.get("alpha_quality", 100)
-    icc_profile = im.encoderinfo.get("icc_profile") or ""
+    icc_profile = _get_icc_profile(im)
     exif = im.encoderinfo.get("exif", b"")
     if isinstance(exif, Image.Exif):
         exif = exif.tobytes()
