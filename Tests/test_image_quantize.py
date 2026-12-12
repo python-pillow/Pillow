@@ -147,51 +147,6 @@ def test_transparent_colors_equal() -> None:
     assert converted_px[0, 0] == converted_px[0, 1]
 
 
-@pytest.mark.parametrize(
-    "method, color",
-    (
-        (Image.Quantize.MEDIANCUT, (0, 0, 0)),
-        (Image.Quantize.MAXCOVERAGE, (0, 0, 0)),
-        (Image.Quantize.FASTOCTREE, (0, 0, 0)),
-        (Image.Quantize.FASTOCTREE, (0, 0, 0, 0)),
-    ),
-)
-def test_palette(method: Image.Quantize, color: tuple[int, ...]) -> None:
-    im = Image.new("RGBA" if len(color) == 4 else "RGB", (1, 1), color)
-
-    converted = im.quantize(method=method)
-    assert converted.palette is not None
-    assert converted.getpixel((0, 0)) == converted.palette.colors[color]
-
-
-def test_small_palette() -> None:
-    # Arrange
-    im = hopper()
-
-    colors = (255, 0, 0, 0, 0, 255)
-    p = Image.new("P", (1, 1))
-    p.putpalette(colors)
-
-    # Act
-    im = im.quantize(palette=p)
-
-    # Assert
-    quantized_colors = im.getcolors()
-    assert quantized_colors is not None
-    assert len(quantized_colors) == 2
-
-
-def test_empty_palette() -> None:
-    im = hopper()
-
-    p = Image.new("P", (1, 1))
-    assert p.palette is not None
-    assert p.palette.palette == b""
-
-    with pytest.raises(ValueError, match="empty palette"):
-        im.quantize(palette=p)
-
-
 def test_octree_quantize_rgba_alpha_resolution() -> None:
     base_colors = [(255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 0)]
     palette = [(r, g, b, a) for a in range(128) for (r, g, b) in base_colors]
@@ -364,3 +319,48 @@ def test_octree_quantize_grayscale_and_small_palettes() -> None:
 
     q_one = tiny.quantize(colors=1, method=Image.Quantize.FASTOCTREE)
     assert len(set(q_one.tobytes())) == 1
+
+
+@pytest.mark.parametrize(
+    "method, color",
+    (
+        (Image.Quantize.MEDIANCUT, (0, 0, 0)),
+        (Image.Quantize.MAXCOVERAGE, (0, 0, 0)),
+        (Image.Quantize.FASTOCTREE, (0, 0, 0)),
+        (Image.Quantize.FASTOCTREE, (0, 0, 0, 0)),
+    ),
+)
+def test_palette(method: Image.Quantize, color: tuple[int, ...]) -> None:
+    im = Image.new("RGBA" if len(color) == 4 else "RGB", (1, 1), color)
+
+    converted = im.quantize(method=method)
+    assert converted.palette is not None
+    assert converted.getpixel((0, 0)) == converted.palette.colors[color]
+
+
+def test_small_palette() -> None:
+    # Arrange
+    im = hopper()
+
+    colors = (255, 0, 0, 0, 0, 255)
+    p = Image.new("P", (1, 1))
+    p.putpalette(colors)
+
+    # Act
+    im = im.quantize(palette=p)
+
+    # Assert
+    quantized_colors = im.getcolors()
+    assert quantized_colors is not None
+    assert len(quantized_colors) == 2
+
+
+def test_empty_palette() -> None:
+    im = hopper()
+
+    p = Image.new("P", (1, 1))
+    assert p.palette is not None
+    assert p.palette.palette == b""
+
+    with pytest.raises(ValueError, match="empty palette"):
+        im.quantize(palette=p)
