@@ -174,7 +174,8 @@ def subtract(
 
 
 def add_modulo(image1: Image.Image, image2: Image.Image) -> Image.Image:
-    """Add two images, wrapping the result into the range 0 to 255.
+    """Add two images, without clipping the result. Instead, it is wrapped
+    into the range 0 to MAX.
 
     ::
 
@@ -187,7 +188,8 @@ def add_modulo(image1: Image.Image, image2: Image.Image) -> Image.Image:
 
 
 def subtract_modulo(image1: Image.Image, image2: Image.Image) -> Image.Image:
-    """Subtract two images, wrapping the result into the range 0 to 255.
+    """Subtract two images, without clipping the result. Instead, it is wrapped
+    into the range 0 to MAX.
 
     ::
 
