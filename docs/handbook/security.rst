@@ -1,9 +1,19 @@
 Security
 ========
 
-Pillow's primary attack surface is **parsing untrusted image data**. This page
-documents the threat model for developers integrating Pillow into applications
-that handle images from untrusted sources, along with recommended mitigations.
+Pillow's primary attack surface is **parsing untrusted image data**.
+
+Pillow is released quarterly on January 2nd, April 1st, July 1st and October
+15th. Please use the latest version of Pillow. Security fixes should not be
+expected to be backported to earlier versions.
+
+Due to a high volume of security reports, fixes may be added to the main branch
+earlier than expected, in order to ensure that they are thoroughly road tested
+before release.
+
+This page documents the threat model for developers integrating Pillow into
+applications that handle images from untrusted sources, along with recommended
+mitigations.
 
 To report a vulnerability see :ref:`security-reporting`.
 
