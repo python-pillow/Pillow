@@ -793,10 +793,12 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
             )
             i += 1
 
-    comment = info.get("comment", im.info.get("comment"))
-    if comment and len(comment) > MAX_BYTES_IN_MARKER:
-        msg = "Comment is too long"
-        raise ValueError(msg)
+    if comment := info.get("comment", im.info.get("comment")):
+        if isinstance(comment, str):
+            comment = comment.encode()
+        if len(comment) > MAX_BYTES_IN_MARKER:
+            msg = "Comment is too long"
+            raise ValueError(msg)
 
     # "progressive" is the official name, but older documentation
     # says "progression"
