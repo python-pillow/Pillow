@@ -556,8 +556,8 @@ def expand(
                    all four sides. A 2-tuple specifies the horizontal and
                    vertical border widths. A 4-tuple specifies the widths of
                    the left, top, right and bottom borders.
-    :param fill: Border color. The default is 0, which gives a black border in
-                 RGB images and a fully transparent border in RGBA images.
+    :param fill: Border color. The default is 0 (a black border in grayscale or
+                   RGB images, and a transparent border in RGBA images).
     :return: An image.
     """
     left, top, right, bottom = _border(border)
