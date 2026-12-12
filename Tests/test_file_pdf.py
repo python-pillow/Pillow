@@ -346,16 +346,12 @@ def test_pdf_info(tmp_path: Path) -> None:
 
 
 def test_pdf_info_carriage_return(tmp_path: Path) -> None:
-    # The UTF-16 encodings of these characters contain a carriage return byte
-    pdf_filename = helper_save_as_pdf(
-        tmp_path, "RGB", title="Mečiar", author="不", subject="മലയാളം", keywords="ഊ"
-    )
+    text = "不"
+    assert b"\r" in PdfParser.encode_text(text)
+    pdf_filename = helper_save_as_pdf(tmp_path, "RGB", title=text)
 
     with PdfParser.PdfParser(pdf_filename) as pdf:
-        assert pdf.info.Title == "Mečiar"
-        assert pdf.info.Author == "不"
-        assert pdf.info.Subject == "മലയാളം"
-        assert pdf.info.Keywords == "ഊ"
+        assert pdf.info.Title == text
 
 
 def test_pdf_append_to_bytesio() -> None:

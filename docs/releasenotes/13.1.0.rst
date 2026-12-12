@@ -205,15 +205,6 @@ Serializing a deeply nested value with ``PIL.PdfParser`` could exhaust the call
 stack and raise ``RecursionError``. It is now limited by ``PdfParser.MAX_NESTING``
 and raises ``PdfFormatError`` instead.
 
-Carriage returns in PDF strings
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-When saving a PDF, carriage return bytes in strings were written without being
-escaped, so PDF readers following the specification, including Pillow's own
-``PdfParser``, read them as line feeds. This changed text such as a title or author
-containing a character whose UTF-16 encoding includes the byte 0x0D, like "č", "不" or
-any Malayalam or Sinhala character. Carriage returns are now escaped.
-
 APNG frames with previous disposal
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
