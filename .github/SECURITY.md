@@ -9,12 +9,10 @@ To report sensitive vulnerability information, report it [privately on GitHub](h
 ## Release
 
 Pillow is released quarterly on January 2nd, April 1st, July 1st and October 15th.
-Use the latest version of Pillow. Security fixes are not
-backported to earlier versions.
+Use the latest version of Pillow. Security fixes are not backported to earlier versions.
 
-Fixes for critical vulnerabilities are merged just prior to release.
-All other security fixes may be merged at any
-time between releases.
+Fixes for critical vulnerabilities are merged just prior to release. All other security
+fixes may be merged at any time between releases.
 
 ## Threat model
 
