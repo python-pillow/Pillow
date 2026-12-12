@@ -443,6 +443,16 @@ nearest_filter32(void *out, Imaging im, double xin, double yin) {
 #define XCLIP(x) (((x) < 0) ? 0 : ((x) < xsize) ? (x) : xsize - 1)
 #define YCLIP(y) (((y) < 0) ? 0 : ((y) < ysize) ? (y) : ysize - 1)
 
+#define SAMPLE(pos) in[pos]
+#define SAMPLE16(pos) (in[(pos) + bigendian] | (in[(pos) + 1 - bigendian] << 8))
+
+static inline void
+store16(void *out, double value, int bigendian) {
+    UINT16 result = (UINT16)CLIP16(value);
+    ((UINT8 *)out)[bigendian] = result & 0xff;
+    ((UINT8 *)out)[1 - bigendian] = result >> 8;
+}
+
 #define BILINEAR(v, a, b, d) (v = (a) + ((b) - (a)) * (d))
 
 #define BILINEAR_HEAD(type)                                       \
@@ -462,20 +472,32 @@ nearest_filter32(void *out, Imaging im, double xin, double yin) {
     dx = xin - x;                                                 \
     dy = yin - y;
 
-#define BILINEAR_BODY(type, image, step, offset)    \
-    {                                               \
-        in = (type *)((image)[YCLIP(y)] + offset);  \
-        x0 = XCLIP(x + 0) * step;                   \
-        x1 = XCLIP(x + 1) * step;                   \
-        BILINEAR(v1, in[x0], in[x1], dx);           \
-        if (y + 1 >= 0 && y + 1 < ysize) {          \
-            in = (type *)((image)[y + 1] + offset); \
-            BILINEAR(v2, in[x0], in[x1], dx);       \
-        } else {                                    \
-            v2 = v1;                                \
-        }                                           \
-        BILINEAR(v1, v1, v2, dy);                   \
+#define BILINEAR_BODY_IMPL(type, image, step, offset, sample) \
+    {                                                         \
+        in = (type *)((image)[YCLIP(y)] + offset);            \
+        x0 = XCLIP(x + 0) * step;                             \
+        x1 = XCLIP(x + 1) * step;                             \
+        BILINEAR(v1, sample(x0), sample(x1), dx);             \
+        if (y + 1 >= 0 && y + 1 < ysize) {                    \
+            in = (type *)((image)[y + 1] + offset);           \
+            BILINEAR(v2, sample(x0), sample(x1), dx);         \
+        } else {                                              \
+            v2 = v1;                                          \
+        }                                                     \
+        BILINEAR(v1, v1, v2, dy);                             \
     }
+
+#define BILINEAR_BODY(type, image, step, offset) \
+    BILINEAR_BODY_IMPL(type, image, step, offset, SAMPLE)
+
+static int
+bilinear_filter16(void *out, Imaging im, double xin, double yin) {
+    int bigendian = isImageI16BigEndian(im);
+    BILINEAR_HEAD(UINT8);
+    BILINEAR_BODY_IMPL(UINT8, im->image8, 2, 0, SAMPLE16);
+    store16(out, v1, bigendian);
+    return 1;
+}
 
 static int
 bilinear_filter8(void *out, Imaging im, double xin, double yin) {
@@ -530,6 +552,7 @@ bilinear_filter32RGB(void *out, Imaging im, double xin, double yin) {
 
 #undef BILINEAR
 #undef BILINEAR_HEAD
+#undef BILINEAR_BODY_IMPL
 #undef BILINEAR_BODY
 
 #define BICUBIC(v, v1, v2, v3, v4, d)                \
@@ -561,34 +584,46 @@ bilinear_filter32RGB(void *out, Imaging im, double xin, double yin) {
     x--;                                                          \
     y--;
 
-#define BICUBIC_BODY(type, image, step, offset)              \
-    {                                                        \
-        in = (type *)((image)[YCLIP(y)] + offset);           \
-        x0 = XCLIP(x + 0) * step;                            \
-        x1 = XCLIP(x + 1) * step;                            \
-        x2 = XCLIP(x + 2) * step;                            \
-        x3 = XCLIP(x + 3) * step;                            \
-        BICUBIC(v1, in[x0], in[x1], in[x2], in[x3], dx);     \
-        if (y + 1 >= 0 && y + 1 < ysize) {                   \
-            in = (type *)((image)[y + 1] + offset);          \
-            BICUBIC(v2, in[x0], in[x1], in[x2], in[x3], dx); \
-        } else {                                             \
-            v2 = v1;                                         \
-        }                                                    \
-        if (y + 2 >= 0 && y + 2 < ysize) {                   \
-            in = (type *)((image)[y + 2] + offset);          \
-            BICUBIC(v3, in[x0], in[x1], in[x2], in[x3], dx); \
-        } else {                                             \
-            v3 = v2;                                         \
-        }                                                    \
-        if (y + 3 >= 0 && y + 3 < ysize) {                   \
-            in = (type *)((image)[y + 3] + offset);          \
-            BICUBIC(v4, in[x0], in[x1], in[x2], in[x3], dx); \
-        } else {                                             \
-            v4 = v3;                                         \
-        }                                                    \
-        BICUBIC(v1, v1, v2, v3, v4, dy);                     \
+#define BICUBIC_BODY_IMPL(type, image, step, offset, sample)                 \
+    {                                                                        \
+        in = (type *)((image)[YCLIP(y)] + offset);                           \
+        x0 = XCLIP(x + 0) * step;                                            \
+        x1 = XCLIP(x + 1) * step;                                            \
+        x2 = XCLIP(x + 2) * step;                                            \
+        x3 = XCLIP(x + 3) * step;                                            \
+        BICUBIC(v1, sample(x0), sample(x1), sample(x2), sample(x3), dx);     \
+        if (y + 1 >= 0 && y + 1 < ysize) {                                   \
+            in = (type *)((image)[y + 1] + offset);                          \
+            BICUBIC(v2, sample(x0), sample(x1), sample(x2), sample(x3), dx); \
+        } else {                                                             \
+            v2 = v1;                                                         \
+        }                                                                    \
+        if (y + 2 >= 0 && y + 2 < ysize) {                                   \
+            in = (type *)((image)[y + 2] + offset);                          \
+            BICUBIC(v3, sample(x0), sample(x1), sample(x2), sample(x3), dx); \
+        } else {                                                             \
+            v3 = v2;                                                         \
+        }                                                                    \
+        if (y + 3 >= 0 && y + 3 < ysize) {                                   \
+            in = (type *)((image)[y + 3] + offset);                          \
+            BICUBIC(v4, sample(x0), sample(x1), sample(x2), sample(x3), dx); \
+        } else {                                                             \
+            v4 = v3;                                                         \
+        }                                                                    \
+        BICUBIC(v1, v1, v2, v3, v4, dy);                                     \
     }
+
+#define BICUBIC_BODY(type, image, step, offset) \
+    BICUBIC_BODY_IMPL(type, image, step, offset, SAMPLE)
+
+static int
+bicubic_filter16(void *out, Imaging im, double xin, double yin) {
+    int bigendian = isImageI16BigEndian(im);
+    BICUBIC_HEAD(UINT8);
+    BICUBIC_BODY_IMPL(UINT8, im->image8, 2, 0, SAMPLE16);
+    store16(out, v1, bigendian);
+    return 1;
+}
 
 static int
 bicubic_filter8(void *out, Imaging im, double xin, double yin) {
@@ -671,7 +706,10 @@ bicubic_filter32RGB(void *out, Imaging im, double xin, double yin) {
 
 #undef BICUBIC
 #undef BICUBIC_HEAD
+#undef BICUBIC_BODY_IMPL
 #undef BICUBIC_BODY
+#undef SAMPLE
+#undef SAMPLE16
 
 static ImagingTransformFilter
 getfilter(Imaging im, ImagingResamplingType filterid) {
@@ -690,7 +728,8 @@ getfilter(Imaging im, ImagingResamplingType filterid) {
             break;
         case IMAGING_TRANSFORM_BILINEAR:
             if (im->image8) {
-                return bilinear_filter8;
+                return im->type == IMAGING_TYPE_I16 ? bilinear_filter16
+                                                    : bilinear_filter8;
             } else if (im->image32) {
                 switch (im->type) {
                     case IMAGING_TYPE_UINT8:
@@ -708,7 +747,8 @@ getfilter(Imaging im, ImagingResamplingType filterid) {
             break;
         case IMAGING_TRANSFORM_BICUBIC:
             if (im->image8) {
-                return bicubic_filter8;
+                return im->type == IMAGING_TYPE_I16 ? bicubic_filter16
+                                                    : bicubic_filter8;
             } else if (im->image32) {
                 switch (im->type) {
                     case IMAGING_TYPE_UINT8:
