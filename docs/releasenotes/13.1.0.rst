@@ -147,6 +147,13 @@ Scaling empty text
 :py:meth:`~PIL.ImageText.Text.wrap` now raises :py:exc:`ValueError` for empty or
 whitespace-only text with ``scaling``, before adjusting the font size.
 
+Growing text with a fractional font size
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When the next larger font size does not fit, :py:meth:`~PIL.ImageText.Text.wrap`
+with ``scaling="grow"`` now keeps the original fractional font size instead of
+rounding it down.
+
 Writing to read-only images
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
