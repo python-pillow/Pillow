@@ -94,6 +94,12 @@ def test_sharpness_lab() -> None:
     assert_image_equal(enhancer.enhance(1), im)
 
 
+def test_color_keeps_icc_profile() -> None:
+    im = hopper("RGB")
+    im.info["icc_profile"] = b"profile"
+    assert ImageEnhance.Color(im).enhance(0.5).info["icc_profile"] == b"profile"
+
+
 @pytest.mark.parametrize("mode", ("I;16", "I;16B", "I;16L", "I;16N"))
 def test_i16(mode: str) -> None:
     im = Image.new(mode, (1, 1), 1000)
