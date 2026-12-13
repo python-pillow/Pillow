@@ -56,13 +56,19 @@ def test_histogram_masked() -> None:
 @pytest.mark.parametrize("mode", ("I", "I;16", "F"))
 def test_histogram_masked_unsupported_mode(mode: str) -> None:
     mask = Image.new("1", (128, 128))
-    with pytest.raises(ValueError, match="image has wrong mode"):
+    with pytest.raises(
+        ValueError,
+        match=(
+            "only modes 1, L, LA, La, P, PA, RGB, RGBX, RGBA, CMYK, YCbCr, LAB or "
+            "HSV supported"
+        ),
+    ):
         hopper(mode).histogram(mask)
 
 
 def test_histogram_mask_size_mismatch() -> None:
     mask = Image.new("1", (1, 1))
-    with pytest.raises(ValueError, match="images do not match"):
+    with pytest.raises(ValueError, match="mask must have the same size as the image"):
         hopper("L").histogram(mask)
 
 

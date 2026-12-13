@@ -206,6 +206,19 @@ class ImagePalette:
         msg = f"unknown color specifier: {repr(color)}"
         raise ValueError(msg)
 
+    def _get_fill(
+        self, color: tuple[int, ...], image: Image.Image
+    ) -> int | tuple[int, ...]:
+        if len(color) not in {3, 4}:
+            return color
+
+        # RGB or RGBA value for a P or PA image
+        if image.mode == "PA":
+            alpha = color[3] if len(color) == 4 else 255
+            color = color[:3]
+        palette_index = self.getcolor(color, image)
+        return (palette_index, alpha) if image.mode == "PA" else palette_index
+
     def save(self, fp: str | IO[str]) -> None:
         """Save palette to text file.
 

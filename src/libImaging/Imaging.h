@@ -272,9 +272,9 @@ ImagingSectionLeave(ImagingSectionCookie *cookie);
 extern void *
 ImagingError_MemoryError(void);
 extern void *
-ImagingError_ModeError(void); /* maps to ValueError by default */
+ImagingError_ModeError(const char *message); /* maps to ValueError */
 extern void *
-ImagingError_Mismatch(void); /* maps to ValueError by default */
+ImagingError_Mismatch(const char *message); /* maps to ValueError */
 extern void *
 ImagingError_ValueError(const char *message);
 
@@ -341,7 +341,14 @@ extern Imaging
 ImagingFill(Imaging im, const void *ink);
 extern int
 ImagingFill2(
-    Imaging into, const void *ink, Imaging mask, int x0, int y0, int x1, int y1
+    Imaging into,
+    const void *ink,
+    Imaging mask,
+    int x0,
+    int y0,
+    int x1,
+    int y1,
+    int blend
 );
 extern Imaging
 ImagingFillBand(Imaging im, int band, int color);

@@ -542,18 +542,24 @@ class SeekableImageFile(ImageFile):
             msg = "attempt to seek outside sequence"
             raise EOFError(msg)
 
-        if self.tell() == frame:
+        original_frame = self.tell()
+        if frame == original_frame:
             return
 
-        self._seek_to(frame)
-
-        if self._im is not None and (
-            self.im.size != (self._tile_size or self.size)
-            or self.im.mode != self.mode
-            # If there is an unloaded tile, then drop the current read-only core image
-            or (self.tile and self.readonly)
-        ):
-            self._im = None
+        try:
+            self._seek_to(frame)
+        except Exception:
+            self._seek_to(original_frame)
+            raise
+        finally:
+            if self._im is not None and (
+                self.im.size != (self._tile_size or self.size)
+                or self.im.mode != self.mode
+                # If there is an unloaded tile,
+                # then drop the current read-only core image
+                or (self.tile and self.readonly)
+            ):
+                self._im = None
 
     @abc.abstractmethod
     def _seek_to(self, frame: int) -> None:
@@ -960,7 +966,16 @@ class PyDecoder(PyCodec):
         :param data: Bytes to be set
         :param rawmode: The rawmode to be used for the decoder.
             If not specified, it will default to the mode of the image
-        :param extra: Extra arguments for the decoder.
+        :param extra: Optional extra arguments for the decoder, such as
+            ``(stride,)`` or ``(stride, orientation)``.
+
+            Stride is the distance in bytes between two consecutive lines in
+            the image. If 0, the image is assumed to be packed (no padding
+            between lines). If omitted, the stride defaults to 0.
+
+            Orientation is whether the first line in the image is the top line
+            on the screen (1), or the bottom line (-1). If omitted, the
+            orientation defaults to 1.
         :returns: None
         """
 

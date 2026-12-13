@@ -1122,7 +1122,7 @@ frompalette(Imaging imIn, const ModeID mode, ImagingAllocator new_image) {
     void (*convert)(UINT8 *, const UINT8 *, int, ImagingPalette);
 
     if (!imIn->palette) {
-        return (Imaging)ImagingError_ValueError("no palette");
+        return (Imaging)ImagingError_ValueError("image has no palette");
     }
 
     alpha = imIn->mode == IMAGING_MODE_PA;

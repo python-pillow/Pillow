@@ -68,9 +68,6 @@ optional-dependencies.tests = [
   "markdown2",
   "olefile",
   "packaging",
-  # Only used by the leak tests, which only run on Linux and macOS.
-  # psutil does not support iOS at all, and ships no wheels for Android.
-  "psutil; sys_platform=='linux' or sys_platform=='darwin'",
   "pytest",
   "pytest-cov",
   "pytest-timeout",
@@ -84,7 +81,7 @@ optional-dependencies.xmp = [
 urls."Release notes" = "https://pillow.readthedocs.io/en/stable/releasenotes/index.html"
 urls.Changelog = "https://github.com/python-pillow/Pillow/releases"
 urls.Documentation = "https://pillow.readthedocs.io"
-urls.Funding = "https://tidelift.com/lifter/search/pypi/pillow"
+urls.Funding = "https://github.com/sponsors/python-pillow"
 urls.Homepage = "https://python-pillow.org"
 urls.Mastodon = "https://fosstodon.org/@pillow"
 urls.Security = "https://pillow.readthedocs.io/en/stable/handbook/security.html"
@@ -99,6 +96,7 @@ include-package-data = true
 dynamic.version = { attr = "PIL.__version__" }
 
 [tool.cibuildwheel]
+skip = "pp311-*"
 build-verbosity = 1
 config-settings = "raqm=enable raqm=vendor fribidi=vendor imagequant=disable"
 before-build = ".github/workflows/wheels-dependencies.sh"
@@ -139,8 +137,6 @@ select = [
   "*-ios_*",
   "*-win32",
   "pp312*",
-  # NumPy's PyPy 3.11 wheels fail to import on PyPy 3.11 v8.0.0 for Windows
-  "pp311-win_amd64",
 ]
 test-requires = []
 

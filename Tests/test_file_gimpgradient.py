@@ -148,6 +148,21 @@ def test_hsv(left: bytes, right: bytes, cspace: int, middle: str) -> None:
     assert get_colours(gradient(left, right, 0, cspace), 3)[1] == middle
 
 
+def test_hsv_wraps_hue() -> None:
+    # Clockwise from red to blue may wrap the hue below 0
+    assert get_colours(gradient(RED, BLUE, 0, 2), 9) == [
+        "ff0000",
+        "ff0040",
+        "ff0080",
+        "ff00bf",
+        "ff00ff",
+        "bf00ff",
+        "8000ff",
+        "4000ff",
+        "0000ff",
+    ]
+
+
 @pytest.mark.parametrize(
     "cspace, expected",
     (

@@ -540,10 +540,15 @@ class PngStream(ChunkStream):
                 i = s.find(b"\0")
                 if i >= 0:
                     self.im_info["transparency"] = i
-            else:
+            elif self.im_palette:
                 # otherwise, we have a byte string with one alpha value
-                # for each palette entry
-                self.im_info["transparency"] = s
+                # for each palette entry.
+                # Entries after the end of the chunk are opaque
+                palette = self.im_palette[1]
+                self.im_palette = "RGBA", b"".join(
+                    palette[i * 3 : i * 3 + 3] + (s[i : i + 1] or b"\xff")
+                    for i in range(len(palette) // 3)
+                )
         elif self.im_mode in ("1", "L", "I;16", "RGB"):
             # 2 bytes for greyscale, 6 for truecolour
             if length < (6 if self.im_mode == "RGB" else 2):
@@ -865,8 +870,9 @@ class PngImageFile(ImageFile.SeekableImageFile):
         self.default_image = self.info.get("default_image", False)
 
         if self.png.im_palette:
-            rawmode, data = self.png.im_palette
-            self.palette = ImagePalette.raw(rawmode, data)
+            mode, data = self.png.im_palette
+            self.palette = ImagePalette.ImagePalette(mode, data)
+            self.palette.dirty = 1
 
         if cid == b"fdAT":
             self.__prepare_idat = length - 4
@@ -920,14 +926,8 @@ class PngImageFile(ImageFile.SeekableImageFile):
         if frame < self.__frame:
             self._seek(0, True)
 
-        last_frame = self.__frame
-        try:
-            for f in range(self.__frame + 1, frame + 1):
-                self._seek(f)
-        except EOFError as e:
-            self.seek(last_frame)
-            msg = "no more images in APNG file"
-            raise EOFError(msg) from e
+        for f in range(self.__frame + 1, frame + 1):
+            self._seek(f)
 
     def _seek(self, frame: int, rewind: bool = False) -> None:
         assert self.png is not None
@@ -1410,11 +1410,25 @@ def _save(
                                 different_palette = True
                         else:
                             palette = frame_palette
-                elif im_frame.mode in ("RGBA", "RGBA"):
+                elif im_frame.mode in {"RGBA", "RGB", "LA"}:
                     different_palette = False
         if different_palette:
             # APNG can only contain a single PLTE, so use another mode.
             mode = "RGBA" if palette_frame_with_alpha else "RGB"
+        elif "LA" in modes:
+            grayscale_modes = {
+                "1",
+                "L",
+                "LA",
+                "La",
+                "I",
+                "I;16",
+                "I;16L",
+                "I;16B",
+                "I;16N",
+                "F",
+            }
+            mode = "LA" if modes.issubset(grayscale_modes) else "RGBA"
         else:
             for mode in ("RGBA", "RGB", "P"):
                 if mode in modes:

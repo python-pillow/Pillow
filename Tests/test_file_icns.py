@@ -96,6 +96,7 @@ def test_sizes() -> None:
         for w, h, r in im.info["sizes"]:
             # Test using load() with scale
             im.size = (w, h)
+            assert im._im is None
             im.load(scale=r)
             assert im.mode == "RGBA"
             assert im.size == (w * r, h * r)

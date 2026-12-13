@@ -1258,13 +1258,15 @@ class TestImage:
         assert im.palette.colors == {(0, 0, 0, 0): 0, (1, 1, 1, 128): 1}
 
         # Test that transparency bytes are applied
-        with Image.open("Tests/images/pil123p.png") as im:
-            assert isinstance(im.info["transparency"], bytes)
-            assert im.palette is not None
-            assert im.palette.colors[(27, 35, 6)] == 24
-            im.apply_transparency()
-            assert im.palette is not None
-            assert im.palette.colors[(27, 35, 6, 214)] == 24
+        im = Image.new("P", (1, 1))
+        im.putpalette((0, 0, 0, 1, 1, 1))
+        assert im.palette is not None
+        assert im.palette.colors == {(0, 0, 0): 0, (1, 1, 1): 1}
+
+        im.info["transparency"] = b"\x00\xff"
+        im.apply_transparency()
+        assert im.palette is not None
+        assert im.palette.colors == {(0, 0, 0, 0): 0, (1, 1, 1, 255): 1}
 
     def test_merge_pa(self) -> None:
         p = hopper("P")
@@ -1275,7 +1277,9 @@ class TestImage:
     def test_merge_i(self) -> None:
         i = Image.new("I", (1, 1))
         a = Image.new("L", (1, 1))
-        with pytest.raises(ValueError, match="image has wrong mode"):
+        with pytest.raises(
+            ValueError, match="only modes 1, L or P can be combined with other images"
+        ):
             Image.merge("PA", (i, a))
 
     def test_constants(self) -> None:

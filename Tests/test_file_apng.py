@@ -900,7 +900,7 @@ def test_rewind() -> None:
         assert_image_equal(im, expected)
 
 
-@pytest.mark.parametrize("mode", ("RGBA", "RGB", "P"))
+@pytest.mark.parametrize("mode", ("RGBA", "RGB", "P", "LA"))
 @pytest.mark.parametrize("default_image", (True, False))
 @pytest.mark.parametrize("duplicate", (True, False))
 def test_different_modes_in_later_frames(

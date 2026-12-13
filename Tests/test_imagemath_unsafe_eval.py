@@ -207,6 +207,7 @@ def test_logical_equal() -> None:
     assert pixel(ImageMath.unsafe_eval("equal(A, B)", A=A, B=B)) == "I 0"
     assert pixel(ImageMath.unsafe_eval("equal(B, A)", A=A, B=B)) == "I 0"
     assert pixel(ImageMath.unsafe_eval("equal(A, Z)", A=A, Z=Z)) == "I 0"
+    assert pixel(ImageMath.unsafe_eval("equal(F, F)", F=F)) == "F 1.0"
 
 
 def test_logical_not_equal() -> None:
@@ -216,3 +217,4 @@ def test_logical_not_equal() -> None:
     assert pixel(ImageMath.unsafe_eval("notequal(A, B)", A=A, B=B)) == "I 1"
     assert pixel(ImageMath.unsafe_eval("notequal(B, A)", A=A, B=B)) == "I 1"
     assert pixel(ImageMath.unsafe_eval("notequal(A, Z)", A=A, Z=Z)) == "I 1"
+    assert pixel(ImageMath.unsafe_eval("notequal(F, I)", F=F, I=I)) == "F 1.0"

@@ -206,11 +206,11 @@ def imagemath_float(self: _Operand) -> _Operand:
 
 # logical
 def imagemath_equal(self: _Operand, other: _Operand | float | None) -> _Operand:
-    return self.apply("eq", self, other, mode="I")
+    return self.apply("eq", self, other)
 
 
 def imagemath_notequal(self: _Operand, other: _Operand | float | None) -> _Operand:
-    return self.apply("ne", self, other, mode="I")
+    return self.apply("ne", self, other)
 
 
 def imagemath_min(self: _Operand, other: _Operand | float | None) -> _Operand:

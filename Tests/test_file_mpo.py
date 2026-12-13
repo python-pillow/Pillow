@@ -245,6 +245,20 @@ def test_mp_no_data() -> None:
             im.seek(1)
 
 
+def test_mp_no_start_of_scan() -> None:
+    with open("Tests/images/sugarshack.mpo", "rb") as fp:
+        data = bytearray(fp.read())
+
+    # Remove the start of scan markers from the second frame
+    offset = 60008
+    while (offset := data.find(b"\xff\xda", offset)) != -1:
+        data[offset + 1] = 0
+
+    with Image.open(BytesIO(data)) as im:
+        im.seek(1)
+        assert im.tile == []
+
+
 @pytest.mark.parametrize("test_file", test_files)
 def test_mp_attribute(test_file: str) -> None:
     with Image.open(test_file) as im:

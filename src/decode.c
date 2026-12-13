@@ -525,7 +525,7 @@ PyImaging_HexDecoderNew(PyObject *self, PyObject *args) {
 
 #ifdef HAVE_LIBTIFF
 
-#include "libImaging/TiffDecode.h"
+#include "libImaging/TiffCodecs.h"
 
 #include <string.h>
 
@@ -536,8 +536,19 @@ PyImaging_LibTiffDecoderNew(PyObject *self, PyObject *args) {
     char *rawmode_name;
     int fp;
     uint32_t ifdoffset;
+    uint32_t expected_tile_width;
+    uint32_t expected_tile_length;
 
-    if (!PyArg_ParseTuple(args, "ssiI", &mode_name, &rawmode_name, &fp, &ifdoffset)) {
+    if (!PyArg_ParseTuple(
+            args,
+            "ssiIII",
+            &mode_name,
+            &rawmode_name,
+            &fp,
+            &ifdoffset,
+            &expected_tile_width,
+            &expected_tile_length
+        )) {
         return NULL;
     }
 
@@ -553,7 +564,9 @@ PyImaging_LibTiffDecoderNew(PyObject *self, PyObject *args) {
         return NULL;
     }
 
-    if (!ImagingLibTiffInit(&decoder->state, fp, ifdoffset)) {
+    if (!ImagingLibTiffInit(
+            &decoder->state, fp, ifdoffset, expected_tile_width, expected_tile_length
+        )) {
         Py_DECREF(decoder);
         PyErr_SetString(PyExc_RuntimeError, "tiff codec initialization failed");
         return NULL;

@@ -4,6 +4,7 @@ import copy
 import os
 import re
 import shutil
+import struct
 import sys
 import tempfile
 from io import BytesIO
@@ -807,6 +808,34 @@ def test_variation_duplicates() -> None:
     font = ImageFont.truetype("Tests/fonts/AdobeVFPrototypeDuplicates.ttf")
     assert font.get_variation_names() == [
         b"ExtraLight",
+        b"Light",
+        b"Regular",
+        b"Semibold",
+        b"Bold",
+        b"Black",
+        b"Black Medium Contrast",
+        b"Black High Contrast",
+        b"Default",
+    ]
+
+
+def test_variation_missing_name() -> None:
+    with open("Tests/fonts/AdobeVFPrototype.ttf", "rb") as fp:
+        data = bytearray(fp.read())
+
+    num_tables = struct.unpack_from(">H", data, 4)[0]
+    for i in range(num_tables):
+        offset = 12 + 16 * i
+        tag = data[offset : offset + 4]
+        if tag == b"fvar":
+            fvar = struct.unpack_from(">I", data, offset + 8)[0]
+            break
+    axes_offset, _, axis_count, axis_size = struct.unpack_from(">4H", data, fvar + 4)
+    struct.pack_into(">H", data, fvar + axes_offset + axis_count * axis_size, 0xFFFF)
+
+    font = ImageFont.truetype(BytesIO(data))
+    assert font.get_variation_names() == [
+        b"",
         b"Light",
         b"Regular",
         b"Semibold",

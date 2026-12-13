@@ -66,7 +66,6 @@ jobs:
               mingw-w64-ucrt-x86_64-python-numpy \
               mingw-w64-ucrt-x86_64-python-olefile \
               mingw-w64-ucrt-x86_64-python-pip \
-              mingw-w64-ucrt-x86_64-python-psutil \
               mingw-w64-ucrt-x86_64-python-pytest \
               mingw-w64-ucrt-x86_64-python-pytest-cov \
               mingw-w64-ucrt-x86_64-python-pytest-timeout \

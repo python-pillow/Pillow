@@ -110,6 +110,10 @@ Many of Pillow's features require external libraries:
 
         sudo dnf install python3-devel redhat-rpm-config
 
+    In SLES/openSUSE, the command is::
+
+        sudo zypper install python3-devel python3-setuptools
+
     In Alpine, the command is::
 
         sudo apk add python3-dev py3-setuptools
@@ -137,6 +141,12 @@ Many of Pillow's features require external libraries:
 
     Note that the package manager may be yum or DNF, depending on the
     exact distribution.
+
+    Prerequisites are installed on **openSUSE** with::
+
+        sudo zypper install libtiff-devel libjpeg8-devel openjpeg2-devel zlib-devel \
+            freetype2-devel liblcms2-devel libwebp-devel tcl-devel tk-devel \
+            harfbuzz-devel fribidi-devel libraqm-devel libimagequant-devel libxcb-devel
 
     Prerequisites are installed for **Alpine** with::
 

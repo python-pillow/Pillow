@@ -152,7 +152,7 @@ SAVE = {
 
 
 def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
-    if im.width == 0 or im.height == 0:
+    if 0 in im.size:
         msg = "Cannot write empty image as PCX"
         raise ValueError(msg)
 
@@ -177,12 +177,12 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
         stride,
     )
 
-    # under windows, we could determine the current screen size with
+    # under Windows, we could determine the current screen size with
     # "Image.core.display_mode()[1]", but I think that's overkill...
 
     screen = im.size
 
-    dpi = 100, 100
+    dpi = tuple(round(d) for d in im.encoderinfo.get("dpi", (100, 100)))
 
     # PCX header
     fp.write(

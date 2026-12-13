@@ -56,31 +56,36 @@ class GdImageFile(ImageFile.ImageFile):
         # Header
         assert self.fp is not None
 
-        s = self.fp.read(1037)
+        s = self.fp.read(13)
 
-        if i16(s) not in [65534, 65535]:
+        if i16(s) not in {65534, 65535}:
             msg = "Not a valid GD 2.x .gd file"
             raise SyntaxError(msg)
 
-        self._mode = "P"
         self._size = i16(s, 2), i16(s, 4)
         Image._decompression_bomb_check(self.size)
 
         true_color = s[6]
-        true_color_offset = 2 if true_color else 0
-
-        # transparency index
-        tindex = i32(s, 7 + true_color_offset)
+        offset = 7
+        if not true_color:
+            palette_count = i16(s, offset)
+            offset += 2
+        tindex = i32(s, offset)
         if tindex < 256:
             self.info["transparency"] = tindex
 
-        self.palette = ImagePalette.raw(
-            "RGBX", s[7 + true_color_offset + 6 : 7 + true_color_offset + 6 + 256 * 4]
-        )
+        offset += 4
+        if true_color:
+            self._mode = "RGBA"
+            rawmode = "ARGB"
+        else:
+            self._mode = "P"
+            rawmode = "L"
 
-        self.tile = [
-            ImageFile._Tile("raw", None, 7 + true_color_offset + 6 + 256 * 4, "L")
-        ]
+            self.palette = ImagePalette.raw("RGBX", self.fp.read(palette_count * 4))
+            offset += 256 * 4
+
+        self.tile = [ImageFile._Tile("raw", None, offset, rawmode)]
 
 
 def open(fp: StrOrBytesPath | IO[bytes], mode: str = "r") -> GdImageFile:

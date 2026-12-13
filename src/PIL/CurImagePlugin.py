@@ -49,17 +49,19 @@ class CurImageFile(BmpImagePlugin.BmpImageFile):
             msg = "not a CUR file"
             raise SyntaxError(msg)
 
-        # pick the largest cursor in the file
-        m = b""
-        for i in range(i16(s, 4)):
-            s = self.fp.read(16)
-            if not m:
-                m = s
-            elif s[0] > m[0] and s[1] > m[1]:
-                m = s
-        if not m:
+        idCount = i16(s, 4)
+        if not idCount:
             msg = "No cursors were found"
             raise TypeError(msg)
+
+        # pick the largest cursor in the file
+        largest_size = (0, 0)
+        for i in range(idCount):
+            s = self.fp.read(16)
+            size = (s[0] or 256, s[1] or 256)
+            if size[0] > largest_size[0] and size[1] > largest_size[1]:
+                largest_size = size
+                m = s
 
         # load as bitmap
         self._bitmap(i32(m, 12) + offset)

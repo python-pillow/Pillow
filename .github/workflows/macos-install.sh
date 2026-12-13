@@ -2,7 +2,11 @@
 
 set -e
 
-brew bundle --file=.github/workflows/Brewfile
+if [ "$(uname -m)" = "x86_64" ]; then
+    brew bundle --no-upgrade --file=.github/workflows/Brewfile.intel
+else
+    brew bundle --file=.github/workflows/Brewfile
+fi
 
 python3 -m pip install --upgrade ipython
 

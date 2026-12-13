@@ -75,6 +75,12 @@ skips 2, draws 3, skips 1, draws 2, and so on).
 
 When ``dash`` is set, ``width`` is ignored.
 
+Saving PCX dpi
+^^^^^^^^^^^^^^
+
+PCX images can now be saved with a ``dpi`` argument. Previously, the resolution was
+written as 100 dpi.
+
 ImageOps sepia and neon
 ^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -86,6 +92,12 @@ Two new image processing operations are available in ImageOps.
 
 Other changes
 =============
+
+Reducing by large factors
+^^^^^^^^^^^^^^^^^^^^^^^^^
+
+:py:meth:`~PIL.Image.Image.reduce` lost precision, and could overflow, when reducing
+by very large factors. Pixel values are now computed exactly in these cases.
 
 PCX and ZIP decoder row sizes
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -173,6 +185,13 @@ Resizing I;16B and I;16N images
 On little-endian systems, :py:meth:`~PIL.Image.Image.resize` read and wrote
 I;16B and I;16N pixel values in the wrong byte order when using a resampling
 filter other than ``Resampling.NEAREST``. This has been fixed.
+
+Reducing I;16 images
+^^^^^^^^^^^^^^^^^^^^
+
+:py:meth:`~PIL.Image.Image.reduce` now supports I;16, I;16L, I;16B and I;16N
+images. This also allows :py:meth:`~PIL.Image.Image.thumbnail` and
+:py:meth:`~PIL.Image.Image.resize` to use the reducing gap for these modes.
 
 Blurring I;16 images
 ^^^^^^^^^^^^^^^^^^^^
@@ -304,3 +323,23 @@ GIMP gradients
 :py:class:`~PIL.GimpGradientFile.GimpGradientFile` can now read gradient segments that
 blend in HSV, as several of the gradients included with GIMP do, and segments that use
 the step blending function added in GIMP 2.10.8. Previously, these raised errors.
+
+More descriptive errors
+^^^^^^^^^^^^^^^^^^^^^^^
+
+Some errors raised by Pillow now describe the problem, rather than only saying
+"image has wrong mode" or "images do not match". Code that matches on those messages
+may need to be updated.
+
+PyPy 3.11
+^^^^^^^^^
+
+Pillow is no longer tested on PyPy 3.11, and wheels are no longer built for it. Wheels
+are still built for PyPy 3.12.
+
+Semi-transparent text on RGB images
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When drawing text on an RGB image in ``RGBA`` mode, the alpha of the ``fill``
+color was ignored and the text was drawn fully opaque. The text is now blended
+according to the alpha.

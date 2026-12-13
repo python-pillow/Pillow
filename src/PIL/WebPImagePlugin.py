@@ -219,7 +219,7 @@ def _save_all(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
                 background = (background, background, background, 255)
 
     duration = im.encoderinfo.get("duration")
-    loop = im.encoderinfo.get("loop", 0)
+    loop = im.encoderinfo.get("loop", im.info.get("loop", 0))
     minimize_size = im.encoderinfo.get("minimize_size", False)
     kmin = im.encoderinfo.get("kmin", None)
     kmax = im.encoderinfo.get("kmax", None)

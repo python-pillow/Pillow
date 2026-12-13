@@ -36,7 +36,10 @@ ImagingUnsharpMask(
     UINT8 *lineOut8 = NULL;
 
     if (imIn->type != IMAGING_TYPE_UINT8) {
-        return ImagingError_ModeError();
+        return ImagingError_ModeError(
+            "only modes 1, L, LA, La, P, PA, RGB, RGBX, RGBA, CMYK, YCbCr, LAB or HSV "
+            "supported"
+        );
     }
 
     /* First, do a gaussian blur on the image, putting results in imOut

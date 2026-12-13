@@ -365,6 +365,8 @@ def pdf_repr(x: Any, max_nesting: int | None = None) -> bytes:
         x = x.replace(b"\\", b"\\\\")
         x = x.replace(b"(", b"\\(")
         x = x.replace(b")", b"\\)")
+        # An unescaped carriage return is read back as a line feed
+        x = x.replace(b"\r", b"\\r")
         return b"(" + x + b")"
     else:
         return bytes(x)
@@ -513,12 +515,18 @@ class PdfParser:
         return root_ref
 
     def rewrite_pages(self) -> None:
+        page_indices: dict[IndirectReference, list[int]] = {}
+        for i, page_ref in enumerate(self.pages):
+            page_indices.setdefault(page_ref, []).append(i)
+
         pages_tree_nodes_to_delete = []
         for i, page_ref in enumerate(self.orig_pages):
             page_info = self.cached_objects[page_ref]
             del self.xref_table[page_ref.object_id]
             pages_tree_nodes_to_delete.append(page_info[PdfName(b"Parent")])
-            if page_ref not in self.pages:
+            try:
+                indices = page_indices.pop(page_ref)
+            except KeyError:
                 # the page has been deleted
                 continue
             # make dict keys into strings for passing to write_page
@@ -528,15 +536,14 @@ class PdfParser:
                 stringified_page_info[key.name_as_str()] = value
             stringified_page_info["Parent"] = self.pages_ref
             new_page_ref = self.write_page(None, **stringified_page_info)
-            for j, cur_page_ref in enumerate(self.pages):
-                if cur_page_ref == page_ref:
-                    # replace the page reference with the new one
-                    self.pages[j] = new_page_ref
+            for j in indices:
+                # replace the page reference with the new one
+                self.pages[j] = new_page_ref
         # delete redundant Pages tree nodes from xref table
+        processed_refs = set()
         for pages_tree_node_ref in pages_tree_nodes_to_delete:
-            processed_refs = []
             while pages_tree_node_ref and pages_tree_node_ref not in processed_refs:
-                processed_refs.append(pages_tree_node_ref)
+                processed_refs.add(pages_tree_node_ref)
                 if pages_tree_node_ref.object_id in self.xref_table:
                     del self.xref_table[pages_tree_node_ref.object_id]
                 pages_tree_node_ref = self.cached_objects.get(
@@ -729,11 +736,11 @@ class PdfParser:
             self.read_prev_trailer(self.trailer_dict[b"Prev"])
 
     def read_prev_trailer(
-        self, xref_section_offset: int, processed_offsets: list[int] | None = None
+        self, xref_section_offset: int, processed_offsets: set[int] | None = None
     ) -> None:
         assert self.buf is not None
         if processed_offsets is None:
-            processed_offsets = []
+            processed_offsets = set()
         while True:
             check_format_condition(
                 xref_section_offset not in processed_offsets, "trailer loop found"
@@ -755,7 +762,7 @@ class PdfParser:
             trailer_dict = self.interpret_trailer(trailer_data)
             if b"Prev" not in trailer_dict:
                 break
-            processed_offsets.append(xref_section_offset)
+            processed_offsets.add(xref_section_offset)
             xref_section_offset = trailer_dict[b"Prev"]
 
     re_whitespace_optional = re.compile(whitespace_optional)
