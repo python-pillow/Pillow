@@ -93,6 +93,12 @@ Two new image processing operations are available in ImageOps.
 Other changes
 =============
 
+Reducing by large factors
+^^^^^^^^^^^^^^^^^^^^^^^^^
+
+:py:meth:`~PIL.Image.Image.reduce` lost precision, and could overflow, when reducing
+by very large factors. Pixel values are now computed exactly in these cases.
+
 PCX and ZIP decoder row sizes
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -320,3 +326,10 @@ PyPy 3.11
 
 Pillow is no longer tested on PyPy 3.11, and wheels are no longer built for it. Wheels
 are still built for PyPy 3.12.
+
+Semi-transparent text on RGB images
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When drawing text on an RGB image in ``RGBA`` mode, the alpha of the ``fill``
+color was ignored and the text was drawn fully opaque. The text is now blended
+according to the alpha.

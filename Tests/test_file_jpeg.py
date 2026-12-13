@@ -160,6 +160,14 @@ class TestFileJpeg:
         with pytest.raises(ValueError, match="Comment is too long"):
             im.save(f, "JPEG", comment=b"1" * 65534)
 
+        # The length of a string comment is checked after encoding it
+        im.save(f, "JPEG", comment="é" * 32766)
+        with Image.open(f) as reloaded:
+            assert reloaded.info["comment"] == "é".encode() * 32766
+
+        with pytest.raises(ValueError, match="Comment is too long"):
+            im.save(f, "JPEG", comment="é" * 32767)
+
     def test_cmyk(self) -> None:
         # Test CMYK handling.  Thanks to Tim and Charlie for test data,
         # Michael for getting me to look one more time.

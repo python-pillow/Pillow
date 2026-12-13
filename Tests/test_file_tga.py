@@ -115,6 +115,26 @@ def test_palette_depth_32(tmp_path: Path) -> None:
     assert reloaded_rgba.getpixel((0, 1)) == (0, 0, 255, 0)
 
 
+def test_unused_colormap() -> None:
+    im = hopper()
+    with BytesIO() as b:
+        im.save(b, "TGA")
+        data = b.getvalue()
+
+    data = (
+        data[:1]
+        + b"\x01"  # colormaptype
+        + data[2:5]
+        + _binary.o16le(2)  # size
+        + bytes((3 * 8,))  # mapdepth. 3 is BGR
+        + data[8:18]
+        + b"\x00" * 3 * 2
+        + data[18:]
+    )
+    with Image.open(BytesIO(data)) as reloaded:
+        assert_image_equal(im, reloaded)
+
+
 def test_rgba_16() -> None:
     with Image.open("Tests/images/rgba16.tga") as im:
         assert im.mode == "RGBA"

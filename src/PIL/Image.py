@@ -2253,16 +2253,8 @@ class Image:
             # or the core image needs its mode updated
             self.load()
 
-    def _get_palette_color(self, value: tuple[int, ...]) -> tuple[int, ...] | int:
-        if len(value) in {3, 4}:
-            # RGB or RGBA value for a P or PA image
-            if self.mode == "PA":
-                alpha = value[3] if len(value) == 4 else 255
-                value = value[:3]
-            assert self.palette is not None
-            palette_index = self.palette.getcolor(value, self)
-            return (palette_index, alpha) if self.mode == "PA" else palette_index
-        return value
+    def _get_palette_color(self, value: tuple[int, ...]) -> int | tuple[int, ...]:
+        return self.palette._get_fill(value, self) if self.palette else value
 
     def putpixel(
         self,

@@ -150,7 +150,15 @@ def skip_if_tsan(reason: str = "Test skipped on TSAN run") -> pytest.MarkDecorat
 
 def skip_unless_feature(feature: str) -> pytest.MarkDecorator:
     reason = f"{feature} not available"
-    return pytest.mark.skipif(not features.check(feature), reason=reason)
+    has_feature = features.check(feature)
+    mark = pytest.mark.skipif(not has_feature, reason=reason)
+    if (
+        has_feature
+        and feature in {"freetype2", "raqm"}
+        and features.version("freetype2") == "2.14.2"
+    ):
+        mark = pytest.mark.valgrind_known_leak("freetype2 is 2.14.2")(mark)
+    return mark
 
 
 def has_feature_version(feature: str, required: str) -> bool:
@@ -172,27 +180,6 @@ def skip_unless_feature_version(
     version_required = parse_version(required)
     version_available = parse_version(version)
     return pytest.mark.skipif(version_available < version_required, reason=reason)
-
-
-def mark_if_feature_version(
-    mark: pytest.MarkDecorator,
-    feature: str,
-    version_blacklist: str,
-    reason: str | None = None,
-) -> pytest.MarkDecorator:
-    version = features.version(feature)
-    if version is None:
-        return pytest.mark.pil_noop_mark()
-    if reason is None:
-        reason = f"{feature} is {version_blacklist}"
-    version_required = parse_version(version_blacklist)
-    version_available = parse_version(version)
-    if (
-        version_available.major == version_required.major
-        and version_available.minor == version_required.minor
-    ):
-        return mark(reason=reason)
-    return pytest.mark.pil_noop_mark()
 
 
 def is_pypy() -> bool:

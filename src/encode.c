@@ -166,6 +166,12 @@ _encode(ImagingEncoderObject *encoder, PyObject *args) {
     /* adjust string length to avoid slicing in encoder */
     buf =
         PyBytesWriter_FinishWithSize(writer, (bytes_consumed > 0) ? bytes_consumed : 0);
+    if (bytes_consumed == 0 && state->errcode == 0) {
+        // The encode didn't raise an error (errcode < 0), finish (errcode == 1)
+        // or consume any bytes
+        // Since it didn't make any progress, don't try again
+        state->errcode = IMAGING_CODEC_UNKNOWN;
+    }
     if (buf == NULL) {
         return NULL;
     }

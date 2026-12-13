@@ -4,7 +4,12 @@ import pytest
 
 from PIL import Image, ImageEnhance, ImageFilter
 
-from .helper import assert_image_equal, assert_image_similar, hopper
+from .helper import (
+    assert_image_equal,
+    assert_image_similar,
+    hopper,
+    skip_unless_feature,
+)
 
 
 def test_sanity() -> None:
@@ -57,7 +62,10 @@ def test_alpha(op: str) -> None:
         _check_alpha(original, op, amount)
 
 
-@pytest.mark.parametrize("mode", ("CMYK", "YCbCr", "LAB"))
+@pytest.mark.parametrize(
+    "mode",
+    ("CMYK", "YCbCr", pytest.param("LAB", marks=skip_unless_feature("littlecms2"))),
+)
 def test_brightness(mode: str) -> None:
     im = hopper(mode)
     enhancer = ImageEnhance.Brightness(im)
