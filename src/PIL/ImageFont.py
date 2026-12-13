@@ -40,6 +40,7 @@ from types import ModuleType
 from typing import TypedDict, cast
 
 from . import Image
+from ._binary import i16be as i16
 from ._util import DeferredError, is_path
 
 TYPE_CHECKING = False
@@ -131,6 +132,7 @@ class ImageFont(BaseImageFont):
     """PIL font wrapper"""
 
     font: ImagingFont
+    MAX_GLYPH_SIZE = 256
 
     def _load_pilfont(self, filename: str | os.PathLike[str]) -> None:
         with open(filename, "rb") as fp:
@@ -191,6 +193,12 @@ class ImageFont(BaseImageFont):
         image.load()
 
         self.font = Image.core.font(image.im, data)
+        self._invalid_glyphs = {
+            i
+            for i in range(256)
+            if i16(data, i * 20 + 8) - i16(data, i * 20 + 4) > self.MAX_GLYPH_SIZE
+            or i16(data, i * 20 + 10) - i16(data, i * 20 + 6) > self.MAX_GLYPH_SIZE
+        }
 
     def getmask(
         self, text: str | bytes, mode: str = "", *args: Any, **kwargs: Any
@@ -214,6 +222,10 @@ class ImageFont(BaseImageFont):
         """
         _string_length_check(text)
         Image._decompression_bomb_check(self.font.getsize(text))
+        for character in (text.encode() if isinstance(text, str) else text):
+            if character in self._invalid_glyphs:
+                msg = "glyph cannot be larger than 256 pixels"
+                raise ValueError(msg)
         return self.font.getmask(text, mode)
 
     def getbbox(
