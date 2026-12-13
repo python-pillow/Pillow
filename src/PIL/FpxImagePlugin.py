@@ -173,6 +173,7 @@ class FpxImageFile(ImageFile.ImageFile):
         x = y = 0
         xsize, ysize = size
         self.tile = []
+        self.tile_prefix = b""
 
         for i in range(0, len(s), length):
             x1 = min(xsize, x + xtile)
@@ -238,6 +239,15 @@ class FpxImageFile(ImageFile.ImageFile):
         self.stream = stream
         self._fp = self.fp
         self.fp = None
+
+    def load_read(self, read_bytes: int) -> bytes:
+        if self.tile_prefix:
+            s = self.tile_prefix
+            self.tile_prefix = None
+            return s
+
+        assert self.fp is not None
+        return self.fp.read(read_bytes)
 
     def load(self) -> Image.core.PixelAccess | None:
         if not self.fp:

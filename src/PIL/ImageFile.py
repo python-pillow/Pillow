@@ -404,9 +404,6 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
             # sort tiles in file order
             self.tile.sort(key=_tilesort)
 
-            # FIXME: This is a hack to handle TIFF's JpegTables tag.
-            prefix = getattr(self, "tile_prefix", b"")
-
             # Remove consecutive duplicates that only differ by their offset
             self.tile = [
                 list(tiles)[-1]
@@ -430,7 +427,7 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
                         decoder.setfd(self.fp)
                         err_code = decoder.decode(b"")[1]
                     else:
-                        b = prefix
+                        b = b""
                         while True:
                             read_bytes = self.decodermaxblock
                             if i + 1 < len(self.tile):
