@@ -1543,7 +1543,9 @@ def _save(
                 raise ValueError(msg)
         elif im.mode in ("1", "L", "I", "I;16"):
             if isinstance(transparency, int):
-                transparency = max(0, min(65535, transparency))
+                # Mode 1 represents white as 255 in memory and 1 in the PNG.
+                max_sample = 1 if im.mode == "1" else 65535
+                transparency = max(0, min(max_sample, transparency))
                 chunk(fp, b"tRNS", o16(transparency))
             else:
                 msg = f"transparency for {im.mode} must be an integer"

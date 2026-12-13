@@ -417,6 +417,16 @@ def test_save_1_transparency(tmp_path: Path) -> None:
         assert reloaded.info["transparency"] == 255
 
 
+@pytest.mark.parametrize("transparency", (0, 1, 255))
+def test_save_1_transparency_sample(transparency: int) -> None:
+    im = Image.new("1", (1, 1))
+    chunks = PngImagePlugin.getchunks(im, transparency=transparency)
+
+    # Pillow reads any nonzero sample as white, so check the encoded value.
+    sample = next(data for cid, data, _ in chunks if cid == b"tRNS")
+    assert sample == (b"\x00\x01" if transparency else b"\x00\x00")
+
+
 def test_save_rgb_single_transparency(tmp_path: Path) -> None:
     in_file = "Tests/images/caption_6_33_22.png"
     with Image.open(in_file) as im:
