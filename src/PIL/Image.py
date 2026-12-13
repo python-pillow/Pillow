@@ -827,14 +827,10 @@ class Image:
 
     def __getstate__(self) -> list[Any]:
         im_data = self.tobytes()  # load image first
-        palette = None
+        palette: tuple[str, bytes] | list[int] | None = None
         if self.palette:
-            if (
-                self.palette.mode == "RGBA"
-                and self.palette.rawmode is None
-                and len(self.palette.palette) > 768
-            ):
-                palette = self.palette.palette
+            if self.palette.mode == "RGBA" and self.palette.rawmode is None:
+                palette = self.palette.getdata()
             else:
                 palette = self.getpalette()
         return [self.info, self.mode, self.size, palette, im_data]
@@ -847,7 +843,12 @@ class Image:
         self._size = size
         self.im = core.new(mode, size)
         if mode in {"L", "LA", "P", "PA"} and palette:
-            self.putpalette(palette, "RGBA" if len(palette) > 768 else "RGB")
+            if isinstance(palette, tuple) and len(palette) == 2:
+                rawmode, palette = palette
+            else:
+                # Older pickles stored the palette without its mode.
+                rawmode = "RGBA" if len(palette) > 768 else "RGB"
+            self.putpalette(palette, rawmode)
         self.frombytes(data)
 
     def tobytes(self, encoder_name: str = "raw", *args: Any) -> bytes:
