@@ -75,6 +75,20 @@ def test_pickle_image(
     helper_pickle_file(tmp_path, protocol, test_file, test_mode)
 
 
+@pytest.mark.parametrize("colors", (2, 192, 193))
+def test_pickle_rgba_palette(colors: int) -> None:
+    im = Image.new("P", (2, 1))
+    im.putpalette(
+        [255, 0, 0, 0, 0, 255, 0, 128] + [0, 0, 0, 255] * (colors - 2), "RGBA"
+    )
+    im.putdata([0, 1])
+
+    restored = pickle.loads(pickle.dumps(im))
+
+    assert restored.getpalette(None) == im.getpalette(None)
+    assert_image_equal(restored.convert("RGBA"), im.convert("RGBA"))
+
+
 def test_pickle_jpeg() -> None:
     # Arrange
     with Image.open("Tests/images/hopper.jpg") as image:
