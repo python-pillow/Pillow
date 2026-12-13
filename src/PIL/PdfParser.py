@@ -365,6 +365,8 @@ def pdf_repr(x: Any, max_nesting: int | None = None) -> bytes:
         x = x.replace(b"\\", b"\\\\")
         x = x.replace(b"(", b"\\(")
         x = x.replace(b")", b"\\)")
+        # An unescaped carriage return is read back as a line feed
+        x = x.replace(b"\r", b"\\r")
         return b"(" + x + b")"
     else:
         return bytes(x)
