@@ -102,13 +102,19 @@ def Ghostscript(
     out_fd, outfile = tempfile.mkstemp()
     os.close(out_fd)
 
+    infile = None
     infile_temp = None
     if hasattr(fp, "name") and os.path.exists(fp.name):
-        # Make the path absolute so that a filename beginning with "-" or "@"
-        # can never be interpreted by Ghostscript's argument parser
-        # as an option or an @-file token
-        infile = os.path.abspath(fp.name)
-    else:
+        try:
+            fileno = fp.fileno()
+        except (AttributeError, io.UnsupportedOperation):
+            fileno = None
+        if fileno is not None and os.path.samestat(os.stat(fp.name), os.stat(fileno)):
+            # Make the path absolute so that a filename beginning with "-" or "@"
+            # can never be interpreted by Ghostscript's argument parser
+            # as an option or an @-file token
+            infile = os.path.abspath(fp.name)
+    if not infile:
         in_fd, infile_temp = tempfile.mkstemp()
         os.close(in_fd)
         infile = infile_temp
