@@ -333,3 +333,10 @@ Semi-transparent text on RGB images
 When drawing text on an RGB image in ``RGBA`` mode, the alpha of the ``fill``
 color was ignored and the text was drawn fully opaque. The text is now blended
 according to the alpha.
+
+Palette transparency in APNG frames
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When saving an APNG, frames with the same palette colors but different
+transparency could be merged or displayed with the wrong opacity. Pillow now
+converts these frames to RGBA to preserve their transparency.
