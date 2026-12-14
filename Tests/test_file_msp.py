@@ -7,6 +7,7 @@ from io import BytesIO
 import pytest
 
 from PIL import Image, MspImagePlugin
+from PIL._binary import o16le as o16
 
 from .helper import assert_image_equal, assert_image_equal_tofile, hopper
 
@@ -89,7 +90,7 @@ def test_msp_v2() -> None:
 def test_rle_row_width() -> None:
     # A run longer than the packed row width should not continue into the next row
     width = height = 16
-    header = bytearray(b"LinS" + struct.pack("<HH", width, height) + b"\x00" * 24)
+    header = bytearray(b"LinS" + o16(width) + o16(height) + b"\x00" * 24)
     checksum = 0
     for i in range(0, 32, 2):
         checksum ^= struct.unpack_from("<H", header, i)[0]
