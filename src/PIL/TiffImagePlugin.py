@@ -1456,6 +1456,8 @@ class TiffImageFile(ImageFile.SeekableImageFile):
         try:
             decoder.setimage(self.im, extents)
         except ValueError as e:
+            decoder.cleanup()
+
             msg = "Couldn't set the image"
             raise OSError(msg) from e
 
@@ -1494,6 +1496,7 @@ class TiffImageFile(ImageFile.SeekableImageFile):
             self.fp.seek(0)
             # UNDONE -- so much for that buffer size thing.
             n, err = decoder.decode(self.fp.read())
+        decoder.cleanup()
 
         self.tile = []
         self.readonly = 0
