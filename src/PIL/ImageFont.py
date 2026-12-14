@@ -222,10 +222,11 @@ class ImageFont(BaseImageFont):
         """
         _string_length_check(text)
         Image._decompression_bomb_check(self.font.getsize(text))
-        for character in (text.encode() if isinstance(text, str) else text):
-            if character in self._invalid_glyphs:
-                msg = "glyph cannot be larger than 256 pixels"
-                raise ValueError(msg)
+        if self._invalid_glyphs:
+            for character in (text.encode() if isinstance(text, str) else text):
+                if character in self._invalid_glyphs:
+                    msg = "glyph cannot be larger than 256 pixels"
+                    raise ValueError(msg)
         return self.font.getmask(text, mode)
 
     def getbbox(
