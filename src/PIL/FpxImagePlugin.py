@@ -21,6 +21,7 @@ __lazy_modules__ = {"PIL._binary"}
 import olefile
 
 from . import Image, ImageFile
+from ._binary import i16be as i16
 from ._binary import i32le as i32
 
 # we map from colour field tuples to (mode, rawmode) descriptors
@@ -122,10 +123,32 @@ class FpxImageFile(ImageFile.ImageFile):
         self.jpeg = {}
         for i in range(256):
             id = 0x3000001 | (i << 16)
-            if id in prop:
-                prop_value = prop[id]
-                if isinstance(prop_value, bytes):
-                    self.jpeg[i] = prop_value
+            if id not in prop:
+                continue
+            markers = prop[id]
+            if not isinstance(markers, bytes):
+                continue
+
+            offset = 0
+            while True:
+                if offset > len(markers) - 1:
+                    break
+                if markers[offset] != 0xFF:
+                    # Skip non-0xFF junk
+                    offset += 1
+                    continue
+                marker = markers[offset : offset + 2]
+                if len(marker) < 2:
+                    break
+                if i16(marker) not in {0xFFD8, 0xFFDB, 0xFFC4, 0xFFD9}:
+                    msg = "Only SOI, DQT, DHT and EOI markers allowed"
+                    raise ValueError(msg)
+                n = markers[offset + 2 : offset + 4]
+                if len(n) < 2:
+                    break
+                offset += i16(n)
+
+            self.jpeg[i] = markers
 
         self._open_subimage(1, self.maxid)
 
