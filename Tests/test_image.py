@@ -808,6 +808,22 @@ class TestImage:
         im_remapped = im.remap_palette([1, 0])
         assert "transparency" not in im_remapped.info
 
+    @pytest.mark.parametrize("palette_mode", ("RGB", "RGBA"))
+    def test_remap_palette_transparency_bytes(self, palette_mode: str) -> None:
+        im = Image.new("P", (3, 1))
+        im.putdata([0, 1, 2])
+        if palette_mode == "RGB":
+            im.putpalette([255, 0, 0, 0, 255, 0, 0, 0, 255])
+        else:
+            im.putpalette([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 64], "RGBA")
+        im.info["transparency"] = b"\x00\x80"
+
+        remapped = im.remap_palette([2, 1, 0])
+
+        assert remapped.tobytes() == b"\x02\x01\x00"
+        assert_image_equal(remapped.convert("RGBA"), im.convert("RGBA"))
+        assert im.info["transparency"] == b"\x00\x80"
+
     def test__new(self) -> None:
         im = hopper("RGB")
         im_p = hopper("P")
