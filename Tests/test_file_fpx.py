@@ -110,7 +110,8 @@ def test_jpeg_tables(monkeypatch: pytest.MonkeyPatch) -> None:
         b"\xff\xd8",  # SOI
     ):
         _patch_jpeg_tables(tables)
-        Image.open("Tests/images/input_bw_one_band.fpx")
+        with Image.open("Tests/images/input_bw_one_band.fpx"):
+            pass
 
     _patch_jpeg_tables(b"\xff\x00")  # Not allowed marker
     with pytest.raises(ValueError, match="Only SOI, DQT, DHT and EOI markers allowed"):
