@@ -827,16 +827,7 @@ class Image:
 
     def __getstate__(self) -> list[Any]:
         im_data = self.tobytes()  # load image first
-        palette = None
-        if self.palette:
-            if (
-                self.palette.mode == "RGBA"
-                and self.palette.rawmode is None
-                and len(self.palette.palette) > 768
-            ):
-                palette = self.palette.palette
-            else:
-                palette = self.getpalette()
+        palette = self.palette.getdata() if self.palette else None
         return [self.info, self.mode, self.size, palette, im_data]
 
     def __setstate__(self, state: list[Any]) -> None:
@@ -847,7 +838,12 @@ class Image:
         self._size = size
         self.im = core.new(mode, size)
         if mode in {"L", "LA", "P", "PA"} and palette:
-            self.putpalette(palette, "RGBA" if len(palette) > 768 else "RGB")
+            if isinstance(palette, tuple):
+                rawmode, palette = palette
+            else:
+                # Before Pillow 13.1.0, pickles stored palette without mode
+                rawmode = "RGBA" if len(palette) > 768 else "RGB"
+            self.putpalette(palette, rawmode)
         self.frombytes(data)
 
     def tobytes(self, encoder_name: str = "raw", *args: Any) -> bytes:
@@ -1005,7 +1001,7 @@ class Image:
             self.im.putpalette(self.palette.mode, mode, arr)
             self.palette.dirty = 0
             self.palette.rawmode = None
-            if "transparency" in self.info and mode in ("LA", "PA"):
+            if "transparency" in self.info and mode in {"LA", "PA"}:
                 if isinstance(self.info["transparency"], int):
                     self.im.putpalettealpha(self.info["transparency"], 0)
                 else:
