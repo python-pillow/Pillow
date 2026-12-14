@@ -344,7 +344,7 @@ def test_wrap_grow_fractional_size(layout_engine: ImageFont.Layout) -> None:
     font = ImageFont.truetype(FONT_PATH, 20.25, layout_engine=layout_engine)
     text = ImageText.Text("Hello", font)
 
-    # The original size fits, but the next whole size does not.
+    # The original size fits, but the next whole size does not
     assert text.wrap(62, 100, "grow") is None
     assert isinstance(text.font, ImageFont.FreeTypeFont)
     assert text.font.size == 20.25
