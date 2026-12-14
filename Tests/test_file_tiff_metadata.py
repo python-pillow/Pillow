@@ -550,7 +550,7 @@ def test_tag_data_larger_than_file_across_frames() -> None:
     pixel_offset = 8 + payload_size
     first_ifd = pixel_offset + 1
 
-    data = b"II*\x00" + struct.pack("<L", first_ifd)
+    data = b"II\x2a\x00" + struct.pack("<L", first_ifd)
     data += b"Z" * payload_size + b"\x7f"
     for i in range(3):
         data += struct.pack("<H", 10)
@@ -575,6 +575,32 @@ def test_tag_data_larger_than_file_across_frames() -> None:
         # Reloading a frame gives the same tags as before
         im.seek(0)
         assert len(im.tag_v2[65000]) == payload_size
+
+
+def test_tag_data_larger_than_file_across_exif_ifds() -> None:
+    # The Exif and GPS IFDs each have a private BYTE tag that points to the
+    # same payload, which is more than half of the data.
+    exif_offset = 8 + 2 + 2 * 12 + 4
+    gps_offset = exif_offset + 2 + 12 + 4
+    payload = b"Z" * 200
+
+    data = b"II\x2a\x00" + struct.pack("<L", 8)
+    ifd = TiffImagePlugin.ImageFileDirectory_v2()
+    ifd[34665] = exif_offset
+    ifd[34853] = gps_offset
+    data += ifd.tobytes()
+
+    for _ in range(2):
+        data += struct.pack("<H", 1)
+        data += struct.pack("<HHLL", 65000, 1, len(payload), gps_offset + 2 + 12 + 4)
+        data += struct.pack("<L", 0)
+    data += payload
+
+    exif = Image.Exif()
+    exif.load(data)
+    assert exif.get_ifd(34665)[65000] == payload
+    with pytest.warns(UserWarning, match="Tag data larger than file"):
+        assert 65000 not in exif.get_ifd(34853)
 
 
 def test_tag_group_data() -> None:
