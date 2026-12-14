@@ -1505,8 +1505,7 @@ class TiffImageFile(ImageFile.SeekableImageFile):
             self.fp = None  # might be shared
 
         if err < 0:
-            msg = f"decoder error {err}"
-            raise OSError(msg)
+            raise ImageFile._get_oserror(err, encoder=False)
 
     def _setup(self) -> None:
         """Setup this image object based on current tags"""

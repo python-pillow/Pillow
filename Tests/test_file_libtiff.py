@@ -1505,7 +1505,7 @@ class TestFileLibTiff(LibTiffTestCase):
         monkeypatch.setattr(TiffImagePlugin, "READ_LIBTIFF", True)
         with Image.open("Tests/images/tiff_overflow_rows_per_strip.tif") as im:
             # Assert that the error code is IMAGING_CODEC_MEMORY
-            with pytest.raises(OSError, match="decoder error -9"):
+            with pytest.raises(OSError, match="out of memory when reading image file"):
                 im.load()
 
     def test_rgba_rows_per_strip_greater_than_height(self) -> None:
