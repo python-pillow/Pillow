@@ -263,14 +263,11 @@ class Text(Generic[AnyStr]):
                     if size == limit:
                         msg = "Text could not be scaled"
                         raise ValueError(msg)
+                    last_font, last_wrap = font, wrap
                     size += 1
                     font = self.font.font_variant(size=size)
-                    last_wrap = wrap
                     wrap = _Wrap(self, width, height, font)
-                size -= 1
-                if size != self.font.size:
-                    self.font = self.font.font_variant(size=size)
-                wrap = last_wrap
+                self.font, wrap = last_font, last_wrap
 
         if wrap.remaining_text:
             text = Text(
