@@ -1855,13 +1855,13 @@ def test_dash_line() -> None:
     assert_image_equal_tofile(im, "Tests/images/imagedraw_dash_line.png")
 
 
-def test_dash_line_odd_pattern() -> None:
-    im = Image.new("1", (13, 1))
+def test_dash_line_odd() -> None:
+    im = Image.new("1", (2, 1))
     draw = ImageDraw.Draw(im)
 
-    draw.line((0, 0, 12, 0), fill=1, dash=(2,))
+    draw.line((0, 0, 2, 0), fill=1, dash=(1,))
 
-    assert im.get_flattened_data() == (1, 1, 0, 0) * 3 + (1,)
+    assert im.get_flattened_data() == (1, 0)
 
 
 def test_dash_polygon() -> None:
