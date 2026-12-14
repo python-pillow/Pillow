@@ -99,7 +99,9 @@ class SunImageFile(ImageFile.ImageFile):
                 raise SyntaxError(msg)
 
             offset = offset + palette_length
-            self.palette = ImagePalette.raw("RGB;L", self.fp.read(palette_length))
+            self.palette = ImagePalette.raw(
+                "RGB;L", ImageFile._safe_read(self.fp, palette_length)
+            )
             if self.mode == "L":
                 self._mode = "P"
                 rawmode = rawmode.replace("L", "P")

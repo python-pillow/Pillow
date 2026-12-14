@@ -66,6 +66,22 @@ def test_unsupported_palette_type() -> None:
             pass
 
 
+def test_truncated_palette() -> None:
+    data = (
+        _binary.o32be(0x59A66A95)
+        + _binary.o32be(1)  # width
+        + _binary.o32be(1)  # height
+        + _binary.o32be(8)  # depth
+        + _binary.o32be(1)  # data length
+        + _binary.o32be(1)  # file type
+        + _binary.o32be(1)  # palette type
+        + _binary.o32be(3)  # palette length
+        + b"\x00\x00"
+    )
+    with pytest.raises(OSError, match="Truncated File Read"):
+        SunImagePlugin.SunImageFile(io.BytesIO(data))
+
+
 def test_unsupported_file_type() -> None:
     with pytest.raises(SyntaxError, match="Unsupported Sun Raster file type"):
         with SunImagePlugin.SunImageFile(_sun_header(depth=1, file_type=6)):
