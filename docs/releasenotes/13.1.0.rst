@@ -333,3 +333,10 @@ Semi-transparent text on RGB images
 When drawing text on an RGB image in ``RGBA`` mode, the alpha of the ``fill``
 color was ignored and the text was drawn fully opaque. The text is now blended
 according to the alpha.
+
+Opaque fills on palette images
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When an RGB fill matched a transparent palette entry, the fill could become
+transparent too. Pillow now looks for an opaque entry with the same color or
+allocates a new one. An explicit palette index still selects that entry directly.

@@ -109,6 +109,26 @@ def test_putpixel_reused_palette_color() -> None:
     assert im.convert("RGB").getpixel((0, 0)) == (1, 1, 1)
 
 
+def test_putpixel_opaque_duplicate() -> None:
+    im = Image.new("P", (256, 1))
+    im.putdata(range(256))
+    im.putpalette([255, 0, 0] * 2 + [0, 0, 0] * 254)
+    im.info["transparency"] = 0
+
+    # The palette is full, but the second red is opaque.
+    im.putpixel((2, 0), (255, 0, 0, 255))
+    assert im.getpixel((2, 0)) == 1
+
+
+def test_putpixel_skip_translucent_slot() -> None:
+    im = Image.new("P", (1, 1))
+    im.putpalette([0, 0, 0] * 256)
+    im.info["transparency"] = b"\xff" * 255 + b"\x80"
+
+    im.putpixel((0, 0), (255, 0, 0))
+    assert im.convert("RGBA").getpixel((0, 0)) == (255, 0, 0, 255)
+
+
 def test_getcolor_rgba() -> None:
     palette = ImagePalette.ImagePalette("RGBA", (1, 2, 3, 4))
     palette.getcolor((5, 6, 7, 8))

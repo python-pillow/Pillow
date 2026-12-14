@@ -31,6 +31,12 @@ if TYPE_CHECKING:
     from . import Image
 
 
+def _is_transparent(index: int, transparency: object) -> bool:
+    if isinstance(transparency, bytes):
+        return index < len(transparency) and transparency[index] != 255
+    return index == transparency
+
+
 class ImagePalette:
     """
     Color palette for palette mapped images
@@ -131,20 +137,18 @@ class ImagePalette:
     # Declare tostring as an alias for tobytes
     tostring = tobytes
 
-    def _new_color_index(
-        self, image: Image.Image | None = None, e: Exception | None = None
-    ) -> int:
+    def _new_color_index(self, image: Image.Image | None = None) -> int:
         if not isinstance(self.palette, bytearray):
             self._palette = bytearray(self.palette)
         index = len(self.palette) // len(self.mode)
-        special_colors: tuple[int | tuple[int, ...] | None, ...] = ()
+        background = transparency = None
         if image:
-            special_colors = (
-                image.info.get("background"),
-                image.info.get("transparency"),
-            )
+            background = image.info.get("background")
+            transparency = image.info.get("transparency")
             assert isinstance(self._palette, bytearray)
-            while index in special_colors:
+            while index < 256 and (
+                index == background or _is_transparent(index, transparency)
+            ):
                 # Background or transparency index points past the end of the palette.
                 # Set it to black, so that the new color can be written afterwards.
                 self._palette += bytearray(len(self.mode))
@@ -153,12 +157,16 @@ class ImagePalette:
             if image:
                 # Search for an unused index
                 for i, count in reversed(list(enumerate(image.histogram()[:256]))):
-                    if count == 0 and i not in special_colors:
+                    if (
+                        count == 0
+                        and i != background
+                        and not _is_transparent(i, transparency)
+                    ):
                         index = i
                         break
             if index >= 256:
                 msg = "cannot allocate more than 256 colors"
-                raise ValueError(msg) from e
+                raise ValueError(msg)
         return index
 
     def getcolor(
@@ -183,28 +191,30 @@ class ImagePalette:
             elif self.mode == "RGBA":
                 if len(color) == 3:
                     color += (255,)
-            mode_len = len(self.mode)
-            if len(color) == mode_len:
-                try:
-                    return self.colors[color]
-                except KeyError as e:
-                    # allocate new color slot
-                    index = self._new_color_index(image, e)
-                    assert isinstance(self._palette, bytearray)
-                    if index * mode_len < len(self.palette):
-                        self._palette = (
-                            self._palette[: index * mode_len]
-                            + bytes(color)
-                            + self._palette[index * mode_len + mode_len :]
-                        )
-                        self._colors = None
-                    else:
-                        self._palette += bytes(color)
-                    self.colors[color] = index
-                    self.dirty = 1
+            if len(color) == len(self.mode):
+                index = self.colors.get(color)
+                if index is not None:
                     return index
+                return self._allocate_color(color, image)
         msg = f"unknown color specifier: {repr(color)}"
         raise ValueError(msg)
+
+    def _allocate_color(self, color: tuple[int, ...], image: Image.Image | None) -> int:
+        mode_len = len(self.mode)
+        index = self._new_color_index(image)
+        assert isinstance(self._palette, bytearray)
+        if index * mode_len < len(self.palette):
+            self._palette = (
+                self._palette[: index * mode_len]
+                + bytes(color)
+                + self._palette[index * mode_len + mode_len :]
+            )
+            self._colors = None
+        else:
+            self._palette += bytes(color)
+        self.colors[color] = index
+        self.dirty = 1
+        return index
 
     def _get_fill(
         self, color: tuple[int, ...], image: Image.Image
@@ -215,9 +225,21 @@ class ImagePalette:
         # RGB or RGBA value for a P or PA image
         if image.mode == "PA":
             alpha = color[3] if len(color) == 4 else 255
-            color = color[:3]
+            return self.getcolor(color[:3], image), alpha
+
         palette_index = self.getcolor(color, image)
-        return (palette_index, alpha) if image.mode == "PA" else palette_index
+
+        # An RGB fill is opaque even when the same RGB is a transparency key.
+        transparency = image.info.get("transparency")
+        if self.mode == "RGB" and _is_transparent(palette_index, transparency):
+            rgb = color[:3]
+            for start in range(0, len(self.palette), 3):
+                if tuple(self.palette[start : start + 3]) == rgb:
+                    index = start // 3
+                    if not _is_transparent(index, transparency):
+                        return index
+            return self._allocate_color(rgb, image)
+        return palette_index
 
     def save(self, fp: str | IO[str]) -> None:
         """Save palette to text file.

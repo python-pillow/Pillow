@@ -330,6 +330,20 @@ def test_rgba_palette() -> None:
     assert expanded_im.convert("RGBA").getpixel((0, 0)) == translucent_black
 
 
+@pytest.mark.parametrize("transparency", (0, b"\x80"))
+def test_expand_transparent_palette_color(transparency: int | bytes) -> None:
+    im = Image.new("P", (1, 1))
+    im.putpalette((255, 0, 0))
+    im.info["transparency"] = transparency
+
+    expanded = ImageOps.expand(im, 1, "red").convert("RGBA")
+    assert expanded.getpixel((0, 0)) == (255, 0, 0, 255)
+    assert expanded.getpixel((1, 1)) == im.convert("RGBA").getpixel((0, 0))
+
+    # An explicit palette index still selects the transparent entry.
+    assert ImageOps.expand(im, 1, 0).getpixel((0, 0)) == 0
+
+
 def test_info() -> None:
     im = Image.new("P", (1, 1))
     im.info["transparency"] = 0
