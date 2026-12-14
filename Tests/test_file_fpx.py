@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from io import BytesIO
+from typing import Any
 
 import pytest
 
@@ -88,6 +89,32 @@ def test_invalid_number_of_bands() -> None:
     with pytest.raises(OSError, match="Invalid number of bands"):
         with Image.open("Tests/images/input_bw_five_bands.fpx"):
             pass
+
+
+def test_jpeg_tables(monkeypatch: pytest.MonkeyPatch) -> None:
+    def _patch_jpeg_tables(tables: bytes) -> None:
+        import olefile
+
+        getproperties = olefile.OleFileIO.getproperties
+
+        def patched_getproperties(*args: Any, **kwargs: Any) -> dict[int, Any]:
+            prop = getproperties(*args, **kwargs)
+            prop[0x3010001] = tables
+            return prop
+
+        monkeypatch.setattr(olefile.OleFileIO, "getproperties", patched_getproperties)
+
+    for tables in (
+        b"non-0xFF junk",
+        b"\xff",  # Truncated
+        b"\xff\xd8",  # SOI
+    ):
+        _patch_jpeg_tables(tables)
+        Image.open("Tests/images/input_bw_one_band.fpx")
+
+    _patch_jpeg_tables(b"\xff\x00")  # Not allowed marker
+    with pytest.raises(ValueError, match="Only SOI, DQT, DHT and EOI markers allowed"):
+        Image.open("Tests/images/input_bw_one_band.fpx")
 
 
 def test_oob_write() -> None:
