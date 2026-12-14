@@ -549,7 +549,7 @@ class PngStream(ChunkStream):
                     palette[i * 3 : i * 3 + 3] + (s[i : i + 1] or b"\xff")
                     for i in range(len(palette) // 3)
                 )
-        elif self.im_mode in ("1", "L", "I;16", "RGB"):
+        elif self.im_mode in {"1", "L", "I;16", "RGB"}:
             # 2 bytes for greyscale, 6 for truecolour
             if length < (6 if self.im_mode == "RGB" else 2):
                 if ImageFile.LOAD_TRUNCATED_IMAGES:
@@ -558,7 +558,7 @@ class PngStream(ChunkStream):
                 raise ValueError(msg)
             if self.im_mode == "1":
                 self.im_info["transparency"] = 255 if i16(s) else 0
-            elif self.im_mode in ("L", "I;16"):
+            elif self.im_mode in {"L", "I;16"}:
                 value = i16(s)
                 if self.im_rawmode in {"L;2", "L;4"}:
                     # Scale the grey level to match the unpacked 8-bit pixels
@@ -1541,11 +1541,9 @@ def _save(
             else:
                 msg = "transparency for P must be an integer or bytes"
                 raise ValueError(msg)
-        elif im.mode in ("1", "L", "I", "I;16"):
+        elif im.mode in {"1", "L", "I", "I;16"}:
             if isinstance(transparency, int):
-                # Mode 1 represents white as 255 in memory and 1 in the PNG.
-                max_sample = 1 if im.mode == "1" else 65535
-                transparency = max(0, min(max_sample, transparency))
+                transparency = max(0, min(1 if im.mode == "1" else 65535, transparency))
                 chunk(fp, b"tRNS", o16(transparency))
             else:
                 msg = f"transparency for {im.mode} must be an integer"

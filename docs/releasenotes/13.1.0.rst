@@ -333,10 +333,3 @@ Semi-transparent text on RGB images
 When drawing text on an RGB image in ``RGBA`` mode, the alpha of the ``fill``
 color was ignored and the text was drawn fully opaque. The text is now blended
 according to the alpha.
-
-Transparent white in 1-bit PNG images
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-When saving a mode "1" image with transparent white, Pillow now writes the
-sample value 1 in the PNG tRNS chunk. Previously, saving a value of 255
-could cause other readers to ignore the transparency.
