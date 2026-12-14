@@ -1387,7 +1387,8 @@ def _save(
         modes = set()
         sizes = set()
         palette = None
-        palette_frame_with_alpha = None
+        palette_alpha = None
+        has_transparency = False
         different_palette = None
         append_images = im.encoderinfo.get("append_images", [])
         for im_seq in itertools.chain([im], append_images):
@@ -1401,20 +1402,26 @@ def _save(
                 modes.add(im_frame.mode)
                 sizes.add(im_frame.size)
                 if im_frame.mode == "P":
-                    if im_frame.palette and im_frame.palette.mode == "RGBA":
-                        palette_frame_with_alpha = im_frame
+                    if im_frame.has_transparency_data:
+                        has_transparency = True
                     if different_palette is None:
                         frame_palette = im_frame.getpalette() or []
-                        if palette is not None:
-                            if frame_palette != palette:
-                                different_palette = True
-                        else:
+                        frame_alpha = im_frame.info.get("transparency")
+                        if im_frame.palette and im_frame.palette.mode == "RGBA":
+                            frame_alpha = im_frame.im.getpalette("A")
+                        if palette is None:
                             palette = frame_palette
+                            palette_alpha = frame_alpha
+                        elif frame_palette != palette or (
+                            "transparency" not in im.encoderinfo
+                            and frame_alpha != palette_alpha
+                        ):
+                            different_palette = True
                 elif im_frame.mode in {"RGBA", "RGB", "LA"}:
                     different_palette = False
         if different_palette:
-            # APNG can only contain a single PLTE, so use another mode.
-            mode = "RGBA" if palette_frame_with_alpha else "RGB"
+            # APNG can only contain a single PLTE and tRNS, so use another mode.
+            mode = "RGBA" if has_transparency else "RGB"
         elif "LA" in modes:
             grayscale_modes = {
                 "1",
@@ -1441,7 +1448,7 @@ def _save(
         mode = im.mode
         if mode == "P" and im.palette:
             palette = im.getpalette() or []
-            palette_frame_with_alpha = im if im.palette.mode == "RGBA" else None
+            palette_alpha = im.im.getpalette("A") if im.palette.mode == "RGBA" else None
 
     outmode = mode
     if mode == "P":
@@ -1563,10 +1570,8 @@ def _save(
             # and it's in the info dict. It's probably just stale.
             msg = "cannot use transparency for this mode"
             raise OSError(msg)
-    elif mode == "P" and palette_frame_with_alpha:
-        alpha = palette_frame_with_alpha.im.getpalette("A")
-        alpha_bytes = colors
-        chunk(fp, b"tRNS", alpha[:alpha_bytes])
+    elif mode == "P" and isinstance(palette_alpha, bytes):
+        chunk(fp, b"tRNS", palette_alpha[:colors])
 
     if dpi := im.encoderinfo.get("dpi"):
         chunk(
