@@ -609,7 +609,7 @@ class Parser:
 
     incremental = None
     image: ImageFile | None = None
-    data: bytes | None = None
+    data: bytearray | None = None
     decoder: Image.core.ImagingDecoder | PyDecoder | None = None
     offset = 0
     finished = 0
@@ -635,9 +635,8 @@ class Parser:
             return
 
         if self.data is None:
-            self.data = data
-        else:
-            self.data += data
+            self.data = bytearray()
+        self.data += data
 
         # parse what we have
         if self.decoder and self.image:
