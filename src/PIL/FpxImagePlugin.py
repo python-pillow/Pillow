@@ -123,7 +123,9 @@ class FpxImageFile(ImageFile.ImageFile):
         for i in range(256):
             id = 0x3000001 | (i << 16)
             if id in prop:
-                self.jpeg[i] = prop[id]
+                prop_value = prop[id]
+                if isinstance(prop_value, bytes):
+                    self.jpeg[i] = prop_value
 
         self._open_subimage(1, self.maxid)
 
@@ -172,30 +174,26 @@ class FpxImageFile(ImageFile.ImageFile):
 
         x = y = 0
         xsize, ysize = size
-        self.tile = []
+        self.tile_prefix = b""
+        self._jpeg_tables = {}
 
         for i in range(0, len(s), length):
-            x1 = min(xsize, x + xtile)
-            y1 = min(ysize, y + ytile)
+            extents = x, y, min(xsize, x + xtile), min(ysize, y + ytile)
+            offset = i32(s, i) + 28
 
             compression = i32(s, i + 8)
 
             if compression == 0:
-                self.tile.append(
-                    ImageFile._Tile("raw", (x, y, x1, y1), i32(s, i) + 28, self.rawmode)
-                )
+                self.tile.append(ImageFile._Tile("raw", extents, offset, self.rawmode))
 
             elif compression == 1:
                 # FIXME: the fill decoder is not implemented
                 self.tile.append(
-                    ImageFile._Tile(
-                        "fill", (x, y, x1, y1), i32(s, i) + 28, (self.rawmode, s[12:16])
-                    )
+                    ImageFile._Tile("fill", extents, offset, (self.rawmode, s[12:16]))
                 )
 
             elif compression == 2:
                 internal_color_conversion = s[14]
-                jpeg_tables = s[15]
                 rawmode = self.rawmode
 
                 if internal_color_conversion:
@@ -213,16 +211,11 @@ class FpxImageFile(ImageFile.ImageFile):
                     jpegmode = rawmode
 
                 self.tile.append(
-                    ImageFile._Tile(
-                        "jpeg", (x, y, x1, y1), i32(s, i) + 28, (rawmode, jpegmode)
-                    )
+                    ImageFile._Tile("jpeg", extents, offset, (rawmode, jpegmode))
                 )
 
-                # FIXME: jpeg tables are tile dependent; the prefix
-                # data must be placed in the tile descriptor itself!
-
-                if jpeg_tables:
-                    self.tile_prefix = self.jpeg[jpeg_tables]
+                if jpeg_tables := s[15]:
+                    self._jpeg_tables[offset] = jpeg_tables
 
             else:
                 msg = "unknown/invalid compression"
@@ -244,6 +237,22 @@ class FpxImageFile(ImageFile.ImageFile):
             self.fp = self.ole.openstream(self.stream[:2] + ["Subimage 0000 Data"])
 
         return ImageFile.ImageFile.load(self)
+
+    def load_seek(self, pos: int) -> None:
+        jpeg_tables = self._jpeg_tables.get(pos, None)
+        self.tile_prefix = self.jpeg[jpeg_tables] if jpeg_tables else b""
+
+        assert self.fp is not None
+        self.fp.seek(pos)
+
+    def load_read(self, read_bytes: int) -> bytes:
+        s = b""
+        if self.tile_prefix:
+            s = self.tile_prefix
+            self.tile_prefix = b""
+
+        assert self.fp is not None
+        return s + self.fp.read(read_bytes)
 
     def close(self) -> None:
         self.ole.close()
