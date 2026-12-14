@@ -2327,6 +2327,16 @@ class Image:
             bands = 4
             palette_mode = "RGBA"
 
+        m_im = self.copy()
+        transparency = m_im.info.pop("transparency", None)
+        if isinstance(transparency, bytes):
+            # Apply per-entry alpha before reordering the palette.
+            m_im.im.putpalette(palette_mode, palette_mode, bytes(source_palette))
+            m_im.im.putpalettealphas(transparency)
+            source_palette = m_im.im.getpalette()
+            palette_mode = "RGBA"
+            bands = 4
+
         palette_bytes = bytearray()
         new_positions = [0] * 256
 
@@ -2357,7 +2367,6 @@ class Image:
 
         mapping_palette = bytearray(new_positions)
 
-        m_im = self.copy()
         m_im._mode = "P"
 
         m_im.palette = ImagePalette.ImagePalette(
@@ -2373,12 +2382,8 @@ class Image:
 
         m_im.putpalette(palette_bytes, palette_mode)
 
-        if "transparency" in self.info:
-            try:
-                m_im.info["transparency"] = dest_map.index(self.info["transparency"])
-            except ValueError:
-                if "transparency" in m_im.info:
-                    del m_im.info["transparency"]
+        if isinstance(transparency, int) and transparency in dest_map:
+            m_im.info["transparency"] = dest_map.index(transparency)
 
         return m_im
 
