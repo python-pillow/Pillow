@@ -900,7 +900,7 @@ def test_rewind() -> None:
         assert_image_equal(im, expected)
 
 
-@pytest.mark.parametrize("mode", ("RGBA", "RGB", "P", "LA"))
+@pytest.mark.parametrize("mode", ("RGBA", "RGB", "P", "LA", "L"))
 @pytest.mark.parametrize("default_image", (True, False))
 @pytest.mark.parametrize("duplicate", (True, False))
 def test_different_modes_in_later_frames(
@@ -908,7 +908,7 @@ def test_different_modes_in_later_frames(
 ) -> None:
     test_file = tmp_path / "temp.png"
 
-    im = Image.new("L", (1, 1))
+    im = Image.new("1", (1, 1))
     im.save(
         test_file,
         save_all=True,
@@ -917,19 +917,6 @@ def test_different_modes_in_later_frames(
     )
     with Image.open(test_file) as reloaded:
         assert reloaded.mode == mode
-
-
-@pytest.mark.parametrize("reverse", (False, True))
-def test_apng_save_mixed_grayscale(reverse: bool) -> None:
-    frames = [Image.new("1", (4, 4)), Image.new("L", (4, 4), 80)]
-    if reverse:
-        frames.reverse()
-    with BytesIO() as buffer:
-        frames[0].save(buffer, "PNG", save_all=True, append_images=frames[1:])
-        with Image.open(buffer) as reloaded:
-            for i, frame in enumerate(frames):
-                reloaded.seek(i)
-                assert_image_equal(reloaded, frame.convert("L"))
 
 
 def test_different_durations(tmp_path: Path) -> None:

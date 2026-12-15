@@ -218,12 +218,6 @@ In Pillow 13.0.0, loading an APNG frame before seeking to the next could cause
 frames using ``Disposal.OP_PREVIOUS`` and ``Blend.OP_OVER`` to be drawn over the
 wrong image. This has been fixed.
 
-Grayscale APNG frames
-^^^^^^^^^^^^^^^^^^^^^
-
-Saving an APNG with both ``1`` and ``L`` frames now preserves the gray levels
-instead of sometimes reducing them to black and white.
-
 Minimum C version
 ^^^^^^^^^^^^^^^^^
 
