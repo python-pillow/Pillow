@@ -283,7 +283,7 @@ class BmpImageFile(ImageFile.ImageFile):
                 raise OSError(msg)
             else:
                 padding = file_info["palette_padding"]
-                palette = read(padding * file_info["colors"])
+                palette = ImageFile._safe_read(self.fp, padding * file_info["colors"])
 
                 if _grayscale_palette(file_info["colors"], padding).startswith(palette):
                     # ------- If all colors are gray, white or black, ditch palette
