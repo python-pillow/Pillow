@@ -62,6 +62,19 @@ def test_alpha(op: str) -> None:
         _check_alpha(original, op, amount)
 
 
+@pytest.mark.parametrize("op", ("Color", "Brightness", "Contrast", "Sharpness"))
+def test_identity_preserves_transparency(op: str) -> None:
+    transparent = (255, 0, 0)
+    original = Image.new("RGB", (2, 1), transparent)
+    original.putpixel((1, 0), (0, 0, 255))
+    original.info["transparency"] = transparent
+
+    result = getattr(ImageEnhance, op)(original).enhance(1.0)
+
+    assert result.info is not original.info
+    assert_image_equal(result.convert("RGBA"), original.convert("RGBA"))
+
+
 @pytest.mark.parametrize(
     "mode",
     ("CMYK", "YCbCr", pytest.param("LAB", marks=skip_unless_feature("littlecms2"))),

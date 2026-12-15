@@ -36,7 +36,11 @@ class _Enhance:
                        etc), and higher values more. There are no restrictions
                        on this value.
         """
-        return Image.blend(self.degenerate, self.image, factor)
+        result = Image.blend(self.degenerate, self.image, factor)
+        if factor == 1.0:
+            # Image.blend copies info from its first argument.
+            result.info = self.image._copy_info()
+        return result
 
 
 class Color(_Enhance):
