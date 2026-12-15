@@ -263,9 +263,11 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
                 offset = current_offset
 
             fp = self.fp
+            formats = ["TIFF"]
             if ifd is not None:
                 thumbnail_offset = ifd.get(ExifTags.Base.JpegIFOffset)
                 if thumbnail_offset is not None:
+                    formats = ["JPEG"]
                     thumbnail_offset += getattr(self, "_exif_offset", 0)
                     self.fp.seek(thumbnail_offset)
 
@@ -274,12 +276,10 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
                     data = self.fp.read(length)
                     fp = io.BytesIO(data)
 
-            with Image.open(fp) as im:
+            with Image.open(fp, formats=formats) as im:
                 from . import TiffImagePlugin
 
-                if thumbnail_offset is None and isinstance(
-                    im, TiffImagePlugin.TiffImageFile
-                ):
+                if isinstance(im, TiffImagePlugin.TiffImageFile):
                     im._frame_pos = {ifd_offset: None}
                     im._seek_to(0)
                 im.load()

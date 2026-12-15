@@ -554,6 +554,17 @@ class TestFileJpeg:
         assert len(ims) == 1
         assert_image_similar_tofile(ims[0], "Tests/images/flower_thumbnail.png", 2.1)
 
+    def test_get_child_images_unexpected_format(self) -> None:
+        with open("Tests/images/flower.jpg", "rb") as fp:
+            start = fp.read(2066)
+            fp.seek(5448, os.SEEK_CUR)
+            end = fp.read()
+        with open("Tests/images/hopper.png", "rb") as fp:
+            middle = fp.read(5448)
+        with Image.open(BytesIO(start + middle + end)) as im:
+            with pytest.raises(Image.UnidentifiedImageError):
+                im.get_child_images()
+
     def test_mp(self) -> None:
         with Image.open("Tests/images/pil_sample_rgb.jpg") as im:
             assert isinstance(im, JpegImagePlugin.JpegImageFile)
