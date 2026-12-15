@@ -384,12 +384,12 @@ class Color3DLUT(MultibandFilter):
 
     :param size: Size of the table. One int or tuple of (int, int, int).
                  Minimal size in any dimension is 2, maximum is 65.
-    :param table: For a table of size ``(r, g, b)``, supply a list of
-                  ``r * g * b * channels`` floats or a list of ``r * g * b``
-                  tuples of ``channels`` floats each. An integer size sets
-                  all three dimensions to the same length. Channels vary
-                  fastest, followed by the first, second and third dimensions.
-                  Value 0.0 corresponds lowest value of output, 1.0 highest.
+    :param table: Flat lookup table. For a table of size ``(r, g, b)``, supply
+                  a list of ``r * g * b * channels`` floats or a list of
+                  ``r * g * b`` tuples of ``channels`` integers each. Channels
+                  are changed first, then first dimension, then second, then
+                  third. Value 0.0 corresponds lowest value of output, 1.0
+                  highest.
     :param channels: Number of channels in the table. Should be 3 or 4.
                      Default is 3.
     :param target_mode: A mode for the result image. Should have not less
@@ -496,10 +496,11 @@ class Color3DLUT(MultibandFilter):
         """Generates new LUT using provided callback.
 
         :param size: Size of the table. Passed to the constructor.
-        :param callback: Called once per table entry with three color channel
-                         values from 0.0 to 1.0. For example, a size of
-                         ``(2, 3, 4)`` results in 24 calls. The callback
-                         should return a tuple with ``channels`` elements.
+        :param callback: Function with three parameters. Will be called once
+                         per table entry with three color channel values from
+                         0.0 to 1.0. For example, a size of ``(2, 3, 4)``
+                         results in 24 calls. The callback should return a
+                         tuple with ``channels`` elements.
         :param channels: The number of channels which should return callback.
         :param target_mode: Passed to the constructor of the resulting
                             lookup table.
