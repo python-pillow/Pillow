@@ -897,6 +897,13 @@ def exif_transpose(image: Image.Image, *, in_place: bool = False) -> Image.Image
             image._size = image.im.size
         else:
             transposed_image = image.transpose(method)
+            # Use the EXIF data from the original image, including any
+            # changes made to it, rather than reading the original
+            # EXIF data again from the transposed image
+            transposed_exif = Image.Exif()
+            transposed_exif.load(image_exif.tobytes())
+            transposed_exif._loaded = True
+            transposed_image._exif = transposed_exif
         exif_image = image if in_place else transposed_image
 
         exif = exif_image.getexif()
