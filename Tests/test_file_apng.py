@@ -389,6 +389,31 @@ def test_apng_save_different_palettes(tmp_path: Path) -> None:
         assert reloaded.mode == "RGBA"
 
 
+def test_apng_save_palette_and_grayscale(tmp_path: Path) -> None:
+    test_file = tmp_path / "temp.png"
+    red = Image.new("P", (4, 4))
+    red.putpalette([255, 0, 0, 0, 255, 0])
+    gray = Image.new("L", (4, 4), 1)
+
+    for first, second, expected_first, expected_second in (
+        (red, gray, (255, 0, 0), (1, 1, 1)),
+        (gray, red, (1, 1, 1), (255, 0, 0)),
+    ):
+        first.save(test_file, save_all=True, append_images=[second], duration=100)
+        with Image.open(test_file) as reloaded:
+            assert reloaded.mode == "RGB"
+            assert reloaded.convert("RGB").getpixel((0, 0)) == expected_first
+            reloaded.seek(1)
+            assert reloaded.convert("RGB").getpixel((0, 0)) == expected_second
+
+    # Same-palette P+P sequences should remain mode P
+    red2 = Image.new("P", (4, 4), 1)
+    red2.putpalette([255, 0, 0, 0, 255, 0])
+    red.save(test_file, save_all=True, append_images=[red2], duration=100)
+    with Image.open(test_file) as reloaded:
+        assert reloaded.mode == "P"
+
+
 @pytest.mark.parametrize("mode", ("I;16", "I;16B"))
 def test_apng_save_i16(mode: str, tmp_path: Path) -> None:
     test_file = tmp_path / "temp.png"

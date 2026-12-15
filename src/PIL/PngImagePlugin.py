@@ -1435,6 +1435,18 @@ def _save(
                     break
             else:
                 mode = modes.pop()
+            if (
+                mode == "P"
+                and len(modes) > 1
+                and palette
+                and any(
+                    palette[i : i + 3] != [i // 3] * 3
+                    for i in range(0, len(palette), 3)
+                )
+            ):
+                # APNG has a single PLTE chunk, so a non-grayscale palette
+                # corrupts frames in other modes.
+                mode = "RGBA" if palette_frame_with_alpha else "RGB"
         size = tuple(max(frame_size[i] for frame_size in sizes) for i in range(2))
     else:
         size = im.size
