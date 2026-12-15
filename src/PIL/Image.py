@@ -4198,25 +4198,6 @@ class Exif(_ExifBase):
         self._ifds: dict[int, dict[int, Any]] = {}
         self._info: TiffImagePlugin.ImageFileDirectory_v2 | None = None
         self._loaded_exif: bytes | None = None
-        self._tag_data_remaining: int | None = None
-        self._tag_data_limits: dict[int, int] = {}
-
-    def _load_ifd(
-        self, info: TiffImagePlugin.ImageFileDirectory_v2, offset: int
-    ) -> None:
-        # Out-of-line tag data is budgeted across all of the IFDs read from fp,
-        # so that many IFDs cannot each read the same data. Each IFD's limit is
-        # fixed when it is first loaded, so that reloading it gives the same tags.
-        if first_load_of_offset := offset not in self._tag_data_limits:
-            if self._tag_data_remaining is None:
-                from . import ImageFile
-
-                self._tag_data_remaining = ImageFile._get_fp_length(self.fp)
-            self._tag_data_limits[offset] = self._tag_data_remaining
-        info._tag_data_limit = self._tag_data_limits[offset]
-        info.load(self.fp)
-        if first_load_of_offset and self._tag_data_remaining is not None:
-            self._tag_data_remaining -= info._tag_data_size
 
     def _fixup(self, value: Any) -> Any:
         try:
@@ -4244,7 +4225,7 @@ class Exif(_ExifBase):
             from . import TiffImagePlugin
 
             info = TiffImagePlugin.ImageFileDirectory_v2(self.head, group=group)
-            self._load_ifd(info, offset)
+            info.load(self.fp)
             return self._fixup_dict(dict(info))
 
     def _get_head(self) -> bytes:
@@ -4271,8 +4252,6 @@ class Exif(_ExifBase):
         self._data.clear()
         self._hidden_data.clear()
         self._ifds.clear()
-        self._tag_data_remaining = None
-        self._tag_data_limits.clear()
         data = re.sub(b"^(Exif\x00\x00){1,2}", b"", data)
         if not data:
             self._info = None
@@ -4286,15 +4265,13 @@ class Exif(_ExifBase):
         self._info = TiffImagePlugin.ImageFileDirectory_v2(self.head)
         self.endian = self._info._endian
         self.fp.seek(self._info.next)
-        self._load_ifd(self._info, self._info.next)
+        self._info.load(self.fp)
 
     def load_from_fp(self, fp: IO[bytes], offset: int | None = None) -> None:
         self._loaded_exif = None
         self._data.clear()
         self._hidden_data.clear()
         self._ifds.clear()
-        self._tag_data_remaining = None
-        self._tag_data_limits.clear()
 
         # process dictionary
         from . import TiffImagePlugin
@@ -4311,7 +4288,7 @@ class Exif(_ExifBase):
             offset = self._info.next
         self.fp.tell()
         self.fp.seek(offset)
-        self._load_ifd(self._info, offset)
+        self._info.load(self.fp)
 
     def _get_merged_dict(self) -> dict[int, Any]:
         merged_dict = dict(self)
