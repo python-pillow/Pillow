@@ -625,10 +625,6 @@ class ImageFileDirectory_v2(_IFDv2Base):
         self.tagtype: dict[int, int] = {}
         """ Dictionary of tag types """
         self.reset()
-        # Maximum total out-of-line tag data that load() may read, as well
-        # as the size of the stream. Set by TiffImageFile so that
-        # all frames of a file share one budget.
-        self._tag_data_limit: int | None = None
         self.next = (
             self._unpack("Q", ifh[8:])[0]
             if self._bigtiff
@@ -922,10 +918,7 @@ class ImageFileDirectory_v2(_IFDv2Base):
     def load(self, fp: IO[bytes]) -> None:
         self.reset()
         self._offset = fp.tell()
-        limit = fp_length = ImageFile._get_fp_length(fp)
-        if self._tag_data_limit is not None:
-            limit = min(limit, self._tag_data_limit)
-        self._tag_data_size = 0
+        file_size = ImageFile._get_fp_length(fp)
 
         try:
             tag_count = (
@@ -973,10 +966,10 @@ class ImageFileDirectory_v2(_IFDv2Base):
                     # Well-formed IFD values should fit within the stream they
                     # are read from, even before accounting for overlaps.
                     total_size += size
-                    if total_size > limit:
+                    if total_size > file_size:
                         warnings.warn(f"Tag data larger than file. Skipping tag {tag}")
                         continue
-                    data_length = min(size, fp_length - offset)
+                    data_length = min(size, file_size - offset)
                 else:
                     data = data[:size]
                     data_length = len(data)
@@ -1288,12 +1281,6 @@ class TiffImageFile(ImageFile.SeekableImageFile):
         self._fp = self.fp
         self._frame_pos: dict[int, None] = {}
 
-        # Out-of-line tag data is budgeted across all frames, so that many
-        # frames cannot each read the same data. Each frame's limit is fixed
-        # when it is first loaded, so that reloading it gives the same tags.
-        self._tag_data_remaining = self._get_fp_length()
-        self._tag_data_limits: list[int] = []
-
         logger.debug("*** TiffImageFile._open ***")
         logger.debug("- __first: %s", self.__first)
         logger.debug("- ifh: %s", repr(ifh))  # Use repr to avoid str(bytes)
@@ -1337,11 +1324,8 @@ class TiffImageFile(ImageFile.SeekableImageFile):
                 raise ValueError(msg)
             self.fp.seek(self.__next)
             self._frame_pos[self.__next] = None
-            self._tag_data_limits.append(self._tag_data_remaining)
             logger.debug("Loading tags, location: %s", self.fp.tell())
-            self.tag_v2._tag_data_limit = self._tag_data_remaining
             self.tag_v2.load(self.fp)
-            self._tag_data_remaining -= self.tag_v2._tag_data_size
             if self.tag_v2.next in self._frame_pos:
                 # This IFD has already been processed
                 # Declare this to be the end of the image
@@ -1356,7 +1340,6 @@ class TiffImageFile(ImageFile.SeekableImageFile):
         if not update_image:
             return
         self.fp.seek(tuple(self._frame_pos.keys())[frame])
-        self.tag_v2._tag_data_limit = self._tag_data_limits[frame]
         self.tag_v2.load(self.fp)
         if XMP in self.tag_v2:
             xmp = self.tag_v2[XMP]
