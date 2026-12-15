@@ -652,6 +652,8 @@ class ImageFileDirectory_v2(_IFDv2Base):
         self._tags_v1: dict[int, Any] = {}  # will remain empty if legacy_api is false
         self._tags_v2: dict[int, Any] = {}  # main tag storage
         self._tagdata: dict[int, bytes] = {}
+        self._tag_offset_fp: IO[bytes] | None = None
+        self._tag_offsets: dict[int, tuple[int, int]] = {}
         self.tagtype = {}  # added 2008-06-05 by Florian Hoech
         self._next = None
         self._offset: int | None = None
@@ -671,11 +673,23 @@ class ImageFileDirectory_v2(_IFDv2Base):
         }
 
     def __len__(self) -> int:
-        return len(set(self._tagdata) | set(self._tags_v2))
+        return len(set(self._tagdata) | set(self._tag_offsets) | set(self._tags_v2))
+
+    def _get_tag_data(self, tag: int) -> bytes:
+        if offset_size := self._tag_offsets.get(tag):
+            fp = self._tag_offset_fp
+            assert fp is not None
+            here = fp.tell()
+            fp.seek(offset_size[0])
+            data = ImageFile._safe_read(fp, offset_size[1])
+            fp.seek(here)
+        else:
+            data = self._tagdata[tag]
+        return data
 
     def __getitem__(self, tag: int) -> Any:
         if tag not in self._tags_v2:  # unpack on the fly
-            data = self._tagdata[tag]
+            data = self._get_tag_data(tag)
             typ = self.tagtype[tag]
             size, handler = self._load_dispatch[typ]
             self[tag] = handler(self, data, self.legacy_api)  # check type
@@ -685,7 +699,7 @@ class ImageFileDirectory_v2(_IFDv2Base):
         return val
 
     def __contains__(self, tag: object) -> bool:
-        return tag in self._tags_v2 or tag in self._tagdata
+        return tag in self._tags_v2 or tag in self._tagdata or tag in self._tag_offsets
 
     def __setitem__(self, tag: int, value: Any) -> None:
         self._setitem(tag, value, self.legacy_api)
@@ -793,9 +807,10 @@ class ImageFileDirectory_v2(_IFDv2Base):
         self._tags_v2.pop(tag, None)
         self._tags_v1.pop(tag, None)
         self._tagdata.pop(tag, None)
+        self._tag_offsets.pop(tag, None)
 
     def __iter__(self) -> Iterator[int]:
-        return iter(set(self._tagdata) | set(self._tags_v2))
+        return iter(set(self._tagdata) | set(self._tag_offsets) | set(self._tags_v2))
 
     def _unpack(self, fmt: str, data: bytes) -> tuple[Any, ...]:
         return struct.unpack(self._endian + fmt, data)
@@ -907,7 +922,7 @@ class ImageFileDirectory_v2(_IFDv2Base):
     def load(self, fp: IO[bytes]) -> None:
         self.reset()
         self._offset = fp.tell()
-        limit = ImageFile._get_fp_length(fp)
+        limit = fp_length = ImageFile._get_fp_length(fp)
         if self._tag_data_limit is not None:
             limit = min(limit, self._tag_data_limit)
         self._tag_data_size = 0
@@ -949,8 +964,7 @@ class ImageFileDirectory_v2(_IFDv2Base):
                     # logger.debug("%s - unsupported type %s", msg, typ)
                     continue  # ignore unsupported type
                 size = count * unit_size
-                if size > (8 if self._bigtiff else 4):
-                    here = fp.tell()
+                if has_offset := size > (8 if self._bigtiff else 4):
                     (offset,) = self._unpack("Q" if self._bigtiff else "L", data)
                     # msg += f" Tag Location: {here} - Data Location: {offset}"
                     if offset >= 2**63:
@@ -962,28 +976,31 @@ class ImageFileDirectory_v2(_IFDv2Base):
                     if total_size > limit:
                         warnings.warn(f"Tag data larger than file. Skipping tag {tag}")
                         continue
-                    self._tag_data_size += size
-                    fp.seek(offset)
-                    data = ImageFile._safe_read(fp, size)
-                    fp.seek(here)
+                    data_length = min(size, fp_length - offset)
                 else:
                     data = data[:size]
+                    data_length = len(data)
 
-                if len(data) != size:
+                if data_length != size:
                     warnings.warn(
                         "Possibly corrupt EXIF data.  "
-                        f"Expecting to read {size} bytes but only got {len(data)}."
+                        f"Expecting to read {size} bytes but only got {data_length}."
                         f" Skipping tag {tag}"
                     )
                     # logger.debug(msg)
                     continue
 
-                if not data:
+                if not data_length:
                     # logger.debug(msg)
                     continue
 
-                self._tagdata[tag] = data
                 self.tagtype[tag] = typ
+                if has_offset:
+                    if self._tag_offset_fp is None:
+                        self._tag_offset_fp = fp
+                    self._tag_offsets[tag] = offset, size
+                else:
+                    self._tagdata[tag] = data
 
                 # msg += " - value: "
                 # msg += f"<table: {size} bytes>" if size > 32 else repr(data)
@@ -1176,6 +1193,8 @@ class ImageFileDirectory_v1(ImageFileDirectory_v2):
 
         ifd = cls(prefix=original.prefix)
         ifd._tagdata = original._tagdata
+        ifd._tag_offset_fp = original._tag_offset_fp
+        ifd._tag_offsets = original._tag_offsets
         ifd.tagtype = original.tagtype
         ifd.next = original.next  # an indicator for multipage tiffs
         return ifd
@@ -1193,18 +1212,20 @@ class ImageFileDirectory_v1(ImageFileDirectory_v2):
 
         ifd = ImageFileDirectory_v2(prefix=self.prefix)
         ifd._tagdata = dict(self._tagdata)
+        ifd._tag_offset_fp = self._tag_offset_fp
+        ifd._tag_offsets = self._tag_offsets
         ifd.tagtype = dict(self.tagtype)
         ifd._tags_v2 = dict(self._tags_v2)
         return ifd
 
     def __contains__(self, tag: object) -> bool:
-        return tag in self._tags_v1 or tag in self._tagdata
+        return tag in self._tags_v1 or tag in self._tagdata or tag in self._tag_offsets
 
     def __len__(self) -> int:
-        return len(set(self._tagdata) | set(self._tags_v1))
+        return len(set(self._tagdata) | set(self._tag_offsets) | set(self._tags_v1))
 
     def __iter__(self) -> Iterator[int]:
-        return iter(set(self._tagdata) | set(self._tags_v1))
+        return iter(set(self._tagdata) | set(self._tag_offsets) | set(self._tags_v1))
 
     def __setitem__(self, tag: int, value: Any) -> None:
         for legacy_api in (False, True):
@@ -1212,7 +1233,7 @@ class ImageFileDirectory_v1(ImageFileDirectory_v2):
 
     def __getitem__(self, tag: int) -> Any:
         if tag not in self._tags_v1:  # unpack on the fly
-            data = self._tagdata[tag]
+            data = self._get_tag_data(tag)
             typ = self.tagtype[tag]
             size, handler = self._load_dispatch[typ]
             for legacy in (False, True):
@@ -1397,18 +1418,6 @@ class TiffImageFile(ImageFile.SeekableImageFile):
         return px
 
     def load_end(self) -> None:
-        # allow closing if we're on the first frame, there's no next
-        # This is the ImageFile.load path only, libtiff specific below.
-        if not self.is_animated:
-            self._close_exclusive_fp_after_loading = True
-
-            # load IFD data from fp before it is closed
-            exif = self.getexif()
-            for key in TiffTags.TAGS_V2_GROUPS:
-                if key not in exif:
-                    continue
-                exif.get_ifd(key)
-
         ImageOps.exif_transpose(self, in_place=True)
         if ExifTags.Base.Orientation in self.tag_v2:
             del self.tag_v2[ExifTags.Base.Orientation]
@@ -1461,7 +1470,6 @@ class TiffImageFile(ImageFile.SeekableImageFile):
             msg = "Couldn't set the image"
             raise OSError(msg) from e
 
-        close_self_fp = self._exclusive_fp and not self.is_animated
         if hasattr(self.fp, "getvalue"):
             # We've got a stringio like thing passed in. Yay for all in memory.
             # The decoder needs the entire file in one shot, so there's not
@@ -1477,8 +1485,7 @@ class TiffImageFile(ImageFile.SeekableImageFile):
         elif fp:
             # we've got a actual file on disk, pass in the fp.
             logger.debug("have fileno, calling fileno version of the decoder.")
-            if not close_self_fp:
-                self.fp.seek(0)
+            self.fp.seek(0)
             # Save and restore the file position, because libtiff will move it
             # outside of the Python runtime, and that will confuse
             # io.BufferedReader and possible others.
@@ -1503,8 +1510,7 @@ class TiffImageFile(ImageFile.SeekableImageFile):
 
         self.load_end()
 
-        if close_self_fp:
-            self.fp.close()
+        if self._exclusive_fp and not self.is_animated:
             self.fp = None  # might be shared
 
         if err < 0:

@@ -600,7 +600,7 @@ class TestFileTiff:
             assert exif[271] == "FLIR"
 
             gps = exif.get_ifd(0x8825)
-            assert list(gps.keys()) == [0, 1, 2, 3, 4, 5, 6, 18]
+            assert gps.keys() == {0, 1, 2, 3, 4, 5, 6, 18}
             assert gps[0] == b"\x03\x02\x00\x00"
             assert gps[18] == "WGS-84"
 
@@ -1150,20 +1150,6 @@ class TestFileTiff:
 
         assert_image_equal_tofile(im, tmpfile)
 
-    def test_close_on_load_exclusive(self, tmp_path: Path) -> None:
-        # similar to test_fd_leak, but runs on unixlike os
-        tmpfile = tmp_path / "temp.tif"
-
-        with Image.open("Tests/images/uint16_1_4660.tif") as im:
-            im.save(tmpfile)
-
-        im = Image.open(tmpfile)
-        fp = im.fp
-        assert fp is not None
-        assert not fp.closed
-        im.load()
-        assert fp.closed
-
     def test_close_on_load_nonexclusive(self, tmp_path: Path) -> None:
         tmpfile = tmp_path / "temp.tif"
 
@@ -1231,11 +1217,10 @@ class TestFileTiffW32:
         fp = im.fp
         with pytest.raises(OSError):
             os.remove(tmpfile)
-        im.load()
-        assert fp.closed
 
         # this closes the mmap
         im.close()
+        assert fp.closed
 
         # this should not fail, as load should have closed the file pointer,
         # and close should have closed the mmap

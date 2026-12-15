@@ -92,6 +92,12 @@ def test_rt_metadata(tmp_path: Path) -> None:
 def test_read_metadata() -> None:
     with Image.open("Tests/images/hopper_g4.tif") as img:
         assert isinstance(img, TiffImagePlugin.TiffImageFile)
+
+        tag_offsets = img.tag_v2._tag_offsets
+        assert tag_offsets.keys() == {282, 283}
+        for tag in tag_offsets:
+            assert tag not in img.tag_v2._tagdata
+
         assert {
             "YResolution": IFDRational(4294967295, 113653537),
             "PlanarConfiguration": 1,

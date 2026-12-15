@@ -793,7 +793,7 @@ class TestFileLibTiff(LibTiffTestCase):
         fn = im.fp.fileno()
 
         os.fstat(fn)
-        im.load()  # this should close it.
+        im.close()  # this should close it.
         with pytest.raises(OSError):
             os.fstat(fn)
         im = None  # this should force even more closed.
