@@ -93,6 +93,13 @@ Two new image processing operations are available in ImageOps.
 Other changes
 =============
 
+ImageOps.exif_transpose EXIF changes
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+:py:func:`~PIL.ImageOps.exif_transpose` now keeps changes made to an image's
+EXIF data through :py:meth:`~PIL.Image.Image.getexif` when it returns a new
+image. Previously, a deleted tag could reappear in the transposed image.
+
 Reducing by large factors
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 
