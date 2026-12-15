@@ -926,7 +926,6 @@ class ImageFileDirectory_v2(_IFDv2Base):
                 if self._bigtiff
                 else self._unpack("H", self._ensure_read(fp, 2))
             )[0]
-            total_size = 0
             seen_tags = set()
             for i in range(tag_count):
                 tag, typ, count, data = (
@@ -962,12 +961,6 @@ class ImageFileDirectory_v2(_IFDv2Base):
                     # msg += f" Tag Location: {here} - Data Location: {offset}"
                     if offset >= 2**63:
                         warnings.warn("Tag offset too large")
-                        continue
-                    # Well-formed IFD values should fit within the stream they
-                    # are read from, even before accounting for overlaps.
-                    total_size += size
-                    if total_size > file_size:
-                        warnings.warn(f"Tag data larger than file. Skipping tag {tag}")
                         continue
                     data_length = min(size, file_size - offset)
                 else:
