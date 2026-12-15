@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from io import BytesIO
+
 import pytest
 
 from PIL import ExifTags, Image, ImageDraw, ImageOps, ImageStat, features
@@ -628,6 +630,31 @@ def test_exif_transpose_in_place() -> None:
         assert im.size == (1, 2)
         assert 0x0112 not in im.getexif()
         assert_image_equal(im, expected)
+
+
+def test_exif_transpose_deleted_tag() -> None:
+    source = BytesIO()
+    exif = Image.Exif()
+    exif[ExifTags.Base.Orientation] = 6
+    exif[ExifTags.Base.Artist] = "Example"
+    Image.new("RGB", (4, 2)).save(source, "JPEG", exif=exif)
+
+    with Image.open(source) as im:
+        del im.getexif()[ExifTags.Base.Artist]
+
+        transposed_im = ImageOps.exif_transpose(im)
+
+        assert transposed_im.size == (2, 4)
+        assert ExifTags.Base.Orientation not in transposed_im.getexif()
+        assert ExifTags.Base.Artist not in transposed_im.getexif()
+        # The original image is unchanged
+        assert im.getexif()[ExifTags.Base.Orientation] == 6
+        assert ExifTags.Base.Artist not in im.getexif()
+
+        output = BytesIO()
+        transposed_im.save(output, "JPEG", exif=transposed_im.getexif())
+        with Image.open(output) as reopened_im:
+            assert dict(reopened_im.getexif()) == {}
 
 
 def test_autocontrast_unsupported_mode() -> None:
