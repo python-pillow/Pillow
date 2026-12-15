@@ -529,8 +529,9 @@ def test_tag_offset() -> None:
     next_offset = struct.pack("Q", 0)
 
     f = io.BytesIO(tag_count + tag + next_offset)
+    ifd.load(f)
     with pytest.warns(UserWarning, match="Tag offset too large"):
-        ifd.load(f)
+        ifd[0]
 
 
 def test_tag_group_data() -> None:

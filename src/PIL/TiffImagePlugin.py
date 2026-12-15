@@ -676,8 +676,21 @@ class ImageFileDirectory_v2(_IFDv2Base):
             fp = self._tag_offset_fp
             assert fp is not None
             here = fp.tell()
-            fp.seek(offset_size[0])
-            data = ImageFile._safe_read(fp, offset_size[1])
+
+            offset, size = offset_size
+            if offset >= 2**63:
+                warnings.warn("Tag offset too large")
+                return b""
+            fp.seek(offset)
+            data = ImageFile._safe_read(fp, size)
+            if len(data) != size:
+                warnings.warn(
+                    "Possibly corrupt EXIF data."
+                    f" Expecting to read {size} bytes but only got {data_length}."
+                    f" Skipping tag {tag}"
+                )
+                return b""
+
             fp.seek(here)
         else:
             data = self._tagdata[tag]
@@ -956,29 +969,25 @@ class ImageFileDirectory_v2(_IFDv2Base):
                     # logger.debug("%s - unsupported type %s", msg, typ)
                     continue  # ignore unsupported type
                 size = count * unit_size
+                if not size:
+                    # logger.debug(msg)
+                    continue
+
                 if has_offset := size > (8 if self._bigtiff else 4):
                     (offset,) = self._unpack("Q" if self._bigtiff else "L", data)
                     # msg += f" Tag Location: {here} - Data Location: {offset}"
-                    if offset >= 2**63:
-                        warnings.warn("Tag offset too large")
-                        continue
-                    data_length = min(size, file_size - offset)
                 else:
                     data = data[:size]
                     data_length = len(data)
 
-                if data_length != size:
-                    warnings.warn(
-                        "Possibly corrupt EXIF data.  "
-                        f"Expecting to read {size} bytes but only got {data_length}."
-                        f" Skipping tag {tag}"
-                    )
-                    # logger.debug(msg)
-                    continue
-
-                if not data_length:
-                    # logger.debug(msg)
-                    continue
+                    if data_length != size:
+                        warnings.warn(
+                            "Possibly corrupt EXIF data."
+                            f" Expecting to read {size} bytes but only got {data_length}."
+                            f" Skipping tag {tag}"
+                        )
+                        # logger.debug(msg)
+                        continue
 
                 self.tagtype[tag] = typ
                 if has_offset:
