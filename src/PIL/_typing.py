@@ -1,15 +1,16 @@
 from __future__ import annotations
 
-__lazy_modules__ = {"numbers", "types"}
+__lazy_modules__ = {"types"}
 
 import os
 import sys
 from collections.abc import Sequence
-from numbers import _IntegralLike as IntegralLike
 from typing import Any, Protocol, TypeVar
 
 TYPE_CHECKING = False
 if TYPE_CHECKING:
+    from numbers import _IntegralLike as IntegralLike  # noqa: TC004
+
     try:
         import numpy.typing as npt
 
@@ -43,4 +44,6 @@ class SupportsRead(Protocol[_T_co]):
 StrOrBytesPath = str | bytes | os.PathLike[str] | os.PathLike[bytes]
 
 
-__all__ = ["Buffer", "IntegralLike", "StrOrBytesPath", "SupportsRead"]
+__all__ = ["Buffer", "StrOrBytesPath", "SupportsRead"]
+if TYPE_CHECKING:
+    __all__ += ["IntegralLike"]
