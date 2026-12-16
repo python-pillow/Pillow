@@ -157,8 +157,7 @@ class MpoImageFile(JpegImagePlugin.JpegImageFile, ImageFile.SeekableImageFile):
         self.offset = self.__mpoffsets[frame]
 
         original_exif = self.info.get("exif")
-        if "exif" in self.info:
-            del self.info["exif"]
+        self.info = {}
 
         self.fp.seek(self.offset + 2)  # skip SOI marker
         if not self.fp.read(2):
