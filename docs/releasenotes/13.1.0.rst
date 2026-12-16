@@ -122,6 +122,13 @@ The PNG specification allows at most one iCCP chunk. If an image contains more t
 one, only the first is now used, and later iCCP chunks are skipped without being
 decompressed.
 
+WebP ICC profile
+^^^^^^^^^^^^^^^^
+
+When saving WebP images, ``icc_profile`` now defaults to the ICC profile in the
+image's ``info`` dictionary, as it does for PNG, TIFF and AVIF, if the image mode is
+RGB, RGBA, RGBX, P or PA. To save without a profile, pass ``icc_profile=None``.
+
 Rounding crop coordinates
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 
