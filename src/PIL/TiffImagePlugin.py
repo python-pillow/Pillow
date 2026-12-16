@@ -1633,7 +1633,6 @@ class TiffImageFile(ImageFile.SeekableImageFile):
         # Clear info from previous frame
         self.info.pop("dpi", None)
         self.info.pop("resolution", None)
-        self.info.pop("icc_profile", None)
 
         xres = self.tag_v2.get(X_RESOLUTION)
         yres = self.tag_v2.get(Y_RESOLUTION)
@@ -1762,6 +1761,8 @@ class TiffImageFile(ImageFile.SeekableImageFile):
         # Fix up info.
         if ICCPROFILE in self.tag_v2:
             self.info["icc_profile"] = self.tag_v2[ICCPROFILE]
+        else:
+            self.info.pop("icc_profile", None)
 
         # fixup palette descriptor
 
