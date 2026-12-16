@@ -909,13 +909,13 @@ def test_different_modes_in_later_frames(
     test_file = tmp_path / "temp.png"
 
     im = Image.new("1", (1, 1))
-    im.save(
-        test_file,
-        save_all=True,
-        default_image=default_image,
-        append_images=[im.convert(mode) if duplicate else Image.new(mode, (1, 1), 1)],
-    )
+    im1 = im.convert(mode) if duplicate else Image.new(mode, (1, 1), 1)
+    if mode == "P" and not duplicate:
+        im1.putpalette((1, 1, 1))
+    im.save(test_file, save_all=True, default_image=default_image, append_images=[im1])
     with Image.open(test_file) as reloaded:
+        if mode == "P":
+            mode = "L" if duplicate else "RGB"
         assert reloaded.mode == mode
 
 
