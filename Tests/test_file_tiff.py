@@ -299,6 +299,21 @@ class TestFileTiff:
             im.seek(0)
             assert "dpi" not in im.info
 
+    def test_icc_profile_per_frame(self, tmp_path: Path) -> None:
+        outfile = tmp_path / "temp.tif"
+        im = hopper()
+        im2 = im.copy()
+        im2.encoderinfo = {"icc_profile": b"test"}
+        im.save(outfile, save_all=True, append_images=[im2])
+        with Image.open(outfile) as im:
+            assert "icc_profile" not in im.info
+
+            im.seek(1)
+            assert im.info["icc_profile"] == b"test"
+
+            im.seek(0)
+            assert "icc_profile" not in im.info
+
     def test_invalid_file(self) -> None:
         invalid_file = "Tests/images/flower.jpg"
 

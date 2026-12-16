@@ -1633,6 +1633,7 @@ class TiffImageFile(ImageFile.SeekableImageFile):
         # Clear info from previous frame
         self.info.pop("dpi", None)
         self.info.pop("resolution", None)
+        self.info.pop("icc_profile", None)
 
         xres = self.tag_v2.get(X_RESOLUTION)
         yres = self.tag_v2.get(Y_RESOLUTION)
