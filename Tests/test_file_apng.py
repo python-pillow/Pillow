@@ -900,7 +900,7 @@ def test_rewind() -> None:
         assert_image_equal(im, expected)
 
 
-@pytest.mark.parametrize("mode", ("RGBA", "RGB", "P", "LA"))
+@pytest.mark.parametrize("mode", ("RGBA", "RGB", "P", "LA", "L"))
 @pytest.mark.parametrize("default_image", (True, False))
 @pytest.mark.parametrize("duplicate", (True, False))
 def test_different_modes_in_later_frames(
@@ -908,7 +908,7 @@ def test_different_modes_in_later_frames(
 ) -> None:
     test_file = tmp_path / "temp.png"
 
-    im = Image.new("L", (1, 1))
+    im = Image.new("1", (1, 1))
     im1 = im.convert(mode) if duplicate else Image.new(mode, (1, 1), 1)
     if mode == "P" and not duplicate:
         im1.putpalette((1, 1, 1))

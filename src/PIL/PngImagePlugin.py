@@ -1430,7 +1430,7 @@ def _save(
             }
             mode = "LA" if modes.issubset(grayscale_modes) else "RGBA"
         else:
-            for mode in ("RGBA", "RGB", "P"):
+            for mode in ("RGBA", "RGB", "P", "L"):
                 if mode in modes:
                     break
             else:

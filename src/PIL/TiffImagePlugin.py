@@ -1761,6 +1761,8 @@ class TiffImageFile(ImageFile.SeekableImageFile):
         # Fix up info.
         if ICCPROFILE in self.tag_v2:
             self.info["icc_profile"] = self.tag_v2[ICCPROFILE]
+        else:
+            self.info.pop("icc_profile", None)
 
         # fixup palette descriptor
 

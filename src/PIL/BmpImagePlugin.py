@@ -94,12 +94,11 @@ class BmpImageFile(ImageFile.ImageFile):
     def _bitmap(self, header: int = 0, offset: int = 0) -> None:
         """Read relevant info about the BMP"""
         assert self.fp is not None
-        read, seek = self.fp.read, self.fp.seek
         if header:
-            seek(header)
+            self.fp.seek(header)
         # read bmp header size @offset 14 (this is part of the header size)
         file_info: dict[str, bool | int | tuple[int, ...]] = {
-            "header_size": i32(read(4)),
+            "header_size": i32(self.fp.read(4)),
             "direction": -1,
         }
 
@@ -170,7 +169,7 @@ class BmpImageFile(ImageFile.ImageFile):
                     # and it is not generally an alpha channel
                     file_info["a_mask"] = 0x0
                     for mask in masks:
-                        file_info[mask] = i32(read(4))
+                        file_info[mask] = i32(self.fp.read(4))
                 assert isinstance(file_info["r_mask"], int)
                 assert isinstance(file_info["g_mask"], int)
                 assert isinstance(file_info["b_mask"], int)
@@ -283,7 +282,7 @@ class BmpImageFile(ImageFile.ImageFile):
                 raise OSError(msg)
             else:
                 padding = file_info["palette_padding"]
-                palette = read(padding * file_info["colors"])
+                palette = ImageFile._safe_read(self.fp, padding * file_info["colors"])
 
                 if _grayscale_palette(file_info["colors"], padding).startswith(palette):
                     # ------- If all colors are gray, white or black, ditch palette
