@@ -284,20 +284,23 @@ class TestFileTiff:
             assert "dpi" not in im.info
             assert "resolution" not in im.info
 
-    def test_resolution_per_frame(self, tmp_path: Path) -> None:
+    def test_info_per_frame(self, tmp_path: Path) -> None:
         outfile = tmp_path / "temp.tif"
         im = hopper()
         im2 = im.copy()
-        im2.encoderinfo = {"dpi": (300, 300)}
+        im2.encoderinfo = {"dpi": (300, 300), "icc_profile": b"test"}
         im.save(outfile, save_all=True, append_images=[im2])
         with Image.open(outfile) as im:
             assert "dpi" not in im.info
+            assert "icc_profile" not in im.info
 
             im.seek(1)
             assert im.info["dpi"] == (300, 300)
+            assert im.info["icc_profile"] == b"test"
 
             im.seek(0)
             assert "dpi" not in im.info
+            assert "icc_profile" not in im.info
 
     def test_invalid_file(self) -> None:
         invalid_file = "Tests/images/flower.jpg"
