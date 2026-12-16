@@ -156,15 +156,16 @@ class MpoImageFile(JpegImagePlugin.JpegImageFile, ImageFile.SeekableImageFile):
         self.fp = self._fp
         self.offset = self.__mpoffsets[frame]
 
-        original_exif = self.info.get("exif")
-        self.info = {}
-
         self.fp.seek(self.offset + 2)  # skip SOI marker
         if not self.fp.read(2):
             msg = "No data found for frame"
             raise ValueError(msg)
         self.fp.seek(self.offset)
+
+        original_exif = self.info.get("exif")
+        self.info.clear()
         self.tile = []
+
         JpegImagePlugin.JpegImageFile._open(self)
         if self.info.get("exif") != original_exif:
             self._reload_exif()

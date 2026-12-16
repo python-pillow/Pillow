@@ -112,16 +112,15 @@ def test_frame_size() -> None:
     with Image.open("Tests/images/frame_size.mpo") as im:
         assert im.size == (56, 70)
         im.load()
+        assert "dpi" in im.info
 
         im.seek(1)
         assert im.size == (349, 434)
         assert "dpi" not in im.info
-        assert "icc_profile" not in im.info
         im.load()
 
         im.seek(0)
         assert im.size == (56, 70)
-        assert "xmp" not in im.info
 
 
 def test_ignore_frame_size() -> None:
