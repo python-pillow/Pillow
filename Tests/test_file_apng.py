@@ -629,7 +629,8 @@ def test_apng_save_duration_loop(tmp_path: Path) -> None:
         assert im.info["duration"] == 600
 
     # test missing info duration on an earlier identical frame
-    first_frame = Image.new("RGBA", (128, 64), (255, 0, 0, 255))
+    first_frame = frame.copy()
+    del first_frame.info["duration"]
     first_frame.save(test_file, save_all=True, append_images=[frame, different_frame])
     with Image.open(test_file) as im:
         assert im.info["duration"] == 300
