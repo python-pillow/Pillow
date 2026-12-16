@@ -1736,6 +1736,7 @@ class Image:
         if self._exif is None or not self._exif._loaded:
             return
         self._exif._loaded = False
+        self._exif.load(b"")
         self.getexif()
 
     def getim(self) -> CapsuleType:
