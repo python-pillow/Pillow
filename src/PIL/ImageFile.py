@@ -434,6 +434,10 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
                                 next_offset = self.tile[i + 1].offset
                                 if next_offset > offset:
                                     read_bytes = next_offset - offset
+                            # If the decoder has not consumed the data it already
+                            # has, read at least as much again, so that data is
+                            # not passed to the decoder repeatedly in small steps
+                            read_bytes = max(read_bytes, len(b))
                             if fp_length is not None:
                                 read_bytes = min(read_bytes, max(fp_length - offset, 0))
                             try:
