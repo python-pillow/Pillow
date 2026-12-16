@@ -569,14 +569,45 @@ def test_transform() -> None:
     expected = im.copy()
     draw = ImageDraw.Draw(im)
 
-    # Act
     s = ImageDraw.Outline()
     s.line(0, 0)
+    ImageDraw.Draw(expected).shape(s, fill=1)
+
+    # Act
     s.transform((0, 0, 0, 0, 0, 0))
 
     draw.shape(s, fill=1)
 
     # Assert
+    assert_image_equal(im, expected)
+
+
+def test_transform_translate() -> None:
+    s = ImageDraw.Outline()
+    s.move(10, 10)
+    s.line(50, 10)
+    s.line(50, 50)
+    s.close()
+    s.transform((1, 0, 20, 0, 1, 30))
+
+    im = Image.new("L", (100, 100))
+    ImageDraw.Draw(im).shape(s, fill=255)
+    assert im.getbbox() == (30, 40, 71, 81)
+
+
+def test_transform_many_edges() -> None:
+    s = ImageDraw.Outline()
+    s.move(0, 0)
+    for i in range(1000):
+        s.line(i % 2 * 99, i // 10)
+    s.close()
+    expected = Image.new("L", (100, 100))
+    ImageDraw.Draw(expected).shape(s, fill=255)
+
+    s.transform((1, 0, 0, 0, 1, 0))
+
+    im = Image.new("L", (100, 100))
+    ImageDraw.Draw(im).shape(s, fill=255)
     assert_image_equal(im, expected)
 
 

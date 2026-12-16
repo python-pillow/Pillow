@@ -298,6 +298,12 @@ BLP2 images using DXT1, DXT3 or DXT5 compression with a width of 1 or 2 pixels w
 decoded incorrectly, and used up to four times more memory than needed while loading.
 This has been fixed.
 
+ImageDraw.Outline transform
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Since Pillow 9.0.0, ``ImageDraw.Outline.transform()`` discarded the outline, so a
+shape drawn from it afterwards was empty. The transformed outline is now kept.
+
 Rectangle outline width
 ^^^^^^^^^^^^^^^^^^^^^^^
 
