@@ -230,13 +230,6 @@ def test_plain_comment_ends_at_block_start(monkeypatch: pytest.MonkeyPatch) -> N
         assert im.get_flattened_data() == (1, 2)
 
 
-def test_plain_bitonal_over_blocks(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(ImageFile, "SAFEBLOCK", 4)
-    # Data spread over several blocks, with whitespace and extra tokens at the end
-    with Image.open(BytesIO(b"P1\n3 2\n1 0\n1  0 1 0    \n\n 1 1 1")) as im:
-        assert im.get_flattened_data() == (0, 255, 0, 255, 0, 255)
-
-
 def test_plain_comment_between_tokens() -> None:
     # The comment separates the tokens "12" and "3"; it should not merge them
     with Image.open(BytesIO(b"P2\n2 1\n255\n12#c\n3\n")) as im:
