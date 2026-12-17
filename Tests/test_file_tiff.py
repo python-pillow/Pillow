@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import os
+import struct
 import warnings
+import zlib
 from io import BytesIO
 
 import pytest
@@ -13,6 +15,7 @@ from PIL import (
     TiffTags,
     UnidentifiedImageError,
     _binary,
+    features,
 )
 from PIL.TiffImagePlugin import RESOLUTION_UNIT, X_RESOLUTION, Y_RESOLUTION
 
@@ -394,6 +397,34 @@ class TestFileTiff:
             # so we need to unshift so that the integer values are the same.
 
             assert_image_equal_tofile(im, "Tests/images/12in16bit.tif")
+
+    @pytest.mark.parametrize(("prefix", "order"), [(b"II", "<"), (b"MM", ">")])
+    @pytest.mark.parametrize("compression", [1, 32946])
+    def test_signed_32bit_byte_order(
+        self, prefix: bytes, order: str, compression: int
+    ) -> None:
+        pixels = (1, 0x01020304, -2147483648, -1)
+        strip = struct.pack(order + "4i", *pixels)
+        if compression == 32946:
+            if not features.check_codec("libtiff"):
+                pytest.skip("libtiff is required for compressed TIFFs")
+            strip = zlib.compress(strip)
+
+        ifd = TiffImagePlugin.ImageFileDirectory_v2(prefix=prefix)
+        ifd[256] = 4  # ImageWidth
+        ifd[257] = 1  # ImageLength
+        ifd[258] = 32  # BitsPerSample
+        ifd[259] = compression
+        ifd[262] = 1  # BlackIsZero
+        ifd[273] = 0  # StripOffsets, relative to the end of the directory
+        ifd[278] = 1  # RowsPerStrip
+        ifd[279] = len(strip)
+        ifd[339] = 2  # Signed integer
+        with BytesIO() as fp:
+            ifd.save(fp)
+            fp.write(strip)
+            with Image.open(fp) as im:
+                assert im.get_flattened_data() == pixels
 
     def test_32bit_float(self) -> None:
         # Issue 614, specific 32-bit float format
