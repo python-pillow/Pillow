@@ -413,6 +413,33 @@ class TestImageFile:
             assert im.map is None
             assert im.getbbox() == extents
 
+    def test_unconsumed_data(self) -> None:
+        # A decoder that does not consume any data until it has all of it
+        size = 1024 * 1024
+
+        class WaitingDecoder(ImageFile.PyDecoder):
+            total = 0
+
+            def decode(self, buffer: Image.DecoderInput) -> tuple[int, int]:
+                assert isinstance(buffer, bytes)
+                WaitingDecoder.total += len(buffer)
+                if len(buffer) < size:
+                    return 0, 0
+                return -1, 0
+
+        class WaitingImageFile(ImageFile.ImageFile):
+            def _open(self) -> None:
+                self._mode = "L"
+                self._size = (1, 1)
+                self.tile = [ImageFile._Tile("WAITING")]
+
+        Image.register_decoder("WAITING", WaitingDecoder)
+        with WaitingImageFile(BytesIO(b"\x00" * size)) as im:
+            im.load()
+
+        # Each byte should be passed to the decoder a bounded number of times
+        assert WaitingDecoder.total < size * 4
+
 
 class CodecsTest:
     @classmethod

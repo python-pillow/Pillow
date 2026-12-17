@@ -430,11 +430,19 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
                         b = b""
                         while True:
                             read_bytes = self.decodermaxblock
+
+                            # If the decoder has not consumed the data it already
+                            # has, read at least as much again, so that data is
+                            # not passed to the decoder repeatedly in small steps
+                            read_bytes = max(read_bytes, len(b))
+
                             if i + 1 < len(self.tile):
+                                # Do not request to read past the next tile
                                 next_offset = self.tile[i + 1].offset
                                 if next_offset > offset:
                                     read_bytes = next_offset - offset
                             if fp_length is not None:
+                                # Do not request to read past the end of the file
                                 read_bytes = min(read_bytes, max(fp_length - offset, 0))
                             try:
                                 s = read(read_bytes)
@@ -455,6 +463,7 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
                                         f"({len(b)} bytes not processed)"
                                     )
                                     raise OSError(msg)
+                            offset += len(s)
 
                             b += s
                             n, err_code = decoder.decode(b)
