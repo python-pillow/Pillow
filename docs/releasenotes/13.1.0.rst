@@ -93,6 +93,14 @@ Two new image processing operations are available in ImageOps.
 Other changes
 =============
 
+Repeated PNG transparency chunks
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Repeated ``tRNS`` chunks no longer cause an already converted RGBA palette to be
+expanded again. Previously, each conversion could increase its size by a factor
+of approximately 4/3, causing exponential memory and CPU usage while opening a
+malformed palette PNG. Further conversions are now skipped.
+
 Truncated PNG chunks after image data
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

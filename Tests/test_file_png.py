@@ -619,6 +619,29 @@ def test_trns_p(tmp_path: Path) -> None:
         assert_image_equal(im2.convert("RGBA"), im.convert("RGBA"))
 
 
+@pytest.mark.parametrize("repeats", (1, 2, 16))
+@pytest.mark.parametrize("truncated", (False, True))
+def test_repeated_trns_p(
+    repeats: int, truncated: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(ImageFile, "LOAD_TRUNCATED_IMAGES", truncated)
+    data = (
+        MAGIC
+        + chunk(b"IHDR", o32(1), o32(1), b"\x08\x03", b"\0\0\0")
+        + chunk(b"PLTE", b"\x11\x22\x33" * 256)
+        + chunk(b"tRNS", b"\x80")
+        + chunk(b"tRNS", b"\x40") * (repeats - 1)
+        + chunk(b"IDAT", zlib.compress(b"\0\0"))
+        + IEND
+    )
+    with load(data) as im:
+        assert im.palette is not None
+        assert len(im.palette.palette) == 1024
+        assert_image_equal(
+            im.convert("RGBA"), Image.new("RGBA", (1, 1), (17, 34, 51, 128))
+        )
+
+
 def test_trns_invalid(tmp_path: Path) -> None:
     out = tmp_path / "temp.png"
 

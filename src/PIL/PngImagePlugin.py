@@ -540,7 +540,7 @@ class PngStream(ChunkStream):
                 i = s.find(b"\0")
                 if i >= 0:
                     self.im_info["transparency"] = i
-            elif self.im_palette:
+            elif self.im_palette and self.im_palette[0] == "RGB":
                 # otherwise, we have a byte string with one alpha value
                 # for each palette entry.
                 # Entries after the end of the chunk are opaque
