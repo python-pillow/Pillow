@@ -174,7 +174,7 @@ def test_bad_text() -> None:
 
 
 def test_bad_ztxt() -> None:
-    # Test reading malformed zTXt chunks (python-pillow/Pillow#318)
+    # Test reading malformed zTXt chunks (python-pillow/pillow#318)
 
     im = load(HEAD + chunk(b"zTXt") + TAIL)
     assert im.info == {}

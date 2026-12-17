@@ -125,7 +125,7 @@ class TestFileLibTiff(LibTiffTestCase):
         with Image.open("Tests/images/hopper_bw_500.png") as png:
             assert_image_equal_tofile(png, "Tests/images/hopper_g4_500.tif")
 
-    # see https://github.com/python-pillow/Pillow/issues/279
+    # see https://github.com/python-pillow/pillow/issues/279
     def test_g4_fillorder_eq_png(self) -> None:
         """Checking that we're actually getting the data that we expect"""
         with Image.open("Tests/images/g4-fillorder-test.tif") as g4:
@@ -202,7 +202,7 @@ class TestFileLibTiff(LibTiffTestCase):
                 else:
                     assert val == value, f"{tag} didn't roundtrip"
 
-        # https://github.com/python-pillow/Pillow/issues/1561
+        # https://github.com/python-pillow/pillow/issues/1561
         requested_fields = ["StripByteCounts", "RowsPerStrip", "StripOffsets"]
         for field in requested_fields:
             assert field in reloaded, f"{field} not in metadata"
@@ -1032,7 +1032,7 @@ class TestFileLibTiff(LibTiffTestCase):
             im.save(outfile)
 
     def test_fd_duplication(self, tmp_path: Path) -> None:
-        # https://github.com/python-pillow/Pillow/issues/1651
+        # https://github.com/python-pillow/pillow/issues/1651
 
         tmpfile = tmp_path / "temp.tif"
         with open(tmpfile, "wb") as f:
@@ -1150,7 +1150,7 @@ class TestFileLibTiff(LibTiffTestCase):
             assert_image_equal_tofile(im, "Tests/images/pil168.png")
 
     def test_sampleformat(self) -> None:
-        # https://github.com/python-pillow/Pillow/issues/1466
+        # https://github.com/python-pillow/pillow/issues/1466
         with Image.open("Tests/images/copyleft.tiff") as im:
             assert im.mode == "RGB"
 

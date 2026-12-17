@@ -15,7 +15,7 @@ except ImportError:
     SUPPORTED = False
 
 # Decoder options as module globals, until there is a way to pass parameters
-# to Image.open (see https://github.com/python-pillow/Pillow/issues/569)
+# to Image.open (see https://github.com/python-pillow/pillow/issues/569)
 DECODE_CODEC_CHOICE = "auto"
 DEFAULT_MAX_THREADS = 0
 

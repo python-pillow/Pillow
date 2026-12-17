@@ -7,7 +7,7 @@ Changelog (Pillow)
 
 See GitHub Releases:
 
-- https://github.com/python-pillow/Pillow/releases
+- https://github.com/python-pillow/pillow/releases
 
 11.0.0 (2024-10-15)
 -------------------

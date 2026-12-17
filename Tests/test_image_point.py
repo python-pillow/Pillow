@@ -81,7 +81,7 @@ def test_same_multiband_mode(mode: str) -> None:
 
 def test_16bit_lut() -> None:
     """Tests for 16 bit -> 8 bit lut for converting I->L images
-    see https://github.com/python-pillow/Pillow/issues/440
+    see https://github.com/python-pillow/pillow/issues/440
     """
     im = hopper("I")
     im.point(list(range(256)) * 256, "L")
@@ -106,7 +106,7 @@ def test_f_mode() -> None:
 
 def test_overstated_length() -> None:
     # shouldn't segfault
-    # see https://github.com/python-pillow/Pillow/issues/9892
+    # see https://github.com/python-pillow/pillow/issues/9892
 
     class OverstatedLengthSequence:
         def __len__(self) -> int:

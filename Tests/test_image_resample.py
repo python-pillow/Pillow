@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
 
 class TestImagingResampleVulnerability:
-    # see https://github.com/python-pillow/Pillow/issues/1710
+    # see https://github.com/python-pillow/pillow/issues/1710
     def test_overflow(self) -> None:
         im = hopper("L")
         size_too_large = 0x100000008 // 4
@@ -486,7 +486,7 @@ class TestCoreResampleCoefficients:
 
     def test_non_zero_coefficients(self) -> None:
         # regression test for the wrong coefficients calculation
-        # due to bug https://github.com/python-pillow/Pillow/issues/2161
+        # due to bug https://github.com/python-pillow/pillow/issues/2161
         im = Image.new("RGBA", (1280, 1280), (0x20, 0x40, 0x60, 0xFF))
         histogram = im.resize((256, 256), Image.Resampling.BICUBIC).histogram()
 
