@@ -779,12 +779,15 @@ _decoder_get_frame(AvifDecoderObject *self, PyObject *args) {
     avifDecoder *decoder;
     avifImage *image;
     uint32_t frame_index;
+    int imageSizeLimit;
 
     decoder = self->decoder;
 
-    if (!PyArg_ParseTuple(args, "I", &frame_index)) {
+    if (!PyArg_ParseTuple(args, "Ii", &frame_index, &imageSizeLimit)) {
         return NULL;
     }
+
+    decoder->imageSizeLimit = imageSizeLimit;
 
     Py_BEGIN_ALLOW_THREADS;
     result = avifDecoderNthImage(decoder, frame_index);

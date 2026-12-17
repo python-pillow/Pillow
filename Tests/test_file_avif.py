@@ -583,6 +583,15 @@ class TestFileAvif:
         with Image.open("Tests/images/avif/hopper-missing-pixi.avif") as im:
             assert im.size == (128, 128)
 
+    @pytest.mark.parametrize("max_image_pixels", (0, 128 * 128 * 2 - 1))
+    def test_decompression_bomb(
+        self, monkeypatch: pytest.MonkeyPatch, max_image_pixels: int
+    ) -> None:
+        with Image.open(TEST_AVIF_FILE) as im:
+            monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", max_image_pixels)
+            with pytest.raises(RuntimeError, match="Failed to decode frame"):
+                im.load()
+
     @skip_unless_avif_encoder("aom")
     @pytest.mark.parametrize("speed", [-1, 1, 11])
     def test_aom_optimizations(self, tmp_path: Path, speed: int) -> None:
