@@ -646,6 +646,23 @@ def test_pieslice_wide() -> None:
     assert_image_equal_tofile(im, "Tests/images/imagedraw_pieslice_wide.png")
 
 
+@pytest.mark.parametrize(
+    "bbox, width",
+    [((10, 10, 20, 20), 16), ((10, 10, 30, 20), 6), ((10, 10, 20, 30), 6)],
+)
+def test_pieslice_outline_fills_sector(bbox: Coords, width: int) -> None:
+    # Arrange
+    im = Image.new("L", (40, 40))
+    expected = im.copy()
+    ImageDraw.Draw(expected).pieslice(bbox, 0, 90, fill=255)
+
+    # Act
+    ImageDraw.Draw(im).pieslice(bbox, 0, 90, outline=255, width=width)
+
+    # Assert
+    assert_image_equal(im, expected)
+
+
 def test_pieslice_no_spikes() -> None:
     im = Image.new("RGB", (161, 161), "white")
     draw = ImageDraw.Draw(im)
