@@ -100,6 +100,10 @@ When :py:data:`.ImageFile.LOAD_TRUNCATED_IMAGES` is enabled, truncated chunks af
 PNG image data are now tolerated consistently, including text and unknown chunks.
 Previously, these could raise :py:exc:`OSError` even when the pixels were complete.
 
+Reading trailing chunks now stops at an invalid chunk identifier, including when
+:py:data:`.ImageFile.LOAD_TRUNCATED_IMAGES` is enabled. This avoids parsing long
+runs of zero padding as individual chunks after the image data.
+
 Reducing by large factors
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 

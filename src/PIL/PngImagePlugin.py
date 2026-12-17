@@ -1087,7 +1087,7 @@ class PngImageFile(ImageFile.SeekableImageFile):
             except (struct.error, SyntaxError):
                 break
 
-            if cid == b"IEND":
+            if cid == b"IEND" or not is_cid(cid):
                 break
             elif cid == b"fcTL" and self.is_animated:
                 # start of the next frame, stop reading
