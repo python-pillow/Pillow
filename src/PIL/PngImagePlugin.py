@@ -1096,24 +1096,23 @@ class PngImageFile(ImageFile.SeekableImageFile):
                 break
 
             try:
-                self.png.call(cid, pos, length)
-            except UnicodeDecodeError:
-                break
-            except EOFError:
-                if cid == b"fdAT":
-                    length -= 4
                 try:
+                    self.png.call(cid, pos, length)
+                except UnicodeDecodeError:
+                    break
+                except EOFError:
+                    if cid == b"fdAT":
+                        length -= 4
                     ImageFile._safe_read(self.fp, length)
-                except OSError as e:
-                    if ImageFile.LOAD_TRUNCATED_IMAGES:
-                        break
-                    else:
-                        raise e
-            except AttributeError:
-                logger.debug("%r %s %s (unknown)", cid, pos, length)
-                s = ImageFile._safe_read(self.fp, length)
-                if cid[1:2].islower():
-                    self.private_chunks.append((cid, s, True))
+                except AttributeError:
+                    logger.debug("%r %s %s (unknown)", cid, pos, length)
+                    s = ImageFile._safe_read(self.fp, length)
+                    if cid[1:2].islower():
+                        self.private_chunks.append((cid, s, True))
+            except OSError:
+                if ImageFile.LOAD_TRUNCATED_IMAGES:
+                    break
+                raise
         self._text = self.png.im_text
         if not self.is_animated:
             self.png.close()

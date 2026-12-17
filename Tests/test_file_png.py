@@ -1066,6 +1066,27 @@ def test_save_stdout(buffer: bool, monkeypatch: pytest.MonkeyPatch) -> None:
         assert_image_equal_tofile(reloaded, TEST_PNG_FILE)
 
 
+@pytest.mark.parametrize("cid", (b"tEXt", b"iTXt", b"zTXt", b"gAMA", b"vpAg"))
+@pytest.mark.parametrize("length", (0x10000, 0x80000000, 0xFFFFFFFF))
+def test_truncated_chunk_after_idat(
+    cid: bytes, length: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data = (
+        HEAD
+        + chunk(b"IDAT", zlib.compress(b"\0\xff\xff\xff"))
+        + o32(length)
+        + cid
+        + b"key\0val"
+    )
+    with load(data) as im:
+        with pytest.raises(OSError, match="Truncated File Read"):
+            im.load()
+
+    monkeypatch.setattr(ImageFile, "LOAD_TRUNCATED_IMAGES", True)
+    with load(data) as im:
+        assert_image_equal(im, Image.new("RGB", (1, 1), "white"))
+
+
 def test_truncated_end_chunk(monkeypatch: pytest.MonkeyPatch) -> None:
     with Image.open("Tests/images/truncated_end_chunk.png") as im:
         with pytest.raises(OSError):

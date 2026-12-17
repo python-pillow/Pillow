@@ -93,6 +93,13 @@ Two new image processing operations are available in ImageOps.
 Other changes
 =============
 
+Truncated PNG chunks after image data
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When :py:data:`.ImageFile.LOAD_TRUNCATED_IMAGES` is enabled, truncated chunks after
+PNG image data are now tolerated consistently, including text and unknown chunks.
+Previously, these could raise :py:exc:`OSError` even when the pixels were complete.
+
 Reducing by large factors
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 
