@@ -413,8 +413,6 @@ class TestImageFile:
             assert im.map is None
             assert im.getbbox() == extents
 
-
-class TestLoadGrowth:
     def test_unconsumed_data(self) -> None:
         # A decoder that does not consume any data until it has all of it
         size = 1024 * 1024
@@ -433,7 +431,7 @@ class TestLoadGrowth:
             def _open(self) -> None:
                 self._mode = "L"
                 self._size = (1, 1)
-                self.tile = [ImageFile._Tile("WAITING", (0, 0, 1, 1), 0)]
+                self.tile = [ImageFile._Tile("WAITING")]
 
         Image.register_decoder("WAITING", WaitingDecoder)
         with WaitingImageFile(BytesIO(b"\x00" * size)) as im:
