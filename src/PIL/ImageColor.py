@@ -130,6 +130,16 @@ def getcolor(color: str, mode: str) -> int | tuple[int, ...]:
     Same as :py:func:`~PIL.ImageColor.getrgb` for most modes. However, if
     ``mode`` is HSV, converts the RGB value to a HSV value, or if ``mode`` is
     not color or a palette image, converts the RGB value to a grayscale value.
+    Modes with an alpha channel use the supplied alpha value, defaulting to
+    255. In premultiplied modes (``RGBa`` and ``La``), the color or grayscale
+    values are scaled by the alpha value.
+
+    >>> from PIL import ImageColor
+    >>> ImageColor.getcolor("#ff000080", "RGBA")
+    (255, 0, 0, 128)
+    >>> ImageColor.getcolor("#ff000080", "RGBa")
+    (128, 0, 0, 128)
+
     If the string cannot be parsed, this function raises a :py:exc:`ValueError`
     exception.
 
@@ -137,7 +147,8 @@ def getcolor(color: str, mode: str) -> int | tuple[int, ...]:
 
     :param color: A color string
     :param mode: Convert result to this mode
-    :return: ``graylevel, (graylevel, alpha) or (red, green, blue[, alpha])``
+    :return: A grayscale value, a grayscale and alpha pair, an HSV triple,
+             or an RGB tuple with optional alpha.
     """
     # same as getrgb, but converts the result to the given mode
     rgb, alpha = getrgb(color), 255
