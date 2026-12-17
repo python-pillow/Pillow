@@ -333,3 +333,11 @@ Semi-transparent text on RGB images
 When drawing text on an RGB image in ``RGBA`` mode, the alpha of the ``fill``
 color was ignored and the text was drawn fully opaque. The text is now blended
 according to the alpha.
+
+16-bit grayscale transforms
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Previously, bilinear and bicubic transforms of 16-bit grayscale images read
+individual bytes as pixels. Even an identity transform could change the image.
+:meth:`~PIL.Image.Image.transform` and :meth:`~PIL.Image.Image.rotate` now
+use the full 16-bit values and preserve the image's byte order.
