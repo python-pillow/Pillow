@@ -648,7 +648,7 @@ class ImageFileDirectory_v2(_IFDv2Base):
         self._tags_v1: dict[int, Any] = {}  # will remain empty if legacy_api is false
         self._tags_v2: dict[int, Any] = {}  # main tag storage
         self._tagdata: dict[int, bytes] = {}
-        self._tag_offset_fp: IO[bytes] | None = None
+        self._tag_offset_fp: tuple[IO[bytes], int] | None = None
         self._tag_offsets: dict[int, tuple[int, int]] = {}
         self.tagtype = {}  # added 2008-06-05 by Florian Hoech
         self._next = None
@@ -673,20 +673,30 @@ class ImageFileDirectory_v2(_IFDv2Base):
 
     def _get_tag_data(self, tag: int) -> bytes:
         if offset_size := self._tag_offsets.get(tag):
-            fp = self._tag_offset_fp
-            assert fp is not None
+            assert self._tag_offset_fp is not None
+            fp, fp_length = self._tag_offset_fp
             here = fp.tell()
 
             offset, size = offset_size
             if offset >= 2**63:
                 warnings.warn("Tag offset too large")
                 return b""
+            if offset + size > fp_length:
+                warnings.warn(f"Tag data larger than file. Skipping tag {tag}")
+                return b""
+            for next_tag, offset_size in self._tag_offsets.items():
+                if next_tag == tag:
+                    continue
+                next_offset = offset_size[0]
+                if next_offset >= offset and next_offset - offset < size:
+                    warnings.warn(f"Overlapping tag data. Skipping tag {tag}")
+                    return b""
             fp.seek(offset)
             data = ImageFile._safe_read(fp, size)
             if len(data) != size:
                 warnings.warn(
                     "Possibly corrupt EXIF data."
-                    f" Expecting to read {size} bytes but only got {data_length}."
+                    f" Expecting to read {size} bytes but only got {len(data)}."
                     f" Skipping tag {tag}"
                 )
                 return b""
@@ -931,8 +941,6 @@ class ImageFileDirectory_v2(_IFDv2Base):
     def load(self, fp: IO[bytes]) -> None:
         self.reset()
         self._offset = fp.tell()
-        file_size = ImageFile._get_fp_length(fp)
-
         try:
             tag_count = (
                 self._unpack("Q", self._ensure_read(fp, 8))
@@ -978,12 +986,10 @@ class ImageFileDirectory_v2(_IFDv2Base):
                     # msg += f" Tag Location: {here} - Data Location: {offset}"
                 else:
                     data = data[:size]
-                    data_length = len(data)
-
-                    if data_length != size:
+                    if len(data) != size:
                         warnings.warn(
                             "Possibly corrupt EXIF data."
-                            f" Expecting to read {size} bytes but only got {data_length}."
+                            f" Expecting to read {size} bytes but only got {len(data)}."
                             f" Skipping tag {tag}"
                         )
                         # logger.debug(msg)
@@ -992,7 +998,7 @@ class ImageFileDirectory_v2(_IFDv2Base):
                 self.tagtype[tag] = typ
                 if has_offset:
                     if self._tag_offset_fp is None:
-                        self._tag_offset_fp = fp
+                        self._tag_offset_fp = fp, ImageFile._get_fp_length(fp)
                     self._tag_offsets[tag] = offset, size
                 else:
                     self._tagdata[tag] = data
