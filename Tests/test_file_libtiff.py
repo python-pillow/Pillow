@@ -623,6 +623,25 @@ class TestFileLibTiff(LibTiffTestCase):
                 assert reread.info["compression"] == im.info["compression"]
                 assert reread.getpixel((0, 0)) == 480
 
+    @pytest.mark.parametrize(
+        "path, expected",
+        (
+            (
+                "Tests/images/16bit.s.MM.lzw.tif",
+                (0, 1, 258, -1, 32767, -32768, 100, -100),
+            ),
+            (
+                "Tests/images/32bit.f.MM.lzw.tif",
+                (0.0, 1.0, 1.5, -2.25, 100.0, 1234.5, -1.0, 0.5),
+            ),
+        ),
+    )
+    def test_big_endian_signed_and_float(
+        self, path: str, expected: tuple[float, ...]
+    ) -> None:
+        with Image.open(path) as im:
+            assert im.get_flattened_data() == expected
+
     def test_g4_string_info(self, tmp_path: Path) -> None:
         """Tests String data in info directory"""
         test_file = "Tests/images/hopper_g4_500.tif"

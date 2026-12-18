@@ -1690,8 +1690,12 @@ class TiffImageFile(ImageFile.SeekableImageFile):
                 rawmode += "N"
             elif rawmode.endswith((";16B", ";16L", ";32B")):
                 rawmode = rawmode[:-1] + "N"
+            elif rawmode in {"I;16S", "I;16BS"}:
+                rawmode = "I;16NS"
             elif rawmode in {"I;32S", "I;32BS"}:
                 rawmode = "I;32NS"
+            elif rawmode in {"F;32F", "F;32BF"}:
+                rawmode = "F;32NF"
 
             tilewidth = self.tag_v2.get(TILEWIDTH)
             tilelength = self.tag_v2.get(TILELENGTH)
