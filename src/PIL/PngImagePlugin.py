@@ -188,10 +188,9 @@ class ChunkStream:
             pos = self.fp.tell()
             length = i32(s)
 
-        if not is_cid(cid):
-            if not ImageFile.LOAD_TRUNCATED_IMAGES:
-                msg = f"broken PNG file (chunk {repr(cid)})"
-                raise SyntaxError(msg)
+        if not is_cid(cid) and not ImageFile.LOAD_TRUNCATED_IMAGES:
+            msg = f"broken PNG file (chunk {repr(cid)})"
+            raise SyntaxError(msg)
 
         return cid, pos, length
 

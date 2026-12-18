@@ -1728,8 +1728,7 @@ class Image:
             if not xmp_tags and (xmp_tags := self.info.get("xmp")):
                 pattern = rb'tiff:Orientation(="|>)([0-9])'
             if xmp_tags:
-                match = re.search(pattern, xmp_tags)
-                if match:
+                if match := re.search(pattern, xmp_tags):
                     self._exif[ExifTags.Base.Orientation] = int(match[2])
 
         return self._exif
