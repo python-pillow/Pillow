@@ -17,10 +17,12 @@ TODO
 Backwards incompatible changes
 ==============================
 
-TODO
-^^^^
+Saving all frames over the original file
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-TODO
+When an image still needs its source file to read later frames, saving all
+frames to the same path now raises :py:exc:`ValueError` before truncating
+the file. Save to a different path to preserve all frames.
 
 Deprecations
 ============
