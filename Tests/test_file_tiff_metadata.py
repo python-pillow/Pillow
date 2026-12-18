@@ -534,6 +534,14 @@ def test_tag_offset() -> None:
         ifd[0]
 
 
+def test_overlapping_tag_offsets(tmp_path: Path) -> None:
+    with Image.open("Tests/images/overlapping_tag_offsets.tiff") as reloaded:
+        reloaded.seek(1)
+        exif = reloaded.getexif()
+        with pytest.warns(UserWarning, match="Overlapping tag data. Skipping tag 269"):
+            exif.get(269)
+
+
 def test_tag_group_data() -> None:
     base_ifd = TiffImagePlugin.ImageFileDirectory_v2()
     interop_ifd = TiffImagePlugin.ImageFileDirectory_v2(group=40965)

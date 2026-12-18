@@ -1711,11 +1711,9 @@ class Image:
                 from . import TiffImagePlugin
 
                 assert isinstance(self, TiffImagePlugin.TiffImageFile)
-                self._exif.bigtiff = self.tag_v2._bigtiff
-                self._exif.endian = self.tag_v2._endian
 
                 assert self.fp is not None
-                self._exif.load_from_fp(self.fp, self.tag_v2._offset)
+                self._exif._load_from_tiff(self.fp, self.tag_v2)
             else:
                 exif_info = b""
         if exif_info is not None:
@@ -4240,6 +4238,11 @@ class Exif(_ExifBase):
             head += b"\x00\x00\x00\x00"
         return head
 
+    def _reset(self) -> None:
+        self._data.clear()
+        self._hidden_data.clear()
+        self._ifds.clear()
+
     def load(self, data: bytes) -> None:
         # Extract EXIF information.  This is highly experimental,
         # and is likely to be replaced with something better in a future
@@ -4250,9 +4253,7 @@ class Exif(_ExifBase):
         if data == self._loaded_exif:
             return
         self._loaded_exif = data
-        self._data.clear()
-        self._hidden_data.clear()
-        self._ifds.clear()
+        self._reset()
         data = re.sub(b"^(Exif\x00\x00){1,2}", b"", data)
         if not data:
             self._info = None
@@ -4270,9 +4271,7 @@ class Exif(_ExifBase):
 
     def load_from_fp(self, fp: IO[bytes], offset: int | None = None) -> None:
         self._loaded_exif = None
-        self._data.clear()
-        self._hidden_data.clear()
-        self._ifds.clear()
+        self._reset()
 
         # process dictionary
         from . import TiffImagePlugin
@@ -4290,6 +4289,17 @@ class Exif(_ExifBase):
         self.fp.tell()
         self.fp.seek(offset)
         self._info.load(self.fp)
+
+    def _load_from_tiff(
+        self, fp: IO[bytes], tag_v2: TiffImagePlugin.ImageFileDirectory_v2
+    ) -> None:
+        self.bigtiff = tag_v2._bigtiff
+        self.endian = tag_v2._endian
+        self.load_from_fp(fp, tag_v2._offset)
+
+        assert self._info is not None
+        self._info._frame = tag_v2._frame
+        self._info._frame_tag_offsets = tag_v2._frame_tag_offsets
 
     def _get_merged_dict(self) -> dict[int, Any]:
         merged_dict = dict(self)
