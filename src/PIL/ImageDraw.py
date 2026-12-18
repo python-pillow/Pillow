@@ -239,18 +239,28 @@ class ImageDraw:
             ]
 
     def _restrict_lines(
-        self, xy: list[tuple[float, float]]
-    ) -> list[list[tuple[float, float]]]:
-        """Restrict line coordinates to image using Liang–Barsky algorithm"""
+        self, xy: list[tuple[float, float]], dash: bool = False
+    ) -> list[tuple[list[tuple[float, float]], int]]:
+        """
+        Restrict line coordinates to image using Liang–Barsky algorithm.
+
+        If ``dash`` is true, each line is returned with the number of pixels drawn
+        along the full line before it, so that the dash pattern can continue from
+        the right position. Otherwise, that number is 0.
+        """
         w, h = self.im.size
         if len(xy) == 1 or all(0 <= x <= w and 0 <= y <= h for x, y in xy):
-            return [xy]
+            return [(xy, 0)]
 
         lines = []
         line: list[tuple[float, float]] = []
+        offset = steps = 0
         for (x0, y0), (x1, y1) in zip(xy, xy[1:]):
             dx = x1 - x0
             dy = y1 - y0
+            if dash:
+                idx = abs(int(x1) - int(x0))
+                idy = abs(int(y1) - int(y0))
 
             u1, u2 = 0.0, 1.0
             for p, q in (
@@ -279,15 +289,23 @@ class ImageDraw:
                 if line and start != line[-1]:
                     if len(line) == 1:
                         line *= 2
-                    lines.append(line)
+                    lines.append((line, offset))
                     line = []
+                if dash and not line:
+                    # Pixels are drawn one per step along the longer axis
+                    if idx > idy:
+                        offset = steps + abs(int(start[0]) - int(x0))
+                    else:
+                        offset = steps + abs(int(start[1]) - int(y0))
                 line.append(start)
 
                 end = x0 + dx * u2, y0 + dy * u2
                 if end != line[-1]:
                     line.append(end)
+            if dash:
+                steps += max(idx, idy)
         if line:
-            lines.append(line)
+            lines.append((line, offset))
         return lines
 
     def _validate_dash(self, dash: tuple[int, ...]) -> None:
@@ -312,12 +330,13 @@ class ImageDraw:
             self._validate_dash(dash)
         normalized_xy = self._normalize_coords(xy)
         if width == 1:
-            lines = self._restrict_lines(normalized_xy)
+            lines = self._restrict_lines(normalized_xy, dash is not None)
         else:
-            lines = [normalized_xy]
-        for line in lines:
+            lines = [(normalized_xy, 0)]
+        for line, offset in lines:
             if dash is not None:
-                self.draw.draw_lines(line, ink, 1, dash)
+                # The dash pattern repeats every sum(dash) * 2 pixels
+                self.draw.draw_lines(line, ink, 1, dash, offset % (sum(dash) * 2))
             else:
                 self.draw.draw_lines(line, ink, width)
         if dash is None and joint == "curve" and width > 4:
@@ -470,10 +489,10 @@ class ImageDraw:
         if dash is not None:
             self._validate_dash(dash)
             (x0, y0), (x1, y1) = self._normalize_coords(xy)
-            for xy in self._restrict_lines(
-                [(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)]
+            for xy, offset in self._restrict_lines(
+                [(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)], True
             ):
-                self.draw.draw_lines(xy, ink, 1, dash)
+                self.draw.draw_lines(xy, ink, 1, dash, offset % (sum(dash) * 2))
         else:
             self.draw.draw_rectangle(xy, ink, 0, width)
 

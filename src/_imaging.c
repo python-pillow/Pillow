@@ -3781,7 +3781,8 @@ _draw_lines(ImagingDrawObject *self, PyObject *args) {
     int ink;
     int width;
     PyObject *dash = NULL;
-    if (!PyArg_ParseTuple(args, "Oii|O", &data, &ink, &width, &dash)) {
+    int dash_offset = 0;
+    if (!PyArg_ParseTuple(args, "Oii|Oi", &data, &ink, &width, &dash, &dash_offset)) {
         return NULL;
     }
 
@@ -3793,7 +3794,6 @@ _draw_lines(ImagingDrawObject *self, PyObject *args) {
     Py_BEGIN_CRITICAL_SECTION2(self, self->image);
     if (width == 1) {
         double *p = NULL;
-        int dash_offset = 0;
         for (i = 0; i < n - 1; i++) {
             p = &xy[i + i];
             if (ImagingDrawLine(

@@ -1864,6 +1864,39 @@ def test_dash_line_odd() -> None:
     assert im.get_flattened_data() == (1, 0)
 
 
+@pytest.mark.parametrize("dash", ((10, 5), (1, 2, 3)))
+def test_dash_line_outside_image(dash: tuple[int, ...]) -> None:
+    # Draw a larger image and crop it, to get the expected result
+    expected = Image.new("L", (40, 3))
+    ImageDraw.Draw(expected).line(((0, 1), (36, 1)), fill=255, dash=dash)
+    expected = expected.crop((7, 0, 37, 3))
+
+    im = Image.new("L", (30, 3))
+    draw = ImageDraw.Draw(im)
+
+    # Act
+    draw.line(((-7, 1), (29, 1)), fill=255, dash=dash)
+
+    # Assert
+    assert_image_equal(im, expected)
+
+
+def test_dash_rectangle_outside_image() -> None:
+    # Draw a larger image and crop it, to get the expected result
+    expected = Image.new("L", (50, 30))
+    ImageDraw.Draw(expected).rectangle((10, 5, 40, 20), outline=255, dash=(4, 3))
+    expected = expected.crop((0, 0, 30, 15))
+
+    im = Image.new("L", (30, 15))
+    draw = ImageDraw.Draw(im)
+
+    # Act
+    draw.rectangle((10, 5, 40, 20), outline=255, dash=(4, 3))
+
+    # Assert
+    assert_image_equal(im, expected)
+
+
 def test_dash_polygon() -> None:
     # Arrange
     im = Image.new("RGB", (W, H))
