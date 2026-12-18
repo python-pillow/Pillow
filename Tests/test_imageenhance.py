@@ -86,6 +86,20 @@ def test_brightness_premultiplied_alpha(mode: str) -> None:
         _check_alpha(original, "Brightness", amount)
 
 
+@pytest.mark.parametrize(
+    "mode, pixel, expected",
+    [
+        ("RGBa", (100, 60, 30, 128), (128, 120, 60, 128)),
+        ("La", (100, 128), (128, 128)),
+    ],
+)
+def test_brightness_above_one(
+    mode: str, pixel: tuple[int, ...], expected: tuple[int, ...]
+) -> None:
+    im = Image.new(mode, (1, 1), pixel)
+    assert ImageEnhance.Brightness(im).enhance(2).getpixel((0, 0)) == expected
+
+
 def test_sharpness_lab() -> None:
     im = hopper("LAB")
     enhancer = ImageEnhance.Sharpness(im)

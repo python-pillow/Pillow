@@ -19,7 +19,7 @@
 #
 from __future__ import annotations
 
-from . import Image, ImageFilter, ImageStat
+from . import Image, ImageChops, ImageFilter, ImageStat
 
 
 class _Enhance:
@@ -113,6 +113,15 @@ class Brightness(_Enhance):
             bands = self.degenerate.split()[:-1]
             alpha = image.getchannel(len(bands))
             self.degenerate = Image.merge(image.mode, (*bands, alpha))
+
+    def enhance(self, factor: float) -> Image.Image:
+        result = super().enhance(factor)
+        if factor > 1 and result.mode in {"RGBa", "La"}:
+            # Premultiplied color channels cannot exceed alpha.
+            *colors, alpha = result.split()
+            bands = [ImageChops.darker(channel, alpha) for channel in colors]
+            return Image.merge(result.mode, (*bands, alpha))
+        return result
 
 
 class Sharpness(_Enhance):
