@@ -24,8 +24,8 @@ Example: Draw a gray cross over an image
     with Image.open("hopper.jpg") as im:
 
         draw = ImageDraw.Draw(im)
-        draw.line((0, 0) + im.size, fill="gray")
-        draw.line((0, im.size[1], im.size[0], 0), fill="gray")
+        draw.line((0, 0) + im.size, fill=(128, 128, 128))
+        draw.line((0, im.size[1], im.size[0], 0), fill=(128, 128, 128))
 
         # write to stdout
         im.save(sys.stdout, "PNG")
