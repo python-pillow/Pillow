@@ -264,9 +264,11 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
                 offset = current_offset
 
             fp = self.fp
+            formats = ["TIFF"]
             if ifd is not None:
                 thumbnail_offset = ifd.get(ExifTags.Base.JpegIFOffset)
                 if thumbnail_offset is not None:
+                    formats = ["JPEG"]
                     thumbnail_offset += getattr(self, "_exif_offset", 0)
                     self.fp.seek(thumbnail_offset)
 
@@ -275,12 +277,10 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
                     data = self.fp.read(length)
                     fp = io.BytesIO(data)
 
-            with Image.open(fp) as im:
+            with Image.open(fp, formats=formats) as im:
                 from . import TiffImagePlugin
 
-                if thumbnail_offset is None and isinstance(
-                    im, TiffImagePlugin.TiffImageFile
-                ):
+                if isinstance(im, TiffImagePlugin.TiffImageFile):
                     im._frame_pos = {ifd_offset: None}
                     im._seek_to(0)
                 im.load()
@@ -431,11 +431,19 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
                         b = b""
                         while True:
                             read_bytes = self.decodermaxblock
+
+                            # If the decoder has not consumed the data it already
+                            # has, read at least as much again, so that data is
+                            # not passed to the decoder repeatedly in small steps
+                            read_bytes = max(read_bytes, len(b))
+
                             if i + 1 < len(self.tile):
+                                # Do not request to read past the next tile
                                 next_offset = self.tile[i + 1].offset
                                 if next_offset > offset:
                                     read_bytes = next_offset - offset
                             if fp_length is not None:
+                                # Do not request to read past the end of the file
                                 read_bytes = min(read_bytes, max(fp_length - offset, 0))
                             try:
                                 s = read(read_bytes)
@@ -456,6 +464,7 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
                                         f"({len(b)} bytes not processed)"
                                     )
                                     raise OSError(msg)
+                            offset += len(s)
 
                             b += s
                             n, err_code = decoder.decode(b)

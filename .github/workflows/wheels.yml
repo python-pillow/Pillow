@@ -268,7 +268,7 @@ jobs:
             -v {project}:C:\pillow
             -v C:\cibw:C:\cibw
             -v %CD%\..\venv-test:%CD%\..\venv-test
-            -e CI -e GITHUB_ACTIONS -e FORCE_COLOR
+            -e CI -e CIBUILDWHEEL -e GITHUB_ACTIONS -e FORCE_COLOR
             mcr.microsoft.com/windows/servercore:ltsc2022
             powershell C:\pillow\.github\workflows\wheels-test.ps1 %CD%\..\venv-test'
         shell: bash

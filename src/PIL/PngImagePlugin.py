@@ -188,10 +188,9 @@ class ChunkStream:
             pos = self.fp.tell()
             length = i32(s)
 
-        if not is_cid(cid):
-            if not ImageFile.LOAD_TRUNCATED_IMAGES:
-                msg = f"broken PNG file (chunk {repr(cid)})"
-                raise SyntaxError(msg)
+        if not is_cid(cid) and not ImageFile.LOAD_TRUNCATED_IMAGES:
+            msg = f"broken PNG file (chunk {repr(cid)})"
+            raise SyntaxError(msg)
 
         return cid, pos, length
 
@@ -540,7 +539,7 @@ class PngStream(ChunkStream):
                 i = s.find(b"\0")
                 if i >= 0:
                     self.im_info["transparency"] = i
-            elif self.im_palette:
+            elif self.im_palette and self.im_palette[0] == "RGB":
                 # otherwise, we have a byte string with one alpha value
                 # for each palette entry.
                 # Entries after the end of the chunk are opaque
@@ -642,12 +641,12 @@ class PngStream(ChunkStream):
             k = s
             v = b""
         if k:
+            self.check_text_memory(len(v))
             k_str = k.decode("latin-1", "strict")
             v_str = v.decode("latin-1", "replace")
 
             self.im_info[k_str] = v if k == b"exif" else v_str
             self.im_text[k_str] = v_str
-            self.check_text_memory(len(v_str))
 
         return s
 
@@ -678,11 +677,11 @@ class PngStream(ChunkStream):
             v = b""
 
         if k:
+            self.check_text_memory(len(v))
             k_str = k.decode("latin-1", "strict")
             v_str = v.decode("latin-1", "replace")
 
             self.im_info[k_str] = self.im_text[k_str] = v_str
-            self.check_text_memory(len(v_str))
 
         return s
 
@@ -714,6 +713,7 @@ class PngStream(ChunkStream):
                     return s
             else:
                 return s
+        self.check_text_memory(len(v))
         if k == b"XML:com.adobe.xmp":
             self.im_info["xmp"] = v
         try:
@@ -725,7 +725,6 @@ class PngStream(ChunkStream):
             return s
 
         self.im_info[k_str] = self.im_text[k_str] = iTXt(v_str, lang_str, tk_str)
-        self.check_text_memory(len(v_str))
 
         return s
 
@@ -1087,7 +1086,7 @@ class PngImageFile(ImageFile.SeekableImageFile):
             except (struct.error, SyntaxError):
                 break
 
-            if cid == b"IEND":
+            if cid == b"IEND" or not is_cid(cid):
                 break
             elif cid == b"fcTL" and self.is_animated:
                 # start of the next frame, stop reading
@@ -1096,24 +1095,23 @@ class PngImageFile(ImageFile.SeekableImageFile):
                 break
 
             try:
-                self.png.call(cid, pos, length)
-            except UnicodeDecodeError:
-                break
-            except EOFError:
-                if cid == b"fdAT":
-                    length -= 4
                 try:
+                    self.png.call(cid, pos, length)
+                except UnicodeDecodeError:
+                    break
+                except EOFError:
+                    if cid == b"fdAT":
+                        length -= 4
                     ImageFile._safe_read(self.fp, length)
-                except OSError as e:
-                    if ImageFile.LOAD_TRUNCATED_IMAGES:
-                        break
-                    else:
-                        raise e
-            except AttributeError:
-                logger.debug("%r %s %s (unknown)", cid, pos, length)
-                s = ImageFile._safe_read(self.fp, length)
-                if cid[1:2].islower():
-                    self.private_chunks.append((cid, s, True))
+                except AttributeError:
+                    logger.debug("%r %s %s (unknown)", cid, pos, length)
+                    s = ImageFile._safe_read(self.fp, length)
+                    if cid[1:2].islower():
+                        self.private_chunks.append((cid, s, True))
+            except OSError:
+                if ImageFile.LOAD_TRUNCATED_IMAGES:
+                    break
+                raise
         self._text = self.png.im_text
         if not self.is_animated:
             self.png.close()
@@ -1284,7 +1282,8 @@ def _write_multiple_frames(
                 bbox = delta.getbbox(alpha_only=False)
                 if not bbox and "duration" in encoderinfo:
                     new_duration = (
-                        previous.encoderinfo["duration"] + encoderinfo["duration"]
+                        previous.encoderinfo.get("duration", 0)
+                        + encoderinfo["duration"]
                     )
                     delay = Fraction(new_duration / 1000).limit_denominator(65535)
                     if delay.numerator <= 65535:
@@ -1430,11 +1429,21 @@ def _save(
             }
             mode = "LA" if modes.issubset(grayscale_modes) else "RGBA"
         else:
-            for mode in ("RGBA", "RGB", "P"):
+            for mode in ("RGBA", "RGB", "P", "L"):
                 if mode in modes:
                     break
             else:
                 mode = modes.pop()
+            if mode == "P" and len(modes) > 1:
+                if palette and any(
+                    palette[i : i + 3] != [i // 3] * 3
+                    for i in range(0, len(palette), 3)
+                ):
+                    # Palette is not grayscale, so cannot represent other modes
+                    mode = "RGBA" if palette_frame_with_alpha else "RGB"
+                else:
+                    # Palette is grayscale, so can be simplified to L
+                    mode = "L"
         size = tuple(max(frame_size[i] for frame_size in sizes) for i in range(2))
     else:
         size = im.size

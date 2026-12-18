@@ -76,20 +76,16 @@ class SunImageFile(ImageFile.ImageFile):
         elif depth == 8:
             self._mode = rawmode = "L"
         elif depth == 24:
-            if file_type == 3:
-                self._mode, rawmode = "RGB", "RGB"
-            else:
-                self._mode, rawmode = "RGB", "BGR"
+            self._mode = "RGB"
+            rawmode = "RGB" if file_type == 3 else "BGR"
         elif depth == 32:
-            if file_type == 3:
-                self._mode, rawmode = "RGB", "RGBX"
-            else:
-                self._mode, rawmode = "RGB", "BGRX"
+            self._mode = "RGB"
+            rawmode = "RGBX" if file_type == 3 else "BGRX"
         else:
             msg = "Unsupported Mode/Bit Depth"
             raise SyntaxError(msg)
 
-        if palette_length:
+        if self.mode == "L" and palette_length:
             if palette_length > 1024:
                 msg = "Unsupported Color Palette Length"
                 raise SyntaxError(msg)
@@ -98,11 +94,12 @@ class SunImageFile(ImageFile.ImageFile):
                 msg = "Unsupported Palette Type"
                 raise SyntaxError(msg)
 
-            offset = offset + palette_length
-            self.palette = ImagePalette.raw("RGB;L", self.fp.read(palette_length))
-            if self.mode == "L":
-                self._mode = "P"
-                rawmode = rawmode.replace("L", "P")
+            self.palette = ImagePalette.raw(
+                "RGB;L", ImageFile._safe_read(self.fp, palette_length)
+            )
+            self._mode = "P"
+            rawmode = rawmode.replace("L", "P")
+        offset += palette_length
 
         # 16 bit boundaries on stride
         stride = ((self.size[0] * depth + 15) // 16) * 2
@@ -125,7 +122,7 @@ class SunImageFile(ImageFile.ImageFile):
         # Experimental means that it's something else.
         # (https://www.fileformat.info/format/sunraster/egff.htm)
 
-        if file_type in (0, 1, 3, 4, 5):
+        if file_type in {0, 1, 3, 4, 5}:
             self.tile = [ImageFile._Tile("raw", None, offset, (rawmode, stride))]
         elif file_type == 2:
             self.tile = [ImageFile._Tile("sun_rle", None, offset, rawmode)]

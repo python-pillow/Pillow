@@ -203,7 +203,8 @@ OPEN_INFO = {
     (MM, 1, (2,), 1, (16,), ()): ("I", "I;16BS"),
     (II, 0, (3,), 1, (32,), ()): ("F", "F;32F"),
     (MM, 0, (3,), 1, (32,), ()): ("F", "F;32BF"),
-    (II, 1, (1,), 1, (32,), ()): ("I", "I;32N"),
+    (II, 1, (1,), 1, (32,), ()): ("I", "I;32"),
+    (MM, 1, (1,), 1, (32,), ()): ("I", "I;32B"),
     (II, 1, (2,), 1, (32,), ()): ("I", "I;32S"),
     (MM, 1, (2,), 1, (32,), ()): ("I", "I;32BS"),
     (II, 1, (3,), 1, (32,), ()): ("F", "F;32F"),
@@ -1682,13 +1683,12 @@ class TiffImageFile(ImageFile.SeekableImageFile):
                 else:
                     rawmode = "RGBX"
             # libtiff always returns the bytes in native order.
-            # we're expecting image byte order. So, if the rawmode
-            # contains I;16, we need to convert from native to image
-            # byte order.
-            elif rawmode == "I;16":
-                rawmode = "I;16N"
-            elif rawmode.endswith((";16B", ";16L")):
+            elif rawmode in {"I;16", "I;32"}:
+                rawmode += "N"
+            elif rawmode.endswith((";16B", ";16L", ";32B")):
                 rawmode = rawmode[:-1] + "N"
+            elif rawmode in {"I;32S", "I;32BS"}:
+                rawmode = "I;32NS"
 
             tilewidth = self.tag_v2.get(TILEWIDTH)
             tilelength = self.tag_v2.get(TILELENGTH)
@@ -1758,6 +1758,8 @@ class TiffImageFile(ImageFile.SeekableImageFile):
         # Fix up info.
         if ICCPROFILE in self.tag_v2:
             self.info["icc_profile"] = self.tag_v2[ICCPROFILE]
+        else:
+            self.info.pop("icc_profile", None)
 
         # fixup palette descriptor
 

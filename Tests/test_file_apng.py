@@ -628,6 +628,13 @@ def test_apng_save_duration_loop(tmp_path: Path) -> None:
         assert im.n_frames == 2
         assert im.info["duration"] == 600
 
+    # test missing info duration on an earlier identical frame
+    first_frame = frame.copy()
+    del first_frame.info["duration"]
+    first_frame.save(test_file, save_all=True, append_images=[frame, different_frame])
+    with Image.open(test_file) as im:
+        assert im.info["duration"] == 300
+
 
 def test_apng_save_duration_float(tmp_path: Path) -> None:
     test_file = tmp_path / "temp.png"
@@ -900,7 +907,7 @@ def test_rewind() -> None:
         assert_image_equal(im, expected)
 
 
-@pytest.mark.parametrize("mode", ("RGBA", "RGB", "P", "LA"))
+@pytest.mark.parametrize("mode", ("RGBA", "RGB", "P", "LA", "L"))
 @pytest.mark.parametrize("default_image", (True, False))
 @pytest.mark.parametrize("duplicate", (True, False))
 def test_different_modes_in_later_frames(
@@ -908,14 +915,14 @@ def test_different_modes_in_later_frames(
 ) -> None:
     test_file = tmp_path / "temp.png"
 
-    im = Image.new("L", (1, 1))
-    im.save(
-        test_file,
-        save_all=True,
-        default_image=default_image,
-        append_images=[im.convert(mode) if duplicate else Image.new(mode, (1, 1), 1)],
-    )
+    im = Image.new("1", (1, 1))
+    im1 = im.convert(mode) if duplicate else Image.new(mode, (1, 1), 1)
+    if mode == "P" and not duplicate:
+        im1.putpalette((1, 1, 1))
+    im.save(test_file, save_all=True, default_image=default_image, append_images=[im1])
     with Image.open(test_file) as reloaded:
+        if mode == "P":
+            mode = "L" if duplicate else "RGB"
         assert reloaded.mode == mode
 
 
