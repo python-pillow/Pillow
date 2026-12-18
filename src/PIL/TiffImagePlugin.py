@@ -626,10 +626,8 @@ class ImageFileDirectory_v2(_IFDv2Base):
         self.tagtype: dict[int, int] = {}
         """ Dictionary of tag types """
         self.reset()
-        # Maximum total out-of-line tag data that load() may read, as well
-        # as the size of the stream. Set by TiffImageFile so that
-        # all frames of a file share one budget.
-        self._tag_data_limit: int | None = None
+        self._frame: int = 0
+        self._frame_tag_offsets: dict[int, dict[int, int]] = {}
         self.next = (
             self._unpack("Q", ifh[8:])[0]
             if self._bigtiff
@@ -653,6 +651,8 @@ class ImageFileDirectory_v2(_IFDv2Base):
         self._tags_v1: dict[int, Any] = {}  # will remain empty if legacy_api is false
         self._tags_v2: dict[int, Any] = {}  # main tag storage
         self._tagdata: dict[int, bytes] = {}
+        self._tag_offset_fp: tuple[IO[bytes], int] | None = None
+        self._tag_offsets: dict[int, tuple[int, int]] = {}
         self.tagtype = {}  # added 2008-06-05 by Florian Hoech
         self._next = None
         self._offset: int | None = None
@@ -672,11 +672,52 @@ class ImageFileDirectory_v2(_IFDv2Base):
         }
 
     def __len__(self) -> int:
-        return len(set(self._tagdata) | set(self._tags_v2))
+        return len(set(self._tagdata) | set(self._tag_offsets) | set(self._tags_v2))
+
+    def _mark_as_frame(self, frame: int) -> None:
+        self._frame = frame
+        self._frame_tag_offsets[frame] = {
+            tag: offset_size[0] for tag, offset_size in self._tag_offsets.items()
+        }
+
+    def _get_tag_data(self, tag: int) -> bytes:
+        if offset_size := self._tag_offsets.get(tag):
+            assert self._tag_offset_fp is not None
+            fp, fp_length = self._tag_offset_fp
+            here = fp.tell()
+
+            offset, size = offset_size
+            if offset >= 2**63:
+                warnings.warn("Tag offset too large")
+                return b""
+            if offset + size > fp_length:
+                warnings.warn(f"Tag data larger than file. Skipping tag {tag}")
+                return b""
+            for frame, tag_offsets in self._frame_tag_offsets.items():
+                for next_tag, next_offset in tag_offsets.items():
+                    if frame == self._frame and next_tag == tag:
+                        continue
+                    if next_offset >= offset and next_offset - offset < size:
+                        warnings.warn(f"Overlapping tag data. Skipping tag {tag}")
+                        return b""
+            fp.seek(offset)
+            data = ImageFile._safe_read(fp, size)
+            if len(data) != size:
+                warnings.warn(
+                    "Possibly corrupt EXIF data."
+                    f" Expecting to read {size} bytes but only got {len(data)}."
+                    f" Skipping tag {tag}"
+                )
+                return b""
+
+            fp.seek(here)
+        else:
+            data = self._tagdata[tag]
+        return data
 
     def __getitem__(self, tag: int) -> Any:
         if tag not in self._tags_v2:  # unpack on the fly
-            data = self._tagdata[tag]
+            data = self._get_tag_data(tag)
             typ = self.tagtype[tag]
             size, handler = self._load_dispatch[typ]
             self[tag] = handler(self, data, self.legacy_api)  # check type
@@ -686,7 +727,7 @@ class ImageFileDirectory_v2(_IFDv2Base):
         return val
 
     def __contains__(self, tag: object) -> bool:
-        return tag in self._tags_v2 or tag in self._tagdata
+        return tag in self._tags_v2 or tag in self._tagdata or tag in self._tag_offsets
 
     def __setitem__(self, tag: int, value: Any) -> None:
         self._setitem(tag, value, self.legacy_api)
@@ -764,11 +805,10 @@ class ImageFileDirectory_v2(_IFDv2Base):
         # No Spec, Actual length 1, Formerly (<4.2) returned a 1 element tuple.
         # Don't mess with the legacy api, since it's frozen.
         if not is_ifd and (
-            (info.length == 1)
+            info.length == 1
             or self.tagtype[tag] == TiffTags.BYTE
             or (info.length is None and len(values) == 1 and not legacy_api)
         ):
-            # Don't mess with the legacy api, since it's frozen.
             if legacy_api and self.tagtype[tag] in [
                 TiffTags.RATIONAL,
                 TiffTags.SIGNED_RATIONAL,
@@ -794,9 +834,10 @@ class ImageFileDirectory_v2(_IFDv2Base):
         self._tags_v2.pop(tag, None)
         self._tags_v1.pop(tag, None)
         self._tagdata.pop(tag, None)
+        self._tag_offsets.pop(tag, None)
 
     def __iter__(self) -> Iterator[int]:
-        return iter(set(self._tagdata) | set(self._tags_v2))
+        return iter(set(self._tagdata) | set(self._tag_offsets) | set(self._tags_v2))
 
     def _unpack(self, fmt: str, data: bytes) -> tuple[Any, ...]:
         return struct.unpack(self._endian + fmt, data)
@@ -908,18 +949,12 @@ class ImageFileDirectory_v2(_IFDv2Base):
     def load(self, fp: IO[bytes]) -> None:
         self.reset()
         self._offset = fp.tell()
-        limit = ImageFile._get_fp_length(fp)
-        if self._tag_data_limit is not None:
-            limit = min(limit, self._tag_data_limit)
-        self._tag_data_size = 0
-
         try:
             tag_count = (
                 self._unpack("Q", self._ensure_read(fp, 8))
                 if self._bigtiff
                 else self._unpack("H", self._ensure_read(fp, 2))
             )[0]
-            total_size = 0
             seen_tags = set()
             for i in range(tag_count):
                 tag, typ, count, data = (
@@ -950,41 +985,31 @@ class ImageFileDirectory_v2(_IFDv2Base):
                     # logger.debug("%s - unsupported type %s", msg, typ)
                     continue  # ignore unsupported type
                 size = count * unit_size
-                if size > (8 if self._bigtiff else 4):
-                    here = fp.tell()
+                if not size:
+                    # logger.debug(msg)
+                    continue
+
+                if has_offset := size > (8 if self._bigtiff else 4):
                     (offset,) = self._unpack("Q" if self._bigtiff else "L", data)
                     # msg += f" Tag Location: {here} - Data Location: {offset}"
-                    if offset >= 2**63:
-                        warnings.warn("Tag offset too large")
-                        continue
-                    # Well-formed IFD values should fit within the stream they
-                    # are read from, even before accounting for overlaps.
-                    total_size += size
-                    if total_size > limit:
-                        warnings.warn(f"Tag data larger than file. Skipping tag {tag}")
-                        continue
-                    self._tag_data_size += size
-                    fp.seek(offset)
-                    data = ImageFile._safe_read(fp, size)
-                    fp.seek(here)
                 else:
                     data = data[:size]
+                    if len(data) != size:
+                        warnings.warn(
+                            "Possibly corrupt EXIF data."
+                            f" Expecting to read {size} bytes but only got {len(data)}."
+                            f" Skipping tag {tag}"
+                        )
+                        # logger.debug(msg)
+                        continue
 
-                if len(data) != size:
-                    warnings.warn(
-                        "Possibly corrupt EXIF data.  "
-                        f"Expecting to read {size} bytes but only got {len(data)}."
-                        f" Skipping tag {tag}"
-                    )
-                    # logger.debug(msg)
-                    continue
-
-                if not data:
-                    # logger.debug(msg)
-                    continue
-
-                self._tagdata[tag] = data
                 self.tagtype[tag] = typ
+                if has_offset:
+                    if self._tag_offset_fp is None:
+                        self._tag_offset_fp = fp, ImageFile._get_fp_length(fp)
+                    self._tag_offsets[tag] = offset, size
+                else:
+                    self._tagdata[tag] = data
 
                 # msg += " - value: "
                 # msg += f"<table: {size} bytes>" if size > 32 else repr(data)
@@ -1177,6 +1202,8 @@ class ImageFileDirectory_v1(ImageFileDirectory_v2):
 
         ifd = cls(prefix=original.prefix)
         ifd._tagdata = original._tagdata
+        ifd._tag_offset_fp = original._tag_offset_fp
+        ifd._tag_offsets = original._tag_offsets
         ifd.tagtype = original.tagtype
         ifd.next = original.next  # an indicator for multipage tiffs
         return ifd
@@ -1194,18 +1221,20 @@ class ImageFileDirectory_v1(ImageFileDirectory_v2):
 
         ifd = ImageFileDirectory_v2(prefix=self.prefix)
         ifd._tagdata = dict(self._tagdata)
+        ifd._tag_offset_fp = self._tag_offset_fp
+        ifd._tag_offsets = self._tag_offsets
         ifd.tagtype = dict(self.tagtype)
         ifd._tags_v2 = dict(self._tags_v2)
         return ifd
 
     def __contains__(self, tag: object) -> bool:
-        return tag in self._tags_v1 or tag in self._tagdata
+        return tag in self._tags_v1 or tag in self._tagdata or tag in self._tag_offsets
 
     def __len__(self) -> int:
-        return len(set(self._tagdata) | set(self._tags_v1))
+        return len(set(self._tagdata) | set(self._tag_offsets) | set(self._tags_v1))
 
     def __iter__(self) -> Iterator[int]:
-        return iter(set(self._tagdata) | set(self._tags_v1))
+        return iter(set(self._tagdata) | set(self._tag_offsets) | set(self._tags_v1))
 
     def __setitem__(self, tag: int, value: Any) -> None:
         for legacy_api in (False, True):
@@ -1213,7 +1242,7 @@ class ImageFileDirectory_v1(ImageFileDirectory_v2):
 
     def __getitem__(self, tag: int) -> Any:
         if tag not in self._tags_v1:  # unpack on the fly
-            data = self._tagdata[tag]
+            data = self._get_tag_data(tag)
             typ = self.tagtype[tag]
             size, handler = self._load_dispatch[typ]
             for legacy in (False, True):
@@ -1268,12 +1297,6 @@ class TiffImageFile(ImageFile.SeekableImageFile):
         self._fp = self.fp
         self._frame_pos: dict[int, None] = {}
 
-        # Out-of-line tag data is budgeted across all frames, so that many
-        # frames cannot each read the same data. Each frame's limit is fixed
-        # when it is first loaded, so that reloading it gives the same tags.
-        self._tag_data_remaining = self._get_fp_length()
-        self._tag_data_limits: list[int] = []
-
         logger.debug("*** TiffImageFile._open ***")
         logger.debug("- __first: %s", self.__first)
         logger.debug("- ifh: %s", repr(ifh))  # Use repr to avoid str(bytes)
@@ -1317,11 +1340,10 @@ class TiffImageFile(ImageFile.SeekableImageFile):
                 raise ValueError(msg)
             self.fp.seek(self.__next)
             self._frame_pos[self.__next] = None
-            self._tag_data_limits.append(self._tag_data_remaining)
             logger.debug("Loading tags, location: %s", self.fp.tell())
-            self.tag_v2._tag_data_limit = self._tag_data_remaining
             self.tag_v2.load(self.fp)
-            self._tag_data_remaining -= self.tag_v2._tag_data_size
+            new_frame = len(self._frame_pos) - 1
+            self.tag_v2._mark_as_frame(new_frame)
             if self.tag_v2.next in self._frame_pos:
                 # This IFD has already been processed
                 # Declare this to be the end of the image
@@ -1332,12 +1354,12 @@ class TiffImageFile(ImageFile.SeekableImageFile):
                 self._n_frames = frame + 1
             if not hasattr(self, "is_animated"):
                 self.is_animated = self.__next != 0
-            self.__frame += 1
+            self.__frame = new_frame
         if not update_image:
             return
         self.fp.seek(tuple(self._frame_pos.keys())[frame])
-        self.tag_v2._tag_data_limit = self._tag_data_limits[frame]
         self.tag_v2.load(self.fp)
+        self.tag_v2._mark_as_frame(frame)
         if XMP in self.tag_v2:
             xmp = self.tag_v2[XMP]
             if isinstance(xmp, tuple) and len(xmp) == 1:
@@ -1398,18 +1420,6 @@ class TiffImageFile(ImageFile.SeekableImageFile):
         return px
 
     def load_end(self) -> None:
-        # allow closing if we're on the first frame, there's no next
-        # This is the ImageFile.load path only, libtiff specific below.
-        if not self.is_animated:
-            self._close_exclusive_fp_after_loading = True
-
-            # load IFD data from fp before it is closed
-            exif = self.getexif()
-            for key in TiffTags.TAGS_V2_GROUPS:
-                if key not in exif:
-                    continue
-                exif.get_ifd(key)
-
         ImageOps.exif_transpose(self, in_place=True)
         if ExifTags.Base.Orientation in self.tag_v2:
             del self.tag_v2[ExifTags.Base.Orientation]
@@ -1462,7 +1472,6 @@ class TiffImageFile(ImageFile.SeekableImageFile):
             msg = "Couldn't set the image"
             raise OSError(msg) from e
 
-        close_self_fp = self._exclusive_fp and not self.is_animated
         if hasattr(self.fp, "getvalue"):
             # We've got a stringio like thing passed in. Yay for all in memory.
             # The decoder needs the entire file in one shot, so there's not
@@ -1478,8 +1487,7 @@ class TiffImageFile(ImageFile.SeekableImageFile):
         elif fp:
             # we've got a actual file on disk, pass in the fp.
             logger.debug("have fileno, calling fileno version of the decoder.")
-            if not close_self_fp:
-                self.fp.seek(0)
+            self.fp.seek(0)
             # Save and restore the file position, because libtiff will move it
             # outside of the Python runtime, and that will confuse
             # io.BufferedReader and possible others.
@@ -1504,8 +1512,7 @@ class TiffImageFile(ImageFile.SeekableImageFile):
 
         self.load_end()
 
-        if close_self_fp:
-            self.fp.close()
+        if self._exclusive_fp and not self.is_animated:
             self.fp = None  # might be shared
 
         if err < 0:
