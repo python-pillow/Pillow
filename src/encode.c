@@ -492,6 +492,7 @@ PyImaging_GifEncoderNew(PyObject *self, PyObject *args) {
         return NULL;
     }
     if (encoder->state.bits != 8) {
+        Py_DECREF(encoder);
         PyErr_SetString(PyExc_ValueError, "Invalid raw mode");
         return NULL;
     }
