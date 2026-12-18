@@ -258,6 +258,19 @@ class TestImage:
             assert im.readonly
             im.save(temp_file)
 
+    @pytest.mark.parametrize("ext", ("gif", "png", "tiff"))
+    def test_save_all_over_source(self, tmp_path: Path, ext: str) -> None:
+        path = tmp_path / f"frames.{ext}"
+        frames = [Image.new("RGB", (16, 16), color) for color in ("red", "blue")]
+        frames[0].save(path, save_all=True, append_images=frames[1:])
+        original = path.read_bytes()
+
+        with Image.open(path) as im:
+            with pytest.raises(ValueError, match="original file"):
+                im.save(path, save_all=True)
+
+        assert path.read_bytes() == original
+
     def test_save_without_changing_readonly(self, tmp_path: Path) -> None:
         temp_file = tmp_path / "temp.bmp"
 
