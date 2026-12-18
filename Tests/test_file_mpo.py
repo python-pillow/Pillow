@@ -113,17 +113,17 @@ def test_frame_size() -> None:
         assert im.size == (56, 70)
         im.load()
         assert "dpi" in im.info
-        assert im.getexif()
+        assert len(im.getexif()) == 13
 
         im.seek(1)
         assert im.size == (349, 434)
         assert "dpi" not in im.info
-        assert not im.getexif()
+        assert len(im.getexif()) == 0
         im.load()
 
         im.seek(0)
         assert im.size == (56, 70)
-        assert im.getexif()
+        assert len(im.getexif()) == 13
 
 
 def test_ignore_frame_size() -> None:
