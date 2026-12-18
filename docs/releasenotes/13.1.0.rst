@@ -333,10 +333,3 @@ Semi-transparent text on RGB images
 When drawing text on an RGB image in ``RGBA`` mode, the alpha of the ``fill``
 color was ignored and the text was drawn fully opaque. The text is now blended
 according to the alpha.
-
-Unsigned 32-bit TIFF images
-^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-Pillow can now read big-endian grayscale TIFF images with unsigned 32-bit
-samples. As with little-endian images, mode ``I`` preserves the sample bits
-and interprets them as signed integers.

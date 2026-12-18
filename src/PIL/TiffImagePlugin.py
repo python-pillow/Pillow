@@ -1686,12 +1686,10 @@ class TiffImageFile(ImageFile.SeekableImageFile):
                 else:
                     rawmode = "RGBX"
             # libtiff always returns the bytes in native order.
-            elif rawmode == "I;16":
-                rawmode = "I;16N"
-            elif rawmode.endswith((";16B", ";16L")):
+            elif rawmode in {"I;16", "I;32"}:
+                rawmode += "N"
+            elif rawmode.endswith((";16B", ";16L", ";32B")):
                 rawmode = rawmode[:-1] + "N"
-            elif rawmode in ("I;32", "I;32B"):
-                rawmode = "I;32N"
             elif rawmode in {"I;32S", "I;32BS"}:
                 rawmode = "I;32NS"
 
