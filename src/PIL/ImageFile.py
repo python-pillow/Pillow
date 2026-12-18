@@ -45,6 +45,7 @@ from ._util import DeferredError, is_path
 
 TYPE_CHECKING = False
 if TYPE_CHECKING:
+    from collections.abc import MutableMapping
     from typing import IO, Any, Self
 
     from ._typing import StrOrBytesPath
@@ -240,14 +241,14 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
     def get_child_images(self) -> list[ImageFile]:
         child_images = []
         exif = self.getexif()
-        ifds = []
+        ifds: list[tuple[MutableMapping[int, Any] | None, int]] = []
         if ExifTags.Base.SubIFDs in exif:
             subifd_offsets = exif[ExifTags.Base.SubIFDs]
             if subifd_offsets:
                 if not isinstance(subifd_offsets, tuple):
                     subifd_offsets = (subifd_offsets,)
                 ifds = [
-                    (exif._get_ifd_dict(subifd_offset), subifd_offset)
+                    (exif._get_ifd(subifd_offset), subifd_offset)
                     for subifd_offset in set(subifd_offsets)
                 ]
         ifd1 = exif.get_ifd(ExifTags.IFD.IFD1)

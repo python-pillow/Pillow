@@ -4207,14 +4207,14 @@ class Exif(_ExifBase):
             pass
         return value
 
-    def _fixup_dict(self, src_dict: dict[int, Any]) -> dict[int, Any]:
+    def _fixup_dict(self, src_dict: MutableMapping[int, Any]) -> dict[int, Any]:
         # Helper function
         # returns a dict with any single item tuples/lists as individual values
         return {k: self._fixup(v) for k, v in src_dict.items()}
 
-    def _get_ifd_dict(
+    def _get_ifd(
         self, offset: int, group: int | None = None
-    ) -> dict[int, Any] | None:
+    ) -> TiffImagePlugin.ImageFileDirectory_v2 | None:
         try:
             # an offset pointer to the location of the nested embedded IFD.
             # It should be a long, but may be corrupted.
@@ -4226,7 +4226,7 @@ class Exif(_ExifBase):
 
             info = TiffImagePlugin.ImageFileDirectory_v2(self.head, group=group)
             info.load(self.fp)
-            return self._fixup_dict(dict(info))
+            return info
 
     def _get_head(self) -> bytes:
         version = b"\x2b" if self.bigtiff else b"\x2a"
@@ -4295,15 +4295,13 @@ class Exif(_ExifBase):
 
         # get EXIF extension
         if ExifTags.IFD.Exif in self:
-            ifd = self._get_ifd_dict(self[ExifTags.IFD.Exif], ExifTags.IFD.Exif)
-            if ifd:
-                merged_dict.update(ifd)
+            if ifd := self._get_ifd(self[ExifTags.IFD.Exif], ExifTags.IFD.Exif):
+                merged_dict.update(self._fixup_dict(ifd))
 
         # GPS
         if ExifTags.IFD.GPSInfo in self:
-            merged_dict[ExifTags.IFD.GPSInfo] = self._get_ifd_dict(
-                self[ExifTags.IFD.GPSInfo], ExifTags.IFD.GPSInfo
-            )
+            if ifd := self._get_ifd(self[ExifTags.IFD.GPSInfo], ExifTags.IFD.GPSInfo):
+                merged_dict[ExifTags.IFD.GPSInfo] = self._fixup_dict(ifd)
 
         return merged_dict
 
@@ -4335,15 +4333,17 @@ class Exif(_ExifBase):
         if tag not in self._ifds:
             if tag == ExifTags.IFD.IFD1:
                 if self._info is not None and self._info.next != 0:
-                    ifd = self._get_ifd_dict(self._info.next)
+                    ifd: MutableMapping[int, Any] | None = self._get_ifd(
+                        self._info.next
+                    )
                     if ifd is not None:
-                        self._ifds[tag] = ifd
+                        self._ifds[tag] = self._fixup_dict(ifd)
             elif tag in [ExifTags.IFD.Exif, ExifTags.IFD.GPSInfo]:
                 offset = self._hidden_data.get(tag, self.get(tag))
                 if offset is not None:
-                    ifd = self._get_ifd_dict(offset, tag)
+                    ifd = self._get_ifd(offset, tag)
                     if ifd is not None:
-                        self._ifds[tag] = ifd
+                        self._ifds[tag] = self._fixup_dict(ifd)
             elif tag in [ExifTags.IFD.Interop, ExifTags.IFD.MakerNote]:
                 if ExifTags.IFD.Exif not in self._ifds:
                     self.get_ifd(ExifTags.IFD.Exif)
@@ -4442,9 +4442,9 @@ class Exif(_ExifBase):
                         pass
                 else:
                     # Interop
-                    ifd = self._get_ifd_dict(tag_data, tag)
+                    ifd = self._get_ifd(tag_data, tag)
                     if ifd is not None:
-                        self._ifds[tag] = ifd
+                        self._ifds[tag] = self._fixup_dict(ifd)
         ifd = self._ifds.setdefault(tag, {})
         if tag == ExifTags.IFD.Exif and self._hidden_data:
             ifd = {
