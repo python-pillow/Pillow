@@ -1716,6 +1716,8 @@ class Image:
 
                 assert self.fp is not None
                 self._exif.load_from_fp(self.fp, self.tag_v2._offset)
+            else:
+                exif_info = b""
         if exif_info is not None:
             self._exif.load(exif_info)
 
