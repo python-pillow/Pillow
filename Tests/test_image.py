@@ -258,6 +258,32 @@ class TestImage:
             assert im.readonly
             im.save(temp_file)
 
+    @pytest.mark.skipif(is_win32(), reason="Test requires opening tempfile twice")
+    @pytest.mark.skipif(
+        sys.platform == "cygwin",
+        reason="Test requires opening an mmaped file for writing",
+    )
+    @pytest.mark.parametrize("alias_type", ("symlink", "hardlink", "bytes"))
+    def test_save_over_aliased_filename(self, tmp_path: Path, alias_type: str) -> None:
+        filename = tmp_path / "image.bmp"
+        original = Image.new("L", (20, 10), 7)
+        original.save(filename)
+
+        alternate = tmp_path / "alias.bmp"
+        if alias_type == "symlink":
+            alternate.symlink_to(filename)
+        elif alias_type == "hardlink":
+            os.link(filename, alternate)
+        else:
+            alternate = filename
+
+        with Image.open(alternate) as im:
+            assert im.readonly
+            im.save(os.fsencode(filename) if alias_type == "bytes" else filename)
+
+        with Image.open(filename) as im:
+            assert_image_equal(im, original)
+
     def test_save_without_changing_readonly(self, tmp_path: Path) -> None:
         temp_file = tmp_path / "temp.bmp"
 
