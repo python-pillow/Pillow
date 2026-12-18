@@ -75,6 +75,9 @@ skips 2, draws 3, skips 1, draws 2, and so on).
 
 When ``dash`` is set, ``width`` is ignored.
 
+For lines and rectangles, the dash pattern continues across portions of the
+path outside the image.
+
 Saving PCX dpi
 ^^^^^^^^^^^^^^
 

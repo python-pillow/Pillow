@@ -1897,6 +1897,24 @@ def test_dash_rectangle_outside_image() -> None:
     assert_image_equal(im, expected)
 
 
+@pytest.mark.parametrize(
+    "points",
+    (
+        [(5, 1), (-3, 1), (9, 1)],
+        [(2, 5), (2, -3), (2, 9)],
+        [(-12, 12), (80, 12), (80, 8), (10, 8)],
+    ),
+)
+def test_dash_line_reentry(points: list[tuple[int, int]]) -> None:
+    expected = Image.new("L", (100, 50))
+    ImageDraw.Draw(expected).line(
+        [(x + 15, y + 15) for x, y in points], fill=255, dash=(5, 6)
+    )
+    im = Image.new("L", (40, 30))
+    ImageDraw.Draw(im).line(points, fill=255, dash=(5, 6))
+    assert_image_equal(im, expected.crop((15, 15, 55, 45)))
+
+
 def test_dash_polygon() -> None:
     # Arrange
     im = Image.new("RGB", (W, H))

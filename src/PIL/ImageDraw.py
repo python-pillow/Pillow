@@ -255,6 +255,9 @@ class ImageDraw:
         lines = []
         line: list[tuple[float, float]] = []
         offset = steps = 0
+        # draw_lines always paints its last point. Keep clipped endpoints
+        # outside the image so edge pixels still follow the dash pattern.
+        margin = 1 if dash else 0
         for (x0, y0), (x1, y1) in zip(xy, xy[1:]):
             dx = x1 - x0
             dy = y1 - y0
@@ -264,10 +267,10 @@ class ImageDraw:
 
             u1, u2 = 0.0, 1.0
             for p, q in (
-                (-dx, x0),  # left side
-                (dx, w - x0),  # right side
-                (-dy, y0),  # top side
-                (dy, h - y0),  # bottom side
+                (-dx, x0 + margin),  # left side
+                (dx, w - x0 + margin),  # right side
+                (-dy, y0 + margin),  # top side
+                (dy, h - y0 + margin),  # bottom side
             ):
                 if p == 0:
                     # line is parallel to the side
@@ -286,7 +289,11 @@ class ImageDraw:
                         break
             else:
                 start = x0 + dx * u1, y0 + dy * u1
-                if line and start != line[-1]:
+                # Snap clipped points to pixels before C truncates coordinates
+                # (e.g. -0.999... would otherwise become 0).
+                if dash and u1 > 0:
+                    start = round(start[0]), round(start[1])
+                if line and (start != line[-1] or (dash and u1 > 0)):
                     if len(line) == 1:
                         line *= 2
                     lines.append((line, offset))
@@ -300,6 +307,8 @@ class ImageDraw:
                 line.append(start)
 
                 end = x0 + dx * u2, y0 + dy * u2
+                if dash and u2 < 1:
+                    end = round(end[0]), round(end[1])
                 if end != line[-1]:
                     line.append(end)
             if dash:
