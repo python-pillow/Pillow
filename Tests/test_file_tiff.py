@@ -24,6 +24,7 @@ from .helper import (
     hopper,
     is_pypy,
     is_win32,
+    skip_unless_feature,
     timeout_unless_slower_valgrind,
 )
 
@@ -365,6 +366,35 @@ class TestFileTiff:
         # Bytes are in image native order (big endian)
         assert b[0] == ord(b"\x01")
         assert b[1] == ord(b"\xe0")
+
+    @pytest.mark.parametrize(
+        "prefix, data", [(b"II", b"\x04\x03\x02\x01"), (b"MM", b"\x01\x02\x03\x04")]
+    )
+    @pytest.mark.parametrize(
+        "use_libtiff", [False, pytest.param(True, marks=skip_unless_feature("libtiff"))]
+    )
+    def test_unsigned_32bit(
+        self,
+        prefix: bytes,
+        data: bytes,
+        use_libtiff: bool,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setattr(TiffImagePlugin, "READ_LIBTIFF", use_libtiff)
+        ifd = TiffImagePlugin.ImageFileDirectory_v2(prefix=prefix)
+        ifd[TiffImagePlugin.IMAGEWIDTH] = 2
+        ifd[TiffImagePlugin.IMAGELENGTH] = 1
+        ifd[TiffImagePlugin.BITSPERSAMPLE] = (32,)
+        ifd[TiffImagePlugin.PHOTOMETRIC_INTERPRETATION] = 1
+        ifd[TiffImagePlugin.STRIPOFFSETS] = (0,)
+        ifd[TiffImagePlugin.STRIPBYTECOUNTS] = (8,)
+        fp = BytesIO()
+        ifd.save(fp)
+        fp.write(data + b"\xff" * 4)
+
+        with Image.open(fp) as im:
+            assert im.mode == "I"
+            assert im.get_flattened_data() == (0x01020304, -1)
 
     def test_16bit_r(self) -> None:
         with Image.open("Tests/images/16bit.r.tif") as im:
