@@ -619,6 +619,29 @@ def test_trns_p(tmp_path: Path) -> None:
         assert_image_equal(im2.convert("RGBA"), im.convert("RGBA"))
 
 
+@pytest.mark.parametrize("repeats", (1, 2, 16))
+@pytest.mark.parametrize("truncated", (False, True))
+def test_repeated_trns_p(
+    repeats: int, truncated: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(ImageFile, "LOAD_TRUNCATED_IMAGES", truncated)
+    data = (
+        MAGIC
+        + chunk(b"IHDR", o32(1), o32(1), b"\x08\x03", b"\0\0\0")
+        + chunk(b"PLTE", b"\x11\x22\x33" * 256)
+        + chunk(b"tRNS", b"\x80")
+        + chunk(b"tRNS", b"\x40") * (repeats - 1)
+        + chunk(b"IDAT", zlib.compress(b"\0\0"))
+        + IEND
+    )
+    with load(data) as im:
+        assert im.palette is not None
+        assert len(im.palette.palette) == 1024
+        assert_image_equal(
+            im.convert("RGBA"), Image.new("RGBA", (1, 1), (17, 34, 51, 128))
+        )
+
+
 def test_trns_invalid(tmp_path: Path) -> None:
     out = tmp_path / "temp.png"
 
@@ -1064,6 +1087,46 @@ def test_save_stdout(buffer: bool, monkeypatch: pytest.MonkeyPatch) -> None:
 
     with Image.open(fp) as reloaded:
         assert_image_equal_tofile(reloaded, TEST_PNG_FILE)
+
+
+@pytest.mark.parametrize("cid", (b"tEXt", b"iTXt", b"zTXt", b"gAMA", b"vpAg"))
+@pytest.mark.parametrize("length", (0x10000, 0x80000000, 0xFFFFFFFF))
+def test_truncated_chunk_after_idat(
+    cid: bytes, length: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data = (
+        HEAD
+        + chunk(b"IDAT", zlib.compress(b"\0\xff\xff\xff"))
+        + o32(length)
+        + cid
+        + b"key\0val"
+    )
+    with load(data) as im:
+        with pytest.raises(OSError, match="Truncated File Read"):
+            im.load()
+
+    monkeypatch.setattr(ImageFile, "LOAD_TRUNCATED_IMAGES", True)
+    with load(data) as im:
+        assert_image_equal(im, Image.new("RGB", (1, 1), "white"))
+
+
+@pytest.mark.parametrize("truncated", (False, True))
+@pytest.mark.parametrize("padding_length", (120, 12000))
+def test_invalid_chunk_after_idat_stops_reading(
+    truncated: bool, padding_length: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(ImageFile, "LOAD_TRUNCATED_IMAGES", truncated)
+    prefix = HEAD + chunk(b"IDAT", zlib.compress(b"\0\xff\xff\xff"))
+    data = (
+        prefix
+        + bytes(padding_length)
+        + chunk(b"tEXt", b"comment\0after padding")
+        + IEND
+    )
+    with BytesIO(data) as fp, Image.open(fp) as im:
+        assert_image_equal(im, Image.new("RGB", (1, 1), "white"))
+        assert "comment" not in im.info
+        assert fp.tell() <= len(prefix) + 12
 
 
 def test_truncated_end_chunk(monkeypatch: pytest.MonkeyPatch) -> None:
