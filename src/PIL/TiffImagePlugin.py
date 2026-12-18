@@ -1686,15 +1686,14 @@ class TiffImageFile(ImageFile.SeekableImageFile):
                 else:
                     rawmode = "RGBX"
             # libtiff always returns the bytes in native order.
-            # we're expecting image byte order. So, if the rawmode
-            # contains I;16, we need to convert from native to image
-            # byte order.
             elif rawmode == "I;16":
                 rawmode = "I;16N"
             elif rawmode.endswith((";16B", ";16L")):
                 rawmode = rawmode[:-1] + "N"
             elif rawmode in ("I;32", "I;32B"):
                 rawmode = "I;32N"
+            elif rawmode in {"I;32S", "I;32BS"}:
+                rawmode = "I;32NS"
 
             tilewidth = self.tag_v2.get(TILEWIDTH)
             tilelength = self.tag_v2.get(TILELENGTH)
