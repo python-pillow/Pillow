@@ -1154,7 +1154,8 @@ class TestFileLibTiff(LibTiffTestCase):
         with Image.open("Tests/images/copyleft.tiff") as im:
             assert im.mode == "RGB"
 
-            assert_image_equal_tofile(im, "Tests/images/copyleft.png", mode="RGB")
+            with Image.open("Tests/images/copyleft.png") as im2:
+                assert_image_equal(im, im2.convert("RGB"))
 
     def test_sampleformat_write(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
