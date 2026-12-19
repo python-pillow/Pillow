@@ -352,3 +352,10 @@ Semi-transparent text on RGB images
 When drawing text on an RGB image in ``RGBA`` mode, the alpha of the ``fill``
 color was ignored and the text was drawn fully opaque. The text is now blended
 according to the alpha.
+
+Brightness of premultiplied images
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When increasing brightness in ``RGBa`` and ``La`` images,
+:py:class:`~PIL.ImageEnhance.Brightness` now limits each color channel to the
+pixel's alpha value.
