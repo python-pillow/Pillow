@@ -358,3 +358,9 @@ ICC profiles without a model
 
 When an ICC profile has a manufacturer but no model,
 :py:func:`~PIL.ImageCms.getProfileName` now returns the manufacturer name alone.
+
+16-bit images
+^^^^^^^^^^^^^
+
+:py:meth:`.Image.point` now raises :py:exc:`ValueError` for unsupported
+``I;16`` output modes that could previously cause a crash.
