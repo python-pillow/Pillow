@@ -1158,8 +1158,11 @@ class Image:
         delete_trns = False
         # transparency handling
         if has_transparency:
-            if (self.mode in {"1", "L", "I", "I;16"} and mode in {"LA", "RGBA"}) or (
-                self.mode == "RGB" and mode in {"La", "LA", "RGBa", "RGBA"}
+            if self.mode in {"I;16L", "I;16B", "I;16N"} and mode in {"LA", "RGBA"}:
+                # Match the transparency key before reducing to 8 bits.
+                im = im.convert("I;16")
+            if (im.mode in {"1", "L", "I", "I;16"} and mode in {"LA", "RGBA"}) or (
+                im.mode == "RGB" and mode in {"La", "LA", "RGBa", "RGBA"}
             ):
                 # Use transparent conversion to promote from transparent
                 # color to an alpha channel.

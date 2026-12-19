@@ -395,6 +395,20 @@ def test_save_grayscale_transparency(tmp_path: Path) -> None:
         assert colors[0][0] == num_transparent
 
 
+def test_save_big_endian_grayscale_transparency() -> None:
+    with Image.open("Tests/images/i_trns.png") as im:
+        with roundtrip(im.convert("I;16B")) as reloaded:
+            assert_image_equal(reloaded.convert("RGBA"), im.convert("RGBA"))
+
+
+def test_save_big_endian_grayscale_transparency_option() -> None:
+    im = Image.new("I;16B", (2, 1))
+    im.putdata([0x1234, 0x1334])
+    with roundtrip(im, transparency=0x1234) as reloaded:
+        assert reloaded.info["transparency"] == 0x1234
+        assert reloaded.convert("RGBA").getchannel("A").get_flattened_data() == (0, 255)
+
+
 def test_low_bit_grayscale_transparency() -> None:
     with Image.open("Tests/images/tbbn0g04.png") as im:
         assert im.mode == "L"
@@ -637,7 +651,7 @@ def test_multiple_trns_p() -> None:
 def test_trns_invalid(tmp_path: Path) -> None:
     out = tmp_path / "temp.png"
 
-    for mode in ("1", "L", "I;16"):
+    for mode in ("1", "L", "I;16", "I;16B"):
         im = Image.new(mode, (1, 1))
         with pytest.raises(
             ValueError, match=f"transparency for {mode} must be an integer"

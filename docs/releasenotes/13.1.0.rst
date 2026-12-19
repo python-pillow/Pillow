@@ -352,3 +352,17 @@ Semi-transparent text on RGB images
 When drawing text on an RGB image in ``RGBA`` mode, the alpha of the ``fill``
 color was ignored and the text was drawn fully opaque. The text is now blended
 according to the alpha.
+
+PNG and APNG transparency
+^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Saving an ``I;16B`` PNG now preserves the transparent grayscale value and accepts
+the ``transparency`` option. Converting ``I;16B``, ``I;16L`` or ``I;16N`` to ``LA`` or
+``RGBA`` compares the full 16-bit value before reducing the sample depth.
+
+APNG frames can have different transparent colors, or a color may be transparent
+in one frame and opaque in another. Using the first frame's color for every
+frame could change other frames or make the file unreadable when mixing
+grayscale and RGB images. Pillow now uses an alpha channel in these cases for
+output that would otherwise be ``1``, ``L`` or ``RGB``. An explicit ``transparency``
+option still applies to all frames.

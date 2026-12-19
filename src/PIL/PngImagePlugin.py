@@ -1385,6 +1385,8 @@ def _save(
         )
         modes = set()
         sizes = set()
+        first_transparency = im.info.get("transparency")
+        different_transparency = False
         palette = None
         palette_frame_with_alpha = None
         different_palette = None
@@ -1409,8 +1411,11 @@ def _save(
                                 different_palette = True
                         else:
                             palette = frame_palette
-                elif im_frame.mode in {"RGBA", "RGB", "LA"}:
-                    different_palette = False
+                else:
+                    if im_frame.info.get("transparency") != first_transparency:
+                        different_transparency = True
+                    if im_frame.mode in {"RGBA", "RGB", "LA"}:
+                        different_palette = False
         if different_palette:
             # APNG can only contain a single PLTE, so use another mode.
             mode = "RGBA" if palette_frame_with_alpha else "RGB"
@@ -1444,6 +1449,13 @@ def _save(
                 else:
                     # Palette is grayscale, so can be simplified to L
                     mode = "L"
+        if (
+            different_transparency
+            and mode in {"1", "L", "RGB"}
+            and "transparency" not in im.encoderinfo
+        ):
+            # APNG has one tRNS for all frames. Keep each frame's own alpha instead.
+            mode = "RGBA" if mode == "RGB" else "LA"
         size = tuple(max(frame_size[i] for frame_size in sizes) for i in range(2))
     else:
         size = im.size
@@ -1550,14 +1562,18 @@ def _save(
             else:
                 msg = "transparency for P must be an integer or bytes"
                 raise ValueError(msg)
-        elif im.mode in {"1", "L", "I", "I;16"}:
+        elif mode in {"1", "L", "I;16", "I;16B"}:
             if isinstance(transparency, int):
-                transparency = max(0, min(1 if im.mode == "1" else 65535, transparency))
+                transparency = max(0, min(1 if mode == "1" else 65535, transparency))
                 chunk(fp, b"tRNS", o16(transparency))
             else:
-                msg = f"transparency for {im.mode} must be an integer"
+                msg = f"transparency for {mode} must be an integer"
                 raise ValueError(msg)
-        elif im.mode == "RGB":
+        elif mode == "RGB" and im.mode != "P":
+            if im.mode != "RGB" and isinstance(transparency, int):
+                # Convert an explicit grayscale key along with the first frame.
+                sample = Image.new(im.mode, (1, 1), transparency)
+                transparency = sample.convert("RGB").getpixel((0, 0))
             if not isinstance(transparency, (list, tuple)):
                 msg = "transparency for RGB must be list or tuple"
                 raise ValueError(msg)

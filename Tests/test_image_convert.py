@@ -231,7 +231,7 @@ def test_trns_l(tmp_path: Path) -> None:
     im_p.save(f)
 
 
-@pytest.mark.parametrize("mode", ("I", "I;16"))
+@pytest.mark.parametrize("mode", ("I", "I;16", "I;16L", "I;16B", "I;16N"))
 @pytest.mark.parametrize("convert_mode", ("LA", "RGBA"))
 def test_trns_i(mode: str, convert_mode: str) -> None:
     im = Image.new(mode, (3, 1))

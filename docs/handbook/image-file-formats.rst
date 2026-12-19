@@ -901,7 +901,8 @@ PNG
 ^^^
 
 Pillow identifies, reads, and writes PNG files containing ``1``, ``L``, ``LA``,
-``I;16``, ``P``, ``RGB`` or ``RGBA`` data. Interlaced files are supported.
+``I;16``, ``P``, ``RGB`` or ``RGBA`` data. It can also write ``I;16B`` images.
+Interlaced files are supported.
 
 EXIF data can be read from PNG images. However, unlike other image formats, EXIF data
 is not guaranteed to be present in :py:attr:`~PIL.Image.Image.info` until
@@ -981,7 +982,7 @@ The :py:meth:`~PIL.Image.Image.save` method supports the following options:
     encoder settings.
 
 **transparency**
-    For ``P``, ``1``, ``L``, ``I;16``, and ``RGB`` images, this option controls
+    For ``P``, ``1``, ``L``, ``I;16``, ``I;16B``, and ``RGB`` images, this option controls
     what color from the image to mark as transparent.
 
     For ``P`` images, this can be a either the palette index,

@@ -926,6 +926,65 @@ def test_different_modes_in_later_frames(
         assert reloaded.mode == mode
 
 
+@pytest.mark.parametrize(
+    "mode, other_mode",
+    (
+        ("1", "1"),
+        ("L", "L"),
+        ("RGB", "RGB"),
+        ("L", "RGB"),
+        ("RGB", "L"),
+        ("I;16B", "L"),
+    ),
+)
+@pytest.mark.parametrize("reverse", (True, False))
+def test_different_frame_transparency(
+    mode: str, other_mode: str, reverse: bool, tmp_path: Path
+) -> None:
+    test_file = tmp_path / "temp.png"
+    transparent = Image.new(mode, (1, 1))
+    transparent.info["transparency"] = transparent.getpixel((0, 0))
+    opaque = Image.new(other_mode, (1, 1))
+    first, second = (opaque, transparent) if reverse else (transparent, opaque)
+    first.save(test_file, save_all=True, append_images=[second])
+
+    with Image.open(test_file) as reloaded:
+        for i, alpha in enumerate((255, 0) if reverse else (0, 255)):
+            reloaded.seek(i)
+            assert reloaded.convert("RGBA").getpixel((0, 0)) == (0, 0, 0, alpha)
+
+
+def test_common_frame_transparency(tmp_path: Path) -> None:
+    test_file = tmp_path / "temp.png"
+    first = Image.new("L", (1, 1))
+    first.info["transparency"] = 0
+    second = first.copy()
+    second.putpixel((0, 0), 1)
+    first.save(test_file, save_all=True, append_images=[second])
+
+    with Image.open(test_file) as reloaded:
+        assert reloaded.mode == "L"
+        assert reloaded.info["transparency"] == 0
+
+
+@pytest.mark.parametrize("mode", ("L", "RGB"))
+def test_explicit_transparency_in_different_modes(mode: str, tmp_path: Path) -> None:
+    test_file = tmp_path / "temp.png"
+    first = Image.new(mode, (1, 1), "white")
+    first.info["transparency"] = first.getpixel((0, 0))
+    second = Image.new("RGB" if mode == "L" else "L", (1, 1))
+    transparency = 0 if mode == "L" else (0, 0, 0)
+    first.save(
+        test_file, save_all=True, append_images=[second], transparency=transparency
+    )
+
+    with Image.open(test_file) as reloaded:
+        assert reloaded.info["transparency"] == (0, 0, 0)
+        assert reloaded.convert("RGBA").getpixel((0, 0)) == (255, 255, 255, 255)
+        reloaded.seek(1)
+        assert reloaded.convert("RGBA").getpixel((0, 0)) == (0, 0, 0, 0)
+
+
 def test_different_durations(tmp_path: Path) -> None:
     test_file = tmp_path / "temp.png"
 
