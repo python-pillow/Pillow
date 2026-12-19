@@ -370,3 +370,7 @@ bicubic interpolation on 16-bit images. Nearest-neighbor sampling remains availa
 
 :py:meth:`.Image.paste` now respects the byte order of 16-bit images when
 pasting a solid color without a mask or with a mode ``1`` mask.
+
+With a mode ``L`` mask, :py:meth:`.Image.paste` now blends whole 16-bit samples
+instead of individual bytes. Masks in modes ``LA``, ``RGBA`` and ``RGBa`` now raise
+:py:exc:`ValueError` for 16-bit destinations.

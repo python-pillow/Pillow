@@ -228,6 +228,26 @@ class TestImagingPaste:
             ],
         )
 
+    @pytest.mark.parametrize("mode", ["I;16", "I;16B"])
+    @pytest.mark.parametrize("dst, src, alpha", [(255, 256, 128), (0, 65535, 255)])
+    def test_mask_L_I16_rounding(
+        self, mode: str, dst: int, src: int, alpha: int
+    ) -> None:
+        mask = Image.new("L", (1, 1), alpha)
+        for source in (src, Image.new(mode, mask.size, src)):
+            im = Image.new(mode, mask.size, dst)
+            im.paste(source, mask)
+            assert im.getpixel((0, 0)) == src
+
+    @pytest.mark.parametrize("mask_mode", ["LA", "RGBA", "RGBa"])
+    def test_unsupported_mask_I16(self, mask_mode: str) -> None:
+        im = Image.new("I;16", (1, 1))
+        mask = Image.new(mask_mode, im.size)
+        with pytest.raises(ValueError):
+            im.paste(im.copy(), mask)
+        with pytest.raises(ValueError):
+            im.paste(0, mask)
+
     @pytest.mark.parametrize("mode", ["RGBA", "RGB", "L"])
     def test_image_mask_LA(self, mode: str) -> None:
         im = Image.new(mode, (200, 200), "white")
