@@ -2750,9 +2750,14 @@ class Image:
         from . import ImageFile
 
         # may mutate self!
-        if isinstance(self, ImageFile.ImageFile) and os.path.abspath(
-            filename
-        ) == os.path.abspath(self.filename):
+        same_file = False
+        if isinstance(self, ImageFile.ImageFile):
+            try:
+                same_file = os.path.samefile(filename, self.filename)
+            except FileNotFoundError:
+                pass
+
+        if same_file:
             self._ensure_mutable()
         else:
             self.load()
