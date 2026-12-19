@@ -134,6 +134,14 @@ Empty APP and COM segments in JPEG images are no longer added to
 ``JpegImageFile.applist``, since they carry no data. This reduces the memory used when
 opening images that contain many of them.
 
+GIF frames with a palette after a grayscale frame
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+A GIF whose first frame only needs a grayscale palette is opened in ``L`` mode. If a
+later frame had its own palette, that frame was read as palette indexes instead of
+colors. The image now changes to ``RGB`` (or ``RGBA`` if the first frame had
+transparency) when it reaches such a frame, as ``P`` mode images already do.
+
 Multiple PNG ICC profiles
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 
