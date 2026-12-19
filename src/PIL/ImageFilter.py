@@ -17,12 +17,11 @@
 from __future__ import annotations
 
 import abc
-from collections.abc import Sequence
 from typing import NamedTuple, cast
 
 TYPE_CHECKING = False
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Sequence
     from types import ModuleType
     from typing import Any
 
@@ -232,7 +231,7 @@ class BoxBlur(MultibandFilter):
     name = "BoxBlur"
 
     def __init__(self, radius: float | Sequence[float]) -> None:
-        xy = radius if isinstance(radius, Sequence) else (radius, radius)
+        xy = (radius, radius) if isinstance(radius, (int, float)) else radius
         if not all(value >= 0 for value in xy):
             msg = "radius must be >= 0"
             raise ValueError(msg)

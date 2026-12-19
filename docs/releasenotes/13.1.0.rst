@@ -93,13 +93,6 @@ Two new image processing operations are available in ImageOps.
 Other changes
 =============
 
-Box blur radius sequences
-^^^^^^^^^^^^^^^^^^^^^^^^^
-
-:py:class:`~PIL.ImageFilter.BoxBlur` now accepts two-element sequences such as
-``range(2)`` for the horizontal and vertical radii. Previously, only tuples and
-lists worked as radius pairs.
-
 Repeated PNG transparency chunks
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
