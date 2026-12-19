@@ -231,7 +231,7 @@ class BoxBlur(MultibandFilter):
     name = "BoxBlur"
 
     def __init__(self, radius: float | Sequence[float]) -> None:
-        xy = radius if isinstance(radius, (tuple, list)) else (radius, radius)
+        xy = (radius, radius) if isinstance(radius, (int, float)) else radius
         if not all(value >= 0 for value in xy):
             msg = "radius must be >= 0"
             raise ValueError(msg)
