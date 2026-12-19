@@ -152,8 +152,9 @@ def test_getcolor_not_special(index: int, palette: ImagePalette.ImagePalette) ->
     assert roundtripped_palette.colors[(0, 0, 2)] == index2
 
 
-def test_file(tmp_path: Path) -> None:
-    palette = ImagePalette.ImagePalette("RGB", list(range(256)) * 3)
+@pytest.mark.parametrize("mode", ("RGB", "RGBA", "CMYK"))
+def test_file(tmp_path: Path, mode: str) -> None:
+    palette = ImagePalette.ImagePalette(mode, list(range(256)) * len(mode))
 
     f = str(tmp_path / "temp.lut")
 
@@ -162,8 +163,8 @@ def test_file(tmp_path: Path) -> None:
     lut = ImagePalette.load(f)
 
     # load returns raw palette information
-    assert len(lut[0]) == 768
-    assert lut[1] == "RGB"
+    assert len(lut[0]) == 256 * len(mode)
+    assert lut[1] == mode
 
     p = ImagePalette.raw(lut[1], lut[0])
     assert isinstance(p, ImagePalette.ImagePalette)
@@ -275,7 +276,7 @@ def test_2bit_palette(tmp_path: Path) -> None:
 
 
 def test_getpalette() -> None:
-    b = io.BytesIO(b"0 1\n1 2 3 4")
+    b = io.BytesIO(b"# A comment\n# Mode: RGBA\n0 1\n1 2 3 4")
     p = PaletteFile.PaletteFile(b)
 
     palette, rawmode = p.getpalette()
