@@ -352,3 +352,10 @@ Semi-transparent text on RGB images
 When drawing text on an RGB image in ``RGBA`` mode, the alpha of the ``fill``
 color was ignored and the text was drawn fully opaque. The text is now blended
 according to the alpha.
+
+Wide pieslice outlines
+^^^^^^^^^^^^^^^^^^^^^^
+
+When the outline width exceeds either radius, :py:meth:`~PIL.ImageDraw.ImageDraw.pieslice`
+now fills the sector with the outline color. Previously the outline could extend
+outside the bounding box.
