@@ -352,3 +352,10 @@ Semi-transparent text on RGB images
 When drawing text on an RGB image in ``RGBA`` mode, the alpha of the ``fill``
 color was ignored and the text was drawn fully opaque. The text is now blended
 according to the alpha.
+
+Four-channel palette files
+^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+``ImagePalette.load()`` can now read the ``RGBA`` and ``CMYK`` text
+palettes written by :py:meth:`~PIL.ImagePalette.ImagePalette.save`. Previously,
+loading these files raised an :py:exc:`OSError`.
