@@ -713,6 +713,15 @@ ImagingFill2(
         return 0;
     }
 
+    /* Solid fills and binary masks copy the little-endian ink bytes directly. */
+    UINT8 ink16[2];
+    if (imOut->type == IMAGING_TYPE_I16 && isImageI16BigEndian(imOut) &&
+        (!imMask || imMask->mode == IMAGING_MODE_1)) {
+        ink16[0] = ((const UINT8 *)ink)[1];
+        ink16[1] = ((const UINT8 *)ink)[0];
+        ink = ink16;
+    }
+
     if (!imMask) {
         ImagingSectionEnter(&cookie);
         fill(imOut, ink, dx0, dy0, xsize, ysize, pixelsize);

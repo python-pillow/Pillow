@@ -367,3 +367,6 @@ When an ICC profile has a manufacturer but no model,
 
 :py:meth:`.Image.transform` now raises :py:exc:`ValueError` for bilinear and
 bicubic interpolation on 16-bit images. Nearest-neighbor sampling remains available.
+
+:py:meth:`.Image.paste` now respects the byte order of 16-bit images when
+pasting a solid color without a mask or with a mode ``1`` mask.

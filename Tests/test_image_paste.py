@@ -325,6 +325,14 @@ class TestImagingPaste:
             ],
         )
 
+    @pytest.mark.parametrize("mode", ["I;16", "I;16L", "I;16B", "I;16N"])
+    @pytest.mark.parametrize("masked", [False, True])
+    def test_color_I16_byte_order(self, mode: str, masked: bool) -> None:
+        im = Image.new(mode, (1, 1))
+        mask = Image.new("1", im.size, 1) if masked else None
+        im.paste(0x1234, (0, 0, 1, 1), mask)
+        assert im.getpixel((0, 0)) == 0x1234
+
     def test_color_mask_1_I16(self) -> None:
         im = Image.new("I;16", (200, 200), 50)
         color = 10
