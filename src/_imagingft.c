@@ -1153,7 +1153,7 @@ font_render_impl(FontObject *self, PyObject *args) {
                     if (color) {
                         /* target[RGB] returns the color, target[A] returns the mask */
                         /* target bands get split again in ImageDraw.text */
-                        target = (unsigned char *)im->image[yy] + xx * 4;
+                        target = im->rows_u8[yy] + xx * 4;
                     } else {
                         target = im->rows_u8[yy] + xx;
                     }

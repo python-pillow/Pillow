@@ -115,7 +115,7 @@ ImagingBitDecode(Imaging im, ImagingCodecState state, UINT8 *buf, Py_ssize_t byt
                 }
             }
 
-            *(FLOAT32 *)(&im->rows_i32[state->y][state->x]) = pixel;
+            im->rows_f32[state->y][state->x] = pixel;
 
             /* step forward */
             if (++state->x >= state->xsize) {

@@ -55,8 +55,8 @@ im_point_2x8_2x8(Imaging imOut, Imaging imIn, im_point_context *context) {
     UINT8 *table_256 = table + 256;
     int xsize = imIn->xsize;
     for (int y = 0; y < imIn->ysize; y++) {
-        UINT8 *restrict in = (UINT8 *)imIn->image[y];
-        UINT8 *restrict out = (UINT8 *)imOut->image[y];
+        UINT8 *restrict in = imIn->rows_u8[y];
+        UINT8 *restrict out = imOut->rows_u8[y];
         for (int x = 0; x < xsize; x++) {
             out[0] = table[in[0]];
             out[1] = 0;
@@ -79,8 +79,8 @@ im_point_3x8_3x8(Imaging imOut, Imaging imIn, im_point_context *context) {
     UINT8 *table_512 = table + 512;
     int xsize = imIn->xsize;
     for (int y = 0; y < imIn->ysize; y++) {
-        UINT8 *restrict in = (UINT8 *)imIn->image[y];
-        UINT8 *restrict out = (UINT8 *)imOut->image[y];
+        UINT8 *restrict in = imIn->rows_u8[y];
+        UINT8 *restrict out = imOut->rows_u8[y];
         for (int x = 0; x < xsize; x++) {
             out[0] = table[in[0]];
             out[1] = table_256[in[1]];
@@ -104,8 +104,8 @@ im_point_4x8_4x8(Imaging imOut, Imaging imIn, im_point_context *context) {
     UINT8 *table_768 = table + 768;
     int xsize = imIn->xsize;
     for (int y = 0; y < imIn->ysize; y++) {
-        UINT8 *restrict in = (UINT8 *)imIn->image[y];
-        UINT8 *restrict out = (UINT8 *)imOut->image[y];
+        UINT8 *restrict in = imIn->rows_u8[y];
+        UINT8 *restrict out = imOut->rows_u8[y];
         for (int x = 0; x < xsize; x++) {
             out[0] = table[in[0]];
             out[1] = table_256[in[1]];
@@ -286,8 +286,8 @@ ImagingPointTransform(Imaging imIn, double scale, double offset) {
         case IMAGING_TYPE_FLOAT32:
             ImagingSectionEnter(&cookie);
             for (int y = 0; y < ysize; y++) {
-                FLOAT32 *restrict in = (FLOAT32 *)imIn->rows_i32[y];
-                FLOAT32 *restrict out = (FLOAT32 *)imOut->rows_i32[y];
+                FLOAT32 *restrict in = imIn->rows_f32[y];
+                FLOAT32 *restrict out = imOut->rows_f32[y];
                 for (int x = 0; x < xsize; x++) {
                     out[x] = in[x] * scale + offset;
                 }

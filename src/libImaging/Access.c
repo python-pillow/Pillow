@@ -17,7 +17,7 @@ static void
 get_pixel_32_2bands(Imaging im, int x, int y, void *color) {
     MUTEX_LOCK(&im->mutex);
     char *out = color;
-    UINT8 *p = (UINT8 *)&im->rows_i32[y][x];
+    UINT8 *p = im->rows_u8[y] + x * 4;
     out[0] = p[0];
     out[1] = p[3];
     MUTEX_UNLOCK(&im->mutex);
@@ -34,7 +34,7 @@ get_pixel_8(Imaging im, int x, int y, void *color) {
 static void
 get_pixel_16L(Imaging im, int x, int y, void *color) {
     MUTEX_LOCK(&im->mutex);
-    UINT8 *in = (UINT8 *)&im->image[y][x + x];
+    UINT8 *in = &im->rows_u8[y][x + x];
 #ifdef WORDS_BIGENDIAN
     UINT16 out = in[0] + ((UINT16)in[1] << 8);
     memcpy(color, &out, sizeof(out));
@@ -47,7 +47,7 @@ get_pixel_16L(Imaging im, int x, int y, void *color) {
 static void
 get_pixel_16B(Imaging im, int x, int y, void *color) {
     MUTEX_LOCK(&im->mutex);
-    UINT8 *in = (UINT8 *)&im->image[y][x + x];
+    UINT8 *in = &im->rows_u8[y][x + x];
 #ifdef WORDS_BIGENDIAN
     memcpy(color, in, sizeof(UINT16));
 #else
@@ -84,7 +84,7 @@ static void
 put_pixel_16B(Imaging im, int x, int y, const void *color) {
     MUTEX_LOCK(&im->mutex);
     const char *in = color;
-    UINT8 *out = (UINT8 *)&im->rows_u8[y][x + x];
+    UINT8 *out = &im->rows_u8[y][x + x];
     out[0] = in[1];
     out[1] = in[0];
     MUTEX_UNLOCK(&im->mutex);

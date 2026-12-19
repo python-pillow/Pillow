@@ -94,7 +94,7 @@ point8(Imaging im, int x, int y, int ink) {
 static inline void
 point16(Imaging im, int x, int y, int ink) {
     if (x >= 0 && x < im->xsize && y >= 0 && y < im->ysize) {
-        ((UINT16 *)im->rows_u8[y])[x] = (UINT16)ink;
+        im->rows_u16[y][x] = (UINT16)ink;
     }
 }
 
@@ -110,7 +110,7 @@ point32rgba(Imaging im, int x, int y, int ink) {
     unsigned int tmp;
 
     if (x >= 0 && x < im->xsize && y >= 0 && y < im->ysize) {
-        UINT8 *out = (UINT8 *)im->image[y] + x * 4;
+        UINT8 *out = im->rows_u8[y] + x * 4;
         UINT8 *in = (UINT8 *)&ink;
         out[0] = BLEND(in[3], out[0], in[0], tmp);
         out[1] = BLEND(in[3], out[1], in[1], tmp);
@@ -161,7 +161,7 @@ hline16(Imaging im, int x0, int y0, int x1, int ink, Imaging mask) {
             x1 = im->xsize - 1;
         }
         if (x0 <= x1) {
-            UINT16 *p = (UINT16 *)im->rows_u8[y0];
+            UINT16 *p = im->rows_u16[y0];
             if (mask == NULL) {
                 for (; x0 <= x1; x0++) {
                     p[x0] = (UINT16)ink;
@@ -225,7 +225,7 @@ hline32rgba(Imaging im, int x0, int y0, int x1, int ink, Imaging mask) {
             x1 = im->xsize - 1;
         }
         if (x0 <= x1) {
-            UINT8 *out = (UINT8 *)im->image[y0] + x0 * 4;
+            UINT8 *out = im->rows_u8[y0] + x0 * 4;
             UINT8 *in = (UINT8 *)&ink;
             while (x0 <= x1) {
                 if (mask == NULL || mask->rows_u8[y0][x0]) {

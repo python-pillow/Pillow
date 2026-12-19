@@ -42,8 +42,8 @@ ImagingNegative(Imaging im) {
 
     for (y = 0; y < ysize; y++) {
         // restrict safe: im is read-only, imOut is a fresh allocation.
-        UINT8 *restrict in = (UINT8 *)im->image[y];
-        UINT8 *restrict out = (UINT8 *)imOut->image[y];
+        UINT8 *restrict in = im->rows_u8[y];
+        UINT8 *restrict out = imOut->rows_u8[y];
         for (x = 0; x < linesize; x++) {
             out[x] = ~in[x];
         }

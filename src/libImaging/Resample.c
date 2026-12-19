@@ -373,8 +373,8 @@ _ImagingResampleHorizontal_8bpc(
         if (imIn->bands == 2) {
             for (yy = 0; yy < ysize; yy++) {
                 // Restrict safe: imIn and imOut are distinct.
-                UINT8 *restrict lineIn = (UINT8 *)imIn->image[yy + offset];
-                UINT8 *restrict lineOut = (UINT8 *)imOut->image[yy];
+                UINT8 *restrict lineIn = imIn->rows_u8[yy + offset];
+                UINT8 *restrict lineOut = imOut->rows_u8[yy];
                 for (xx = 0; xx < xsize; xx++) {
                     UINT32 v;
                     xmin = bounds[xx * 2 + 0];
@@ -393,8 +393,8 @@ _ImagingResampleHorizontal_8bpc(
         } else if (imIn->bands == 3) {
             for (yy = 0; yy < ysize; yy++) {
                 // Restrict safe: imIn and imOut are distinct.
-                UINT8 *restrict lineIn = (UINT8 *)imIn->image[yy + offset];
-                UINT8 *restrict lineOut = (UINT8 *)imOut->image[yy];
+                UINT8 *restrict lineIn = imIn->rows_u8[yy + offset];
+                UINT8 *restrict lineOut = imOut->rows_u8[yy];
                 for (xx = 0; xx < xsize; xx++) {
                     UINT32 v;
                     xmin = bounds[xx * 2 + 0];
@@ -414,8 +414,8 @@ _ImagingResampleHorizontal_8bpc(
         } else {
             for (yy = 0; yy < ysize; yy++) {
                 // Restrict safe: imIn and imOut are distinct.
-                UINT8 *restrict lineIn = (UINT8 *)imIn->image[yy + offset];
-                UINT8 *restrict lineOut = (UINT8 *)imOut->image[yy];
+                UINT8 *restrict lineIn = imIn->rows_u8[yy + offset];
+                UINT8 *restrict lineOut = imOut->rows_u8[yy];
                 for (xx = 0; xx < xsize; xx++) {
                     UINT32 v;
                     xmin = bounds[xx * 2 + 0];
@@ -473,7 +473,7 @@ _ImagingResampleVertical_8bpc(
             for (xx = 0; xx < xsize; xx++) {
                 ss0 = 1 << (PRECISION_BITS - 1);
                 for (y = 0; y < ymax; y++) {
-                    ss0 += ((UINT8)imIn->rows_u8[y + ymin][xx]) * k[y];
+                    ss0 += imIn->rows_u8[y + ymin][xx] * k[y];
                 }
                 lineOut[xx] = clip8(ss0);
             }
@@ -484,7 +484,7 @@ _ImagingResampleVertical_8bpc(
         if (imIn->bands == 2) {
             for (yy = 0; yy < ysize; yy++) {
                 // Restrict safe: imOut is a fresh allocation.
-                UINT8 *restrict lineOut = (UINT8 *)imOut->image[yy];
+                UINT8 *restrict lineOut = imOut->rows_u8[yy];
                 k = &kk[yy * ksize];
                 ymin = bounds[yy * 2 + 0];
                 ymax = bounds[yy * 2 + 1];
@@ -492,8 +492,8 @@ _ImagingResampleVertical_8bpc(
                     UINT32 v;
                     ss0 = ss3 = 1 << (PRECISION_BITS - 1);
                     for (y = 0; y < ymax; y++) {
-                        ss0 += ((UINT8)imIn->image[y + ymin][xx * 4 + 0]) * k[y];
-                        ss3 += ((UINT8)imIn->image[y + ymin][xx * 4 + 3]) * k[y];
+                        ss0 += imIn->rows_u8[y + ymin][xx * 4 + 0] * k[y];
+                        ss3 += imIn->rows_u8[y + ymin][xx * 4 + 3] * k[y];
                     }
                     v = MAKE_UINT32(clip8(ss0), 0, 0, clip8(ss3));
                     memcpy(lineOut + xx * sizeof(v), &v, sizeof(v));
@@ -502,7 +502,7 @@ _ImagingResampleVertical_8bpc(
         } else if (imIn->bands == 3) {
             for (yy = 0; yy < ysize; yy++) {
                 // Restrict safe: imOut is a fresh allocation.
-                UINT8 *restrict lineOut = (UINT8 *)imOut->image[yy];
+                UINT8 *restrict lineOut = imOut->rows_u8[yy];
                 k = &kk[yy * ksize];
                 ymin = bounds[yy * 2 + 0];
                 ymax = bounds[yy * 2 + 1];
@@ -510,9 +510,9 @@ _ImagingResampleVertical_8bpc(
                     UINT32 v;
                     ss0 = ss1 = ss2 = 1 << (PRECISION_BITS - 1);
                     for (y = 0; y < ymax; y++) {
-                        ss0 += ((UINT8)imIn->image[y + ymin][xx * 4 + 0]) * k[y];
-                        ss1 += ((UINT8)imIn->image[y + ymin][xx * 4 + 1]) * k[y];
-                        ss2 += ((UINT8)imIn->image[y + ymin][xx * 4 + 2]) * k[y];
+                        ss0 += imIn->rows_u8[y + ymin][xx * 4 + 0] * k[y];
+                        ss1 += imIn->rows_u8[y + ymin][xx * 4 + 1] * k[y];
+                        ss2 += imIn->rows_u8[y + ymin][xx * 4 + 2] * k[y];
                     }
                     v = MAKE_UINT32(clip8(ss0), clip8(ss1), clip8(ss2), 0);
                     memcpy(lineOut + xx * sizeof(v), &v, sizeof(v));
@@ -521,7 +521,7 @@ _ImagingResampleVertical_8bpc(
         } else {
             for (yy = 0; yy < ysize; yy++) {
                 // Restrict safe: imOut is a fresh allocation.
-                UINT8 *restrict lineOut = (UINT8 *)imOut->image[yy];
+                UINT8 *restrict lineOut = imOut->rows_u8[yy];
                 k = &kk[yy * ksize];
                 ymin = bounds[yy * 2 + 0];
                 ymax = bounds[yy * 2 + 1];
@@ -529,10 +529,10 @@ _ImagingResampleVertical_8bpc(
                     UINT32 v;
                     ss0 = ss1 = ss2 = ss3 = 1 << (PRECISION_BITS - 1);
                     for (y = 0; y < ymax; y++) {
-                        ss0 += ((UINT8)imIn->image[y + ymin][xx * 4 + 0]) * k[y];
-                        ss1 += ((UINT8)imIn->image[y + ymin][xx * 4 + 1]) * k[y];
-                        ss2 += ((UINT8)imIn->image[y + ymin][xx * 4 + 2]) * k[y];
-                        ss3 += ((UINT8)imIn->image[y + ymin][xx * 4 + 3]) * k[y];
+                        ss0 += imIn->rows_u8[y + ymin][xx * 4 + 0] * k[y];
+                        ss1 += imIn->rows_u8[y + ymin][xx * 4 + 1] * k[y];
+                        ss2 += imIn->rows_u8[y + ymin][xx * 4 + 2] * k[y];
+                        ss3 += imIn->rows_u8[y + ymin][xx * 4 + 3] * k[y];
                     }
                     v = MAKE_UINT32(clip8(ss0), clip8(ss1), clip8(ss2), clip8(ss3));
                     memcpy(lineOut + xx * sizeof(v), &v, sizeof(v));
@@ -644,8 +644,8 @@ _ImagingResampleHorizontal_32bpc(
 
     // Sizes are invariant over the loop.
     int xsize = imOut->xsize, ysize = imOut->ysize;
-    // Verify caller allocated distinct buffers. This function only uses rows_i32.
-    assert(imIn->rows_i32 != imOut->rows_i32);
+    // Verify caller allocated distinct buffers.
+    assert(imIn->image != imOut->image);
 
     ImagingSectionEnter(&cookie);
 
@@ -671,8 +671,8 @@ _ImagingResampleHorizontal_32bpc(
         case IMAGING_TYPE_FLOAT32:
             for (yy = 0; yy < ysize; yy++) {
                 // Restrict safe: imIn and imOut are distinct.
-                FLOAT32 *restrict lineIn = (FLOAT32 *)imIn->rows_i32[yy + offset];
-                FLOAT32 *restrict lineOut = (FLOAT32 *)imOut->rows_i32[yy];
+                FLOAT32 *restrict lineIn = imIn->rows_f32[yy + offset];
+                FLOAT32 *restrict lineOut = imOut->rows_f32[yy];
                 for (xx = 0; xx < xsize; xx++) {
                     xmin = bounds[xx * 2 + 0];
                     xmax = bounds[xx * 2 + 1];
@@ -704,8 +704,8 @@ _ImagingResampleVertical_32bpc(
 
     // Sizes are invariant over the loop.
     int xsize = imOut->xsize, ysize = imOut->ysize;
-    // Verify caller allocated distinct buffers. This function only uses rows_i32.
-    assert(imIn->rows_i32 != imOut->rows_i32);
+    // Verify caller allocated distinct buffers.
+    assert(imIn->image != imOut->image);
 
     ImagingSectionEnter(&cookie);
 
@@ -730,7 +730,7 @@ _ImagingResampleVertical_32bpc(
         case IMAGING_TYPE_FLOAT32:
             for (yy = 0; yy < ysize; yy++) {
                 // imOut is a fresh allocation, so its row can be hoisted.
-                FLOAT32 *restrict lineOut = (FLOAT32 *)imOut->rows_i32[yy];
+                FLOAT32 *restrict lineOut = imOut->rows_f32[yy];
                 ymin = bounds[yy * 2 + 0];
                 ymax = bounds[yy * 2 + 1];
                 k = &kk[yy * ksize];

@@ -32,7 +32,7 @@ ImagingEpsEncode(Imaging im, ImagingCodecState state, UINT8 *buf, int bytes) {
         state->xsize *= im->pixelsize; /* Hack! */
     }
 
-    in = (UINT8 *)im->image[state->y];
+    in = im->rows_u8[state->y];
 
     for (;;) {
         if (state->state == NEWLINE) {
@@ -69,7 +69,7 @@ ImagingEpsEncode(Imaging im, ImagingCodecState state, UINT8 *buf, int bytes) {
                 state->errcode = IMAGING_CODEC_END;
                 break;
             }
-            in = (UINT8 *)im->image[state->y];
+            in = im->rows_u8[state->y];
         }
     }
 

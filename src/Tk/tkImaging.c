@@ -187,7 +187,7 @@ PyImagingPhotoGet(
     TK_PHOTO_GET_IMAGE(photo, &block);
 
     for (y = 0; y < block.height; y++) {
-        UINT8 *out = (UINT8 *)im->rows_i32[y];
+        UINT8 *out = im->rows_u8[y];
         for (x = 0; x < block.pitch; x += block.pixelSize) {
             for (z = 0; z < block.pixelSize; z++) {
                 int offset = block.offset[z];

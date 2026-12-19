@@ -91,8 +91,7 @@ ImagingPcxDecode(Imaging im, ImagingCodecState state, UINT8 *buf, Py_ssize_t byt
             }
             /* Got a full line, unpack it */
             state->shuffle(
-                (UINT8 *)im->image[state->y + state->yoff] +
-                    state->xoff * im->pixelsize,
+                im->rows_u8[state->y + state->yoff] + state->xoff * im->pixelsize,
                 state->buffer,
                 state->xsize
             );

@@ -40,13 +40,13 @@ ImagingFill(Imaging im, const void *colour) {
     if (im->type == IMAGING_TYPE_I16) {
         const UINT8 *ink = colour;
         int bigendian = isImageI16BigEndian(im);
-        UINT8 *row = im->image8[0];
+        UINT8 *row = im->rows_u8[0];
         for (int x = 0; x < xsize; x++) {
             row[2 * x] = ink[bigendian];
             row[2 * x + 1] = ink[!bigendian];
         }
         for (int y = 1; y < ysize; y++) {
-            memcpy(im->image8[y], row, (size_t)xsize * 2);
+            memcpy(im->rows_u8[y], row, (size_t)xsize * 2);
         }
     } else if (im->pixelsize == 1 || im->pixelsize == 4) { /* LCOV_EXCL_LINE */
         INT32 c = 0L;
@@ -95,7 +95,7 @@ ImagingFillLinearGradient(const ModeID mode) {
         }
     } else if (im->type == IMAGING_TYPE_FLOAT32) {
         for (int y = 0; y < 256; y++) {
-            FLOAT32 *restrict row = (FLOAT32 *)im->rows_i32[y];
+            FLOAT32 *restrict row = im->rows_f32[y];
             for (int x = 0; x < 256; x++) {
                 row[x] = y;
             }
@@ -143,7 +143,7 @@ ImagingFillRadialGradient(const ModeID mode) {
         }
     } else if (im->type == IMAGING_TYPE_FLOAT32) {
         for (int y = 0; y < 256; y++) {
-            FLOAT32 *restrict row = (FLOAT32 *)im->rows_i32[y];
+            FLOAT32 *restrict row = im->rows_f32[y];
             ASSIGN_ROW(row, y);
         }
     } else {

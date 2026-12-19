@@ -235,9 +235,9 @@ ImagingGetExtrema(Imaging im, void *extrema) {
             memcpy(((char *)extrema) + sizeof(imin), &imax, sizeof(imax));
             break;
         case IMAGING_TYPE_FLOAT32:
-            fmin = fmax = ((FLOAT32 *)im->rows_i32[0])[0];
+            fmin = fmax = im->rows_f32[0][0];
             for (int y = 0; y < ysize; y++) {
-                FLOAT32 *in = (FLOAT32 *)im->rows_i32[y];
+                FLOAT32 *in = im->rows_f32[y];
                 for (int x = 0; x < xsize; x++) {
                     // Kept as if/else (unlike the integer branches above),
                     // since float min/max isn't vectorisable due to NaN semantics.
@@ -260,7 +260,7 @@ ImagingGetExtrema(Imaging im, void *extrema) {
             imin = imax = v;
             for (int y = 0; y < ysize; y++) {
                 for (int x = 0; x < xsize; x++) {
-                    pixel = (UINT8 *)im->image[y] + x * sizeof(v);
+                    pixel = im->rows_u8[y] + x * sizeof(v);
                     v = bigendian ? ((UINT16)pixel[0] << 8) + pixel[1]
                                   : pixel[0] + ((UINT16)pixel[1] << 8);
                     if (imin > v) {
@@ -294,13 +294,13 @@ ImagingGetExtremaMultiband(Imaging im, UINT8 extrema[8]) {
         return 0; /* zero size */
     }
 
-    UINT8 *restrict in = (UINT8 *)im->image[0];
+    UINT8 *restrict in = im->rows_u8[0];
     for (int b = 0; b < 4; b++) {
         vmin[b] = vmax[b] = in[b];
     }
 
     for (int y = 0; y < ysize; y++) {
-        UINT8 *restrict in = (UINT8 *)im->image[y];
+        UINT8 *restrict in = im->rows_u8[y];
         for (int x = 0; x < xsize; x++, in += 4) {
             for (int b = 0; b < 4; b++) {
                 vmin[b] = MIN(vmin[b], in[b]);

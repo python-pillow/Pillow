@@ -1954,7 +1954,7 @@ _putdata_impl(ImagingObject *self, PyObject *args) {
         for (i = x = y = 0; i < n; i++) {
             double value;
             set_value_to_item(seq, i);
-            ((FLOAT32 *)image->rows_i32[y])[x] = (FLOAT32)(value * scale + offset);
+            image->rows_f32[y][x] = (FLOAT32)(value * scale + offset);
             if (++x >= (int)image->xsize) {
                 x = 0, y++;
             }
