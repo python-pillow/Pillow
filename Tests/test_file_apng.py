@@ -1,10 +1,14 @@
 from __future__ import annotations
 
+import zlib
 from io import BytesIO
 
 import pytest
 
 from PIL import Image, ImageSequence, PngImagePlugin
+from PIL.PngImagePlugin import o16, o32
+
+from .helper import assert_image_equal
 
 TYPE_CHECKING = False
 if TYPE_CHECKING:
@@ -175,13 +179,12 @@ def test_apng_dispose_op_background_p_mode() -> None:
         assert im.size == (128, 64)
 
 
-def test_apng_dispose_op_background_decompression_bomb() -> None:
-    o16 = PngImagePlugin.o16
-    o32 = PngImagePlugin.o32
-
+def _create_apng(size: tuple[int, int]) -> BytesIO:
     b = BytesIO()
     b.write(PngImagePlugin._MAGIC)
-    PngImagePlugin.putchunk(b, b"IHDR", o32(2**31 - 1), o32(1), b"\x08\x06\x00\x00\x00")
+    PngImagePlugin.putchunk(
+        b, b"IHDR", o32(size[0]), o32(size[1]), b"\x08\x06\x00\x00\x00"
+    )
     PngImagePlugin.putchunk(b, b"acTL", o32(2), o32(0))
     PngImagePlugin.putchunk(
         b,
@@ -195,11 +198,30 @@ def test_apng_dispose_op_background_decompression_bomb() -> None:
         o16(10),
         bytes([PngImagePlugin.Disposal.OP_BACKGROUND, PngImagePlugin.Blend.OP_SOURCE]),
     )
+    return b
+
+
+def test_apng_dispose_op_background_decompression_bomb() -> None:
+    b = _create_apng((2**31 - 1, 1))
     PngImagePlugin.putchunk(b, b"IDAT")
-    PngImagePlugin.putchunk(b, b"IEND")
 
     with pytest.raises(Image.DecompressionBombError):
         Image.open(b)
+
+
+def test_apng_duplicate_ihdr() -> None:
+    b = _create_apng((2, 2))
+    PngImagePlugin.putchunk(b, b"IDAT", zlib.compress(b"\x00" * 5))
+
+    # A later IHDR chunk should not change the image size
+    PngImagePlugin.putchunk(b, b"IHDR", o32(4), o32(2), b"\x08\x06\x00\x00\x00")
+    # Frame width larger than original image width, but smaller than second IHDR width
+    PngImagePlugin.putchunk(b, b"fcTL", o32(1), o32(3), b"\x00" * 18)
+
+    with Image.open(b) as im:
+        assert im.size == (2, 2)
+        with pytest.raises(SyntaxError, match="APNG contains invalid frames"):
+            im.seek(1)
 
 
 def test_apng_blend() -> None:
@@ -230,7 +252,7 @@ def test_apng_blend() -> None:
     with Image.open("Tests/images/apng/blend_op_over_near_transparent.png") as im:
         assert isinstance(im, PngImagePlugin.PngImageFile)
         im.seek(im.n_frames - 1)
-        assert im.getpixel((0, 0)) == (0, 255, 0, 97)
+        assert im.getpixel((0, 0)) == (0, 255, 0, 255)
         assert im.getpixel((64, 32)) == (0, 255, 0, 255)
 
 
@@ -301,8 +323,8 @@ def test_apng_mode() -> None:
         assert isinstance(im, PngImagePlugin.PngImageFile)
         assert im.mode == "RGBA"
         im.seek(im.n_frames - 1)
-        assert im.getpixel((0, 0)) == (0, 0, 128, 191)
-        assert im.getpixel((64, 32)) == (0, 0, 128, 191)
+        assert im.getpixel((0, 0)) == (0, 0, 128, 255)
+        assert im.getpixel((64, 32)) == (0, 0, 128, 255)
 
     with Image.open("Tests/images/apng/mode_grayscale.png") as im:
         assert isinstance(im, PngImagePlugin.PngImageFile)
@@ -315,8 +337,8 @@ def test_apng_mode() -> None:
         assert isinstance(im, PngImagePlugin.PngImageFile)
         assert im.mode == "LA"
         im.seek(im.n_frames - 1)
-        assert im.getpixel((0, 0)) == (128, 191)
-        assert im.getpixel((64, 32)) == (128, 191)
+        assert im.getpixel((0, 0)) == (128, 255)
+        assert im.getpixel((64, 32)) == (128, 255)
 
     with Image.open("Tests/images/apng/mode_palette.png") as im:
         assert isinstance(im, PngImagePlugin.PngImageFile)
@@ -606,6 +628,13 @@ def test_apng_save_duration_loop(tmp_path: Path) -> None:
         assert im.n_frames == 2
         assert im.info["duration"] == 600
 
+    # test missing info duration on an earlier identical frame
+    first_frame = frame.copy()
+    del first_frame.info["duration"]
+    first_frame.save(test_file, save_all=True, append_images=[frame, different_frame])
+    with Image.open(test_file) as im:
+        assert im.info["duration"] == 300
+
 
 def test_apng_save_duration_float(tmp_path: Path) -> None:
     test_file = tmp_path / "temp.png"
@@ -868,7 +897,17 @@ def test_seek_after_close() -> None:
         im.seek(0)
 
 
-@pytest.mark.parametrize("mode", ("RGBA", "RGB", "P"))
+def test_rewind() -> None:
+    with Image.open("Tests/images/apng/delay.png") as im:
+        im.seek(1)
+        expected = im.copy()
+
+        im.seek(0)
+        im.seek(1)
+        assert_image_equal(im, expected)
+
+
+@pytest.mark.parametrize("mode", ("RGBA", "RGB", "P", "LA", "L"))
 @pytest.mark.parametrize("default_image", (True, False))
 @pytest.mark.parametrize("duplicate", (True, False))
 def test_different_modes_in_later_frames(
@@ -876,14 +915,14 @@ def test_different_modes_in_later_frames(
 ) -> None:
     test_file = tmp_path / "temp.png"
 
-    im = Image.new("L", (1, 1))
-    im.save(
-        test_file,
-        save_all=True,
-        default_image=default_image,
-        append_images=[im.convert(mode) if duplicate else Image.new(mode, (1, 1), 1)],
-    )
+    im = Image.new("1", (1, 1))
+    im1 = im.convert(mode) if duplicate else Image.new(mode, (1, 1), 1)
+    if mode == "P" and not duplicate:
+        im1.putpalette((1, 1, 1))
+    im.save(test_file, save_all=True, default_image=default_image, append_images=[im1])
     with Image.open(test_file) as reloaded:
+        if mode == "P":
+            mode = "L" if duplicate else "RGB"
         assert reloaded.mode == mode
 
 

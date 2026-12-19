@@ -23,7 +23,7 @@ __lazy_modules__ = {"re"}
 import re
 from typing import Protocol, cast, overload
 
-from . import ExifTags, Image, ImagePalette
+from . import ExifTags, Image, ImageChops, ImageFilter, ImagePalette
 from ._moire import (
     _add_noise,
     _bayer_resampling,
@@ -91,7 +91,7 @@ def _lut(image: Image.Image, lut: list[int], palette: bool = False) -> Image.Ima
             palette_mode,
         )
         return im
-    elif image.mode in ("L", "RGB"):
+    elif image.mode in {"L", "RGB"}:
         if image.mode == "RGB" and len(lut) == 256:
             lut = lut + lut + lut
         return image.point(lut)
@@ -132,6 +132,12 @@ def autocontrast(
 
     :return: An image.
     """
+    if isinstance(cutoff, tuple) and len(cutoff) != 2:
+        msg = (  # type: ignore[unreachable]
+            "cutoff must be either a tuple of (low, high), or a single number for both"
+        )
+        raise ValueError(msg)
+
     if ignore is not None:
         if isinstance(ignore, int):
             ignore = (ignore,)
@@ -190,10 +196,8 @@ def autocontrast(
             # don't bother
             lut.extend(list(range(256)))
         else:
-            scale = 255.0 / (hi - lo)
-            offset = -lo * scale
             for ix in range(256):
-                ix = int(ix * scale + offset)
+                ix = (ix - lo) * 255 // (hi - lo)
                 if ix < 0:
                     ix = 0
                 elif ix > 255:
@@ -322,11 +326,16 @@ def contain(
     :param size: The requested output size in pixels, given as a
                  (width, height) tuple.
     :param method: Resampling method to use. Default is
-                   :py:attr:`~PIL.Image.Resampling.BICUBIC`.
-                   See :ref:`concept-filters`.
+                   :py:attr:`~PIL.Image.Resampling.BICUBIC`. If the image has
+                   mode "1", "P" or "PA", it is always set to
+                   :py:attr:`~PIL.Image.Resampling.NEAREST`. See
+                   :ref:`concept-filters`.
     :return: An image.
     """
 
+    if size[0] < 0 or size[1] < 0:
+        msg = "Width and height must be >= 0"
+        raise ValueError(msg)
     if image.height == 0:
         return image.crop((0, 0, size[0], 0))
     im_ratio = image.width / image.height
@@ -343,7 +352,7 @@ def contain(
             new_width = round(image.width / image.height * size[1])
             if new_width != size[0]:
                 size = (new_width, size[1])
-    if min(size) == 0:
+    if 0 in size:
         return image.crop((0, 0, *size))
     return image.resize(size, resample=method)
 
@@ -356,32 +365,37 @@ def cover(
     covered, while maintaining the original aspect ratio.
 
     :param image: The image to resize.
-    :param size: The requested output size in pixels, given as a
+    :param size: The requested minimum output size in pixels, given as a
                  (width, height) tuple.
     :param method: Resampling method to use. Default is
-                   :py:attr:`~PIL.Image.Resampling.BICUBIC`.
-                   See :ref:`concept-filters`.
+                   :py:attr:`~PIL.Image.Resampling.BICUBIC`. If the image has
+                   mode "1", "P" or "PA", it is always set to
+                   :py:attr:`~PIL.Image.Resampling.NEAREST`. See
+                   :ref:`concept-filters`.
     :return: An image.
     """
 
+    if size[0] < 0 or size[1] < 0:
+        msg = "Width and height must be >= 0"
+        raise ValueError(msg)
     if image.width == 0:
         return image.crop((0, 0, 0, size[1]))
     if image.height == 0:
         return image.crop((0, 0, size[0], 0))
     im_ratio = image.width / image.height
-    if size[1] == 0:
-        return image.crop((0, 0, 0, 0))
-    dest_ratio = size[0] / size[1]
+    dest_ratio = size[0] / size[1] if size[1] != 0 else im_ratio + 1
 
     if im_ratio != dest_ratio:
         if im_ratio < dest_ratio:
             new_height = round(image.height / image.width * size[0])
             if new_height != size[1]:
                 size = (size[0], new_height)
+                Image._decompression_bomb_check(size)
         else:
             new_width = round(image.width / image.height * size[1])
             if new_width != size[0]:
                 size = (new_width, size[1])
+                Image._decompression_bomb_check(size)
     return image.resize(size, resample=method)
 
 
@@ -392,19 +406,14 @@ def _new_with_fill(
     if image.palette:
         mode = image.palette.mode
         palette = ImagePalette.ImagePalette(mode, image.getpalette(mode))
-        if isinstance(color, tuple) and len(color) in (3, 4):
-            if image.mode == "PA":
-                alpha = color[3] if len(color) == 4 else 255
-                color = (palette.getcolor(color[:3], image), alpha)
-            else:
-                color = palette.getcolor(color, image)
+        if isinstance(color, tuple):
+            color = palette._get_fill(color, image)
     else:
         palette = None
     out = Image.new(image.mode, size, color)
     if palette:
         out.putpalette(palette.palette, mode)
-    if "transparency" in image.info:
-        out.info["transparency"] = image.info["transparency"]
+    out.info = image._copy_info()
     return out
 
 
@@ -419,20 +428,21 @@ def pad(
     Returns a resized and padded version of the image, expanded to fill the
     requested aspect ratio and size.
 
-    :param image: The image to resize and crop.
+    :param image: The image to resize and pad.
     :param size: The requested output size in pixels, given as a
                  (width, height) tuple.
     :param method: Resampling method to use. Default is
-                   :py:attr:`~PIL.Image.Resampling.BICUBIC`.
-                   See :ref:`concept-filters`.
+                   :py:attr:`~PIL.Image.Resampling.BICUBIC`. If the image has
+                   mode "1", "P" or "PA", it is always set to
+                   :py:attr:`~PIL.Image.Resampling.NEAREST`. See
+                   :ref:`concept-filters`.
     :param color: The background color of the padded image.
     :param centering: Control the position of the original image within the
                       padded version.
 
-                          (0.5, 0.5) will keep the image centered
-                          (0, 0) will keep the image aligned to the top left
-                          (1, 1) will keep the image aligned to the bottom
-                          right
+                      * (0.5, 0.5) centers the image
+                      * (0, 0) aligns the image to the top left
+                      * (1, 1) aligns the image to the bottom right
     :return: An image.
     """
 
@@ -479,8 +489,10 @@ def scale(
     :param image: The image to rescale.
     :param factor: The expansion factor, as a float.
     :param resample: Resampling method to use. Default is
-                     :py:attr:`~PIL.Image.Resampling.BICUBIC`.
-                     See :ref:`concept-filters`.
+                     :py:attr:`~PIL.Image.Resampling.BICUBIC`. If the image has
+                     mode "1", "P" or "PA", it is always set to
+                     :py:attr:`~PIL.Image.Resampling.NEAREST`. See
+                     :ref:`concept-filters`.
     :returns: An :py:class:`~PIL.Image.Image` object.
     """
     if factor == 1:
@@ -490,7 +502,7 @@ def scale(
         raise ValueError(msg)
     else:
         size = (round(factor * image.width), round(factor * image.height))
-        if min(size) == 0:
+        if 0 in size:
             return image.crop((0, 0, *size))
         return image.resize(size, resample)
 
@@ -499,8 +511,8 @@ class SupportsGetMesh(Protocol):
     """
     An object that supports the ``getmesh`` method, taking an image as an
     argument, and returning a list of tuples. Each tuple contains two tuples,
-    the source box as a tuple of 4 integers, and a tuple of 8 integers for the
-    final quadrilateral, in order of top left, bottom left, bottom right, top
+    the final box as a tuple of 4 integers, and a tuple of 8 integers for the
+    source quadrilateral, in order of top left, bottom left, bottom right, top
     right.
     """
 
@@ -575,7 +587,8 @@ def expand(
                    all four sides. A 2-tuple specifies the horizontal and
                    vertical border widths. A 4-tuple specifies the widths of
                    the left, top, right and bottom borders.
-    :param fill: Pixel fill value (a color value).  Default is 0 (black).
+    :param fill: Border color. The default is 0 (a black border in grayscale or
+                   RGB images, and a transparent border in RGBA images).
     :return: An image.
     """
     left, top, right, bottom = _border(border)
@@ -603,12 +616,15 @@ def fit(
     :param size: The requested output size in pixels, given as a
                  (width, height) tuple.
     :param method: Resampling method to use. Default is
-                   :py:attr:`~PIL.Image.Resampling.BICUBIC`.
-                   See :ref:`concept-filters`.
+                   :py:attr:`~PIL.Image.Resampling.BICUBIC`. If the image has
+                   mode "1", "P" or "PA", it is always set to
+                   :py:attr:`~PIL.Image.Resampling.NEAREST`. See
+                   :ref:`concept-filters`.
     :param bleed: Remove a border around the outside of the image from all
                   four edges. The value is a decimal percentage (use 0.01 for
                   one percent). The default value is 0 (no border).
-                  Cannot be greater than or equal to 0.5.
+                  Values less than 0, or greater than or equal to 0.5,
+                  are treated as 0.
     :param centering: Control the cropping position.  Use (0.5, 0.5) for
                       center cropping (e.g. if cropping the width, take 50% off
                       of the left side, and therefore 50% off the right side).
@@ -626,7 +642,7 @@ def fit(
     # kevin@cazabon.com
     # https://www.cazabon.com
 
-    if min(size) == 0:
+    if 0 in size:
         return image.crop((0, 0, *size))
     centering_x, centering_y = centering
 
@@ -701,6 +717,90 @@ def grayscale(image: Image.Image) -> Image.Image:
     return image.convert("L")
 
 
+def sepia(image: Image.Image) -> Image.Image:
+    """
+    Apply a sepia tone to the image.
+
+    :param image: The image to modify.
+    :return: An image.
+
+    .. versionadded:: 13.1.0
+    """
+    if image.mode != "RGB":
+        image = image.convert("RGB")
+
+    return image.convert(
+        "RGB",
+        matrix=(
+            0.393,
+            0.769,
+            0.189,
+            0,
+            0.349,
+            0.686,
+            0.168,
+            0,
+            0.272,
+            0.534,
+            0.131,
+            0,
+        ),
+    )
+
+
+def _sobel(image: Image.Image) -> Image.Image:
+    out = Image.new("L", image.size)
+    if min(image.size) <= 2:
+        return out
+
+    if image.mode != "L":
+        image = image.convert("L")
+
+    Kx = [-1, 0, 1, -2, 0, 2, -1, 0, 1]
+    Ky = [1, 2, 1, 0, 0, 0, -1, -2, -1]
+
+    # Kernel clips to 0-255, so |g| is the sum of the positive and negative halves
+    gx, gx_neg, gy, gy_neg = (
+        image.filter(ImageFilter.Kernel((3, 3), [s * v for v in k], 1))
+        for k in (Kx, Ky)
+        for s in (1, -1)
+    )
+    mag = ImageChops.add(ImageChops.add(gx, gx_neg), ImageChops.add(gy, gy_neg))
+
+    # Edge pixels have no full neighbourhood and stay 0
+    out.paste(mag.crop((1, 1, image.width - 1, image.height - 1)), (1, 1))
+    return out
+
+
+def neon(
+    image: Image.Image, color: tuple[int, int, int] = (255, 0, 255), alpha: float = 0.2
+) -> Image.Image:
+    """
+    Apply a neon glow effect to an image using edge detection,
+    blur-based glow generation, colorization, and alpha blending.
+
+    :param image: The image to be used for the effect
+    :param color: RGB color to be used for the neon effect
+    :param alpha: The intensity of the neon effect. If alpha is 0.0, the image is
+        converted to RGB and returned without any further changes.
+    :return: An RGB image.
+
+    .. versionadded:: 13.1.0
+    """
+    edges = _sobel(image).filter(ImageFilter.GaussianBlur(2))
+
+    # Apply a glow-enhancing mask transformation
+    glow = edges.point(lambda value: 255 - ((255 - value) ** 2 // 255))
+
+    # Apply a color tint to the intensity mask
+    neon = Image.merge(
+        "RGB",
+        tuple(glow.point(lambda value: min(255, int(value * c / 255))) for c in color),
+    )
+
+    return Image.blend(image.convert("RGB"), neon, alpha)
+
+
 def invert(image: Image.Image) -> Image.Image:
     """
     Invert (negate) the image.
@@ -709,7 +809,14 @@ def invert(image: Image.Image) -> Image.Image:
     :return: An image.
     """
     lut = list(range(255, -1, -1))
-    return image.point(lut) if image.mode == "1" else _lut(image, lut, palette=True)
+    out = image.point(lut) if image.mode == "1" else _lut(image, lut, palette=True)
+
+    transparency = out.info.get("transparency")
+    if image.mode in {"1", "L"} and isinstance(transparency, int):
+        out.info["transparency"] = lut[transparency]
+    elif image.mode == "RGB" and isinstance(transparency, (tuple, list)):
+        out.info["transparency"] = tuple(lut[channel] for channel in transparency)
+    return out
 
 
 def mirror(image: Image.Image) -> Image.Image:
@@ -763,10 +870,10 @@ def posterize(image: Image.Image, bits: int) -> Image.Image:
 
 def solarize(image: Image.Image, threshold: int = 128) -> Image.Image:
     """
-    Invert all pixel values above a threshold.
+    Invert all pixel values at or above a threshold.
 
     :param image: The image to solarize.
-    :param threshold: All pixels above this grayscale level are inverted.
+    :param threshold: All pixels at or above this grayscale level are inverted.
     :return: An image.
     """
     lut = []
@@ -786,6 +893,12 @@ def exif_transpose(image: Image.Image, *, in_place: Literal[True]) -> None: ...
 def exif_transpose(
     image: Image.Image, *, in_place: Literal[False] = False
 ) -> Image.Image: ...
+
+
+@overload
+def exif_transpose(
+    image: Image.Image, *, in_place: bool = False
+) -> Image.Image | None: ...
 
 
 def exif_transpose(image: Image.Image, *, in_place: bool = False) -> Image.Image | None:

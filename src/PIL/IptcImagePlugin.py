@@ -141,7 +141,10 @@ class IptcImageFile(ImageFile.ImageFile):
             if compression == "raw":
                 # To simplify access to the extracted file,
                 # prepend a PPM header
+                formats = ["PPM"]
                 o.write(b"P5\n%d %d\n255\n" % self.size)
+            else:
+                formats = ["JPEG"]
             while True:
                 type, size = self.field()
                 if type != (8, 10):
@@ -153,12 +156,18 @@ class IptcImageFile(ImageFile.ImageFile):
                     o.write(s)
                     size -= len(s)
 
-            with Image.open(o) as _im:
+            with Image.open(o, formats=formats) as _im:
+                if _im.size != self.size:
+                    msg = "Unexpected image size"
+                    raise ValueError(msg)
                 if band is not None:
                     bands = [Image.new("L", _im.size)] * Image.getmodebands(self.mode)
                     bands[band] = _im
                     im = Image.merge(self.mode, bands)
                 else:
+                    if _im.mode != self.mode:
+                        msg = "Unexpected image mode"
+                        raise ValueError(msg)
                     im = _im
                     im.load()
                 self.im = im.im
@@ -195,13 +204,14 @@ def getiptcinfo(
         if photoshop:
             data = photoshop.get(0x0404)
 
-    elif isinstance(im, TiffImagePlugin.TiffImageFile):
-        # get raw data from the IPTC/NAA tag (PhotoShop tags the data
-        # as 4-byte integers, so we cannot use the get method...)
-        try:
-            data = im.tag_v2._tagdata[TiffImagePlugin.IPTC_NAA_CHUNK]
-        except KeyError:
-            pass
+    elif (
+        isinstance(im, TiffImagePlugin.TiffImageFile)
+        and TiffImagePlugin.IPTC_NAA_CHUNK in im.tag_v2
+    ):
+        from . import TiffTags
+
+        im.tag_v2.tagtype[TiffImagePlugin.IPTC_NAA_CHUNK] = TiffTags.UNDEFINED
+        data = im.tag_v2[TiffImagePlugin.IPTC_NAA_CHUNK]
 
     if data is None:
         return None  # no properties

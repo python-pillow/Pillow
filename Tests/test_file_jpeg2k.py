@@ -138,6 +138,12 @@ def test_tiled_offset_too_small(card: ImageFile.ImageFile) -> None:
         roundtrip(card, tile_size=(128, 128), tile_offset=(0, 0), offset=(128, 32))
 
 
+@pytest.mark.parametrize("offset", ((32, 32), (0, 481), (641, 0), (641, 481)))
+def test_offset_rt(card: ImageFile.ImageFile, offset: tuple[int, int]) -> None:
+    im = roundtrip(card, offset=offset)
+    assert_image_equal(im, card)
+
+
 def test_irreversible_rt(card: ImageFile.ImageFile) -> None:
     im = roundtrip(card, irreversible=True, quality_layers=[20])
     assert_image_similar(im, card, 2.0)
@@ -253,6 +259,28 @@ def test_oversized_box_length(tbox: bytes) -> None:
     )
     with pytest.raises(SyntaxError, match="Box length too large"):
         Jpeg2KImagePlugin.Jpeg2KImageFile(BytesIO(data))
+
+
+def test_large_skipped_box() -> None:
+    xml = b" " * 2 * 1024 * 1024
+    box = _binary.o32be(8 + len(xml)) + b"xml " + xml
+    with open("Tests/images/test-card-lossless.jp2", "rb") as fp:
+        data = fp.read()
+    data = data[:326] + box + data[326:]
+
+    with Image.open(BytesIO(data)) as im:
+        assert_image_equal_tofile(im, "Tests/images/test-card-lossless.jp2")
+
+    class FailingSeek(BytesIO):
+        def seek(self, offset: int, whence: int = os.SEEK_SET) -> int:
+            if whence == os.SEEK_CUR and offset > 512 * 1024:
+                msg = "seek refused"
+                raise OSError(msg)
+            return super().seek(offset, whence)
+
+    with Image.open(FailingSeek(data)) as im:
+        with pytest.raises(OSError, match="seek refused"):
+            im.load()
 
 
 def test_layers_type(card: ImageFile.ImageFile, tmp_path: Path) -> None:
@@ -412,8 +440,12 @@ def test_16bit_monochrome(ext: str) -> None:
 
 def test_16bit_j2k_roundtrips() -> None:
     with Image.open("Tests/images/16bit.cropped.j2k") as j2k:
-        im = roundtrip(j2k)
-        assert_image_equal(im, j2k)
+        for im in (
+            roundtrip(j2k),
+            roundtrip(j2k, tile_size=(32, 32)),
+            roundtrip(j2k.convert("I;16B")),
+        ):
+            assert_image_equal(im, j2k)
 
 
 def test_16bit_jp2_roundtrips() -> None:
@@ -591,3 +623,37 @@ def test_9bit() -> None:
     with Image.open("Tests/images/9bit.j2k") as im:
         assert im.mode == "I;16"
         assert im.size == (128, 128)
+
+
+def test_xml_metadata() -> None:
+    im = Image.new("L", (1, 1))
+    xml_boxes = ["xml metadata1", b"xml metadata2"]
+    for xml in xml_boxes:
+        out = BytesIO()
+        im.save(out, "JPEG2000", xml=xml)
+
+        with Image.open(out) as reloaded:
+            expected = xml.encode() if isinstance(xml, str) else xml
+            assert reloaded.info["xml"] == expected
+
+    # Multiple XML boxes
+    out = BytesIO()
+    im.save(out, "JPEG2000", xml=xml_boxes, comment="comment")
+    with Image.open(out) as im:
+        if isinstance(xml_boxes[0], str):
+            xml_boxes[0] = xml_boxes[0].encode()
+        assert im.info["xml"] == xml_boxes
+        assert im.info["comment"] == b"comment"
+
+
+@pytest.mark.parametrize("xmp", ("xmp", b"xmp"))
+def test_xmp_metadata(xmp: str | bytes) -> None:
+    im = Image.new("L", (1, 1))
+
+    out = BytesIO()
+    im.save(out, "JPEG2000", xmp=xmp)
+
+    with Image.open(out) as im:
+        if isinstance(xmp, str):
+            xmp = xmp.encode()
+        assert im.info["xmp"] == xmp

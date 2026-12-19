@@ -445,6 +445,9 @@ median_cut(PixelList *hl[3], uint32_t imPixelCount, int nPixels) {
     BoxNode *thisNode;
 
     h = ImagingQuantHeapNew(box_heap_cmp);
+    if (!h) {
+        return NULL;
+    }
     /* malloc check ok, small constant allocation */
     root = malloc(sizeof(BoxNode));
     if (!root) {
@@ -461,7 +464,11 @@ median_cut(PixelList *hl[3], uint32_t imPixelCount, int nPixels) {
     root->volume = -1;
     root->pixelCount = imPixelCount;
 
-    ImagingQuantHeapAdd(h, (void *)root);
+    if (!ImagingQuantHeapAdd(h, (void *)root)) {
+        free(root);
+        ImagingQuantHeapFree(h);
+        return NULL;
+    }
     while (--nPixels) {
         do {
             if (!ImagingQuantHeapRemove(h, (void **)&thisNode)) {
@@ -469,11 +476,16 @@ median_cut(PixelList *hl[3], uint32_t imPixelCount, int nPixels) {
             }
         } while (compute_box_volume(thisNode) == 1);
         if (!split(thisNode)) {
+            free(root);
             ImagingQuantHeapFree(h);
             return NULL;
         }
-        ImagingQuantHeapAdd(h, (void *)(thisNode->l));
-        ImagingQuantHeapAdd(h, (void *)(thisNode->r));
+        if (!ImagingQuantHeapAdd(h, (void *)(thisNode->l)) ||
+            !ImagingQuantHeapAdd(h, (void *)(thisNode->r))) {
+            free(root);
+            ImagingQuantHeapFree(h);
+            return NULL;
+        }
     }
 done:
     ImagingQuantHeapFree(h);
@@ -654,7 +666,7 @@ map_image_pixels_from_quantized_pixels(
     uint32_t *avgDist,
     uint32_t **avgDistSortKey,
     uint32_t *pixelArray,
-    uint32_t *avg[3],
+    uint64_t *avg[3],
     uint32_t *count
 ) {
     uint32_t *aD, **aDSK;
@@ -770,7 +782,7 @@ compute_palette_from_median_cut(
     uint32_t i;
     uint32_t paletteEntry;
     Pixel *p;
-    uint32_t *avg[3];
+    uint64_t *avg[3];
     uint32_t *count;
 
     *palette = NULL;
@@ -783,7 +795,7 @@ compute_palette_from_median_cut(
     }
     for (i = 0; i < 3; i++) {
         /* malloc check ok, using calloc */
-        if (!(avg[i] = calloc(nPaletteEntries, sizeof(uint32_t)))) {
+        if (!(avg[i] = calloc(nPaletteEntries, sizeof(uint64_t)))) {
             for (i = 0; i < 3; i++) {
                 if (avg[i]) {
                     free(avg[i]);
@@ -837,7 +849,7 @@ compute_palette_from_median_cut(
 
 static int
 recompute_palette_from_averages(
-    Pixel *palette, uint32_t nPaletteEntries, uint32_t *avg[3], uint32_t *count
+    Pixel *palette, uint32_t nPaletteEntries, uint64_t *avg[3], uint32_t *count
 ) {
     uint32_t i;
 
@@ -855,7 +867,7 @@ compute_palette_from_quantized_pixels(
     uint32_t nPixels,
     Pixel *palette,
     uint32_t nPaletteEntries,
-    uint32_t *avg[3],
+    uint64_t *avg[3],
     uint32_t *count,
     uint32_t *qp
 ) {
@@ -863,7 +875,7 @@ compute_palette_from_quantized_pixels(
 
     memset(count, 0, sizeof(uint32_t) * nPaletteEntries);
     for (i = 0; i < 3; i++) {
-        memset(avg[i], 0, sizeof(uint32_t) * nPaletteEntries);
+        memset(avg[i], 0, sizeof(uint64_t) * nPaletteEntries);
     }
     for (i = 0; i < nPixels; i++) {
         if (qp[i] >= nPaletteEntries) {
@@ -891,7 +903,7 @@ k_means(
     uint32_t *qp,
     int threshold
 ) {
-    uint32_t *avg[3];
+    uint64_t *avg[3];
     uint32_t *count;
     uint32_t i;
     uint32_t *avgDist;
@@ -899,7 +911,7 @@ k_means(
     int changes;
     int built = 0;
 
-    if (nPaletteEntries > UINT32_MAX / (sizeof(uint32_t))) {
+    if (nPaletteEntries > UINT32_MAX / (sizeof(uint64_t))) {
         return 0;
     }
     /* malloc check ok, using calloc */
@@ -911,7 +923,7 @@ k_means(
     }
     for (i = 0; i < 3; i++) {
         /* malloc check ok, using calloc */
-        if (!(avg[i] = calloc(nPaletteEntries, sizeof(uint32_t)))) {
+        if (!(avg[i] = calloc(nPaletteEntries, sizeof(uint64_t)))) {
             goto error_1;
         }
     }
@@ -1168,7 +1180,7 @@ quantize2(
 ) {
     HashTable *h;
     uint32_t i;
-    uint32_t mean[3];
+    uint64_t mean[3];
     Pixel *p;
     DistanceData data;
 
@@ -1276,7 +1288,7 @@ ImagingQuantize(Imaging im, int colors, ImagingQuantizeMethod method, int kmeans
     ImagingSectionCookie cookie;
 
     if (!im) {
-        return ImagingError_ModeError();
+        return ImagingError_ValueError(NULL);
     }
     if (colors < 1 || colors > 256) {
         /* FIXME: for colors > 256, consider returning an RGB image
@@ -1286,13 +1298,16 @@ ImagingQuantize(Imaging im, int colors, ImagingQuantizeMethod method, int kmeans
 
     if (im->mode != IMAGING_MODE_L && im->mode != IMAGING_MODE_P &&
         im->mode != IMAGING_MODE_RGB && im->mode != IMAGING_MODE_RGBA) {
-        return ImagingError_ModeError();
+        return ImagingError_ModeError("only modes L, P, RGB or RGBA supported");
     }
 
     /* only octree and imagequant supports RGBA */
     if (im->mode == IMAGING_MODE_RGBA && method != IMAGING_QUANTIZE_FASTOCTREE &&
         method != IMAGING_QUANTIZE_LIBIMAGEQUANT) {
-        return ImagingError_ModeError();
+        return ImagingError_ModeError(
+            "Fast Octree (method == 2) and libimagequant (method == 3) "
+            "are the only valid methods for quantizing RGBA images"
+        );
     }
 
     // Hoisted here as these are invariant over the loops below.

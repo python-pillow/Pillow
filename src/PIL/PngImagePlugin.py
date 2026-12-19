@@ -44,6 +44,7 @@ __lazy_modules__ = {
 
 import itertools
 import logging
+import os
 import re
 import struct
 import warnings
@@ -187,10 +188,9 @@ class ChunkStream:
             pos = self.fp.tell()
             length = i32(s)
 
-        if not is_cid(cid):
-            if not ImageFile.LOAD_TRUNCATED_IMAGES:
-                msg = f"broken PNG file (chunk {repr(cid)})"
-                raise SyntaxError(msg)
+        if not is_cid(cid) and not ImageFile.LOAD_TRUNCATED_IMAGES:
+            msg = f"broken PNG file (chunk {repr(cid)})"
+            raise SyntaxError(msg)
 
         return cid, pos, length
 
@@ -441,17 +441,26 @@ class PngStream(ChunkStream):
         self.im_info = self.rewind_state.info.copy()
         self.im_tile = self.rewind_state.tile
         self._seq_num = self.rewind_state.seq_num
+        self.queue = []
 
     def chunk_iCCP(self, pos: int, length: int) -> bytes:
         # ICC profile
         assert self.fp is not None
         s = ImageFile._safe_read(self.fp, length)
+        if "icc_profile" in self.im_info:
+            # Only use the first iCCP chunk
+            return s
         # according to PNG spec, the iCCP chunk contains:
         # Profile name  1-79 bytes (character string)
         # Null separator        1 byte (null character)
         # Compression method    1 byte (0)
         # Compressed profile    n bytes (zlib with deflate compression)
         i = s.find(b"\0")
+        if i == -1 or i + 1 == len(s):
+            if ImageFile.LOAD_TRUNCATED_IMAGES:
+                return s
+            msg = "Truncated iCCP chunk"
+            raise ValueError(msg)
         logger.debug("iCCP profile name %r", s[:i])
         comp_method = s[i + 1]
         logger.debug("Compression method %s", comp_method)
@@ -479,6 +488,9 @@ class PngStream(ChunkStream):
                 return s
             msg = "Truncated IHDR chunk"
             raise ValueError(msg)
+        if self.im_mode:
+            # Only use the first IHDR chunk
+            return s
         self.im_size = i32(s, 0), i32(s, 4)
         try:
             self.im_mode, self.im_rawmode = _MODES[(s[8], s[9])]
@@ -527,11 +539,16 @@ class PngStream(ChunkStream):
                 i = s.find(b"\0")
                 if i >= 0:
                     self.im_info["transparency"] = i
-            else:
+            elif self.im_palette and self.im_palette[0] == "RGB":
                 # otherwise, we have a byte string with one alpha value
-                # for each palette entry
-                self.im_info["transparency"] = s
-        elif self.im_mode in ("1", "L", "I;16", "RGB"):
+                # for each palette entry.
+                # Entries after the end of the chunk are opaque
+                palette = self.im_palette[1]
+                self.im_palette = "RGBA", b"".join(
+                    palette[i * 3 : i * 3 + 3] + (s[i : i + 1] or b"\xff")
+                    for i in range(len(palette) // 3)
+                )
+        elif self.im_mode in {"1", "L", "I;16", "RGB"}:
             # 2 bytes for greyscale, 6 for truecolour
             if length < (6 if self.im_mode == "RGB" else 2):
                 if ImageFile.LOAD_TRUNCATED_IMAGES:
@@ -540,7 +557,7 @@ class PngStream(ChunkStream):
                 raise ValueError(msg)
             if self.im_mode == "1":
                 self.im_info["transparency"] = 255 if i16(s) else 0
-            elif self.im_mode in ("L", "I;16"):
+            elif self.im_mode in {"L", "I;16"}:
                 value = i16(s)
                 if self.im_rawmode in {"L;2", "L;4"}:
                     # Scale the grey level to match the unpacked 8-bit pixels
@@ -624,12 +641,12 @@ class PngStream(ChunkStream):
             k = s
             v = b""
         if k:
+            self.check_text_memory(len(v))
             k_str = k.decode("latin-1", "strict")
             v_str = v.decode("latin-1", "replace")
 
             self.im_info[k_str] = v if k == b"exif" else v_str
             self.im_text[k_str] = v_str
-            self.check_text_memory(len(v_str))
 
         return s
 
@@ -660,11 +677,11 @@ class PngStream(ChunkStream):
             v = b""
 
         if k:
+            self.check_text_memory(len(v))
             k_str = k.decode("latin-1", "strict")
             v_str = v.decode("latin-1", "replace")
 
             self.im_info[k_str] = self.im_text[k_str] = v_str
-            self.check_text_memory(len(v_str))
 
         return s
 
@@ -696,6 +713,7 @@ class PngStream(ChunkStream):
                     return s
             else:
                 return s
+        self.check_text_memory(len(v))
         if k == b"XML:com.adobe.xmp":
             self.im_info["xmp"] = v
         try:
@@ -707,7 +725,6 @@ class PngStream(ChunkStream):
             return s
 
         self.im_info[k_str] = self.im_text[k_str] = iTXt(v_str, lang_str, tk_str)
-        self.check_text_memory(len(v_str))
 
         return s
 
@@ -798,9 +815,10 @@ def _accept(prefix: bytes) -> bool:
 # Image plugin for PNG images.
 
 
-class PngImageFile(ImageFile.ImageFile):
+class PngImageFile(ImageFile.SeekableImageFile):
     format = "PNG"
     format_description = "Portable network graphics"
+    _constant_mode_and_size = True
 
     def _open(self) -> None:
         assert self.fp is not None
@@ -851,8 +869,9 @@ class PngImageFile(ImageFile.ImageFile):
         self.default_image = self.info.get("default_image", False)
 
         if self.png.im_palette:
-            rawmode, data = self.png.im_palette
-            self.palette = ImagePalette.raw(rawmode, data)
+            mode, data = self.png.im_palette
+            self.palette = ImagePalette.ImagePalette(mode, data)
+            self.palette.dirty = 1
 
         if cid == b"fdAT":
             self.__prepare_idat = length - 4
@@ -902,20 +921,12 @@ class PngImageFile(ImageFile.ImageFile):
 
         super().verify()
 
-    def seek(self, frame: int) -> None:
-        if not self._seek_check(frame):
-            return
+    def _seek_to(self, frame: int) -> None:
         if frame < self.__frame:
             self._seek(0, True)
 
-        last_frame = self.__frame
-        try:
-            for f in range(self.__frame + 1, frame + 1):
-                self._seek(f)
-        except EOFError as e:
-            self.seek(last_frame)
-            msg = "no more images in APNG file"
-            raise EOFError(msg) from e
+        for f in range(self.__frame + 1, frame + 1):
+            self._seek(f)
 
     def _seek(self, frame: int, rewind: bool = False) -> None:
         assert self.png is not None
@@ -1066,7 +1077,7 @@ class PngImageFile(ImageFile.ImageFile):
         assert self.png is not None
         assert self.fp is not None
         if self.__idat != 0:
-            self.fp.read(self.__idat)
+            self.fp.seek(self.__idat, os.SEEK_CUR)
         while True:
             self.fp.read(4)  # CRC
 
@@ -1075,7 +1086,7 @@ class PngImageFile(ImageFile.ImageFile):
             except (struct.error, SyntaxError):
                 break
 
-            if cid == b"IEND":
+            if cid == b"IEND" or not is_cid(cid):
                 break
             elif cid == b"fcTL" and self.is_animated:
                 # start of the next frame, stop reading
@@ -1084,24 +1095,23 @@ class PngImageFile(ImageFile.ImageFile):
                 break
 
             try:
-                self.png.call(cid, pos, length)
-            except UnicodeDecodeError:
-                break
-            except EOFError:
-                if cid == b"fdAT":
-                    length -= 4
                 try:
+                    self.png.call(cid, pos, length)
+                except UnicodeDecodeError:
+                    break
+                except EOFError:
+                    if cid == b"fdAT":
+                        length -= 4
                     ImageFile._safe_read(self.fp, length)
-                except OSError as e:
-                    if ImageFile.LOAD_TRUNCATED_IMAGES:
-                        break
-                    else:
-                        raise e
-            except AttributeError:
-                logger.debug("%r %s %s (unknown)", cid, pos, length)
-                s = ImageFile._safe_read(self.fp, length)
-                if cid[1:2].islower():
-                    self.private_chunks.append((cid, s, True))
+                except AttributeError:
+                    logger.debug("%r %s %s (unknown)", cid, pos, length)
+                    s = ImageFile._safe_read(self.fp, length)
+                    if cid[1:2].islower():
+                        self.private_chunks.append((cid, s, True))
+            except OSError:
+                if ImageFile.LOAD_TRUNCATED_IMAGES:
+                    break
+                raise
         self._text = self.png.im_text
         if not self.is_animated:
             self.png.close()
@@ -1109,7 +1119,12 @@ class PngImageFile(ImageFile.ImageFile):
         else:
             if self._prev_im and self.blend_op == Blend.OP_OVER:
                 updated = self._crop(self.im, self.dispose_extent)
-                if self.im.mode == "RGB" and "transparency" in self.info:
+                if self.im.mode in {"LA", "RGBA"}:
+                    updated = Image.core.alpha_composite(
+                        self._crop(self._prev_im, self.dispose_extent), updated
+                    )
+                    mask = None
+                elif self.im.mode == "RGB" and "transparency" in self.info:
                     mask = updated.convert_transparent(
                         "RGBA", self.info["transparency"]
                     )
@@ -1126,7 +1141,10 @@ class PngImageFile(ImageFile.ImageFile):
                     self.im = self._prev_im.copy()
                 else:
                     self.im = self._prev_im
-                self.im.paste(updated, self.dispose_extent, mask)
+                if mask is not None:
+                    self.im.paste(updated, self.dispose_extent, mask)
+                else:
+                    self.im.paste(updated, self.dispose_extent)
 
     def _getexif(self) -> dict[int, Any] | None:
         if "exif" not in self.info:
@@ -1264,7 +1282,8 @@ def _write_multiple_frames(
                 bbox = delta.getbbox(alpha_only=False)
                 if not bbox and "duration" in encoderinfo:
                     new_duration = (
-                        previous.encoderinfo["duration"] + encoderinfo["duration"]
+                        previous.encoderinfo.get("duration", 0)
+                        + encoderinfo["duration"]
                     )
                     delay = Fraction(new_duration / 1000).limit_denominator(65535)
                     if delay.numerator <= 65535:
@@ -1371,7 +1390,13 @@ def _save(
         different_palette = None
         append_images = im.encoderinfo.get("append_images", [])
         for im_seq in itertools.chain([im], append_images):
-            for im_frame in ImageSequence.Iterator(im_seq):
+            im_frames = (
+                ImageSequence.Iterator(im_seq)
+                if isinstance(im_seq, ImageFile.SeekableImageFile)
+                and not im_seq._constant_mode_and_size
+                else [im_seq]
+            )
+            for im_frame in im_frames:
                 modes.add(im_frame.mode)
                 sizes.add(im_frame.size)
                 if im_frame.mode == "P":
@@ -1384,17 +1409,41 @@ def _save(
                                 different_palette = True
                         else:
                             palette = frame_palette
-                elif im_frame.mode in ("RGBA", "RGBA"):
+                elif im_frame.mode in {"RGBA", "RGB", "LA"}:
                     different_palette = False
         if different_palette:
             # APNG can only contain a single PLTE, so use another mode.
             mode = "RGBA" if palette_frame_with_alpha else "RGB"
+        elif "LA" in modes:
+            grayscale_modes = {
+                "1",
+                "L",
+                "LA",
+                "La",
+                "I",
+                "I;16",
+                "I;16L",
+                "I;16B",
+                "I;16N",
+                "F",
+            }
+            mode = "LA" if modes.issubset(grayscale_modes) else "RGBA"
         else:
-            for mode in ("RGBA", "RGB", "P"):
+            for mode in ("RGBA", "RGB", "P", "L"):
                 if mode in modes:
                     break
             else:
                 mode = modes.pop()
+            if mode == "P" and len(modes) > 1:
+                if palette and any(
+                    palette[i : i + 3] != [i // 3] * 3
+                    for i in range(0, len(palette), 3)
+                ):
+                    # Palette is not grayscale, so cannot represent other modes
+                    mode = "RGBA" if palette_frame_with_alpha else "RGB"
+                else:
+                    # Palette is grayscale, so can be simplified to L
+                    mode = "L"
         size = tuple(max(frame_size[i] for frame_size in sizes) for i in range(2))
     else:
         size = im.size
@@ -1501,9 +1550,9 @@ def _save(
             else:
                 msg = "transparency for P must be an integer or bytes"
                 raise ValueError(msg)
-        elif im.mode in ("1", "L", "I", "I;16"):
+        elif im.mode in {"1", "L", "I", "I;16"}:
             if isinstance(transparency, int):
-                transparency = max(0, min(65535, transparency))
+                transparency = max(0, min(1 if im.mode == "1" else 65535, transparency))
                 chunk(fp, b"tRNS", o16(transparency))
             else:
                 msg = f"transparency for {im.mode} must be an integer"

@@ -29,8 +29,14 @@ ImagingConvertMatrix(Imaging im, const ModeID mode, const float m[12]) {
     ImagingSectionCookie cookie;
 
     /* Assume there's enough data in the buffer */
-    if (!im || im->bands != 3) {
-        return (Imaging)ImagingError_ModeError();
+    if (!im) {
+        return (Imaging)ImagingError_ValueError(NULL);
+    }
+
+    if (im->bands != 3) {
+        return (Imaging)ImagingError_ModeError(
+            "only modes RGB, YCbCr, LAB or HSV supported"
+        );
     }
 
     if (mode == IMAGING_MODE_L) {
@@ -77,13 +83,14 @@ ImagingConvertMatrix(Imaging im, const ModeID mode, const float m[12]) {
                 out[0] = CLIPF(v0);
                 out[1] = CLIPF(v1);
                 out[2] = CLIPF(v2);
+                out[3] = 0;
                 in += 4;
                 out += 4;
             }
             ImagingSectionLeave(&cookie);
         }
     } else {
-        return (Imaging)ImagingError_ModeError();
+        return (Imaging)ImagingError_ModeError("illegal conversion");
     }
 
     return imOut;

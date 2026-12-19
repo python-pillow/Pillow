@@ -131,11 +131,11 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
             frame.save(image_io, "dib")
 
             if bits != 32:
-                and_mask = Image.new("1", size)
+                and_mask = Image.new("1", frame.size)
                 ImageFile._save(
                     and_mask,
                     image_io,
-                    [ImageFile._Tile("raw", args=("1", 0, -1))],
+                    [ImageFile._Tile("raw", args=("1", (width + 31) // 32 * 4, -1))],
                 )
         else:
             frame.save(image_io, "png")
@@ -263,7 +263,6 @@ class IcoFile:
 
             # change tile dimension to only encompass XOR image
             im._size = (im.size[0], int(im.size[1] / 2))
-            im.tile = [im.tile[0]._replace(extents=None)]
 
             # figure out where AND mask image starts
             if header.bpp == 32:
@@ -275,59 +274,43 @@ class IcoFile:
                 # Back up to start of bmp data
                 self.buf.seek(im.tile[0].offset)
                 # extract every 4th byte (eg. 3,7,11,15,...)
-                alpha_bytes = self.buf.read(im.size[0] * im.size[1] * 4)[3::4]
-
-                # convert to an 8bpp grayscale image
-                try:
-                    mask = Image.frombuffer(
+                total_bytes = im.size[0] * im.size[1] * 4
+                alpha_bytes = self.buf.read(total_bytes)[3::4]
+                if ImageFile.LOAD_TRUNCATED_IMAGES and len(alpha_bytes) < total_bytes:
+                    mask = None
+                else:
+                    mask = (
+                        im.mode,
                         "L",  # 8bpp
-                        im.size,  # (w, h)
                         alpha_bytes,  # source chars
-                        "raw",  # raw decoder
                         ("L", 0, -1),  # 8bpp inverted, unpadded, reversed
                     )
-                except ValueError:
-                    if ImageFile.LOAD_TRUNCATED_IMAGES:
-                        mask = None
-                    else:
-                        raise
             else:
                 # get AND image from end of bitmap
-                w = im.size[0]
-                if (w % 32) > 0:
-                    # bitmap row data is aligned to word boundaries
-                    w += 32 - (im.size[0] % 32)
+                # bitmap row data is aligned to word boundaries
+                stride = (im.size[0] + 31) // 32 * 4
 
                 # the total mask data is
                 # padded row size * height / bits per char
 
-                total_bytes = int((w * im.size[1]) / 8)
+                total_bytes = stride * im.size[1]
                 and_mask_offset = header.offset + header.size - total_bytes
 
                 self.buf.seek(and_mask_offset)
                 mask_data = self.buf.read(total_bytes)
-
-                # convert raw data to image
-                try:
-                    mask = Image.frombuffer(
-                        "1",  # 1 bpp
-                        im.size,  # (w, h)
+                if ImageFile.LOAD_TRUNCATED_IMAGES and len(mask_data) < total_bytes:
+                    mask = None
+                else:
+                    # now we have two images, im is XOR image and mask is AND image
+                    mask = (
+                        im.mode,
+                        "1",  # 1bpp
                         mask_data,  # source chars
-                        "raw",  # raw decoder
-                        ("1;I", int(w / 8), -1),  # 1bpp inverted, padded, reversed
+                        ("1;I", stride, -1),  # 1bpp inverted, padded, reversed
                     )
-                except ValueError:
-                    if ImageFile.LOAD_TRUNCATED_IMAGES:
-                        mask = None
-                    else:
-                        raise
-
-                # now we have two images, im is XOR image and mask is AND image
-
-            # apply mask image as alpha channel
             if mask:
-                im = im.convert("RGBA")
-                im.putalpha(mask)
+                im._mask = mask
+                im._mode = "RGBA"
 
         return im
 
@@ -365,7 +348,6 @@ class IcoImageFile(ImageFile.ImageFile):
         self.ico = IcoFile(self.fp)
         self.info["sizes"] = self.ico.sizes()
         self.size = self.ico.entry[0].dim
-        self.load()
 
     @property
     def size(self) -> tuple[int, int]:
@@ -376,29 +358,33 @@ class IcoImageFile(ImageFile.ImageFile):
         if value not in self.info["sizes"]:
             msg = "This is not one of the allowed sizes of this image"
             raise ValueError(msg)
-        self._size = value
 
-    def load(self) -> Image.core.PixelAccess | None:
-        if self._im is not None and self.im.size == self.size:
-            # Already loaded
-            return Image.Image.load(self)
-        im = self.ico.getimage(self.size)
-        # if tile is PNG, it won't really be loaded yet
-        im.load()
-        self.im = im.im
+        im = self.ico.getimage(value)
         self._mode = im.mode
         if im.palette:
             self.palette = im.palette
-        if im.size != self.size:
+        if "transparency" in im.info:
+            self.info["transparency"] = im.info["transparency"]
+        else:
+            self.info.pop("transparency", None)
+        if im.size != value:
             warnings.warn("Image was not the expected size")
 
-            index = self.ico.getentryindex(self.size)
-            sizes = list(self.info["sizes"])
-            sizes[index] = im.size
-            self.info["sizes"] = set(sizes)
+            self.info["sizes"].remove(value)
+            self.info["sizes"].add(im.size)
 
-            self.size = im.size
-        return Image.Image.load(self)
+        self._size = im.size
+        self._im = None
+        self._ico_image = im
+
+    def load(self) -> Image.core.PixelAccess | None:
+        if self._im is not None:
+            # Already loaded
+            return Image.Image.load(self)
+        im = self._ico_image
+        px = im.load()
+        self.im = im.im
+        return px
 
     def load_seek(self, pos: int) -> None:
         # Flag the ImageFile.Parser so that it

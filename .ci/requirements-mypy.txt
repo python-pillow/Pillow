@@ -1,4 +1,4 @@
-mypy==2.4.0
+mypy==2.4.1
 arro3-compute
 arro3-core
 IceSpringPySideStubs-PyQt6
@@ -12,5 +12,4 @@ pytest
 types-atheris
 types-defusedxml
 types-olefile
-types-psutil
 types-setuptools

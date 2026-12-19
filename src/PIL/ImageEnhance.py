@@ -50,12 +50,13 @@ class Color(_Enhance):
 
     def __init__(self, image: Image.Image) -> None:
         self.image = image
-        self.intermediate_mode = "L"
-        if "A" in image.getbands():
-            self.intermediate_mode = "LA"
+        if image.mode.startswith("I;16"):
+            self.intermediate_mode = image.mode
+        else:
+            self.intermediate_mode = "LA" if "A" in image.getbands() else "L"
 
-        if self.intermediate_mode != image.mode:
-            image = image.convert(self.intermediate_mode).convert(image.mode)
+            if self.intermediate_mode != image.mode:
+                image = image.convert(self.intermediate_mode).convert(image.mode)
         self.degenerate = image
 
 
@@ -69,15 +70,24 @@ class Contrast(_Enhance):
 
     def __init__(self, image: Image.Image) -> None:
         self.image = image
-        if image.mode != "L":
-            image = image.convert("L")
-        mean = int(ImageStat.Stat(image).mean[0] + 0.5)
-        self.degenerate = Image.new("L", image.size, mean)
-        if self.degenerate.mode != self.image.mode:
-            self.degenerate = self.degenerate.convert(self.image.mode)
+        if image.mode.startswith("I;16"):
+            if 0 in image.size:
+                mean = 0
+            else:
+                pixel = image.resize((1, 1), Image.Resampling.BOX).getpixel((0, 0))
+                assert isinstance(pixel, (int, float))
+                mean = round(pixel)
+            self.degenerate = Image.new(image.mode, image.size, mean)
+        else:
+            if image.mode != "L":
+                image = image.convert("L")
+            mean = int(ImageStat.Stat(image).mean[0] + 0.5)
+            self.degenerate = Image.new("L", image.size, mean)
+            if self.degenerate.mode != self.image.mode:
+                self.degenerate = self.degenerate.convert(self.image.mode)
 
-        if "A" in self.image.getbands():
-            self.degenerate.putalpha(self.image.getchannel("A"))
+            if "A" in self.image.getbands():
+                self.degenerate.putalpha(self.image.getchannel("A"))
 
 
 class Brightness(_Enhance):
@@ -90,10 +100,19 @@ class Brightness(_Enhance):
 
     def __init__(self, image: Image.Image) -> None:
         self.image = image
-        self.degenerate = Image.new(image.mode, image.size, 0)
+        if image.mode == "CMYK":
+            c, m, y, _ = image.split()
+            black = Image.new("L", image.size, 255)
+            self.degenerate = Image.merge(image.mode, (c, m, y, black))
+        elif image.mode in {"YCbCr", "LAB"}:
+            self.degenerate = Image.new(image.mode, image.size, (0, 128, 128))
+        else:
+            self.degenerate = Image.new(image.mode, image.size, 0)
 
-        if "A" in image.getbands():
-            self.degenerate.putalpha(image.getchannel("A"))
+        if image.mode in {"LA", "La", "PA", "RGBA", "RGBa"}:
+            bands = self.degenerate.split()[:-1]
+            alpha = image.getchannel(len(bands))
+            self.degenerate = Image.merge(image.mode, (*bands, alpha))
 
 
 class Sharpness(_Enhance):
@@ -108,5 +127,5 @@ class Sharpness(_Enhance):
         self.image = image
         self.degenerate = image.filter(ImageFilter.SMOOTH)
 
-        if "A" in image.getbands():
+        if image.mode in {"LA", "PA", "RGBA"}:
             self.degenerate.putalpha(image.getchannel("A"))

@@ -11,7 +11,7 @@ import re
 import sys
 import time
 import zlib
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, cast
 
 from . import ImageFile
 
@@ -22,6 +22,8 @@ if TYPE_CHECKING:
     _DictBase = collections.UserDict[str | bytes, Any]
 else:
     _DictBase = collections.UserDict
+
+MAX_NESTING = 100
 
 
 # see 7.9.2.2 Text String Type on page 86 and D.3 PDFDocEncoding Character Set
@@ -184,35 +186,32 @@ class XrefTable:
     def write(self, f: IO[bytes]) -> int:
         keys = sorted(set(self.new_entries.keys()) | set(self.deleted_entries.keys()))
         deleted_keys = sorted(self.deleted_entries)
+        deleted_index = 0
         startxref = f.tell()
         f.write(b"xref\n")
-        while keys:
+        start = 0
+        while start < len(keys):
             # find a contiguous sequence of object IDs
-            prev: int | None = None
-            for index, key in enumerate(keys):
-                if prev is None or prev + 1 == key:
-                    prev = key
-                else:
-                    contiguous_keys = keys[:index]
-                    keys = keys[index:]
-                    break
-            else:
-                contiguous_keys = keys
-                keys = []
+            end = start + 1
+            while end < len(keys) and keys[end - 1] + 1 == keys[end]:
+                end += 1
+            contiguous_keys = keys[start:end]
+            start = end
             f.write(b"%d %d\n" % (contiguous_keys[0], len(contiguous_keys)))
             for object_id in contiguous_keys:
                 if object_id in self.new_entries:
                     f.write(b"%010d %05d n \n" % self.new_entries[object_id])
                 else:
-                    this_deleted_object_id = deleted_keys.pop(0)
+                    this_deleted_object_id = deleted_keys[deleted_index]
                     check_format_condition(
                         object_id == this_deleted_object_id,
                         f"expected the next deleted object ID to be {object_id}, "
                         f"instead found {this_deleted_object_id}",
                     )
-                    try:
-                        next_in_linked_list = deleted_keys[0]
-                    except IndexError:
+                    deleted_index += 1
+                    if deleted_index < len(deleted_keys):
+                        next_in_linked_list = deleted_keys[deleted_index]
+                    else:
                         next_in_linked_list = 0
                     f.write(
                         b"%010d %05d f \n"
@@ -264,7 +263,7 @@ class PdfName:
 
 class PdfArray(list[Any]):
     def __bytes__(self) -> bytes:
-        return b"[ " + b" ".join(pdf_repr(x) for x in self) + b" ]"
+        return pdf_repr(self)
 
 
 class PdfDict(_DictBase):
@@ -286,10 +285,10 @@ class PdfDict(_DictBase):
                 value = value[2:]
 
             relationship = "Z"
-            if len(value) > 17:
+            if len(value) >= 17:
                 relationship = value[14]
                 offset = int(value[15:17]) * 60
-                if len(value) > 20:
+                if len(value) >= 20:
                     offset += int(value[18:20])
 
             format = "%Y%m%d%H%M%S"[: len(value) - 2]
@@ -302,17 +301,7 @@ class PdfDict(_DictBase):
         return value
 
     def __bytes__(self) -> bytes:
-        out = bytearray(b"<<")
-        for key, value in self.items():
-            if value is None:
-                continue
-            value = pdf_repr(value)
-            out.extend(b"\n")
-            out.extend(bytes(PdfName(key)))
-            out.extend(b" ")
-            out.extend(value)
-        out.extend(b"\n>>")
-        return bytes(out)
+        return pdf_repr(self)
 
 
 class PdfBinary:
@@ -345,33 +334,62 @@ class PdfStream:
             raise NotImplementedError(msg)
 
 
-def pdf_repr(x: Any) -> bytes:
+def pdf_repr(x: Any, max_nesting: int | None = None) -> bytes:
+    if max_nesting is None:
+        max_nesting = MAX_NESTING
+    if max_nesting == 0:
+        msg = "maximum nesting depth exceeded"
+        raise PdfFormatError(msg)
     if x is True:
         return b"true"
     elif x is False:
         return b"false"
     elif x is None:
         return b"null"
-    elif isinstance(x, (PdfName, PdfDict, PdfArray, PdfBinary)):
+    elif isinstance(x, (PdfName, PdfBinary)):
         return bytes(x)
+    elif isinstance(x, PdfDict):
+        return _pdf_dict_repr(x, max_nesting)
+    elif isinstance(x, dict):
+        return _pdf_dict_repr(cast("dict[PdfName | bytes | str, Any]", x), max_nesting)
+    elif isinstance(x, list):
+        return _pdf_array_repr(x, max_nesting)
     elif isinstance(x, (int, float)):
         return str(x).encode("us-ascii")
     elif isinstance(x, time.struct_time):
         return b"(D:" + time.strftime("%Y%m%d%H%M%SZ", x).encode("us-ascii") + b")"
-    elif isinstance(x, dict):
-        return bytes(PdfDict(x))
-    elif isinstance(x, list):
-        return bytes(PdfArray(x))
     elif isinstance(x, str):
-        return pdf_repr(encode_text(x))
+        return pdf_repr(encode_text(x), max_nesting)
     elif isinstance(x, bytes):
         # XXX escape more chars? handle binary garbage
         x = x.replace(b"\\", b"\\\\")
         x = x.replace(b"(", b"\\(")
         x = x.replace(b")", b"\\)")
+        # An unescaped carriage return is read back as a line feed
+        x = x.replace(b"\r", b"\\r")
         return b"(" + x + b")"
     else:
         return bytes(x)
+
+
+def _pdf_array_repr(x: list[Any], max_nesting: int) -> bytes:
+    return b"[ " + b" ".join(pdf_repr(item, max_nesting - 1) for item in x) + b" ]"
+
+
+def _pdf_dict_repr(
+    x: PdfDict | dict[PdfName | bytes | str, Any], max_nesting: int
+) -> bytes:
+    out = bytearray(b"<<")
+    for key, value in x.items():
+        if value is None:
+            continue
+        value = pdf_repr(value, max_nesting - 1)
+        out.extend(b"\n")
+        out.extend(bytes(PdfName(key)))
+        out.extend(b" ")
+        out.extend(value)
+    out.extend(b"\n>>")
+    return bytes(out)
 
 
 class PdfParser:
@@ -474,12 +492,15 @@ class PdfParser:
         assert self.f is not None
         self.f.write(f"% {s}\n".encode())
 
-    def write_catalog(self) -> IndirectReference:
+    def _start_catalog(self) -> IndirectReference:
         assert self.f is not None
         self.del_root()
         self.root_ref = self.next_object_id(self.f.tell())
         self.pages_ref = self.next_object_id(0)
         self.rewrite_pages()
+        return self.root_ref
+
+    def _end_catalog(self) -> None:
         self.write_obj(self.root_ref, Type=PdfName(b"Catalog"), Pages=self.pages_ref)
         self.write_obj(
             self.pages_ref,
@@ -487,15 +508,25 @@ class PdfParser:
             Count=len(self.pages),
             Kids=self.pages,
         )
-        return self.root_ref
+
+    def write_catalog(self) -> IndirectReference:
+        root_ref = self._start_catalog()
+        self._end_catalog()
+        return root_ref
 
     def rewrite_pages(self) -> None:
+        page_indices: dict[IndirectReference, list[int]] = {}
+        for i, page_ref in enumerate(self.pages):
+            page_indices.setdefault(page_ref, []).append(i)
+
         pages_tree_nodes_to_delete = []
         for i, page_ref in enumerate(self.orig_pages):
             page_info = self.cached_objects[page_ref]
             del self.xref_table[page_ref.object_id]
             pages_tree_nodes_to_delete.append(page_info[PdfName(b"Parent")])
-            if page_ref not in self.pages:
+            try:
+                indices = page_indices.pop(page_ref)
+            except KeyError:
                 # the page has been deleted
                 continue
             # make dict keys into strings for passing to write_page
@@ -505,19 +536,19 @@ class PdfParser:
                 stringified_page_info[key.name_as_str()] = value
             stringified_page_info["Parent"] = self.pages_ref
             new_page_ref = self.write_page(None, **stringified_page_info)
-            for j, cur_page_ref in enumerate(self.pages):
-                if cur_page_ref == page_ref:
-                    # replace the page reference with the new one
-                    self.pages[j] = new_page_ref
+            for j in indices:
+                # replace the page reference with the new one
+                self.pages[j] = new_page_ref
         # delete redundant Pages tree nodes from xref table
+        processed_refs = set()
         for pages_tree_node_ref in pages_tree_nodes_to_delete:
-            processed_refs = []
             while pages_tree_node_ref and pages_tree_node_ref not in processed_refs:
-                processed_refs.append(pages_tree_node_ref)
-                pages_tree_node = self.cached_objects[pages_tree_node_ref]
+                processed_refs.add(pages_tree_node_ref)
                 if pages_tree_node_ref.object_id in self.xref_table:
                     del self.xref_table[pages_tree_node_ref.object_id]
-                pages_tree_node_ref = pages_tree_node.get(b"Parent", None)
+                pages_tree_node_ref = self.cached_objects.get(
+                    pages_tree_node_ref, {}
+                ).get(b"Parent", None)
         self.orig_pages = []
 
     def write_xref_and_trailer(
@@ -705,11 +736,11 @@ class PdfParser:
             self.read_prev_trailer(self.trailer_dict[b"Prev"])
 
     def read_prev_trailer(
-        self, xref_section_offset: int, processed_offsets: list[int] | None = None
+        self, xref_section_offset: int, processed_offsets: set[int] | None = None
     ) -> None:
         assert self.buf is not None
         if processed_offsets is None:
-            processed_offsets = []
+            processed_offsets = set()
         while True:
             check_format_condition(
                 xref_section_offset not in processed_offsets, "trailer loop found"
@@ -731,7 +762,7 @@ class PdfParser:
             trailer_dict = self.interpret_trailer(trailer_data)
             if b"Prev" not in trailer_dict:
                 break
-            processed_offsets.append(xref_section_offset)
+            processed_offsets.add(xref_section_offset)
             xref_section_offset = trailer_dict[b"Prev"]
 
     re_whitespace_optional = re.compile(whitespace_optional)
@@ -779,7 +810,7 @@ class PdfParser:
 
     @classmethod
     def interpret_name(cls, raw: bytes, as_text: bool = False) -> str | bytes:
-        name = b""
+        name = bytearray()
         for m in cls.re_hashes_in_name.finditer(raw):
             if m.group(3):
                 name += m.group(1) + bytearray.fromhex(m.group(3).decode("us-ascii"))
@@ -845,8 +876,10 @@ class PdfParser:
         data: bytes | bytearray | memoryview | mmap.mmap,
         offset: int,
         expect_indirect: IndirectReference | None = None,
-        max_nesting: int = 900,
+        max_nesting: int | None = None,
     ) -> tuple[Any, int | None]:
+        if max_nesting is None:
+            max_nesting = MAX_NESTING
         if max_nesting == 0:
             return None, None
         m = cls.re_comment.match(data, offset)
@@ -1073,7 +1106,13 @@ class PdfParser:
                         self.xref_table[i] = new_entry
         return offset
 
-    def read_indirect(self, ref: IndirectReference, max_nesting: int = 900) -> Any:
+    def read_indirect(
+        self, ref: IndirectReference, max_nesting: int | None = None
+    ) -> Any:
+        check_format_condition(
+            ref[0] in self.xref_table,
+            f"object ID {ref[0]} not found in xref table",
+        )
         offset, generation = self.xref_table[ref[0]]
         check_format_condition(
             generation == ref[1],

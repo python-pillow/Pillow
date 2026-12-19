@@ -52,7 +52,7 @@ class BuiltinFilter(MultibandFilter):
     filterargs: _FilterArgs
 
     def filter(self, image: _imaging.ImagingCore) -> _imaging.ImagingCore:
-        if image.mode == "P":
+        if image.mode in {"P", "PA"}:
             msg = "cannot filter palette images"
             raise ValueError(msg)
         return image.filter(*self.filterargs)
@@ -97,7 +97,7 @@ class RankFilter(Filter):
 
     :param size: The kernel size, in pixels.
     :param rank: What pixel value to pick.  Use 0 for a min filter,
-                 ``size * size / 2`` for a median filter, ``size * size - 1``
+                 ``size * size // 2`` for a median filter, ``size * size - 1``
                  for a max filter, etc.
     """
 
@@ -120,7 +120,11 @@ class RankFilter(Filter):
         if image.mode == "P":
             msg = "cannot filter palette images"
             raise ValueError(msg)
-        image = image.expand(self.size // 2)
+        from . import Image
+
+        margin = self.size // 2
+        Image._decompression_bomb_check(tuple(d + 2 * margin for d in image.size))
+        image = image.expand(margin)
         return image.rankfilter(self.size, self.rank)
 
 
@@ -227,7 +231,7 @@ class BoxBlur(MultibandFilter):
     name = "BoxBlur"
 
     def __init__(self, radius: float | Sequence[float]) -> None:
-        xy = radius if isinstance(radius, (tuple, list)) else (radius, radius)
+        xy = (radius, radius) if isinstance(radius, (int, float)) else radius
         if not all(value >= 0 for value in xy):
             msg = "radius must be >= 0"
             raise ValueError(msg)
@@ -380,11 +384,12 @@ class Color3DLUT(MultibandFilter):
 
     :param size: Size of the table. One int or tuple of (int, int, int).
                  Minimal size in any dimension is 2, maximum is 65.
-    :param table: Flat lookup table. A list of ``channels * size**3``
-                  float elements or a list of ``size**3`` channels-sized
-                  tuples with floats. Channels are changed first,
-                  then first dimension, then second, then third.
-                  Value 0.0 corresponds lowest value of output, 1.0 highest.
+    :param table: Flat lookup table. For a table of size ``(r, g, b)``, supply
+                  a list of ``r * g * b * channels`` floats or a list of
+                  ``r * g * b`` tuples of ``channels`` integers each. Channels
+                  are changed first, then first dimension, then second, then
+                  third. Value 0.0 corresponds lowest value of output, 1.0
+                  highest.
     :param channels: Number of channels in the table. Should be 3 or 4.
                      Default is 3.
     :param target_mode: A mode for the result image. Should have not less
@@ -491,10 +496,11 @@ class Color3DLUT(MultibandFilter):
         """Generates new LUT using provided callback.
 
         :param size: Size of the table. Passed to the constructor.
-        :param callback: Function with three parameters which correspond
-                         three color channels. Will be called ``size**3``
-                         times with values from 0.0 to 1.0 and should return
-                         a tuple with ``channels`` elements.
+        :param callback: Function with three parameters. Will be called once
+                         per table entry with three color channel values from
+                         0.0 to 1.0. For example, a size of ``(2, 3, 4)``
+                         results in 24 calls. The callback should return a
+                         tuple with ``channels`` elements.
         :param channels: The number of channels which should return callback.
         :param target_mode: Passed to the constructor of the resulting
                             lookup table.

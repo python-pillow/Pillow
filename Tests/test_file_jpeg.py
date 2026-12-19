@@ -16,6 +16,7 @@ from PIL import (
     ImageOps,
     JpegImagePlugin,
     UnidentifiedImageError,
+    _binary,
     features,
 )
 
@@ -116,6 +117,17 @@ class TestFileJpeg:
             assert im.info["comment"] == b"File written by Adobe Photoshop\xa8 4.0\x00"
             assert im.app["COM"] == im.info["comment"]
 
+    def test_empty_app_segments(self) -> None:
+        with open(TEST_FILE, "rb") as fp:
+            data = fp.read()
+
+        # APP1 marker, zero data within
+        empty_marker = _binary.o16be(0xFFE1) + _binary.o16be(2)
+
+        with Image.open(BytesIO(data[:2] + empty_marker + data[2:])) as im:
+            assert isinstance(im, JpegImagePlugin.JpegImageFile)
+            assert [name for name, _ in im.applist] == ["APP0", "COM"]
+
     def test_comment_write(self) -> None:
         with Image.open(TEST_FILE) as im:
             assert im.info["comment"] == b"File written by Adobe Photoshop\xa8 4.0\x00"
@@ -147,6 +159,14 @@ class TestFileJpeg:
 
         with pytest.raises(ValueError, match="Comment is too long"):
             im.save(f, "JPEG", comment=b"1" * 65534)
+
+        # The length of a string comment is checked after encoding it
+        im.save(f, "JPEG", comment="é" * 32766)
+        with Image.open(f) as reloaded:
+            assert reloaded.info["comment"] == "é".encode() * 32766
+
+        with pytest.raises(ValueError, match="Comment is too long"):
+            im.save(f, "JPEG", comment="é" * 32767)
 
     def test_cmyk(self) -> None:
         # Test CMYK handling.  Thanks to Tim and Charlie for test data,
@@ -533,6 +553,17 @@ class TestFileJpeg:
 
         assert len(ims) == 1
         assert_image_similar_tofile(ims[0], "Tests/images/flower_thumbnail.png", 2.1)
+
+    def test_get_child_images_unexpected_format(self) -> None:
+        with open("Tests/images/flower.jpg", "rb") as fp:
+            start = fp.read(2066)
+            fp.seek(5448, os.SEEK_CUR)
+            end = fp.read()
+        with open("Tests/images/hopper.png", "rb") as fp:
+            middle = fp.read(5448)
+        with Image.open(BytesIO(start + middle + end)) as im:
+            with pytest.raises(Image.UnidentifiedImageError):
+                im.get_child_images()
 
     def test_mp(self) -> None:
         with Image.open("Tests/images/pil_sample_rgb.jpg") as im:

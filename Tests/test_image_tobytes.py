@@ -50,3 +50,9 @@ def test_encoder_cleanup(failure: str | None, monkeypatch: pytest.MonkeyPatch) -
         assert im.tobytes() == b"pixels"
 
     assert cleanup_called
+
+
+def test_gif() -> None:
+    im = hopper("1")
+    with pytest.raises(ValueError, match="Invalid raw mode"):
+        im.tobytes("gif", "1")

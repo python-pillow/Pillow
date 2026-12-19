@@ -62,3 +62,8 @@ def test_split_open(tmp_path: Path) -> None:
     assert split_open("RGB") == 3
     if features.check("zlib"):
         assert split_open("RGBA") == 4
+
+
+def test_merge_single_band_mode_mismatch() -> None:
+    with pytest.raises(ValueError, match="images must have the same mode and size"):
+        Image.merge("F", [Image.new("L", (1, 1))])

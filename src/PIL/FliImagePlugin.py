@@ -32,8 +32,8 @@ from ._util import DeferredError
 def _accept(prefix: bytes) -> bool:
     return (
         len(prefix) >= 16
-        and i16(prefix, 4) in [0xAF11, 0xAF12]
-        and i16(prefix, 14) in [0, 3]  # flags
+        and i16(prefix, 4) in {0xAF11, 0xAF12}
+        and i16(prefix, 14) in {0, 3}  # flags
     )
 
 
@@ -42,10 +42,11 @@ def _accept(prefix: bytes) -> bool:
 # method to load individual frames.
 
 
-class FliImageFile(ImageFile.ImageFile):
+class FliImageFile(ImageFile.SeekableImageFile):
     format = "FLI"
     format_description = "Autodesk FLI/FLC Animation"
     _close_exclusive_fp_after_loading = False
+    _constant_mode_and_size = True
 
     def _open(self) -> None:
         # HEAD
@@ -67,10 +68,18 @@ class FliImageFile(ImageFile.ImageFile):
         # image characteristics
         self._mode = "P"
         self._size = i16(s, 8), i16(s, 10)
+        magic = i16(s, 4)
+        file_type, max_size = {
+            0xAF11: ("FLI", (320, 200)),
+            0xAF12: ("FLC", (64000, 64000)),
+        }[magic]
+        if self.size > max_size:
+            size = "x".join(str(d) for d in max_size)
+            msg = f"{file_type} cannot have a size greater than {size}"
+            raise ValueError(msg)
 
         # animation speed
         duration = i32(s, 16)
-        magic = i16(s, 4)
         if magic == 0xAF11:
             duration = (duration * 1000) // 70
         self.info["duration"] = duration
@@ -78,13 +87,13 @@ class FliImageFile(ImageFile.ImageFile):
         # look for palette
         palette = [(a, a, a) for a in range(256)]
 
+        self.__rewind = 128
+
         s = self.fp.read(16)
-
-        self.__offset = 128
-
         if i16(s, 4) == 0xF100:
             # prefix chunk; ignore it
-            self.fp.seek(self.__offset + i32(s))
+            self.__rewind += i32(s)
+            self.fp.seek(self.__rewind)
             s = self.fp.read(16)
 
         if i16(s, 4) == 0xF1FA:
@@ -96,7 +105,7 @@ class FliImageFile(ImageFile.ImageFile):
                     self.fp.seek(chunk_size - 6, os.SEEK_CUR)
                 s = self.fp.read(6)
                 chunk_type = i16(s, 4)
-                if chunk_type in (4, 11):
+                if chunk_type in {4, 11}:
                     self._palette(palette, 2 if chunk_type == 11 else 0)
                     break
                 chunk_size = i32(s)
@@ -108,7 +117,6 @@ class FliImageFile(ImageFile.ImageFile):
         # set things up to decode first frame
         self.__frame = -1
         self._fp = self.fp
-        self.__rewind = self.fp.tell()
         self.seek(0)
 
     def _palette(self, palette: list[tuple[int, int, int]], shift: int) -> None:
@@ -135,9 +143,7 @@ class FliImageFile(ImageFile.ImageFile):
                 palette[i] = (r, g, b)
                 i += 1
 
-    def seek(self, frame: int) -> None:
-        if not self._seek_check(frame):
-            return
+    def _seek_to(self, frame: int) -> None:
         if frame < self.__frame:
             self._seek(0)
 
@@ -149,8 +155,7 @@ class FliImageFile(ImageFile.ImageFile):
             raise self._fp.ex
         if frame == 0:
             self.__frame = -1
-            self._fp.seek(self.__rewind)
-            self.__offset = 128
+            self.__offset = self.__rewind
         else:
             # ensure that the previous frame was loaded
             self.load()
@@ -171,7 +176,6 @@ class FliImageFile(ImageFile.ImageFile):
 
         framesize = i32(s)
 
-        self.decodermaxblock = framesize
         self.tile = [ImageFile._Tile("fli", None, self.__offset)]
 
         self.__offset += framesize

@@ -20,7 +20,6 @@ from enum import IntEnum, IntFlag
 
 from . import Image, ImageFile, ImagePalette
 from ._binary import i32le as i32
-from ._binary import o8
 from ._binary import o32le as o32
 
 TYPE_CHECKING = False
@@ -403,7 +402,7 @@ class DdsImageFile(ImageFile.ImageFile):
                 self._mode = "RGBA"
                 self.pixel_format = "DXT5"
                 n = 3
-            elif fourcc in (D3DFMT.BC4U, D3DFMT.ATI1):
+            elif fourcc in {D3DFMT.BC4U, D3DFMT.ATI1}:
                 self._mode = "L"
                 self.pixel_format = "BC4"
                 n = 4
@@ -411,7 +410,7 @@ class DdsImageFile(ImageFile.ImageFile):
                 self._mode = "RGB"
                 self.pixel_format = "BC5S"
                 n = 5
-            elif fourcc in (D3DFMT.BC5U, D3DFMT.ATI2):
+            elif fourcc in {D3DFMT.BC5U, D3DFMT.ATI2}:
                 self._mode = "RGB"
                 self.pixel_format = "BC5"
                 n = 5
@@ -420,26 +419,23 @@ class DdsImageFile(ImageFile.ImageFile):
                 # ignoring flags which pertain to volume textures and cubemaps
                 (dxgi_format,) = struct.unpack("<I", self.fp.read(4))
                 self.fp.read(16)
-                if dxgi_format in (
-                    DXGI_FORMAT.BC1_UNORM,
-                    DXGI_FORMAT.BC1_TYPELESS,
-                ):
+                if dxgi_format in {DXGI_FORMAT.BC1_UNORM, DXGI_FORMAT.BC1_TYPELESS}:
                     self._mode = "RGBA"
                     self.pixel_format = "BC1"
                     n = 1
-                elif dxgi_format in (DXGI_FORMAT.BC2_TYPELESS, DXGI_FORMAT.BC2_UNORM):
+                elif dxgi_format in {DXGI_FORMAT.BC2_TYPELESS, DXGI_FORMAT.BC2_UNORM}:
                     self._mode = "RGBA"
                     self.pixel_format = "BC2"
                     n = 2
-                elif dxgi_format in (DXGI_FORMAT.BC3_TYPELESS, DXGI_FORMAT.BC3_UNORM):
+                elif dxgi_format in {DXGI_FORMAT.BC3_TYPELESS, DXGI_FORMAT.BC3_UNORM}:
                     self._mode = "RGBA"
                     self.pixel_format = "BC3"
                     n = 3
-                elif dxgi_format in (DXGI_FORMAT.BC4_TYPELESS, DXGI_FORMAT.BC4_UNORM):
+                elif dxgi_format in {DXGI_FORMAT.BC4_TYPELESS, DXGI_FORMAT.BC4_UNORM}:
                     self._mode = "L"
                     self.pixel_format = "BC4"
                     n = 4
-                elif dxgi_format in (DXGI_FORMAT.BC5_TYPELESS, DXGI_FORMAT.BC5_UNORM):
+                elif dxgi_format in {DXGI_FORMAT.BC5_TYPELESS, DXGI_FORMAT.BC5_UNORM}:
                     self._mode = "RGB"
                     self.pixel_format = "BC5"
                     n = 5
@@ -455,21 +451,21 @@ class DdsImageFile(ImageFile.ImageFile):
                     self._mode = "RGB"
                     self.pixel_format = "BC6HS"
                     n = 6
-                elif dxgi_format in (
+                elif dxgi_format in {
                     DXGI_FORMAT.BC7_TYPELESS,
                     DXGI_FORMAT.BC7_UNORM,
                     DXGI_FORMAT.BC7_UNORM_SRGB,
-                ):
+                }:
                     self._mode = "RGBA"
                     self.pixel_format = "BC7"
                     n = 7
                     if dxgi_format == DXGI_FORMAT.BC7_UNORM_SRGB:
                         self.info["gamma"] = 1 / 2.2
-                elif dxgi_format in (
+                elif dxgi_format in {
                     DXGI_FORMAT.R8G8B8A8_TYPELESS,
                     DXGI_FORMAT.R8G8B8A8_UNORM,
                     DXGI_FORMAT.R8G8B8A8_UNORM_SRGB,
-                ):
+                }:
                     self._mode = "RGBA"
                     if dxgi_format == DXGI_FORMAT.R8G8B8A8_UNORM_SRGB:
                         self.info["gamma"] = 1 / 2.2
@@ -498,46 +494,46 @@ class DdsRgbDecoder(ImageFile.PyDecoder):
     def decode(self, buffer: Image.DecoderInput) -> tuple[int, int]:
         bitcount, masks = self.args
 
-        data = bytearray()
         bytecount = bitcount // 8
         if not bytecount:
-            self.set_as_raw(data)
-            return -1, 0
+            msg = f"Unsupported bitcount {bitcount}"
+            raise OSError(msg)
 
-        # Some masks will be padded with zeros, e.g. R 0b11 G 0b1100
-        # Calculate how many zeros each mask is padded with
-        mask_offsets = []
-        # And the maximum value of each channel without the padding
-        mask_totals = []
-        for mask in masks:
+        assert self.fd is not None
+        pixel_count = self.state.xsize * self.state.ysize
+        src_length = pixel_count * bytecount
+        src = ImageFile._safe_read(self.fd, src_length)
+
+        mask_count = len(masks)
+        data = bytearray(pixel_count * mask_count)
+        for i, mask in enumerate(masks):
+            # A mask may be padded with zeros, e.g. R 0b11 G 0b1100
+            # Calculate how many zeros the mask is padded with
             offset = 0
             if mask != 0:
                 while mask >> (offset + 1) << (offset + 1) == mask:
                     offset += 1
-            mask_offsets.append(offset)
-            mask_totals.append(mask >> offset)
 
-        assert self.fd is not None
-        dest_length = self.state.xsize * self.state.ysize * len(masks)
-        while len(data) < dest_length:
-            bytes_read = self.fd.read(bytecount)
-            if len(bytes_read) < bytecount:
-                break
-            value = int.from_bytes(bytes_read, "little")
-            for i, mask in enumerate(masks):
-                masked_value = value & mask
+            # The maximum value of each channel without the padding
+            total = mask >> offset
+            if not total:
+                continue
+
+            values = (
+                int.from_bytes(src[p : p + bytecount], "little")
+                for p in range(0, src_length, bytecount)
+            )
+            data[i::mask_count] = bytes(
                 # Remove the zero padding, and scale it to 8 bits
-                data += o8(
-                    int(((masked_value >> mask_offsets[i]) / mask_totals[i]) * 255)
-                    if mask_totals[i]
-                    else 0
-                )
+                int((((value & mask) >> offset) / total) * 255)
+                for value in values
+            )
         self.set_as_raw(data)
         return -1, 0
 
 
 def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
-    if im.mode not in ("RGB", "RGBA", "L", "LA"):
+    if im.mode not in {"RGB", "RGBA", "L", "LA"}:
         msg = f"cannot write mode {im.mode} as DDS"
         raise OSError(msg)
 
@@ -586,21 +582,18 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
         if im.mode[0] == "L":
             pixel_flags = DDPF.LUMINANCE
             args = im.mode
-            if alpha:
-                rgba_mask = [0x000000FF, 0x000000FF, 0x000000FF]
-            else:
-                rgba_mask = [0xFF000000, 0xFF000000, 0xFF000000]
+            rgba_mask = [0x000000FF, 0x000000FF, 0x000000FF, 0x0000FF00]
         else:
             pixel_flags = DDPF.RGB
-            args = im.mode[::-1]
-            rgba_mask = [0x00FF0000, 0x0000FF00, 0x000000FF]
+            args = "BGR"
+            rgba_mask = [0x00FF0000, 0x0000FF00, 0x000000FF, 0xFF000000]
 
             if alpha:
-                r, g, b, a = im.split()
-                im = Image.merge("RGBA", (a, r, g, b))
+                args += "A"
         if alpha:
             pixel_flags |= DDPF.ALPHAPIXELS
-        rgba_mask.append(0xFF000000 if alpha else 0)
+        else:
+            rgba_mask[3] = 0
 
         fourcc = D3DFMT.UNKNOWN
     fp.write(

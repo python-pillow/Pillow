@@ -5,7 +5,9 @@ import warnings
 
 import pytest
 
-from PIL import FliImagePlugin, Image, ImageFile
+from PIL import FliImagePlugin, Image
+from PIL._binary import o16le as o16
+from PIL._binary import o32le as o32
 
 from .helper import (
     assert_image_equal,
@@ -45,8 +47,7 @@ def test_sanity() -> None:
         assert im.is_animated
 
 
-def test_prefix_chunk(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(ImageFile, "LOAD_TRUNCATED_IMAGES", True)
+def test_prefix_chunk() -> None:
     with Image.open(animated_test_file_with_prefix_chunk) as im:
         assert isinstance(im, FliImagePlugin.FliImageFile)
         assert im.mode == "P"
@@ -220,10 +221,24 @@ def test_seek() -> None:
 )
 @timeout_unless_slower_valgrind(3)
 def test_timeouts(test_file: str) -> None:
-    with open(test_file, "rb") as f:
-        with Image.open(f) as im:
-            with pytest.raises(OSError):
-                im.load()
+    with pytest.raises(ValueError, match="FLI cannot have a size greater than 320x200"):
+        Image.open(test_file)
+
+
+def test_many_chunks() -> None:
+    header = (
+        b"\x00" * 4 + b"\x12\xaf" + o16(1) + o16(1) * 2  # 1 frame, 1x1 size
+    ).ljust(128, b"\x00")
+    n_chunks = 65
+    frame = (
+        o32(16 + 16 * n_chunks)  #  frame length ("ChunkSize")
+        + b"\xfa\xf1"  # frame ChunkType
+        + o16(n_chunks)  # NumberOfChunks
+        + b"\x00" * 8  # Reserved
+    )
+    with Image.open(io.BytesIO(header + frame + b"\x00" * 16 * n_chunks)) as im:
+        with pytest.raises(OSError, match="broken data stream when reading image file"):
+            im.load()
 
 
 @pytest.mark.parametrize(

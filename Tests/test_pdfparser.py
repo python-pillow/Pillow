@@ -7,8 +7,10 @@ from io import BytesIO
 import pytest
 
 from PIL.PdfParser import (
+    MAX_NESTING,
     IndirectObjectDef,
     IndirectReference,
+    PdfArray,
     PdfBinary,
     PdfDict,
     PdfFormatError,
@@ -97,6 +99,8 @@ def test_parsing() -> None:
             b"D:20180729214124": "20180729214124",
             b"D:2018072921": "20180729210000",
             b"D:20180729214124Z": "20180729214124",
+            b"D:20180729214124+08": "20180729134124",
+            b"D:20180729214124+08'30": "20180729131124",
             b"D:20180729214124+08'00'": "20180729134124",
             b"D:20180729214124-05'00'": "20180730024124",
         }.items():
@@ -158,6 +162,7 @@ def test_pdf_repr() -> None:
     assert pdf_repr(False) == b"false"
     assert pdf_repr(None) == b"null"
     assert pdf_repr(b"a)/b\\(c") == rb"(a\)/b\\\(c)"
+    assert pdf_repr(b"\r") == b"(\\r)"
     assert pdf_repr([123, True, {"a": PdfName(b"b")}]) == b"[ 123 true <<\n/a /b\n>> ]"
     assert pdf_repr(PdfBinary(b"\x90\x1f\xa0")) == b"<901FA0>"
 
@@ -290,3 +295,49 @@ def test_long_trailer_chain(tmp_path: Path) -> None:
 
     with PdfParser(f=b) as pdf:
         pass
+
+
+def test_pdf_repr_max_nesting() -> None:
+    x = PdfArray([0])
+    for _ in range(MAX_NESTING - 2):
+        x = PdfArray([x])
+    pdf_repr(x)
+
+    x = PdfArray([x])
+    with pytest.raises(PdfFormatError, match="maximum nesting depth exceeded"):
+        pdf_repr(x)
+
+
+def test_read_indirect_missing_object() -> None:
+    b = BytesIO()
+    with PdfParser(f=b, mode="wb") as pdf:
+        pdf.start_writing()
+        pdf.write_header()
+
+        pdf.write_catalog()
+        pdf.write_xref_and_trailer()
+
+    with PdfParser(f=b) as pdf:
+        with pytest.raises(
+            PdfFormatError, match="object ID 999 not found in xref table"
+        ):
+            pdf.read_indirect(IndirectReference(999, 0))
+
+
+def test_write_catalog_missing_parent() -> None:
+    b = BytesIO()
+    with PdfParser(f=b, mode="wb") as pdf:
+        pdf.start_writing()
+        pdf.write_header()
+
+        page_id = pdf.next_object_id(0)
+        pdf.write_page(page_id, Parent=IndirectReference(999, 0))
+        pdf.pages = [page_id]
+        pdf.write_catalog()
+        pdf.write_xref_and_trailer()
+
+    with PdfParser(f=b) as pdf:
+        pdf.start_writing()
+        pdf.write_header()
+        pdf.write_catalog()
+        pdf.write_xref_and_trailer()

@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import gc
-import os
 import re
 import warnings
 from contextlib import contextmanager
@@ -16,18 +14,17 @@ from PIL import (
     Image,
     ImageDraw,
     ImageFile,
+    PngImagePlugin,
     UnidentifiedImageError,
     features,
 )
 
 from .helper import (
-    PillowLeakTestCase,
     assert_image,
     assert_image_similar,
     assert_image_similar_tofile,
     has_feature_version,
     hopper,
-    skip_if_tsan,
     skip_unless_feature,
     skip_unless_feature_version,
 )
@@ -70,14 +67,6 @@ def skip_unless_avif_encoder(codec_name: str) -> pytest.MarkDecorator:
     return pytest.mark.skipif(
         not HAVE_AVIF or not _avif.encoder_codec_available(codec_name), reason=reason
     )
-
-
-def is_docker_qemu() -> bool:
-    try:
-        init_proc_exe = os.readlink("/proc/1/exe")
-    except (FileNotFoundError, PermissionError):
-        return False
-    return "qemu" in init_proc_exe
 
 
 class TestUnsupportedAvif:
@@ -349,6 +338,23 @@ class TestFileAvif:
                 assert reloaded.getexif()[274] == orientation
                 assert reloaded.info["exif"] == exif_data
 
+    def test_exif_save_argument_unchanged(self, tmp_path: Path) -> None:
+        exif = Image.Exif()
+        exif[274] = 2
+        with Image.open(TEST_AVIF_FILE) as im:
+            test_file = tmp_path / "temp.avif"
+            im.save(test_file, exif=exif)
+
+        # Check orientation is still present in supplied 'exif'
+        assert exif[274] == 2
+
+        # Check it is still present after error
+        exif[272] = None
+        with Image.open(TEST_AVIF_FILE) as im:
+            with pytest.raises(TypeError):
+                im.save(test_file, exif=exif)
+        assert exif[274] == 2
+
     def test_exif_without_orientation(self, tmp_path: Path) -> None:
         exif = Image.Exif()
         exif[272] = b"test"
@@ -594,6 +600,15 @@ class TestFileAvif:
         with Image.open("Tests/images/avif/hopper-missing-pixi.avif") as im:
             assert im.size == (128, 128)
 
+    @pytest.mark.parametrize("max_image_pixels", (0, 128 * 128 * 2 - 1))
+    def test_decompression_bomb(
+        self, monkeypatch: pytest.MonkeyPatch, max_image_pixels: int
+    ) -> None:
+        with Image.open(TEST_AVIF_FILE) as im:
+            monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", max_image_pixels)
+            with pytest.raises(RuntimeError, match="Failed to decode frame"):
+                im.load()
+
     @skip_unless_avif_encoder("aom")
     @pytest.mark.parametrize("speed", [-1, 1, 11])
     def test_aom_optimizations(self, tmp_path: Path, speed: int) -> None:
@@ -748,6 +763,30 @@ class TestAvifAnimation:
                 assert im.info["timestamp"] == timestamp
                 timestamp += durations[frame]
 
+    @pytest.mark.parametrize(
+        "test_file", ("Tests/images/avif/star.avifs", "Tests/images/iss634.apng")
+    )
+    def test_frame_durations(self, test_file: str, tmp_path: Path) -> None:
+        durations = []
+        temp_file = tmp_path / "temp.avif"
+        with Image.open(test_file) as im:
+            assert isinstance(
+                im, (AvifImagePlugin.AvifImageFile, PngImagePlugin.PngImageFile)
+            )
+            for frame in range(im.n_frames):
+                im.seek(frame)
+                im.load()
+                durations.append(round(im.info["duration"]))
+            im.save(temp_file, save_all=True)
+
+        with Image.open(temp_file) as reloaded:
+            assert isinstance(reloaded, AvifImagePlugin.AvifImageFile)
+            assert reloaded.n_frames == len(durations)
+            for frame, duration in enumerate(durations):
+                reloaded.seek(frame)
+                reloaded.load()
+                assert reloaded.info["duration"] == duration
+
     def test_seeking(self, tmp_path: Path) -> None:
         """
         Create an animated AVIF file, and then try seeking through frames in
@@ -788,27 +827,3 @@ class TestAvifAnimation:
 
             with pytest.raises(EOFError):
                 im.seek(42)
-
-
-MAX_THREADS = os.cpu_count() or 1
-
-
-@skip_unless_feature("avif")
-class TestAvifLeaks(PillowLeakTestCase):
-    mem_limit = MAX_THREADS * 3 * 1024
-    iterations = 100
-
-    @skip_if_tsan("TSAN takes more memory")
-    @pytest.mark.skipif(
-        is_docker_qemu(), reason="Skipping on cross-architecture containers"
-    )
-    def test_leak_load(self) -> None:
-        with open(TEST_AVIF_FILE, "rb") as f:
-            im_data = f.read()
-
-        def core() -> None:
-            with Image.open(BytesIO(im_data)) as im:
-                im.load()
-            gc.collect()
-
-        self._test_leak(core)

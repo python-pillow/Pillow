@@ -284,20 +284,23 @@ class TestFileTiff:
             assert "dpi" not in im.info
             assert "resolution" not in im.info
 
-    def test_resolution_per_frame(self, tmp_path: Path) -> None:
+    def test_info_per_frame(self, tmp_path: Path) -> None:
         outfile = tmp_path / "temp.tif"
         im = hopper()
         im2 = im.copy()
-        im2.encoderinfo = {"dpi": (300, 300)}
+        im2.encoderinfo = {"dpi": (300, 300), "icc_profile": b"test"}
         im.save(outfile, save_all=True, append_images=[im2])
         with Image.open(outfile) as im:
             assert "dpi" not in im.info
+            assert "icc_profile" not in im.info
 
             im.seek(1)
             assert im.info["dpi"] == (300, 300)
+            assert im.info["icc_profile"] == b"test"
 
             im.seek(0)
             assert "dpi" not in im.info
+            assert "icc_profile" not in im.info
 
     def test_invalid_file(self) -> None:
         invalid_file = "Tests/images/flower.jpg"
@@ -600,7 +603,7 @@ class TestFileTiff:
             assert exif[271] == "FLIR"
 
             gps = exif.get_ifd(0x8825)
-            assert list(gps.keys()) == [0, 1, 2, 3, 4, 5, 6, 18]
+            assert gps.keys() == {0, 1, 2, 3, 4, 5, 6, 18}
             assert gps[0] == b"\x03\x02\x00\x00"
             assert gps[18] == "WGS-84"
 
@@ -621,6 +624,18 @@ class TestFileTiff:
         with Image.open(outfile2) as im:
             exif = im.getexif()
             check_exif(exif)
+
+    def test_exif_manual_ifd(self, tmp_path: Path) -> None:
+        outfile = tmp_path / "temp.tif"
+        im = Image.new("L", (1, 1))
+        exif = im.getexif()
+        gps = exif.get_ifd(0x8825)
+        gps[18] = "WGS-84"
+        im.save(outfile, exif=exif)
+
+        with Image.open(outfile) as reloaded:
+            exif = reloaded.getexif()
+            assert exif.get_ifd(0x8825) == {18: "WGS-84"}
 
     def test_modify_exif(self, tmp_path: Path) -> None:
         outfile = tmp_path / "temp.tif"
@@ -668,6 +683,14 @@ class TestFileTiff:
         with Image.open(filename) as reloaded:
             assert reloaded.size == (64, 128)
             assert_image_equal(reloaded, im.transpose(method))
+
+    def test_orientation_xmp(self, tmp_path: Path) -> None:
+        outfile = tmp_path / "temp.tif"
+        im = Image.new("1", (1, 2))
+        im.save(outfile, tiffinfo={700: b'tiff:Orientation="5"'})
+
+        with Image.open(outfile) as reloaded:
+            assert reloaded.size == (2, 1)
 
     @pytest.mark.parametrize("mode", ("1", "L"))
     def test_photometric(self, mode: str, tmp_path: Path) -> None:
@@ -888,6 +911,15 @@ class TestFileTiff:
 
             assert reloaded.getpalette() == [255, 255, 255] + [0, 0, 0] * 255
 
+    def test_palette_rgba(self, tmp_path: Path) -> None:
+        outfile = tmp_path / "temp.tif"
+
+        im = Image.new("P", (1, 1))
+        im.putpalette([], "RGBA")
+
+        with pytest.raises(OSError, match="cannot write RGBA palette as TIFF"):
+            im.save(outfile)
+
     def test_tiff_save_all(self) -> None:
         mp = BytesIO()
         with Image.open("Tests/images/multipage.tiff") as im:
@@ -920,6 +952,20 @@ class TestFileTiff:
         with Image.open(mp) as reread:
             assert isinstance(reread, TiffImagePlugin.TiffImageFile)
             assert reread.n_frames == 3
+
+    @pytest.mark.parametrize(
+        "test_file",
+        (
+            "Tests/images/multipage_single_frame_loop.tiff",
+            "Tests/images/multipage_multiple_frame_loop.tiff",
+        ),
+    )
+    def test_append_ifd_loop(self, test_file: str) -> None:
+        with open(test_file, "rb") as fp:
+            b = BytesIO(fp.read())
+
+        with pytest.raises(RuntimeError, match="IFD loop found"):
+            TiffImagePlugin.AppendingTiffWriter(b)
 
     def test_fixoffsets(self) -> None:
         b = BytesIO(b"II\x2a\x00\x00\x00\x00\x00")
@@ -1107,20 +1153,6 @@ class TestFileTiff:
 
         assert_image_equal_tofile(im, tmpfile)
 
-    def test_close_on_load_exclusive(self, tmp_path: Path) -> None:
-        # similar to test_fd_leak, but runs on unixlike os
-        tmpfile = tmp_path / "temp.tif"
-
-        with Image.open("Tests/images/uint16_1_4660.tif") as im:
-            im.save(tmpfile)
-
-        im = Image.open(tmpfile)
-        fp = im.fp
-        assert fp is not None
-        assert not fp.closed
-        im.load()
-        assert fp.closed
-
     def test_close_on_load_nonexclusive(self, tmp_path: Path) -> None:
         tmpfile = tmp_path / "temp.tif"
 
@@ -1188,11 +1220,10 @@ class TestFileTiffW32:
         fp = im.fp
         with pytest.raises(OSError):
             os.remove(tmpfile)
-        im.load()
-        assert fp.closed
 
         # this closes the mmap
         im.close()
+        assert fp.closed
 
         # this should not fail, as load should have closed the file pointer,
         # and close should have closed the mmap

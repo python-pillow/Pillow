@@ -40,10 +40,12 @@ import sys
 from typing import NamedTuple, cast
 
 from . import ExifTags, Image
+from ._deprecate import deprecate
 from ._util import DeferredError, is_path
 
 TYPE_CHECKING = False
 if TYPE_CHECKING:
+    from collections.abc import MutableMapping
     from typing import IO, Any, Self
 
     from ._typing import StrOrBytesPath
@@ -65,6 +67,16 @@ User code may set this to another number.
 """
 
 SAFEBLOCK = 1024 * 1024
+"""
+When a plugin reads a chunk of data whose size is given by the image file itself,
+Pillow does not trust that size.
+
+If it is greater than this number of bytes, the data is read in blocks of this size
+instead of all at once. This stops a malicious file from causing a large allocation
+by claiming more data than it contains.
+
+User code may set this to another number.
+"""
 
 LOAD_TRUNCATED_IMAGES = False
 """Whether or not to load truncated image files. User code may change this."""
@@ -135,8 +147,6 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
         self, fp: StrOrBytesPath | IO[bytes], filename: str | bytes | None = None
     ) -> None:
         super().__init__()
-
-        self._min_frame = 0
 
         self.custom_mimetype: str | None = None
 
@@ -231,15 +241,15 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
     def get_child_images(self) -> list[ImageFile]:
         child_images = []
         exif = self.getexif()
-        ifds = []
+        ifds: list[tuple[MutableMapping[int, Any] | None, int]] = []
         if ExifTags.Base.SubIFDs in exif:
             subifd_offsets = exif[ExifTags.Base.SubIFDs]
             if subifd_offsets:
                 if not isinstance(subifd_offsets, tuple):
                     subifd_offsets = (subifd_offsets,)
                 ifds = [
-                    (exif._get_ifd_dict(subifd_offset), subifd_offset)
-                    for subifd_offset in subifd_offsets
+                    (exif._get_ifd(subifd_offset), subifd_offset)
+                    for subifd_offset in set(subifd_offsets)
                 ]
         ifd1 = exif.get_ifd(ExifTags.IFD.IFD1)
         if ifd1 and ifd1.get(ExifTags.Base.JpegIFOffset):
@@ -254,9 +264,11 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
                 offset = current_offset
 
             fp = self.fp
+            formats = ["TIFF"]
             if ifd is not None:
                 thumbnail_offset = ifd.get(ExifTags.Base.JpegIFOffset)
                 if thumbnail_offset is not None:
+                    formats = ["JPEG"]
                     thumbnail_offset += getattr(self, "_exif_offset", 0)
                     self.fp.seek(thumbnail_offset)
 
@@ -265,14 +277,12 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
                     data = self.fp.read(length)
                     fp = io.BytesIO(data)
 
-            with Image.open(fp) as im:
+            with Image.open(fp, formats=formats) as im:
                 from . import TiffImagePlugin
 
-                if thumbnail_offset is None and isinstance(
-                    im, TiffImagePlugin.TiffImageFile
-                ):
-                    im._frame_pos = [ifd_offset]
-                    im._seek(0)
+                if isinstance(im, TiffImagePlugin.TiffImageFile):
+                    im._frame_pos = {ifd_offset: None}
+                    im._seek_to(0)
                 im.load()
                 child_images.append(im)
 
@@ -308,6 +318,12 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
 
     def load(self) -> Image.core.PixelAccess | None:
         """Load image data based on tile list"""
+
+        if self.width == 0 or self.height == 0:
+            ImageFile.load_prepare(self)
+
+            self.tile = []
+            self.readonly = 0
 
         if not self.tile:
             if self._im is None:
@@ -346,6 +362,7 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
                 args = (args, 0, 1)
             if (
                 decoder_name == "raw"
+                and extents in {None, (0, 0, *self.size)}
                 and isinstance(args, tuple)
                 and len(args) >= 3
                 and args[0] == self.mode
@@ -388,9 +405,6 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
             # sort tiles in file order
             self.tile.sort(key=_tilesort)
 
-            # FIXME: This is a hack to handle TIFF's JpegTables tag.
-            prefix = getattr(self, "tile_prefix", b"")
-
             # Remove consecutive duplicates that only differ by their offset
             self.tile = [
                 list(tiles)[-1]
@@ -398,6 +412,11 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
                     self.tile, lambda tile: (tile[0], tile[1], tile[3])
                 )
             ]
+            fp_length = None
+            if not hasattr(self, "load_seek"):
+                # Some file objects allocate the requested size before reading,
+                # so reads are limited to the length of the file
+                fp_length = self._get_fp_length()
             for i, (decoder_name, extents, offset, args) in enumerate(self.tile):
                 seek(offset)
                 decoder = Image._getdecoder(
@@ -409,13 +428,23 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
                         decoder.setfd(self.fp)
                         err_code = decoder.decode(b"")[1]
                     else:
-                        b = prefix
+                        b = b""
                         while True:
                             read_bytes = self.decodermaxblock
+
+                            # If the decoder has not consumed the data it already
+                            # has, read at least as much again, so that data is
+                            # not passed to the decoder repeatedly in small steps
+                            read_bytes = max(read_bytes, len(b))
+
                             if i + 1 < len(self.tile):
+                                # Do not request to read past the next tile
                                 next_offset = self.tile[i + 1].offset
                                 if next_offset > offset:
                                     read_bytes = next_offset - offset
+                            if fp_length is not None:
+                                # Do not request to read past the end of the file
+                                read_bytes = min(read_bytes, max(fp_length - offset, 0))
                             try:
                                 s = read(read_bytes)
                             except (IndexError, struct.error) as e:
@@ -435,6 +464,7 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
                                         f"({len(b)} bytes not processed)"
                                     )
                                     raise OSError(msg)
+                            offset += len(s)
 
                             b += s
                             n, err_code = decoder.decode(b)
@@ -484,19 +514,63 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
         return _get_fp_length(fp)
 
     def _seek_check(self, frame: int) -> bool:
+        deprecate("ImageFile.ImageFile._seek_check", 15, "SeekableImageFile")
         if (
-            frame < self._min_frame
+            frame < 0
             # Only check upper limit on frames if additional seek operations
             # are not required to do so
             or (
                 not (hasattr(self, "_n_frames") and self._n_frames is None)
-                and frame >= getattr(self, "n_frames") + self._min_frame
+                and frame >= getattr(self, "n_frames")
             )
         ):
             msg = "attempt to seek outside sequence"
             raise EOFError(msg)
 
         return self.tell() != frame
+
+
+class SeekableImageFile(ImageFile):
+    _tile_size: tuple[int, int] | None = None
+
+    # Whether the image keeps the same mode, size and palette during seek
+    _constant_mode_and_size = False
+
+    def seek(self, frame: int) -> None:
+        if (
+            frame < 0
+            # Only check upper limit on frames if additional seek operations
+            # are not required to do so
+            or (
+                not (hasattr(self, "_n_frames") and self._n_frames is None)
+                and frame >= getattr(self, "n_frames")
+            )
+        ):
+            msg = "attempt to seek outside sequence"
+            raise EOFError(msg)
+
+        original_frame = self.tell()
+        if frame == original_frame:
+            return
+
+        try:
+            self._seek_to(frame)
+        except Exception:
+            self._seek_to(original_frame)
+            raise
+        finally:
+            if self._im is not None and (
+                self.im.size != (self._tile_size or self.size)
+                or self.im.mode != self.mode
+                # If there is an unloaded tile,
+                # then drop the current read-only core image
+                or (self.tile and self.readonly)
+            ):
+                self._im = None
+
+    @abc.abstractmethod
+    def _seek_to(self, frame: int) -> None:
+        pass
 
 
 class StubHandler(abc.ABC):
@@ -524,6 +598,12 @@ class StubImageFile(ImageFile):
             msg = f"cannot find loader for this {self.format} file"
             raise OSError(msg)
         image = self._handler.load(self)
+
+        assert self.fp is not None
+        if self._exclusive_fp and self._close_exclusive_fp_after_loading:
+            self.fp.close()
+        self.fp = None
+
         assert image is not None
         # become the other object (!)
         self.__class__ = image.__class__  # type: ignore[assignment]
@@ -538,8 +618,8 @@ class Parser:
     """
 
     incremental = None
-    image: Image.Image | None = None
-    data: bytes | None = None
+    image: ImageFile | None = None
+    data: bytearray | None = None
     decoder: Image.core.ImagingDecoder | PyDecoder | None = None
     offset = 0
     finished = 0
@@ -565,39 +645,36 @@ class Parser:
             return
 
         if self.data is None:
-            self.data = data
-        else:
-            self.data = self.data + data
+            self.data = bytearray()
+        self.data += data
 
         # parse what we have
-        if self.decoder:
-            if self.offset > 0:
-                # skip header
-                skip = min(len(self.data), self.offset)
-                self.data = self.data[skip:]
-                self.offset = self.offset - skip
-                if self.offset > 0 or not self.data:
-                    return
+        if self.decoder and self.image:
+            if self.offset >= len(self.data):
+                return
 
-            n, e = self.decoder.decode(self.data)
-
+            n, e = self.decoder.decode(self.data[self.offset :])
             if n < 0:
                 # end of stream
-                self.data = None
                 self.finished = 1
+                self.decoder.cleanup()
                 if e < 0:
                     # decoding error
-                    self.image = None
+                    self.data = self.image = None
                     raise _get_oserror(e, encoder=False)
-                else:
-                    # end of image
-                    return
-            self.data = self.data[n:]
+                # end of image
+                with io.BytesIO(self.data) as fp:
+                    self.image.fp = fp
+                    self.image.load_end()
+                self.image.fp = None
+                self.data = None
+                return
+            self.offset += n
 
         elif self.image:
             # if we end up here with no decoder, this file cannot
-            # be incrementally parsed.  wait until we've gotten all
-            # available data
+            # be incrementally parsed, due to load_seek, load_read, load, or pulls_fd
+            # wait until we've gotten all available data
             pass
 
         else:
@@ -608,20 +685,28 @@ class Parser:
             except OSError:
                 pass  # not enough data
             else:
-                flag = hasattr(im, "load_seek") or hasattr(im, "load_read")
+                flag = (
+                    hasattr(im, "load_seek")
+                    or hasattr(im, "load_read")
+                    or type(im).load is not ImageFile.load
+                )
                 if not flag and len(im.tile) == 1:
                     # initialize decoder
                     im.load_prepare()
-                    d, e, o, a = im.tile[0]
-                    im.tile = []
-                    self.decoder = Image._getdecoder(im.mode, d, a, im.decoderconfig)
-                    self.decoder.setimage(im.im, e)
+                    decoder_name, extents, offset, args = im.tile[0]
+                    decoder = Image._getdecoder(
+                        im.mode, decoder_name, args, im.decoderconfig
+                    )
+                    # a decoder that reads from the file itself
+                    # cannot be incrementally parsed.
+                    # wait until we've gotten all available data
+                    if not decoder.pulls_fd:
+                        im.tile = []
+                        self.decoder = decoder
+                        self.decoder.setimage(im.im, extents)
 
-                    # calculate decoder offset
-                    self.offset = o
-                    if self.offset <= len(self.data):
-                        self.data = self.data[self.offset :]
-                        self.offset = 0
+                        # calculate decoder offset
+                        self.offset = offset
 
                 self.image = im
 
@@ -644,7 +729,10 @@ class Parser:
         if self.decoder:
             # get rid of what's left in the buffers
             self.feed(b"")
-            self.data = self.decoder = None
+            self.data = None
+            if not self.finished:
+                self.decoder.cleanup()
+            self.decoder = None
             if not self.finished:
                 msg = "image was incomplete"
                 raise OSError(msg)
@@ -884,7 +972,16 @@ class PyDecoder(PyCodec):
         :param data: Bytes to be set
         :param rawmode: The rawmode to be used for the decoder.
             If not specified, it will default to the mode of the image
-        :param extra: Extra arguments for the decoder.
+        :param extra: Optional extra arguments for the decoder, such as
+            ``(stride,)`` or ``(stride, orientation)``.
+
+            Stride is the distance in bytes between two consecutive lines in
+            the image. If 0, the image is assumed to be packed (no padding
+            between lines). If omitted, the stride defaults to 0.
+
+            Orientation is whether the first line in the image is the top line
+            on the screen (1), or the bottom line (-1). If omitted, the
+            orientation defaults to 1.
         :returns: None
         """
 
@@ -906,7 +1003,7 @@ class PyDecoder(PyCodec):
 class PyEncoder(PyCodec):
     """
     Python implementation of a format encoder. Override this class and
-    add the decoding logic in the :meth:`encode` method.
+    add the encoding logic in the :meth:`encode` method.
 
     See :ref:`Writing Your Own File Codec in Python<file-codecs-py>`
     """
@@ -950,9 +1047,9 @@ class PyEncoder(PyCodec):
         :param fh: File handle.
         :param bufsize: Buffer size.
 
-        :returns: If finished successfully, return 0.
-            Otherwise, return an error code. Err codes are from
-            :data:`.ImageFile.ERRORS`.
+        :returns: If finished successfully, return 1.
+            Otherwise, return a negative integer from :data:`.ImageFile.ERRORS`
+            as an error code.
         """
         errcode = 0
         while errcode == 0:

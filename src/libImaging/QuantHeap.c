@@ -93,8 +93,8 @@ ImagingQuantHeapRemove(Heap *h, void **r) {
 int
 ImagingQuantHeapAdd(Heap *h, void *val) {
     int k;
-    if (h->heapcount == h->heapsize - 1) {
-        _heap_grow(h, 0);
+    if (h->heapcount == h->heapsize - 1 && !_heap_grow(h, 0)) {
+        return 0;
     }
     k = ++h->heapcount;
     while (k != 1) {

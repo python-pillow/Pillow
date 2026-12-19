@@ -1560,6 +1560,7 @@ static struct {
 
     /* bilevel */
     {IMAGING_MODE_1, IMAGING_RAWMODE_1, 1, unpack1},
+    {IMAGING_MODE_1, IMAGING_RAWMODE_L_1, 1, unpack1},
     {IMAGING_MODE_1, IMAGING_RAWMODE_1_I, 1, unpack1I},
     {IMAGING_MODE_1, IMAGING_RAWMODE_1_R, 1, unpack1R},
     {IMAGING_MODE_1, IMAGING_RAWMODE_1_IR, 1, unpack1IR},

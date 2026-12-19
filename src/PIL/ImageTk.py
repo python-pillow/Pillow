@@ -124,7 +124,7 @@ class PhotoImage:
             size = image.size
             kw["width"], kw["height"] = size
 
-        if mode not in ["1", "L", "RGB", "RGBA"]:
+        if mode not in {"1", "L", "RGB", "RGBA"}:
             mode = Image.getmodebase(mode)
 
         self.__mode = mode
@@ -183,9 +183,11 @@ class PhotoImage:
         # convert to blittable
         ptr = im.getim()
         image = im.im
+        if im.size != self.__size:
+            msg = "Image size does not match"
+            raise ValueError(msg)
         if not image.isblock() or im.mode != self.__mode:
-            block = Image.core.new_block(self.__mode, im.size)
-            image.convert_into(block)  # convert directly between buffers
+            block = image.convert_block(self.__mode)  # contiguous, for Tk
             ptr = block.ptr
 
         _pyimagingtkcall("PyImagingPhoto", self.__photo, ptr)
