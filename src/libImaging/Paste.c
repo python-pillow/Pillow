@@ -176,7 +176,7 @@ paste_mask_L(
                 mask++;
             }
         }
-    } else if (pixelsize == 4) {
+    } else if (pixelsize == 4) { /* LCOV_EXCL_LINE */
         for (; y != y_end; y += offset) {
             UINT8 *out = (UINT8 *)(imOut->image32[y + dy] + dx);
             UINT8 *in = (UINT8 *)(imIn->image32[y + sy] + sx);
@@ -214,7 +214,7 @@ paste_mask_RGBA(
     unsigned int tmp1;
 
     PREPARE_PASTE_LOOP();
-    if (imOut->image8) {
+    if (pixelsize == 1) {
         for (; y != y_end; y += offset) {
             UINT8 *out = imOut->image8[y + dy] + dx;
             UINT8 *in = imIn->image8[y + sy] + sx;
@@ -225,7 +225,7 @@ paste_mask_RGBA(
             }
         }
 
-    } else {
+    } else if (pixelsize == 4) { /* LCOV_EXCL_LINE */
         for (; y != y_end; y += offset) {
             UINT8 *out = (UINT8 *)(imOut->image32[y + dy] + dx);
             UINT8 *in = (UINT8 *)(imIn->image32[y + sy] + sx);
@@ -263,7 +263,7 @@ paste_mask_RGBa(
     unsigned int tmp1;
 
     PREPARE_PASTE_LOOP();
-    if (imOut->image8) {
+    if (pixelsize == 1) {
         for (; y != y_end; y += offset) {
             UINT8 *out = imOut->image8[y + dy] + dx;
             UINT8 *in = imIn->image8[y + sy] + sx;
@@ -274,7 +274,7 @@ paste_mask_RGBa(
             }
         }
 
-    } else {
+    } else if (pixelsize == 4) { /* LCOV_EXCL_LINE */
         for (; y != y_end; y += offset) {
             UINT8 *out = (UINT8 *)(imOut->image32[y + dy] + dx);
             UINT8 *in = (UINT8 *)(imIn->image32[y + sy] + sx);
@@ -540,7 +540,7 @@ fill_mask_L(
                 mask++;
             }
         }
-    } else if (pixelsize == 4) {
+    } else if (pixelsize == 4) { /* LCOV_EXCL_LINE */
         int alpha_channel =
             imOut->mode == IMAGING_MODE_RGBa || imOut->mode == IMAGING_MODE_RGBA ||
             imOut->mode == IMAGING_MODE_La || imOut->mode == IMAGING_MODE_LA ||
@@ -583,7 +583,7 @@ fill_mask_RGBA(
     int x, y, i;
     unsigned int tmp1;
 
-    if (imOut->image8) {
+    if (pixelsize == 1) {
         sx = sx * 4 + 3;
         for (y = 0; y < ysize; y++) {
             UINT8 *out = imOut->image8[y + dy] + dx;
@@ -594,7 +594,7 @@ fill_mask_RGBA(
             }
         }
 
-    } else {
+    } else if (pixelsize == 4) { /* LCOV_EXCL_LINE */
         dx *= pixelsize;
         sx = sx * 4 + 3;
         for (y = 0; y < ysize; y++) {
@@ -629,7 +629,7 @@ fill_mask_RGBa(
     int x, y, i;
     unsigned int tmp1;
 
-    if (imOut->image8) {
+    if (pixelsize == 1) {
         sx = sx * 4 + 3;
         for (y = 0; y < ysize; y++) {
             UINT8 *out = imOut->image8[y + dy] + dx;
@@ -640,7 +640,7 @@ fill_mask_RGBa(
             }
         }
 
-    } else {
+    } else if (pixelsize == 4) { /* LCOV_EXCL_LINE */
         dx *= pixelsize;
         sx = sx * 4 + 3;
         for (y = 0; y < ysize; y++) {

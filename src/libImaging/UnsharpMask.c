@@ -57,7 +57,8 @@ ImagingUnsharpMask(
     ImagingSectionEnter(&cookie);
 
     for (y = 0; y < imIn->ysize; y++) {
-        if (imIn->image8) {
+        /* expected: imIn->type == IMAGING_TYPE_UINT8 */
+        if (imIn->pixelsize == 1) {
             lineIn8 = imIn->image8[y];
             lineOut8 = imOut->image8[y];
             for (x = 0; x < imIn->xsize; x++) {
@@ -71,7 +72,7 @@ ImagingUnsharpMask(
                     lineOut8[x] = lineIn8[x];
                 }
             }
-        } else {
+        } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
             lineIn = (pixel *)imIn->image32[y];
             lineOut = (pixel *)imOut->image32[y];
             for (x = 0; x < imIn->xsize; x++) {

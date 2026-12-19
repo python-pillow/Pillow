@@ -280,7 +280,7 @@ ImagingHorizontalBoxBlur(Imaging imOut, Imaging imIn, float floatRadius) {
                 memcpy(imOut->image8[y], lineOut, imIn->linesize);
             }
         }
-    } else if (imIn->image8) {
+    } else if (imIn->pixelsize == 1) {
         for (y = 0; y < imIn->ysize; y++) {
             ImagingLineBoxBlur8(
                 (imIn == imOut ? (UINT8 *)lineOut : imOut->image8[y]),
@@ -297,7 +297,7 @@ ImagingHorizontalBoxBlur(Imaging imOut, Imaging imIn, float floatRadius) {
                 memcpy(imOut->image8[y], lineOut, imIn->linesize);
             }
         }
-    } else {
+    } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
         for (y = 0; y < imIn->ysize; y++) {
             ImagingLineBoxBlur32(
                 imIn == imOut ? (pixel *)lineOut : (pixel *)imOut->image32[y],

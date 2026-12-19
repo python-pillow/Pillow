@@ -120,11 +120,11 @@ ImagingExpand(Imaging imIn, int margin) {
     ImagingSectionEnter(&cookie);
     MUTEX_LOCK(&imIn->mutex);
 
-    if (imIn->type == IMAGING_TYPE_I16) {
-        EXPAND(UINT16);
-    } else if (imIn->image8) {
+    if (imIn->pixelsize == 1) {
         EXPAND(UINT8);
-    } else {
+    } else if (imIn->pixelsize == 2) {
+        EXPAND(UINT16);
+    } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
         EXPAND(INT32);
     }
     MUTEX_UNLOCK(&imIn->mutex);
@@ -231,7 +231,7 @@ ImagingFilter3x3(Imaging imOut, Imaging im, const float *kernel, float offset) {
                 out[x] = in0[x];
             }
         }
-    } else {
+    } else if (im->pixelsize == 4) { /* LCOV_EXCL_LINE */
         // Add one time for rounding
         offset += 0.5;
         for (y = 1; y < ysize - 1; y++) {
@@ -407,7 +407,7 @@ ImagingFilter5x5(Imaging imOut, Imaging im, const float *kernel, float offset) {
                 out[x + 1] = in0[x + 1];
             }
         }
-    } else {
+    } else if (im->pixelsize == 4) { /* LCOV_EXCL_LINE */
         // Add one time for rounding
         offset += 0.5;
         for (y = 2; y < ysize - 2; y++) {

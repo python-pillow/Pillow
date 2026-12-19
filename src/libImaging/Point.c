@@ -212,10 +212,10 @@ ImagingPoint(Imaging imIn, ModeID mode, const void *table) {
         if (imIn->pixelsize == 1) {
             if (imOut->pixelsize == 1) {
                 im_point_8_8(imOut, imIn, &context);
-            } else if (imOut->pixelsize == 4) {
+            } else if (imOut->pixelsize == 4) { /* LCOV_EXCL_LINE */
                 im_point_8_32(imOut, imIn, &context);
             }
-        } else if (imIn->pixelsize == 4) {
+        } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
             switch (imIn->bands) {
                 case 2:
                     im_point_2x8_2x8(imOut, imIn, &context);

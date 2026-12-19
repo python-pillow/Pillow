@@ -54,6 +54,12 @@ class TestImageTransform:
         )
         assert out.getpixel((0, 0)) == expected
 
+    @pytest.mark.parametrize("mode", ("L", "RGB"))
+    def test_large_affine_coordinates(self, mode: str) -> None:
+        im = Image.new(mode, (2, 1), "white")
+        out = im.transform((2, 1), Image.Transform.AFFINE, (1, 65536, -32768, 0, 1, 0))
+        assert_image_equal(out, im)
+
     def test_info(self) -> None:
         comment = b"File written by Adobe Photoshop\xa8 4.0"
 

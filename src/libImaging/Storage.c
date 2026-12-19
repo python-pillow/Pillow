@@ -207,6 +207,15 @@ ImagingNewPrologueSubtype(const ModeID mode, int xsize, int ysize, int size) {
         return (Imaging)ImagingError_ValueError("unrecognized image mode");
     }
 
+    /* Review algorithms that branch on pixelsize == 4 before allowing
+       other pixel sizes for UINT8 images. */
+    /* LCOV_EXCL_START */
+    if (im->type == IMAGING_TYPE_UINT8 && im->pixelsize != 1 && im->pixelsize != 4) {
+        ImagingDelete(im);
+        return ImagingError_ModeError("unsupported pixel size");
+    }
+    /* LCOV_EXCL_STOP */
+
     im->linesize = xsize * im->pixelsize;
 
     /* Setup image descriptor */

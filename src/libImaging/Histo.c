@@ -104,7 +104,7 @@ ImagingGetHistogram(Imaging im, Imaging imMask, void *minmax) {
         }
         ImagingSectionEnter(&cookie);
         MUTEX_LOCK(&im->mutex);
-        if (im->image8) {
+        if (im->pixelsize == 1) {
             for (int y = 0; y < ysize; y++) {
                 UINT8 *restrict in = im->image8[y];
                 UINT8 *restrict mask = imMask->image8[y];
@@ -114,7 +114,7 @@ ImagingGetHistogram(Imaging im, Imaging imMask, void *minmax) {
                     }
                 }
             }
-        } else {
+        } else if (im->pixelsize == 4) { /* LCOV_EXCL_LINE */
             for (int y = 0; y < ysize; y++) {
                 UINT8 *restrict in = (UINT8 *)im->image32[y];
                 UINT8 *restrict mask = imMask->image8[y];

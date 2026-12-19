@@ -171,6 +171,7 @@ ImagingRankFilter(Imaging im, int size, int rank) {
         }                                       \
     } while (0)
 
+    /* expected: im->bands == 1 */
     if (im->type == IMAGING_TYPE_I16) {
         // Compare in native byte order
         if (
@@ -184,7 +185,7 @@ ImagingRankFilter(Imaging im, int size, int rank) {
         } else {
             RANK_DISPATCH(UINT16, RANK_IDENTITY);
         }
-    } else if (im->image8) {
+    } else if (im->type == IMAGING_TYPE_UINT8) {
         RANK_DISPATCH(UINT8, RANK_IDENTITY);
     } else if (im->type == IMAGING_TYPE_INT32) {
         RANK_DISPATCH(INT32, RANK_IDENTITY);

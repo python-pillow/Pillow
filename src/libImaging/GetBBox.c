@@ -118,15 +118,12 @@ ImagingGetBBox(Imaging im, int bbox[4], int alpha_only) {
         }                                                      \
     }
 
-    if (im->image8) {
-        if (im->type == IMAGING_TYPE_I16) {
-            // In I;16 modes, image8 is two-byte pixels, so scan as UINT16.
-            // Since we're looking for zeroes, endianness doesn't matter.
-            GETBBOX(0xffff, UINT16);
-        } else {
-            GETBBOX(0xff, UINT8);
-        }
-    } else {
+    if (im->pixelsize == 1) {
+        GETBBOX(0xff, UINT8);
+    } else if (im->type == IMAGING_TYPE_I16) {
+        // Since we're looking for zeroes, endianness doesn't matter.
+        GETBBOX(0xffff, UINT16);
+    } else if (im->pixelsize == 4) { /* LCOV_EXCL_LINE */
         INT32 mask = 0xffffffff;
         if (im->bands == 3) {
             ((UINT8 *)&mask)[3] = 0;
@@ -184,13 +181,11 @@ ImagingGetProjection(Imaging im, UINT8 *xproj, UINT8 *yproj) {
         }                                             \
     }
 
-    if (im->image8) {
-        if (im->type == IMAGING_TYPE_I16) {
-            GETPROJ(0xffff, UINT16);
-        } else {
-            GETPROJ(0xff, UINT8);
-        }
-    } else {
+    if (im->pixelsize == 1) {
+        GETPROJ(0xff, UINT8);
+    } else if (im->pixelsize == 2) {
+        GETPROJ(0xffff, UINT16);
+    } else if (im->pixelsize == 4) { /* LCOV_EXCL_LINE */
         INT32 mask = 0xffffffff;
         if (im->bands == 3) {
             ((UINT8 *)&mask)[3] = 0;
@@ -378,7 +373,7 @@ getcolors32(Imaging im, int maxcolors, int *size) {
         return ImagingError_MemoryError(); /* just give up */
     }
 
-    if (!im->image32) {
+    if (im->pixelsize != 4) {
         return ImagingError_ModeError("modes 1, L, P and I;16 variants not supported");
     }
 
