@@ -367,13 +367,13 @@ class JpegImageFile(ImageFile.ImageFile):
 
         # Create attributes
         self.bits = self.layers = 0
-        self._lossless = False
         self._exif_offset = 0
 
         # JPEG specifics (internal)
         self.layer: list[tuple[int, int, int, int]] = []
         self._huffman_dc: dict[Any, Any] = {}
         self._huffman_ac: dict[Any, Any] = {}
+        self._lossless = False
         self.quantization: dict[int, list[int]] = {}
         self.app: dict[str, bytes] = {}  # compatibility
         self.applist: list[tuple[str, bytes]] = []
@@ -446,7 +446,6 @@ class JpegImageFile(ImageFile.ImageFile):
         if len(self.tile) != 1:
             return None
 
-        # libjpeg-turbo cannot scale lossless images or convert their colorspace
         if self._lossless:
             return None
 
