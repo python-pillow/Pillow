@@ -364,3 +364,6 @@ When an ICC profile has a manufacturer but no model,
 
 :py:meth:`.Image.point` now raises :py:exc:`ValueError` for unsupported
 ``I;16`` output modes that could previously cause a crash.
+
+:py:meth:`.Image.transform` now raises :py:exc:`ValueError` for bilinear and
+bicubic interpolation on 16-bit images. Nearest-neighbor sampling remains available.
