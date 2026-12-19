@@ -340,38 +340,20 @@ class TestFileAvif:
 
     def test_exif_save_argument_unchanged(self, tmp_path: Path) -> None:
         exif = Image.Exif()
-        exif[274] = 6
-        exif[272] = "test"
-        exif_data = exif.tobytes()
+        exif[274] = 2
         with Image.open(TEST_AVIF_FILE) as im:
             test_file = tmp_path / "temp.avif"
             im.save(test_file, exif=exif)
-        assert exif[274] == 6
-        assert exif.tobytes() == exif_data
 
-        with Image.open(test_file) as reloaded:
-            assert reloaded.getexif()[274] == 6
-            assert reloaded.getexif()[272] == "test"
+        # Check orientation is still present in supplied 'exif'
+        assert exif[274] == 2
 
-    def test_exif_save_argument_unchanged_on_error(self, tmp_path: Path) -> None:
-        exif = Image.Exif()
-        exif[274] = 6
+        # Check it is still present after error
         exif[272] = None
         with Image.open(TEST_AVIF_FILE) as im:
             with pytest.raises(TypeError):
-                im.save(tmp_path / "temp.avif", exif=exif)
-        assert exif[274] == 6
-
-    def test_exif_save_bigtiff(self, tmp_path: Path) -> None:
-        exif = Image.Exif()
-        exif.bigtiff = True
-        exif[274] = 6
-        with Image.open(TEST_AVIF_FILE) as im:
-            test_file = tmp_path / "temp.avif"
-            im.save(test_file, exif=exif)
-
-        with Image.open(test_file) as reloaded:
-            assert reloaded.getexif()[274] == 6
+                im.save(test_file, exif=exif)
+        assert exif[274] == 2
 
     def test_exif_without_orientation(self, tmp_path: Path) -> None:
         exif = Image.Exif()

@@ -122,12 +122,6 @@ The PNG specification allows at most one iCCP chunk. If an image contains more t
 one, only the first is now used, and later iCCP chunks are skipped without being
 decompressed.
 
-Saving AVIF images with an Exif instance
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-Saving an AVIF image with ``exif`` set to an :py:class:`~PIL.Image.Exif` instance
-removed the orientation tag from that instance. The tag is now kept.
-
 Rounding crop coordinates
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 
