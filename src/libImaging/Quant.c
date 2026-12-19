@@ -1334,7 +1334,7 @@ ImagingQuantize(Imaging im, int colors, ImagingQuantizeMethod method, int kmeans
         MUTEX_LOCK(&im->mutex);
 
         for (i = y = 0; y < ysize; y++) {
-            UINT8 *in = im->image8[y];
+            UINT8 *in = im->rows_u8[y];
             for (x = 0; x < xsize; x++, i++) {
                 p[i].c.r = p[i].c.g = p[i].c.b = in[x];
                 p[i].c.a = 255;
@@ -1351,7 +1351,7 @@ ImagingQuantize(Imaging im, int colors, ImagingQuantizeMethod method, int kmeans
         pp = im->palette->palette;
 
         for (i = y = 0; y < ysize; y++) {
-            UINT8 *in = im->image8[y];
+            UINT8 *in = im->rows_u8[y];
             for (x = 0; x < xsize; x++, i++) {
                 v = in[x];
                 p[i].c.r = pp[v * 4 + 0];
@@ -1372,7 +1372,7 @@ ImagingQuantize(Imaging im, int colors, ImagingQuantizeMethod method, int kmeans
         int transparency = 0;
         unsigned char r = 0, g = 0, b = 0;
         for (i = y = 0; y < ysize; y++) {
-            INT32 *in = im->image32[y];
+            INT32 *in = im->rows_i32[y];
             for (x = 0; x < xsize; x++, i++) {
                 p[i].v = in[x];
                 if (withAlpha) {
@@ -1449,7 +1449,7 @@ ImagingQuantize(Imaging im, int colors, ImagingQuantizeMethod method, int kmeans
         // restrict safe: imOut is a fresh allocation and
         //                newData was just allocated by the quantizer.
         for (i = y = 0; y < ysize; y++) {
-            UINT8 *restrict out = imOut->image8[y];
+            UINT8 *restrict out = imOut->rows_u8[y];
             const uint32_t *restrict in = newData + i;
             for (x = 0; x < xsize; x++) {
                 out[x] = (UINT8)in[x];

@@ -77,7 +77,7 @@ ImagingNewPrologueSubtype(const ModeID mode, int xsize, int ysize, int size) {
     } else if (mode == IMAGING_MODE_PA) {
         /* 8-bit palette with alpha */
         im->bands = 2;
-        im->pixelsize = 4; /* store in image32 memory */
+        im->pixelsize = 4;
         im->palette = ImagingPaletteNew(IMAGING_MODE_RGB);
         strcpy(im->band_names[0], "P");
         strcpy(im->band_names[1], "X");
@@ -92,7 +92,7 @@ ImagingNewPrologueSubtype(const ModeID mode, int xsize, int ysize, int size) {
     } else if (mode == IMAGING_MODE_LA) {
         /* 8-bit grayscale (luminance) with alpha */
         im->bands = 2;
-        im->pixelsize = 4; /* store in image32 memory */
+        im->pixelsize = 4;
         strcpy(im->band_names[0], "L");
         strcpy(im->band_names[1], "X");
         strcpy(im->band_names[2], "X");
@@ -101,7 +101,7 @@ ImagingNewPrologueSubtype(const ModeID mode, int xsize, int ysize, int size) {
     } else if (mode == IMAGING_MODE_La) {
         /* 8-bit grayscale (luminance) with premultiplied alpha */
         im->bands = 2;
-        im->pixelsize = 4; /* store in image32 memory */
+        im->pixelsize = 4;
         strcpy(im->band_names[0], "L");
         strcpy(im->band_names[1], "X");
         strcpy(im->band_names[2], "X");
@@ -230,7 +230,7 @@ ImagingNewPrologueSubtype(const ModeID mode, int xsize, int ysize, int size) {
         return (Imaging)ImagingError_MemoryError();
     }
 
-    /* Initialize alias pointers to pixel data. */
+    /* Preserve the NULL semantics of the deprecated row pointers. */
     switch (im->pixelsize) {
         case 1:
         case 2:

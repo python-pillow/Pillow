@@ -265,8 +265,8 @@ ImagingHorizontalBoxBlur(Imaging imOut, Imaging imIn, float floatRadius) {
         int bigendian = isImageI16BigEndian(imIn);
         for (y = 0; y < imIn->ysize; y++) {
             ImagingLineBoxBlur16(
-                (imIn == imOut ? (UINT8 *)lineOut : imOut->image8[y]),
-                imIn->image8[y],
+                (imIn == imOut ? (UINT8 *)lineOut : imOut->rows_u8[y]),
+                imIn->rows_u8[y],
                 imIn->xsize - 1,
                 radius,
                 edgeA,
@@ -277,14 +277,14 @@ ImagingHorizontalBoxBlur(Imaging imOut, Imaging imIn, float floatRadius) {
             );
             if (imIn == imOut) {
                 // Commit.
-                memcpy(imOut->image8[y], lineOut, imIn->linesize);
+                memcpy(imOut->rows_u8[y], lineOut, imIn->linesize);
             }
         }
     } else if (imIn->pixelsize == 1) {
         for (y = 0; y < imIn->ysize; y++) {
             ImagingLineBoxBlur8(
-                (imIn == imOut ? (UINT8 *)lineOut : imOut->image8[y]),
-                imIn->image8[y],
+                (imIn == imOut ? (UINT8 *)lineOut : imOut->rows_u8[y]),
+                imIn->rows_u8[y],
                 imIn->xsize - 1,
                 radius,
                 edgeA,
@@ -294,14 +294,14 @@ ImagingHorizontalBoxBlur(Imaging imOut, Imaging imIn, float floatRadius) {
             );
             if (imIn == imOut) {
                 // Commit.
-                memcpy(imOut->image8[y], lineOut, imIn->linesize);
+                memcpy(imOut->rows_u8[y], lineOut, imIn->linesize);
             }
         }
     } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
         for (y = 0; y < imIn->ysize; y++) {
             ImagingLineBoxBlur32(
-                imIn == imOut ? (pixel *)lineOut : (pixel *)imOut->image32[y],
-                (pixel *)imIn->image32[y],
+                imIn == imOut ? (pixel *)lineOut : (pixel *)imOut->rows_i32[y],
+                (pixel *)imIn->rows_i32[y],
                 imIn->xsize - 1,
                 radius,
                 edgeA,
@@ -311,7 +311,7 @@ ImagingHorizontalBoxBlur(Imaging imOut, Imaging imIn, float floatRadius) {
             );
             if (imIn == imOut) {
                 // Commit.
-                memcpy(imOut->image32[y], lineOut, imIn->linesize);
+                memcpy(imOut->rows_i32[y], lineOut, imIn->linesize);
             }
         }
     }

@@ -54,7 +54,7 @@ ImagingFill(Imaging im, const void *colour) {
         if (im->pixelsize == 4 && c != 0L) {
             for (int y = 0; y < ysize; y++) {
                 // Restrict safe: sole owner of image data here.
-                INT32 *restrict row = im->image32[y];
+                INT32 *restrict row = im->rows_i32[y];
                 for (int x = 0; x < xsize; x++) {
                     row[x] = c;
                 }
@@ -91,18 +91,18 @@ ImagingFillLinearGradient(const ModeID mode) {
     /* expected: im->bands == 1 */
     if (im->type == IMAGING_TYPE_UINT8) {
         for (int y = 0; y < 256; y++) {
-            memset(im->image8[y], (unsigned char)y, 256);
+            memset(im->rows_u8[y], (unsigned char)y, 256);
         }
     } else if (im->type == IMAGING_TYPE_FLOAT32) {
         for (int y = 0; y < 256; y++) {
-            FLOAT32 *restrict row = (FLOAT32 *)im->image32[y];
+            FLOAT32 *restrict row = (FLOAT32 *)im->rows_i32[y];
             for (int x = 0; x < 256; x++) {
                 row[x] = y;
             }
         }
     } else {
         for (int y = 0; y < 256; y++) {
-            INT32 *restrict row = im->image32[y];
+            INT32 *restrict row = im->rows_i32[y];
             for (int x = 0; x < 256; x++) {
                 row[x] = y;
             }
@@ -138,17 +138,17 @@ ImagingFillRadialGradient(const ModeID mode) {
     /* expected: im->bands == 1 */
     if (im->type == IMAGING_TYPE_UINT8) {
         for (int y = 0; y < 256; y++) {
-            UINT8 *restrict row = im->image8[y];
+            UINT8 *restrict row = im->rows_u8[y];
             ASSIGN_ROW(row, y);
         }
     } else if (im->type == IMAGING_TYPE_FLOAT32) {
         for (int y = 0; y < 256; y++) {
-            FLOAT32 *restrict row = (FLOAT32 *)im->image32[y];
+            FLOAT32 *restrict row = (FLOAT32 *)im->rows_i32[y];
             ASSIGN_ROW(row, y);
         }
     } else {
         for (int y = 0; y < 256; y++) {
-            INT32 *restrict row = im->image32[y];
+            INT32 *restrict row = im->rows_i32[y];
             ASSIGN_ROW(row, y);
         }
     }

@@ -80,9 +80,9 @@ paste_mask_1(
     PREPARE_PASTE_LOOP();
     if (pixelsize == 1) {
         for (; y != y_end; y += offset) {
-            UINT8 *out = imOut->image8[y + dy] + dx;
-            UINT8 *in = imIn->image8[y + sy] + sx;
-            UINT8 *mask = imMask->image8[y + sy] + sx;
+            UINT8 *out = imOut->rows_u8[y + dy] + dx;
+            UINT8 *in = imIn->rows_u8[y + sy] + sx;
+            UINT8 *mask = imMask->rows_u8[y + sy] + sx;
             for (x = 0; x < xsize; x++) {
                 if (*mask++) {
                     *out = *in;
@@ -92,9 +92,9 @@ paste_mask_1(
         }
     } else if (pixelsize == 2) {
         for (; y != y_end; y += offset) {
-            UINT8 *out = imOut->image8[y + dy] + dx * 2;
-            UINT8 *in = imIn->image8[y + sy] + sx * 2;
-            UINT8 *mask = imMask->image8[y + sy] + sx;
+            UINT8 *out = imOut->rows_u8[y + dy] + dx * 2;
+            UINT8 *in = imIn->rows_u8[y + sy] + sx * 2;
+            UINT8 *mask = imMask->rows_u8[y + sy] + sx;
             for (x = 0; x < xsize; x++) {
                 if (*mask++) {
                     out[0] = in[0];
@@ -106,9 +106,9 @@ paste_mask_1(
         }
     } else if (pixelsize == 4) { /* LCOV_EXCL_LINE */
         for (; y != y_end; y += offset) {
-            INT32 *out = imOut->image32[y + dy] + dx;
-            INT32 *in = imIn->image32[y + sy] + sx;
-            UINT8 *mask = imMask->image8[y + sy] + sx;
+            INT32 *out = imOut->rows_i32[y + dy] + dx;
+            INT32 *in = imIn->rows_i32[y + sy] + sx;
+            UINT8 *mask = imMask->rows_u8[y + sy] + sx;
             for (x = 0; x < xsize; x++) {
                 if (*mask++) {
                     *out = *in;
@@ -150,9 +150,9 @@ paste_mask_L(
     PREPARE_PASTE_LOOP();
     if (pixelsize == 1) {
         for (; y != y_end; y += offset) {
-            UINT8 *out = imOut->image8[y + dy] + dx;
-            UINT8 *in = imIn->image8[y + sy] + sx;
-            UINT8 *mask = imMask->image8[y + sy] + sx;
+            UINT8 *out = imOut->rows_u8[y + dy] + dx;
+            UINT8 *in = imIn->rows_u8[y + sy] + sx;
+            UINT8 *mask = imMask->rows_u8[y + sy] + sx;
             for (x = 0; x < xsize; x++) {
                 *out = BLEND(*mask, *out, *in, tmp1);
                 out++, in++, mask++;
@@ -162,9 +162,9 @@ paste_mask_L(
         int out_low = isImageI16BigEndian(imOut);
         int in_low = isImageI16BigEndian(imIn);
         for (; y != y_end; y += offset) {
-            UINT8 *out = imOut->image8[y + dy] + dx * 2;
-            UINT8 *in = imIn->image8[y + sy] + sx * 2;
-            UINT8 *mask = imMask->image8[y + sy] + sx;
+            UINT8 *out = imOut->rows_u8[y + dy] + dx * 2;
+            UINT8 *in = imIn->rows_u8[y + sy] + sx * 2;
+            UINT8 *mask = imMask->rows_u8[y + sy] + sx;
             for (x = 0; x < xsize; x++) {
                 blend16(out, in, *mask, out_low, in_low);
                 out += 2;
@@ -174,9 +174,9 @@ paste_mask_L(
         }
     } else if (pixelsize == 4) { /* LCOV_EXCL_LINE */
         for (; y != y_end; y += offset) {
-            UINT8 *out = (UINT8 *)(imOut->image32[y + dy] + dx);
-            UINT8 *in = (UINT8 *)(imIn->image32[y + sy] + sx);
-            UINT8 *mask = (UINT8 *)(imMask->image8[y + sy] + sx);
+            UINT8 *out = (UINT8 *)(imOut->rows_i32[y + dy] + dx);
+            UINT8 *in = (UINT8 *)(imIn->rows_i32[y + sy] + sx);
+            UINT8 *mask = (UINT8 *)(imMask->rows_u8[y + sy] + sx);
             for (x = 0; x < xsize; x++) {
                 UINT8 a = mask[0];
                 out[0] = BLEND(a, out[0], in[0], tmp1);
@@ -212,8 +212,8 @@ paste_mask_RGBA(
     PREPARE_PASTE_LOOP();
     if (pixelsize == 1) {
         for (; y != y_end; y += offset) {
-            UINT8 *out = imOut->image8[y + dy] + dx;
-            UINT8 *in = imIn->image8[y + sy] + sx;
+            UINT8 *out = imOut->rows_u8[y + dy] + dx;
+            UINT8 *in = imIn->rows_u8[y + sy] + sx;
             UINT8 *mask = (UINT8 *)imMask->image[y + sy] + sx * 4 + 3;
             for (x = 0; x < xsize; x++) {
                 *out = BLEND(*mask, *out, *in, tmp1);
@@ -223,9 +223,9 @@ paste_mask_RGBA(
 
     } else if (pixelsize == 4) { /* LCOV_EXCL_LINE */
         for (; y != y_end; y += offset) {
-            UINT8 *out = (UINT8 *)(imOut->image32[y + dy] + dx);
-            UINT8 *in = (UINT8 *)(imIn->image32[y + sy] + sx);
-            UINT8 *mask = (UINT8 *)(imMask->image32[y + sy] + sx);
+            UINT8 *out = (UINT8 *)(imOut->rows_i32[y + dy] + dx);
+            UINT8 *in = (UINT8 *)(imIn->rows_i32[y + sy] + sx);
+            UINT8 *mask = (UINT8 *)(imMask->rows_i32[y + sy] + sx);
             for (x = 0; x < xsize; x++) {
                 UINT8 a = mask[3];
                 out[0] = BLEND(a, out[0], in[0], tmp1);
@@ -261,8 +261,8 @@ paste_mask_RGBa(
     PREPARE_PASTE_LOOP();
     if (pixelsize == 1) {
         for (; y != y_end; y += offset) {
-            UINT8 *out = imOut->image8[y + dy] + dx;
-            UINT8 *in = imIn->image8[y + sy] + sx;
+            UINT8 *out = imOut->rows_u8[y + dy] + dx;
+            UINT8 *in = imIn->rows_u8[y + sy] + sx;
             UINT8 *mask = (UINT8 *)imMask->image[y + sy] + sx * 4 + 3;
             for (x = 0; x < xsize; x++) {
                 *out = PREBLEND(*mask, *out, *in, tmp1);
@@ -272,9 +272,9 @@ paste_mask_RGBa(
 
     } else if (pixelsize == 4) { /* LCOV_EXCL_LINE */
         for (; y != y_end; y += offset) {
-            UINT8 *out = (UINT8 *)(imOut->image32[y + dy] + dx);
-            UINT8 *in = (UINT8 *)(imIn->image32[y + sy] + sx);
-            UINT8 *mask = (UINT8 *)(imMask->image32[y + sy] + sx);
+            UINT8 *out = (UINT8 *)(imOut->rows_i32[y + dy] + dx);
+            UINT8 *in = (UINT8 *)(imIn->rows_i32[y + sy] + sx);
+            UINT8 *mask = (UINT8 *)(imMask->rows_i32[y + sy] + sx);
             for (x = 0; x < xsize; x++) {
                 UINT8 a = mask[3];
                 out[0] = PREBLEND(a, out[0], in[0], tmp1);
@@ -417,7 +417,7 @@ fill(
         }
 #else
         for (y = 0; y < ysize; y++) {
-            INT32 *out = imOut->image32[y + dy] + dx;
+            INT32 *out = imOut->rows_i32[y + dy] + dx;
             for (x = 0; x < xsize; x++) {
                 out[x] = ink32;
             }
@@ -446,8 +446,8 @@ fill_mask_1(
 
     if (pixelsize == 1) {
         for (y = 0; y < ysize; y++) {
-            UINT8 *out = imOut->image8[y + dy] + dx;
-            UINT8 *mask = imMask->image8[y + sy] + sx;
+            UINT8 *out = imOut->rows_u8[y + dy] + dx;
+            UINT8 *mask = imMask->rows_u8[y + sy] + sx;
             for (x = 0; x < xsize; x++) {
                 if (*mask++) {
                     *out = ink[0];
@@ -457,8 +457,8 @@ fill_mask_1(
         }
     } else if (pixelsize == 2) {
         for (y = 0; y < ysize; y++) {
-            UINT8 *out = imOut->image8[y + dy] + dx * 2;
-            UINT8 *mask = imMask->image8[y + sy] + sx;
+            UINT8 *out = imOut->rows_u8[y + dy] + dx * 2;
+            UINT8 *mask = imMask->rows_u8[y + sy] + sx;
             for (x = 0; x < xsize; x++) {
                 if (*mask++) {
                     memcpy(out, ink, 2);
@@ -480,8 +480,8 @@ fill_mask_1(
             memcpy(&ink32, ink, pixelsize);
         }
         for (y = 0; y < ysize; y++) {
-            INT32 *out = imOut->image32[y + dy] + dx;
-            UINT8 *mask = imMask->image8[y + sy] + sx;
+            INT32 *out = imOut->rows_i32[y + dy] + dx;
+            UINT8 *mask = imMask->rows_u8[y + sy] + sx;
             for (x = 0; x < xsize; x++) {
                 if (*mask++) {
                     *out = ink32;
@@ -513,8 +513,8 @@ fill_mask_L(
 
     if (pixelsize == 1) {
         for (y = 0; y < ysize; y++) {
-            UINT8 *out = imOut->image8[y + dy] + dx;
-            UINT8 *mask = imMask->image8[y + sy] + sx;
+            UINT8 *out = imOut->rows_u8[y + dy] + dx;
+            UINT8 *mask = imMask->rows_u8[y + sy] + sx;
             for (x = 0; x < xsize; x++) {
                 *out = BLEND(*mask, *out, ink[0], tmp1);
                 out++, mask++;
@@ -523,8 +523,8 @@ fill_mask_L(
     } else if (imOut->type == IMAGING_TYPE_I16) {
         int low = isImageI16BigEndian(imOut);
         for (y = 0; y < ysize; y++) {
-            UINT8 *out = imOut->image8[y + dy] + dx * 2;
-            UINT8 *mask = imMask->image8[y + sy] + sx;
+            UINT8 *out = imOut->rows_u8[y + dy] + dx * 2;
+            UINT8 *mask = imMask->rows_u8[y + sy] + sx;
             for (x = 0; x < xsize; x++) {
                 blend16(out, ink, *mask, low, 0);
                 out += 2;
@@ -577,7 +577,7 @@ fill_mask_RGBA(
     if (pixelsize == 1) {
         sx = sx * 4 + 3;
         for (y = 0; y < ysize; y++) {
-            UINT8 *out = imOut->image8[y + dy] + dx;
+            UINT8 *out = imOut->rows_u8[y + dy] + dx;
             UINT8 *mask = (UINT8 *)imMask->image[y + sy] + sx;
             for (x = 0; x < xsize; x++) {
                 *out = BLEND(*mask, *out, ink[0], tmp1);
@@ -623,7 +623,7 @@ fill_mask_RGBa(
     if (pixelsize == 1) {
         sx = sx * 4 + 3;
         for (y = 0; y < ysize; y++) {
-            UINT8 *out = imOut->image8[y + dy] + dx;
+            UINT8 *out = imOut->rows_u8[y + dy] + dx;
             UINT8 *mask = (UINT8 *)imMask->image[y + sy] + sx;
             for (x = 0; x < xsize; x++) {
                 *out = PREBLEND(*mask, *out, ink[0], tmp1);

@@ -37,8 +37,8 @@ im_point_8_8(Imaging imOut, Imaging imIn, im_point_context *context) {
     UINT8 *table = (UINT8 *)context->table;
     int xsize = imIn->xsize;
     for (int y = 0; y < imIn->ysize; y++) {
-        UINT8 *restrict in = imIn->image8[y];
-        UINT8 *restrict out = imOut->image8[y];
+        UINT8 *restrict in = imIn->rows_u8[y];
+        UINT8 *restrict out = imOut->rows_u8[y];
         for (int x = 0; x < xsize; x++) {
             out[x] = table[in[x]];
         }
@@ -126,8 +126,8 @@ im_point_8_32(Imaging imOut, Imaging imIn, im_point_context *context) {
     char *table = (char *)context->table;
     int xsize = imIn->xsize;
     for (int y = 0; y < imIn->ysize; y++) {
-        UINT8 *restrict in = imIn->image8[y];
-        INT32 *restrict out = imOut->image32[y];
+        UINT8 *restrict in = imIn->rows_u8[y];
+        INT32 *restrict out = imOut->rows_i32[y];
         for (int x = 0; x < xsize; x++) {
             memcpy(out + x, table + in[x] * sizeof(INT32), sizeof(INT32));
         }
@@ -143,8 +143,8 @@ im_point_32_8(Imaging imOut, Imaging imIn, im_point_context *context) {
     UINT8 *table = (UINT8 *)context->table;
     int xsize = imIn->xsize;
     for (int y = 0; y < imIn->ysize; y++) {
-        INT32 *restrict in = imIn->image32[y];
-        UINT8 *restrict out = imOut->image8[y];
+        INT32 *restrict in = imIn->rows_i32[y];
+        UINT8 *restrict out = imOut->rows_u8[y];
         for (int x = 0; x < xsize; x++) {
             int v = in[x];
             if (v < 0) {
@@ -274,8 +274,8 @@ ImagingPointTransform(Imaging imIn, double scale, double offset) {
         case IMAGING_TYPE_INT32:
             ImagingSectionEnter(&cookie);
             for (int y = 0; y < ysize; y++) {
-                INT32 *restrict in = imIn->image32[y];
-                INT32 *restrict out = imOut->image32[y];
+                INT32 *restrict in = imIn->rows_i32[y];
+                INT32 *restrict out = imOut->rows_i32[y];
                 /* FIXME: add clipping? */
                 for (int x = 0; x < xsize; x++) {
                     out[x] = in[x] * scale + offset;
@@ -286,8 +286,8 @@ ImagingPointTransform(Imaging imIn, double scale, double offset) {
         case IMAGING_TYPE_FLOAT32:
             ImagingSectionEnter(&cookie);
             for (int y = 0; y < ysize; y++) {
-                FLOAT32 *restrict in = (FLOAT32 *)imIn->image32[y];
-                FLOAT32 *restrict out = (FLOAT32 *)imOut->image32[y];
+                FLOAT32 *restrict in = (FLOAT32 *)imIn->rows_i32[y];
+                FLOAT32 *restrict out = (FLOAT32 *)imOut->rows_i32[y];
                 for (int x = 0; x < xsize; x++) {
                     out[x] = in[x] * scale + offset;
                 }
@@ -300,8 +300,8 @@ ImagingPointTransform(Imaging imIn, double scale, double offset) {
             UINT8 *pixel;
             int bigendian = isImageI16BigEndian(imIn);
             for (int y = 0; y < ysize; y++) {
-                UINT8 *restrict in = imIn->image8[y];
-                UINT8 *restrict out = imOut->image8[y];
+                UINT8 *restrict in = imIn->rows_u8[y];
+                UINT8 *restrict out = imOut->rows_u8[y];
                 /* FIXME: add clipping? */
                 for (int x = 0; x < xsize; x++) {
                     pixel = in + x * 2;

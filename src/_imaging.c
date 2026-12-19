@@ -1903,12 +1903,12 @@ _putdata_impl(ImagingObject *self, PyObject *args) {
                 if (x > (int)image->xsize) {
                     x = image->xsize;
                 }
-                memcpy(image->image8[y], p + i, x);
+                memcpy(image->rows_u8[y], p + i, x);
             }
         } else {
             /* Scaled and clipped string data */
             for (i = x = y = 0; i < n; i++) {
-                image->image8[y][x] = CLIP8((int)(p[i] * scale + offset));
+                image->rows_u8[y][x] = CLIP8((int)(p[i] * scale + offset));
                 if (++x >= (int)image->xsize) {
                     x = 0, y++;
                 }
@@ -1921,7 +1921,7 @@ _putdata_impl(ImagingObject *self, PyObject *args) {
             if (scale != 1.0 || offset != 0.0) {
                 value = value * scale + offset;
             }
-            image->image8[y][x] = (UINT8)CLIP8(value);
+            image->rows_u8[y][x] = (UINT8)CLIP8(value);
             if (++x >= (int)image->xsize) {
                 x = 0, y++;
             }
@@ -1935,8 +1935,8 @@ _putdata_impl(ImagingObject *self, PyObject *args) {
                 value = value * scale + offset;
             }
             int value_int = CLIP16(round(value));
-            image->image8[y][x * 2 + (bigendian ? 1 : 0)] = (UINT8)(value_int & 0xff);
-            image->image8[y][x * 2 + (bigendian ? 0 : 1)] = (UINT8)(value_int >> 8);
+            image->rows_u8[y][x * 2 + (bigendian ? 1 : 0)] = (UINT8)(value_int & 0xff);
+            image->rows_u8[y][x * 2 + (bigendian ? 0 : 1)] = (UINT8)(value_int >> 8);
             if (++x >= (int)image->xsize) {
                 x = 0, y++;
             }
@@ -1945,7 +1945,7 @@ _putdata_impl(ImagingObject *self, PyObject *args) {
         for (i = x = y = 0; i < n; i++) {
             double value;
             set_value_to_item(seq, i);
-            image->image32[y][x] = (INT32)(value * scale + offset);
+            image->rows_i32[y][x] = (INT32)(value * scale + offset);
             if (++x >= (int)image->xsize) {
                 x = 0, y++;
             }
@@ -1954,7 +1954,7 @@ _putdata_impl(ImagingObject *self, PyObject *args) {
         for (i = x = y = 0; i < n; i++) {
             double value;
             set_value_to_item(seq, i);
-            ((FLOAT32 *)image->image32[y])[x] = (FLOAT32)(value * scale + offset);
+            ((FLOAT32 *)image->rows_i32[y])[x] = (FLOAT32)(value * scale + offset);
             if (++x >= (int)image->xsize) {
                 x = 0, y++;
             }
@@ -1974,7 +1974,7 @@ _putdata_impl(ImagingObject *self, PyObject *args) {
                 return NULL;
             }
             /* FIXME: what about scale and offset? */
-            image->image32[y][x] = u.inkint;
+            image->rows_i32[y][x] = u.inkint;
             if (++x >= (int)image->xsize) {
                 x = 0, y++;
             }

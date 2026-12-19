@@ -61,7 +61,7 @@ ImagingGetBand(Imaging imIn, int band) {
     int ysize = imIn->ysize;
     for (y = 0; y < ysize; y++) {
         UINT8 *restrict in = (UINT8 *)imIn->image[y] + band;
-        UINT8 *restrict out = imOut->image8[y];
+        UINT8 *restrict out = imOut->rows_u8[y];
         x = 0;
         for (; x < xsize - 3; x += 4) {
             UINT32 v = MAKE_UINT32(in[0], in[4], in[8], in[12]);
@@ -127,8 +127,8 @@ ImagingSplit(Imaging imIn, Imaging bands[4]) {
     if (imIn->bands == 2) {
         for (y = 0; y < ysize; y++) {
             UINT8 *restrict in = (UINT8 *)imIn->image[y];
-            UINT8 *restrict out0 = bands[0]->image8[y];
-            UINT8 *restrict out1 = bands[1]->image8[y];
+            UINT8 *restrict out0 = bands[0]->rows_u8[y];
+            UINT8 *restrict out1 = bands[1]->rows_u8[y];
             x = 0;
             for (; x < xsize - 3; x += 4) {
                 UINT32 v = MAKE_UINT32(in[0], in[4], in[8], in[12]);
@@ -146,9 +146,9 @@ ImagingSplit(Imaging imIn, Imaging bands[4]) {
     } else if (imIn->bands == 3) {
         for (y = 0; y < ysize; y++) {
             UINT8 *restrict in = (UINT8 *)imIn->image[y];
-            UINT8 *restrict out0 = bands[0]->image8[y];
-            UINT8 *restrict out1 = bands[1]->image8[y];
-            UINT8 *restrict out2 = bands[2]->image8[y];
+            UINT8 *restrict out0 = bands[0]->rows_u8[y];
+            UINT8 *restrict out1 = bands[1]->rows_u8[y];
+            UINT8 *restrict out2 = bands[2]->rows_u8[y];
             x = 0;
             for (; x < xsize - 3; x += 4) {
                 UINT32 v = MAKE_UINT32(in[0], in[4], in[8], in[12]);
@@ -169,10 +169,10 @@ ImagingSplit(Imaging imIn, Imaging bands[4]) {
     } else {
         for (y = 0; y < ysize; y++) {
             UINT8 *restrict in = (UINT8 *)imIn->image[y];
-            UINT8 *restrict out0 = bands[0]->image8[y];
-            UINT8 *restrict out1 = bands[1]->image8[y];
-            UINT8 *restrict out2 = bands[2]->image8[y];
-            UINT8 *restrict out3 = bands[3]->image8[y];
+            UINT8 *restrict out0 = bands[0]->rows_u8[y];
+            UINT8 *restrict out1 = bands[1]->rows_u8[y];
+            UINT8 *restrict out2 = bands[2]->rows_u8[y];
+            UINT8 *restrict out3 = bands[3]->rows_u8[y];
             x = 0;
             for (; x < xsize - 3; x += 4) {
                 UINT32 v = MAKE_UINT32(in[0], in[4], in[8], in[12]);
@@ -244,7 +244,7 @@ ImagingPutBand(Imaging imOut, Imaging imIn, int band) {
     int xsize = imIn->xsize;
     int ysize = imIn->ysize;
     for (y = 0; y < ysize; y++) {
-        UINT8 *restrict in = imIn->image8[y];
+        UINT8 *restrict in = imIn->rows_u8[y];
         UINT8 *restrict out = (UINT8 *)imOut->image[y] + band;
         for (x = 0; x < xsize; x++) {
             *out = in[x];
@@ -362,30 +362,30 @@ ImagingMerge(const ModeID mode, Imaging bands[4]) {
     int ysize = imOut->ysize;
     if (imOut->bands == 2) {
         for (y = 0; y < ysize; y++) {
-            UINT8 *restrict in0 = bands[0]->image8[y];
-            UINT8 *restrict in1 = bands[1]->image8[y];
-            UINT32 *restrict out = (UINT32 *)imOut->image32[y];
+            UINT8 *restrict in0 = bands[0]->rows_u8[y];
+            UINT8 *restrict in1 = bands[1]->rows_u8[y];
+            UINT32 *restrict out = (UINT32 *)imOut->rows_i32[y];
             for (x = 0; x < xsize; x++) {
                 out[x] = MAKE_UINT32(in0[x], 0, 0, in1[x]);
             }
         }
     } else if (imOut->bands == 3) {
         for (y = 0; y < ysize; y++) {
-            UINT8 *restrict in0 = bands[0]->image8[y];
-            UINT8 *restrict in1 = bands[1]->image8[y];
-            UINT8 *restrict in2 = bands[2]->image8[y];
-            UINT32 *restrict out = (UINT32 *)imOut->image32[y];
+            UINT8 *restrict in0 = bands[0]->rows_u8[y];
+            UINT8 *restrict in1 = bands[1]->rows_u8[y];
+            UINT8 *restrict in2 = bands[2]->rows_u8[y];
+            UINT32 *restrict out = (UINT32 *)imOut->rows_i32[y];
             for (x = 0; x < xsize; x++) {
                 out[x] = MAKE_UINT32(in0[x], in1[x], in2[x], 0);
             }
         }
     } else if (imOut->bands == 4) {
         for (y = 0; y < ysize; y++) {
-            UINT8 *restrict in0 = bands[0]->image8[y];
-            UINT8 *restrict in1 = bands[1]->image8[y];
-            UINT8 *restrict in2 = bands[2]->image8[y];
-            UINT8 *restrict in3 = bands[3]->image8[y];
-            UINT32 *restrict out = (UINT32 *)imOut->image32[y];
+            UINT8 *restrict in0 = bands[0]->rows_u8[y];
+            UINT8 *restrict in1 = bands[1]->rows_u8[y];
+            UINT8 *restrict in2 = bands[2]->rows_u8[y];
+            UINT8 *restrict in3 = bands[3]->rows_u8[y];
+            UINT32 *restrict out = (UINT32 *)imOut->rows_i32[y];
             for (x = 0; x < xsize; x++) {
                 out[x] = MAKE_UINT32(in0[x], in1[x], in2[x], in3[x]);
             }

@@ -106,8 +106,8 @@ ImagingGetHistogram(Imaging im, Imaging imMask, void *minmax) {
         MUTEX_LOCK(&im->mutex);
         if (im->pixelsize == 1) {
             for (int y = 0; y < ysize; y++) {
-                UINT8 *restrict in = im->image8[y];
-                UINT8 *restrict mask = imMask->image8[y];
+                UINT8 *restrict in = im->rows_u8[y];
+                UINT8 *restrict mask = imMask->rows_u8[y];
                 for (int x = 0; x < xsize; x++) {
                     if (mask[x] != 0) {
                         histogram[in[x]]++;
@@ -116,8 +116,8 @@ ImagingGetHistogram(Imaging im, Imaging imMask, void *minmax) {
             }
         } else if (im->pixelsize == 4) { /* LCOV_EXCL_LINE */
             for (int y = 0; y < ysize; y++) {
-                UINT8 *restrict in = (UINT8 *)im->image32[y];
-                UINT8 *restrict mask = imMask->image8[y];
+                UINT8 *restrict in = (UINT8 *)im->rows_i32[y];
+                UINT8 *restrict mask = imMask->rows_u8[y];
                 for (int x = 0; x < xsize; x++, in += 4) {
                     if (mask[x] != 0) {
                         histogram[*in]++;
@@ -143,7 +143,7 @@ ImagingGetHistogram(Imaging im, Imaging imMask, void *minmax) {
                 MUTEX_LOCK(&im->mutex);
                 if (im->pixelsize == 1) {
                     for (int y = 0; y < ysize; y++) {
-                        UINT8 *restrict in = im->image8[y];
+                        UINT8 *restrict in = im->rows_u8[y];
                         for (int x = 0; x < xsize; x++) {
                             histogram[in[x]]++;
                         }
@@ -198,7 +198,7 @@ ImagingGetHistogram(Imaging im, Imaging imMask, void *minmax) {
                 scale = 255.0F / (i16max - i16min);
                 int bigendian = isImageI16BigEndian(im);
                 for (int y = 0; y < ysize; y++) {
-                    UINT8 *restrict in = im->image8[y];
+                    UINT8 *restrict in = im->rows_u8[y];
                     for (int x = 0; x < xsize; x++, in += 2) {
                         UINT16 pixel = bigendian ? ((UINT16)in[0] << 8) + in[1]
                                                  : in[0] + ((UINT16)in[1] << 8);
@@ -227,7 +227,7 @@ ImagingGetHistogram(Imaging im, Imaging imMask, void *minmax) {
                 MUTEX_LOCK(&im->mutex);
                 scale = 255.0F / (imax - imin);
                 for (int y = 0; y < ysize; y++) {
-                    INT32 *restrict in = im->image32[y];
+                    INT32 *restrict in = im->rows_i32[y];
                     for (int x = 0; x < xsize; x++) {
                         int i = (int)(((*in++) - imin) * scale);
                         if (i >= 0 && i < 256) {
@@ -254,7 +254,7 @@ ImagingGetHistogram(Imaging im, Imaging imMask, void *minmax) {
                 MUTEX_LOCK(&im->mutex);
                 scale = 255.0F / (fmax - fmin);
                 for (int y = 0; y < ysize; y++) {
-                    FLOAT32 *restrict in = (FLOAT32 *)im->image32[y];
+                    FLOAT32 *restrict in = (FLOAT32 *)im->rows_i32[y];
                     for (int x = 0; x < xsize; x++) {
                         int i = (int)(((*in++) - fmin) * scale);
                         if (i >= 0 && i < 256) {

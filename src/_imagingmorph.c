@@ -72,8 +72,8 @@ apply(PyObject *self, PyObject *args) {
         return NULL;
     }
 
-    inrows = imgin->image8;
-    outrows = imgout->image8;
+    inrows = imgin->rows_u8;
+    outrows = imgout->rows_u8;
 
     for (row_idx = 0; row_idx < height; row_idx++) {
         UINT8 *outrow = outrows[row_idx];
@@ -166,7 +166,7 @@ match(PyObject *self, PyObject *args) {
         return NULL;
     }
 
-    inrows = imgin->image8;
+    inrows = imgin->rows_u8;
     width = imgin->xsize;
     height = imgin->ysize;
 
@@ -239,7 +239,7 @@ get_on_pixels(PyObject *self, PyObject *args) {
     if (!img) {
         return NULL;
     }
-    rows = img->image8;
+    rows = img->rows_u8;
     width = img->xsize;
     height = img->ysize;
 

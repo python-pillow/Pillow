@@ -208,9 +208,9 @@ ImagingGetExtrema(Imaging im, void *extrema) {
 
     switch (im->type) {
         case IMAGING_TYPE_UINT8:
-            imin = imax = im->image8[0][0];
+            imin = imax = im->rows_u8[0][0];
             for (int y = 0; y < ysize; y++) {
-                UINT8 *in = im->image8[y];
+                UINT8 *in = im->rows_u8[y];
                 for (int x = 0; x < xsize; x++) {
                     imin = imin < in[x] ? imin : in[x];
                     imax = imax > in[x] ? imax : in[x];
@@ -223,9 +223,9 @@ ImagingGetExtrema(Imaging im, void *extrema) {
             ((UINT8 *)extrema)[1] = (UINT8)imax;
             break;
         case IMAGING_TYPE_INT32:
-            imin = imax = im->image32[0][0];
+            imin = imax = im->rows_i32[0][0];
             for (int y = 0; y < ysize; y++) {
-                INT32 *in = im->image32[y];
+                INT32 *in = im->rows_i32[y];
                 for (int x = 0; x < xsize; x++) {
                     imin = imin < in[x] ? imin : in[x];
                     imax = imax > in[x] ? imax : in[x];
@@ -235,9 +235,9 @@ ImagingGetExtrema(Imaging im, void *extrema) {
             memcpy(((char *)extrema) + sizeof(imin), &imax, sizeof(imax));
             break;
         case IMAGING_TYPE_FLOAT32:
-            fmin = fmax = ((FLOAT32 *)im->image32[0])[0];
+            fmin = fmax = ((FLOAT32 *)im->rows_i32[0])[0];
             for (int y = 0; y < ysize; y++) {
-                FLOAT32 *in = (FLOAT32 *)im->image32[y];
+                FLOAT32 *in = (FLOAT32 *)im->rows_i32[y];
                 for (int x = 0; x < xsize; x++) {
                     // Kept as if/else (unlike the integer branches above),
                     // since float min/max isn't vectorisable due to NaN semantics.
@@ -253,7 +253,7 @@ ImagingGetExtrema(Imaging im, void *extrema) {
             break;
         case IMAGING_TYPE_I16: {
             UINT16 v;
-            UINT8 *pixel = *im->image8;
+            UINT8 *pixel = *im->rows_u8;
             int bigendian = isImageI16BigEndian(im);
             v = bigendian ? ((UINT16)pixel[0] << 8) + pixel[1]
                           : pixel[0] + ((UINT16)pixel[1] << 8);
@@ -393,7 +393,7 @@ getcolors32(Imaging im, int maxcolors, int *size) {
     colors = 0;
 
     for (y = 0; y < im->ysize; y++) {
-        INT32 *p = im->image32[y];
+        INT32 *p = im->rows_i32[y];
         for (x = 0; x < im->xsize; x++) {
             INT32 pixel = p[x] & pixel_mask;
             h = (pixel); /* null hashing */

@@ -1295,7 +1295,7 @@ topalette(
                 int g, g0, g1, g2;
                 int b, b0, b1, b2;
                 UINT8 *in = (UINT8 *)imIn->image[y];
-                UINT8 *out = alpha ? (UINT8 *)imOut->image32[y] : imOut->image8[y];
+                UINT8 *out = alpha ? (UINT8 *)imOut->rows_i32[y] : imOut->rows_u8[y];
                 int *e = errors;
 
                 r = r0 = r1 = 0;
@@ -1368,7 +1368,7 @@ topalette(
             for (y = 0; y < imIn->ysize; y++) {
                 int r, g, b;
                 UINT8 *in = (UINT8 *)imIn->image[y];
-                UINT8 *out = alpha ? (UINT8 *)imOut->image32[y] : imOut->image8[y];
+                UINT8 *out = alpha ? (UINT8 *)imOut->rows_i32[y] : imOut->rows_u8[y];
 
                 for (x = 0; x < imIn->xsize; x++, in += 4) {
                     INT16 *cache;
@@ -1434,7 +1434,7 @@ tobilevel(Imaging imIn, ImagingAllocator new_image) {
         for (y = 0; y < imIn->ysize; y++) {
             int l, l0, l1, l2, d2;
             UINT8 *in = (UINT8 *)imIn->image[y];
-            UINT8 *out = imOut->image8[y];
+            UINT8 *out = imOut->rows_u8[y];
 
             l = l0 = l1 = 0;
 
@@ -1465,7 +1465,7 @@ tobilevel(Imaging imIn, ImagingAllocator new_image) {
         for (y = 0; y < imIn->ysize; y++) {
             int l, l0, l1, l2, d2;
             UINT8 *in = (UINT8 *)imIn->image[y];
-            UINT8 *out = imOut->image8[y];
+            UINT8 *out = imOut->rows_u8[y];
 
             l = l0 = l1 = 0;
 
@@ -1836,7 +1836,7 @@ ImagingConvertTransparent(Imaging imIn, const ModeID mode, int r, int g, int b) 
         (*convert)(out, (UINT8 *)imIn->image[y], imIn->xsize);
 
         if (imIn->mode == IMAGING_MODE_I) {
-            INT32 *in = (INT32 *)imIn->image32[y];
+            INT32 *in = (INT32 *)imIn->rows_i32[y];
             for (int x = 0; x < imIn->xsize; x++, in++, out += 4) {
                 if (in[0] == r) {
                     out[3] = 0;

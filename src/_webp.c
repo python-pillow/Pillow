@@ -120,7 +120,7 @@ import_frame_libwebp(WebPPicture *frame, Imaging im) {
 
     int ignore_fourth_channel = im->mode != IMAGING_MODE_RGBA;
     for (int y = 0; y < im->ysize; ++y) {
-        UINT8 *src = (UINT8 *)im->image32[y];
+        UINT8 *src = (UINT8 *)im->rows_i32[y];
         UINT32 *dst = frame->argb + frame->argb_stride * y;
         if (ignore_fourth_channel) {
             for (int x = 0; x < im->xsize; ++x) {

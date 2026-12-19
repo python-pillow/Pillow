@@ -59,7 +59,7 @@ ImagingEffectMandelbrot(int xsize, int ysize, double extent[4], int quality) {
     radius = 100.0;
 
     for (y = 0; y < ysize; y++) {
-        UINT8 *buf = im->image8[y];
+        UINT8 *buf = im->rows_u8[y];
         for (x = 0; x < xsize; x++) {
             x1 = y1 = xi2 = yi2 = 0.0;
             cr = x * dr + extent[0];
@@ -109,7 +109,7 @@ ImagingEffectNoise(int xsize, int ysize, float sigma) {
     nextok = 0;
 
     for (y = 0; y < imOut->ysize; y++) {
-        UINT8 *out = imOut->image8[y];
+        UINT8 *out = imOut->rows_u8[y];
         for (x = 0; x < imOut->xsize; x++) {
             if (nextok) {
                 this = next;
