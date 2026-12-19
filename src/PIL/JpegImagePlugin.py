@@ -229,7 +229,7 @@ def SOF(self: JpegImageFile, name: str, marker: int) -> None:
 
     if marker in {0xFFC2, 0xFFC6, 0xFFCA, 0xFFCE}:
         self.info["progressive"] = self.info["progression"] = 1
-    self._lossless = marker in {0xFFC3, 0xFFC7, 0xFFCB, 0xFFCF}
+    self._lossless = marker in {0xFFC3, 0xFFCB}
 
     if self.icclist:
         # fixup icc profile
