@@ -272,7 +272,7 @@ def test_roundtrip(tmp_path: Path) -> None:
 
 
 def test_roundtrip2(tmp_path: Path) -> None:
-    # See https://github.com/python-pillow/Pillow/issues/403
+    # See https://github.com/python-pillow/pillow/issues/403
     out = tmp_path / "temp.gif"
     with Image.open(TEST_GIF) as im:
         im2 = im.copy()
@@ -392,7 +392,7 @@ def test_headers_saving_for_animated_gifs(tmp_path: Path) -> None:
 
 
 def test_palette_handling(tmp_path: Path) -> None:
-    # see https://github.com/python-pillow/Pillow/issues/513
+    # see https://github.com/python-pillow/pillow/issues/513
 
     with Image.open(TEST_GIF) as im:
         im_rgb = im.convert("RGB")
@@ -408,7 +408,7 @@ def test_palette_handling(tmp_path: Path) -> None:
 
 
 def test_palette_434(tmp_path: Path) -> None:
-    # See https://github.com/python-pillow/Pillow/issues/434
+    # See https://github.com/python-pillow/pillow/issues/434
 
     def roundtrip(im: Image.Image, **kwargs: bool) -> Image.Image:
         out = tmp_path / "temp.gif"
@@ -1501,7 +1501,7 @@ def test_getdata(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_lzw_bits() -> None:
-    # see https://github.com/python-pillow/Pillow/issues/2811
+    # see https://github.com/python-pillow/pillow/issues/2811
     with Image.open("Tests/images/issue_2811.gif") as im:
         args = im.tile[0][3]
         assert isinstance(args, tuple)

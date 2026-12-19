@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-To report sensitive vulnerability information, report it [privately on GitHub](https://github.com/python-pillow/Pillow/security/advisories/new).
+To report sensitive vulnerability information, report it [privately on GitHub](https://github.com/python-pillow/pillow/security/advisories/new).
 
 **DO NOT report sensitive vulnerability information in public.**
 

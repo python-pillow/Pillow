@@ -882,7 +882,7 @@ class ImageFileDirectory_v2(_IFDv2Base):
 
     @_register_writer(2)
     def write_string(self, value: str | bytes | int) -> bytes:
-        # remerge of https://github.com/python-pillow/Pillow/pull/1416
+        # remerge of https://github.com/python-pillow/pillow/pull/1416
         if isinstance(value, int):
             value = str(value)
         if not isinstance(value, bytes):
@@ -1675,7 +1675,7 @@ class TiffImageFile(ImageFile.SeekableImageFile):
             # libtiff handles the fillmode for us, so 1;IR should
             # actually be 1;I. Including the R double reverses the
             # bits, so stripes of the image are reversed.  See
-            # https://github.com/python-pillow/Pillow/issues/279
+            # https://github.com/python-pillow/pillow/issues/279
             if fillorder == 2:
                 # Replace fillorder with fillorder=1
                 key = key[:3] + (1,) + key[4:]

@@ -1,42 +1,42 @@
 Pillow
 ======
 
-Pillow is the friendly PIL fork by `Jeffrey 'Alex' Clark and contributors <https://github.com/python-pillow/Pillow/graphs/contributors>`_. PIL is the Python Imaging Library by Fredrik Lundh and contributors.
+Pillow is the friendly PIL fork by `Jeffrey 'Alex' Clark and contributors <https://github.com/python-pillow/pillow/graphs/contributors>`_. PIL is the Python Imaging Library by Fredrik Lundh and contributors.
 
 .. image:: https://app.readthedocs.org/projects/pillow/badge/?version=latest
    :target: https://pillow.readthedocs.io/?badge=latest
    :alt: Documentation Status
 
-.. image:: https://github.com/python-pillow/Pillow/workflows/Lint/badge.svg
-   :target: https://github.com/python-pillow/Pillow/actions/workflows/lint.yml
+.. image:: https://github.com/python-pillow/pillow/workflows/Lint/badge.svg
+   :target: https://github.com/python-pillow/pillow/actions/workflows/lint.yml
    :alt: GitHub Actions build status (Lint)
 
-.. image:: https://github.com/python-pillow/Pillow/workflows/Test%20Docker/badge.svg
-   :target: https://github.com/python-pillow/Pillow/actions/workflows/test-docker.yml
+.. image:: https://github.com/python-pillow/pillow/workflows/Test%20Docker/badge.svg
+   :target: https://github.com/python-pillow/pillow/actions/workflows/test-docker.yml
    :alt: GitHub Actions build status (Test Docker)
 
-.. image:: https://github.com/python-pillow/Pillow/workflows/Test/badge.svg
-   :target: https://github.com/python-pillow/Pillow/actions/workflows/test.yml
+.. image:: https://github.com/python-pillow/pillow/workflows/Test/badge.svg
+   :target: https://github.com/python-pillow/pillow/actions/workflows/test.yml
    :alt: GitHub Actions build status (Test Linux and macOS)
 
-.. image:: https://github.com/python-pillow/Pillow/workflows/Test%20Windows/badge.svg
-   :target: https://github.com/python-pillow/Pillow/actions/workflows/test-windows.yml
+.. image:: https://github.com/python-pillow/pillow/workflows/Test%20Windows/badge.svg
+   :target: https://github.com/python-pillow/pillow/actions/workflows/test-windows.yml
    :alt: GitHub Actions build status (Test Windows)
 
-.. image:: https://github.com/python-pillow/Pillow/workflows/Test%20MSYS2/badge.svg
-   :target: https://github.com/python-pillow/Pillow/actions/workflows/test-msys2.yml
+.. image:: https://github.com/python-pillow/pillow/workflows/Test%20MSYS2/badge.svg
+   :target: https://github.com/python-pillow/pillow/actions/workflows/test-msys2.yml
    :alt: GitHub Actions build status (Test MSYS2)
 
-.. image:: https://github.com/python-pillow/Pillow/workflows/Wheels/badge.svg
-   :target: https://github.com/python-pillow/Pillow/actions/workflows/wheels.yml
+.. image:: https://github.com/python-pillow/pillow/workflows/Wheels/badge.svg
+   :target: https://github.com/python-pillow/pillow/actions/workflows/wheels.yml
    :alt: GitHub Actions build status (Wheels)
 
-.. image:: https://codecov.io/gh/python-pillow/Pillow/branch/main/graph/badge.svg
-   :target: https://app.codecov.io/gh/python-pillow/Pillow
+.. image:: https://codecov.io/gh/python-pillow/pillow/branch/main/graph/badge.svg
+   :target: https://app.codecov.io/gh/python-pillow/pillow
    :alt: Code coverage
 
-.. image:: https://zenodo.org/badge/17549/python-pillow/Pillow.svg
-   :target: https://zenodo.org/badge/latestdoi/17549/python-pillow/Pillow
+.. image:: https://zenodo.org/badge/17549/python-pillow/pillow.svg
+   :target: https://zenodo.org/badge/latestdoi/17549/python-pillow/pillow
    :alt: Zenodo
 
 .. image:: https://oss-fuzz-build-logs.storage.googleapis.com/badges/pillow.svg

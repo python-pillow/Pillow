@@ -53,7 +53,7 @@ def _check_alpha(original: Image.Image, op: str, amount: float) -> None:
 
 @pytest.mark.parametrize("op", ("Color", "Brightness", "Contrast", "Sharpness"))
 def test_alpha(op: str) -> None:
-    # Issue https://github.com/python-pillow/Pillow/issues/899
+    # Issue https://github.com/python-pillow/pillow/issues/899
     # Is alpha preserved through image enhancement?
 
     original = _half_transparent_image()

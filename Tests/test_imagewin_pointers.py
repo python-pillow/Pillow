@@ -10,7 +10,7 @@ TYPE_CHECKING = False
 if TYPE_CHECKING:
     from pathlib import Path
 
-# see https://github.com/python-pillow/Pillow/pull/1431#issuecomment-144692652
+# see https://github.com/python-pillow/pillow/pull/1431#issuecomment-144692652
 
 if is_win32():
     import ctypes

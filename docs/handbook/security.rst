@@ -99,7 +99,7 @@ could ship malicious binaries.
 
 *Mitigations:* pin with hash verification
 (``python3 -m pip install --require-hashes``); monitor `Pillow security advisories
-<https://github.com/python-pillow/Pillow/security/advisories>`_; use
+<https://github.com/python-pillow/pillow/security/advisories>`_; use
 Dependabot or OSV-Scanner for bundled C library CVEs.
 
 Repudiation
@@ -256,7 +256,7 @@ The following mitigations are listed in priority order.
 4. **Keep all dependencies current** — Pillow and its C library dependencies
    (including libjpeg, libpng, libtiff, libwebp, openjpeg, freetype,
    littlecms2, Ghostscript, and others). Subscribe to `Pillow security
-   advisories <https://github.com/python-pillow/Pillow/security/advisories>`_.
+   advisories <https://github.com/python-pillow/pillow/security/advisories>`_.
 5. **Enforce** ``MAX_IMAGE_PIXELS`` — never set it to ``None``; treat
    ``Image.DecompressionBombWarning`` as an error.
 6. **Allowlist image formats** — restrict accepted formats when opening
@@ -277,7 +277,7 @@ Reporting a vulnerability
 -------------------------
 
 To report sensitive vulnerability information, report it `privately on GitHub
-<https://github.com/python-pillow/Pillow/security/advisories/new>`_.
+<https://github.com/python-pillow/pillow/security/advisories/new>`_.
 
 **Do not report sensitive vulnerability information in public.**
 
@@ -298,8 +298,8 @@ What to include and how to structure a vulnerability report
   been hallucinated) of the content in all reports prior to submission.
 
 * Check published `security advisories
-  <https://github.com/python-pillow/Pillow/security/advisories>`__ and the
-  `issue tracker <https://github.com/python-pillow/Pillow/issues>`__ for an
+  <https://github.com/python-pillow/pillow/security/advisories>`__ and the
+  `issue tracker <https://github.com/python-pillow/pillow/issues>`__ for an
   existing report before submitting. Advisories still under triage are not
   public, so not every report will be visible to you.
 

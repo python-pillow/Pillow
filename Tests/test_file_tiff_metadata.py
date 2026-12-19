@@ -24,7 +24,7 @@ TAG_IDS: dict[str, int] = {
 def test_rt_metadata(tmp_path: Path) -> None:
     """Test writing arbitrary metadata into the tiff image directory
     Use case is ImageJ private tags, one numeric, one arbitrary
-    data.  https://github.com/python-pillow/Pillow/issues/291
+    data.  https://github.com/python-pillow/pillow/issues/291
     """
 
     img = hopper()
@@ -314,7 +314,7 @@ def test_empty_metadata() -> None:
 
 
 def test_iccprofile(tmp_path: Path) -> None:
-    # https://github.com/python-pillow/Pillow/issues/1462
+    # https://github.com/python-pillow/pillow/issues/1462
     out = tmp_path / "temp.tiff"
     with Image.open("Tests/images/hopper.iccprofile.tif") as im:
         im.save(out)
@@ -325,7 +325,7 @@ def test_iccprofile(tmp_path: Path) -> None:
 
 
 def test_iccprofile_binary() -> None:
-    # https://github.com/python-pillow/Pillow/issues/1526
+    # https://github.com/python-pillow/pillow/issues/1526
     # We should be able to load this,
     # but probably won't be able to save it.
 

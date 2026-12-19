@@ -1433,7 +1433,7 @@ def test_line_joint(xy: list[tuple[int, int]] | tuple[int, ...] | list[int]) -> 
 
 
 def test_textsize_empty_string() -> None:
-    # https://github.com/python-pillow/Pillow/issues/2783
+    # https://github.com/python-pillow/pillow/issues/2783
     # Arrange
     im = Image.new("RGB", (W, H))
     draw = ImageDraw.Draw(im)

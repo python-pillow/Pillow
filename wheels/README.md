@@ -29,4 +29,4 @@ Wheels
 ------
 
 Wheels are
-[GitHub Actions artifacts created for tags, relevant changes or manual builds](https://github.com/python-pillow/Pillow/actions/workflows/wheels.yml).
+[GitHub Actions artifacts created for tags, relevant changes or manual builds](https://github.com/python-pillow/pillow/actions/workflows/wheels.yml).
