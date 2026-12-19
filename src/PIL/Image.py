@@ -2754,13 +2754,10 @@ class Image:
         # may mutate self!
         same_file = False
         if isinstance(self, ImageFile.ImageFile):
-            same_file = os.path.abspath(filename) == os.path.abspath(self.filename)
-            if not same_file and filename and self.filename:
-                try:
-                    same_file = os.path.samefile(filename, self.filename)
-                except OSError:
-                    # The output file may not exist yet.
-                    pass
+            try:
+                same_file = os.path.samefile(filename, self.filename)
+            except FileNotFoundError:
+                pass
 
         if same_file:
             self._ensure_mutable()

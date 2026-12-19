@@ -352,10 +352,3 @@ Semi-transparent text on RGB images
 When drawing text on an RGB image in ``RGBA`` mode, the alpha of the ``fill``
 color was ignored and the text was drawn fully opaque. The text is now blended
 according to the alpha.
-
-Save over aliased image paths
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-Saving a memory-mapped image over its source file is now safe when the input
-and output paths refer to the same file through a symbolic or hard link, or
-when one path is supplied as bytes.
