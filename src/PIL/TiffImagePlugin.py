@@ -1688,14 +1688,13 @@ class TiffImageFile(ImageFile.SeekableImageFile):
             # libtiff always returns the bytes in native order.
             elif rawmode in {"I;16", "I;32"}:
                 rawmode += "N"
-            elif rawmode.endswith((";16B", ";16L", ";32B")):
-                rawmode = rawmode[:-1] + "N"
-            elif rawmode in {"I;16S", "I;16BS"}:
-                rawmode = "I;16NS"
-            elif rawmode in {"I;32S", "I;32BS"}:
-                rawmode = "I;32NS"
-            elif rawmode in {"F;32F", "F;32BF"}:
-                rawmode = "F;32NF"
+            elif ";" in rawmode:
+                if rawmode.endswith(("L", "B")):
+                    rawmode = rawmode[:-1] + "N"
+                elif rawmode.endswith(("BS", "BF")):
+                    rawmode = rawmode[:-2] + "N" + rawmode[-1:]
+                elif rawmode.endswith(("S", "F")):
+                    rawmode = rawmode[:-1] + "N" + rawmode[-1:]
 
             tilewidth = self.tag_v2.get(TILEWIDTH)
             tilelength = self.tag_v2.get(TILELENGTH)
