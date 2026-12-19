@@ -153,21 +153,21 @@ ImagingEffectSpread(Imaging imIn, int distance) {
         return NULL;
     }
 
-#define SPREAD(type)                                                              \
+#define SPREAD(type, rows)                                                        \
     if (distance == 0) {                                                          \
         for (y = 0; y < imOut->ysize; y++) {                                      \
             memcpy(imOut->image[y], imIn->image[y], imIn->linesize);              \
         }                                                                         \
     } else {                                                                      \
         for (y = 0; y < imOut->ysize; y++) {                                      \
-            type *out = (type *)imOut->image[y];                                  \
-            type *in = (type *)imIn->image[y];                                    \
+            type *out = imOut->rows[y];                                           \
+            type *in = imIn->rows[y];                                             \
             for (x = 0; x < imOut->xsize; x++) {                                  \
                 int xx = x + (rand() % distance) - distance / 2;                  \
                 int yy = y + (rand() % distance) - distance / 2;                  \
                 if (xx >= 0 && xx < imIn->xsize && yy >= 0 && yy < imIn->ysize) { \
-                    ((type *)imOut->image[yy])[xx] = in[x];                       \
-                    out[x] = ((type *)imIn->image[yy])[xx];                       \
+                    imOut->rows[yy][xx] = in[x];                                  \
+                    out[x] = imIn->rows[yy][xx];                                  \
                 } else {                                                          \
                     out[x] = in[x];                                               \
                 }                                                                 \
@@ -176,11 +176,11 @@ ImagingEffectSpread(Imaging imIn, int distance) {
     }
 
     if (imIn->pixelsize == 1) {
-        SPREAD(UINT8);
+        SPREAD(UINT8, rows_u8);
     } else if (imIn->pixelsize == 2) {
-        SPREAD(UINT16);
+        SPREAD(UINT16, rows_u16);
     } else {
-        SPREAD(INT32);
+        SPREAD(INT32, rows_i32);
     }
 
     ImagingCopyPalette(imOut, imIn);

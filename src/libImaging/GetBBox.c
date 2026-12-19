@@ -38,91 +38,91 @@ ImagingGetBBox(Imaging im, int bbox[4], int alpha_only) {
     bbox[1] = -1;
     bbox[2] = bbox[3] = 0;
 
-#define GETBBOX(mask, type)                                    \
-    /* first stage: looking for any pixels from top */         \
-    for (int y = 0; y < ysize; y++) {                          \
-        const type *restrict row = (const type *)im->image[y]; \
-        /* vectorisable OR-reduce of the row */                \
-        type acc = 0;                                          \
-        for (int x = 0; x < xsize; x++) {                      \
-            acc |= row[x] & mask;                              \
-        }                                                      \
-        if (!acc) {                                            \
-            continue;                                          \
-        }                                                      \
-        for (int x = 0; x < xsize; x++) {                      \
-            if (row[x] & mask) {                               \
-                bbox[0] = x;                                   \
-                bbox[1] = y;                                   \
-                break;                                         \
-            }                                                  \
-        }                                                      \
-        break;                                                 \
-    }                                                          \
-    /* Check that we have a box */                             \
-    if (bbox[1] < 0) {                                         \
-        return 0; /* no data */                                \
-    }                                                          \
-    /* second stage: looking for any pixels from bottom */     \
-    for (int y = ysize - 1; y >= bbox[1]; y--) {               \
-        const type *restrict row = (const type *)im->image[y]; \
-        /* vectorisable OR-reduce of the row */                \
-        type acc = 0;                                          \
-        for (int x = 0; x < xsize; x++) {                      \
-            acc |= row[x] & mask;                              \
-        }                                                      \
-        if (!acc) {                                            \
-            continue;                                          \
-        }                                                      \
-        for (int x = 0; x < xsize; x++) {                      \
-            if (row[x] & mask) {                               \
-                bbox[0] = x < bbox[0] ? x : bbox[0];           \
-                bbox[3] = y + 1;                               \
-                break;                                         \
-            }                                                  \
-        }                                                      \
-        break;                                                 \
-    }                                                          \
-    /* third stage: looking for left and right boundaries */   \
-    for (int y = bbox[1]; y < bbox[3]; y++) {                  \
-        const type *restrict row = (const type *)im->image[y]; \
-        if (bbox[0] > 0) {                                     \
-            /* vectorisable OR-reduce of the left margin */    \
-            type acc = 0;                                      \
-            for (int x = 0; x < bbox[0]; x++) {                \
-                acc |= row[x] & mask;                          \
-            }                                                  \
-            if (acc) {                                         \
-                for (int x = 0; x < bbox[0]; x++) {            \
-                    if (row[x] & mask) {                       \
-                        bbox[0] = x;                           \
-                        break;                                 \
-                    }                                          \
-                }                                              \
-            }                                                  \
-        }                                                      \
-        if (bbox[2] < xsize) {                                 \
-            /* vectorisable OR-reduce of the right margin */   \
-            type acc = 0;                                      \
-            for (int x = bbox[2]; x < xsize; x++) {            \
-                acc |= row[x] & mask;                          \
-            }                                                  \
-            if (acc) {                                         \
-                for (int x = xsize - 1; x >= bbox[2]; x--) {   \
-                    if (row[x] & mask) {                       \
-                        bbox[2] = x + 1;                       \
-                        break;                                 \
-                    }                                          \
-                }                                              \
-            }                                                  \
-        }                                                      \
+#define GETBBOX(mask, type, rows)                            \
+    /* first stage: looking for any pixels from top */       \
+    for (int y = 0; y < ysize; y++) {                        \
+        const type *restrict row = im->rows[y];              \
+        /* vectorisable OR-reduce of the row */              \
+        type acc = 0;                                        \
+        for (int x = 0; x < xsize; x++) {                    \
+            acc |= row[x] & mask;                            \
+        }                                                    \
+        if (!acc) {                                          \
+            continue;                                        \
+        }                                                    \
+        for (int x = 0; x < xsize; x++) {                    \
+            if (row[x] & mask) {                             \
+                bbox[0] = x;                                 \
+                bbox[1] = y;                                 \
+                break;                                       \
+            }                                                \
+        }                                                    \
+        break;                                               \
+    }                                                        \
+    /* Check that we have a box */                           \
+    if (bbox[1] < 0) {                                       \
+        return 0; /* no data */                              \
+    }                                                        \
+    /* second stage: looking for any pixels from bottom */   \
+    for (int y = ysize - 1; y >= bbox[1]; y--) {             \
+        const type *restrict row = im->rows[y];              \
+        /* vectorisable OR-reduce of the row */              \
+        type acc = 0;                                        \
+        for (int x = 0; x < xsize; x++) {                    \
+            acc |= row[x] & mask;                            \
+        }                                                    \
+        if (!acc) {                                          \
+            continue;                                        \
+        }                                                    \
+        for (int x = 0; x < xsize; x++) {                    \
+            if (row[x] & mask) {                             \
+                bbox[0] = x < bbox[0] ? x : bbox[0];         \
+                bbox[3] = y + 1;                             \
+                break;                                       \
+            }                                                \
+        }                                                    \
+        break;                                               \
+    }                                                        \
+    /* third stage: looking for left and right boundaries */ \
+    for (int y = bbox[1]; y < bbox[3]; y++) {                \
+        const type *restrict row = im->rows[y];              \
+        if (bbox[0] > 0) {                                   \
+            /* vectorisable OR-reduce of the left margin */  \
+            type acc = 0;                                    \
+            for (int x = 0; x < bbox[0]; x++) {              \
+                acc |= row[x] & mask;                        \
+            }                                                \
+            if (acc) {                                       \
+                for (int x = 0; x < bbox[0]; x++) {          \
+                    if (row[x] & mask) {                     \
+                        bbox[0] = x;                         \
+                        break;                               \
+                    }                                        \
+                }                                            \
+            }                                                \
+        }                                                    \
+        if (bbox[2] < xsize) {                               \
+            /* vectorisable OR-reduce of the right margin */ \
+            type acc = 0;                                    \
+            for (int x = bbox[2]; x < xsize; x++) {          \
+                acc |= row[x] & mask;                        \
+            }                                                \
+            if (acc) {                                       \
+                for (int x = xsize - 1; x >= bbox[2]; x--) { \
+                    if (row[x] & mask) {                     \
+                        bbox[2] = x + 1;                     \
+                        break;                               \
+                    }                                        \
+                }                                            \
+            }                                                \
+        }                                                    \
     }
 
     if (im->pixelsize == 1) {
-        GETBBOX(0xff, UINT8);
+        GETBBOX(0xff, UINT8, rows_u8);
     } else if (im->type == IMAGING_TYPE_I16) {
         // Since we're looking for zeroes, endianness doesn't matter.
-        GETBBOX(0xffff, UINT16);
+        GETBBOX(0xffff, UINT16, rows_u16);
     } else if (im->pixelsize == 4) { /* LCOV_EXCL_LINE */
         INT32 mask = 0xffffffff;
         if (im->bands == 3) {
@@ -139,7 +139,7 @@ ImagingGetBBox(Imaging im, int bbox[4], int alpha_only) {
             mask = 0xff000000;
 #endif
         }
-        GETBBOX(mask, INT32);
+        GETBBOX(mask, INT32, rows_i32);
     }
 
     return 1; /* ok */
@@ -166,31 +166,31 @@ ImagingGetProjection(Imaging im, UINT8 *xproj, UINT8 *yproj) {
     memset(xproj, 0, im->xsize);
     memset(yproj, 0, im->ysize);
 
-#define GETPROJ(mask, type)                           \
-    for (y = 0; y < im->ysize; y++) {                 \
-        const type *row = (const type *)im->image[y]; \
-        has_data = 0;                                 \
-        for (x = 0; x < im->xsize; x++) {             \
-            if (row[x] & mask) {                      \
-                has_data = 1;                         \
-                xproj[x] = 1;                         \
-            }                                         \
-        }                                             \
-        if (has_data) {                               \
-            yproj[y] = 1;                             \
-        }                                             \
+#define GETPROJ(mask, type, rows)         \
+    for (y = 0; y < im->ysize; y++) {     \
+        const type *row = im->rows[y];    \
+        has_data = 0;                     \
+        for (x = 0; x < im->xsize; x++) { \
+            if (row[x] & mask) {          \
+                has_data = 1;             \
+                xproj[x] = 1;             \
+            }                             \
+        }                                 \
+        if (has_data) {                   \
+            yproj[y] = 1;                 \
+        }                                 \
     }
 
     if (im->pixelsize == 1) {
-        GETPROJ(0xff, UINT8);
+        GETPROJ(0xff, UINT8, rows_u8);
     } else if (im->pixelsize == 2) {
-        GETPROJ(0xffff, UINT16);
+        GETPROJ(0xffff, UINT16, rows_u16);
     } else if (im->pixelsize == 4) { /* LCOV_EXCL_LINE */
         INT32 mask = 0xffffffff;
         if (im->bands == 3) {
             ((UINT8 *)&mask)[3] = 0;
         }
-        GETPROJ(mask, INT32);
+        GETPROJ(mask, INT32, rows_i32);
     }
 
     return 1; /* ok */

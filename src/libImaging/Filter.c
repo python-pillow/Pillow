@@ -89,43 +89,43 @@ ImagingExpand(Imaging imIn, int margin) {
         return NULL;
     }
 
-#define EXPAND_LINE(type, yin, yout)                     \
-    {                                                    \
-        const type *in = (const type *)imIn->image[yin]; \
-        type *out = (type *)imOut->image[yout];          \
-        for (x = 0; x < margin; x++) {                   \
-            out[x] = in[0];                              \
-        }                                                \
-        for (x = 0; x < xsize; x++) {                    \
-            out[x + margin] = in[x];                     \
-        }                                                \
-        for (x = 0; x < margin; x++) {                   \
-            out[margin + xsize + x] = in[xsize - 1];     \
-        }                                                \
+#define EXPAND_LINE(type, rows, yin, yout)           \
+    {                                                \
+        const type *in = imIn->rows[yin];            \
+        type *out = imOut->rows[yout];               \
+        for (x = 0; x < margin; x++) {               \
+            out[x] = in[0];                          \
+        }                                            \
+        for (x = 0; x < xsize; x++) {                \
+            out[x + margin] = in[x];                 \
+        }                                            \
+        for (x = 0; x < margin; x++) {               \
+            out[margin + xsize + x] = in[xsize - 1]; \
+        }                                            \
     }
 
-#define EXPAND(type)                                          \
-    {                                                         \
-        for (y = 0; y < margin; y++) {                        \
-            EXPAND_LINE(type, 0, y);                          \
-        }                                                     \
-        for (y = 0; y < ysize; y++) {                         \
-            EXPAND_LINE(type, y, y + margin);                 \
-        }                                                     \
-        for (y = 0; y < margin; y++) {                        \
-            EXPAND_LINE(type, ysize - 1, margin + ysize + y); \
-        }                                                     \
+#define EXPAND(type, rows)                                          \
+    {                                                               \
+        for (y = 0; y < margin; y++) {                              \
+            EXPAND_LINE(type, rows, 0, y);                          \
+        }                                                           \
+        for (y = 0; y < ysize; y++) {                               \
+            EXPAND_LINE(type, rows, y, y + margin);                 \
+        }                                                           \
+        for (y = 0; y < margin; y++) {                              \
+            EXPAND_LINE(type, rows, ysize - 1, margin + ysize + y); \
+        }                                                           \
     }
 
     ImagingSectionEnter(&cookie);
     MUTEX_LOCK(&imIn->mutex);
 
     if (imIn->pixelsize == 1) {
-        EXPAND(UINT8);
+        EXPAND(UINT8, rows_u8);
     } else if (imIn->pixelsize == 2) {
-        EXPAND(UINT16);
+        EXPAND(UINT16, rows_u16);
     } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
-        EXPAND(INT32);
+        EXPAND(INT32, rows_i32);
     }
     MUTEX_UNLOCK(&imIn->mutex);
     ImagingSectionLeave(&cookie);

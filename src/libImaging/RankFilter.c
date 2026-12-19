@@ -65,29 +65,29 @@
 // that are not in native byte order.
 
 // Minimum or maximum (per `op`) over each size x size window.
-#define MINMAX_BODY(type, op, pixel)                              \
-    do {                                                          \
-        ImagingSectionEnter(&cookie);                             \
-        for (int y = 0; y < ysize; y++) {                         \
-            type *out = (type *)imOut->image[y];                  \
-            const type *in0 = (const type *)im->image[y];         \
-            for (int x = 0; x < xsize; x++) {                     \
-                out[x] = pixel(in0[x]);                           \
-            }                                                     \
-            for (int s = 0; s < size; s++) {                      \
-                const type *row = (const type *)im->image[y + s]; \
-                for (int s2 = (s == 0); s2 < size; s2++) {        \
-                    const type *in = row + s2;                    \
-                    for (int x = 0; x < xsize; x++) {             \
-                        out[x] = op(out[x], pixel(in[x]));        \
-                    }                                             \
-                }                                                 \
-            }                                                     \
-            for (int x = 0; x < xsize; x++) {                     \
-                out[x] = pixel(out[x]);                           \
-            }                                                     \
-        }                                                         \
-        ImagingSectionLeave(&cookie);                             \
+#define MINMAX_BODY(type, rows, op, pixel)                 \
+    do {                                                   \
+        ImagingSectionEnter(&cookie);                      \
+        for (int y = 0; y < ysize; y++) {                  \
+            type *out = imOut->rows[y];                    \
+            const type *in0 = im->rows[y];                 \
+            for (int x = 0; x < xsize; x++) {              \
+                out[x] = pixel(in0[x]);                    \
+            }                                              \
+            for (int s = 0; s < size; s++) {               \
+                const type *row = im->rows[y + s];         \
+                for (int s2 = (s == 0); s2 < size; s2++) { \
+                    const type *in = row + s2;             \
+                    for (int x = 0; x < xsize; x++) {      \
+                        out[x] = op(out[x], pixel(in[x])); \
+                    }                                      \
+                }                                          \
+            }                                              \
+            for (int x = 0; x < xsize; x++) {              \
+                out[x] = pixel(out[x]);                    \
+            }                                              \
+        }                                                  \
+        ImagingSectionLeave(&cookie);                      \
     } while (0)
 
 // General rank: gather size x size windows into `buf`, then
@@ -95,29 +95,29 @@
 // malloc check ok: ImagingRankFilter rejects any size for which
 //                  size * size * sizeof(FLOAT32) would overflow.
 // restrict safe: buf is a private allocation, imOut is a fresh allocation.
-#define RANK_BODY(type, pixel)                                            \
-    do {                                                                  \
-        type *restrict buf = malloc(size2 * sizeof(type));                \
-        if (!buf) {                                                       \
-            goto nomemory;                                                \
-        }                                                                 \
-        ImagingSectionEnter(&cookie);                                     \
-        for (int y = 0; y < ysize; y++) {                                 \
-            type *restrict out = (type *)imOut->image[y];                 \
-            for (int x = 0; x < xsize; x++) {                             \
-                type *restrict p = buf;                                   \
-                for (int s = 0; s < size; s++) {                          \
-                    const type *row = (const type *)im->image[y + s] + x; \
-                    for (int s2 = 0; s2 < size; s2++) {                   \
-                        *p++ = pixel(row[s2]);                            \
-                    }                                                     \
-                }                                                         \
-                RANK_INNER_BODY(type, buf, size2, rank);                  \
-                out[x] = pixel(buf[rank]);                                \
-            }                                                             \
-        }                                                                 \
-        ImagingSectionLeave(&cookie);                                     \
-        free(buf);                                                        \
+#define RANK_BODY(type, rows, pixel)                       \
+    do {                                                   \
+        type *restrict buf = malloc(size2 * sizeof(type)); \
+        if (!buf) {                                        \
+            goto nomemory;                                 \
+        }                                                  \
+        ImagingSectionEnter(&cookie);                      \
+        for (int y = 0; y < ysize; y++) {                  \
+            type *restrict out = imOut->rows[y];           \
+            for (int x = 0; x < xsize; x++) {              \
+                type *restrict p = buf;                    \
+                for (int s = 0; s < size; s++) {           \
+                    const type *row = im->rows[y + s] + x; \
+                    for (int s2 = 0; s2 < size; s2++) {    \
+                        *p++ = pixel(row[s2]);             \
+                    }                                      \
+                }                                          \
+                RANK_INNER_BODY(type, buf, size2, rank);   \
+                out[x] = pixel(buf[rank]);                 \
+            }                                              \
+        }                                                  \
+        ImagingSectionLeave(&cookie);                      \
+        free(buf);                                         \
     } while (0)
 
 Imaging
@@ -160,15 +160,15 @@ ImagingRankFilter(Imaging im, int size, int rank) {
         return NULL;
     }
 
-#define RANK_DISPATCH(type, pixel)              \
-    do {                                        \
-        if (rank == 0) {                        \
-            MINMAX_BODY(type, RANK_MIN, pixel); \
-        } else if (rank == size2 - 1) {         \
-            MINMAX_BODY(type, RANK_MAX, pixel); \
-        } else {                                \
-            RANK_BODY(type, pixel);             \
-        }                                       \
+#define RANK_DISPATCH(type, rows, pixel)              \
+    do {                                              \
+        if (rank == 0) {                              \
+            MINMAX_BODY(type, rows, RANK_MIN, pixel); \
+        } else if (rank == size2 - 1) {               \
+            MINMAX_BODY(type, rows, RANK_MAX, pixel); \
+        } else {                                      \
+            RANK_BODY(type, rows, pixel);             \
+        }                                             \
     } while (0)
 
     /* expected: im->bands == 1 */
@@ -181,16 +181,16 @@ ImagingRankFilter(Imaging im, int size, int rank) {
             im->mode == IMAGING_MODE_I_16B
 #endif
         ) {
-            RANK_DISPATCH(UINT16, RANK_BSWAP16);
+            RANK_DISPATCH(UINT16, rows_u16, RANK_BSWAP16);
         } else {
-            RANK_DISPATCH(UINT16, RANK_IDENTITY);
+            RANK_DISPATCH(UINT16, rows_u16, RANK_IDENTITY);
         }
     } else if (im->type == IMAGING_TYPE_UINT8) {
-        RANK_DISPATCH(UINT8, RANK_IDENTITY);
+        RANK_DISPATCH(UINT8, rows_u8, RANK_IDENTITY);
     } else if (im->type == IMAGING_TYPE_INT32) {
-        RANK_DISPATCH(INT32, RANK_IDENTITY);
+        RANK_DISPATCH(INT32, rows_i32, RANK_IDENTITY);
     } else if (im->type == IMAGING_TYPE_FLOAT32) {
-        RANK_DISPATCH(FLOAT32, RANK_IDENTITY);
+        RANK_DISPATCH(FLOAT32, rows_f32, RANK_IDENTITY);
     } else {
         /* safety net (we shouldn't end up here) */
         ImagingDelete(imOut);

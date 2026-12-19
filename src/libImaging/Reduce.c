@@ -1370,7 +1370,7 @@ ImagingReduceNxN_32bpc(
                             ss += line[xx + 0];
                         }
                     }
-                    IMAGING_PIXEL_I(imOut, x, y) = ROUND_UP(ss * multiplier);
+                    imOut->rows_i32[y][x] = ROUND_UP(ss * multiplier);
                 }
             }
             break;
@@ -1401,7 +1401,7 @@ ImagingReduceNxN_32bpc(
                             ss += line[xx + 0];
                         }
                     }
-                    IMAGING_PIXEL_F(imOut, x, y) = ss * multiplier;
+                    imOut->rows_f32[y][x] = ss * multiplier;
                 }
             }
             break;
@@ -1430,7 +1430,7 @@ ImagingReduceCorners_32bpc(
                             ss += line[xx + 0];
                         }
                     }
-                    IMAGING_PIXEL_I(imOut, x, y) = ROUND_UP(ss * multiplier);
+                    imOut->rows_i32[y][x] = ROUND_UP(ss * multiplier);
                 }
             }
             if (box[3] % yscale) {
@@ -1445,7 +1445,7 @@ ImagingReduceCorners_32bpc(
                             ss += line[xx + 0];
                         }
                     }
-                    IMAGING_PIXEL_I(imOut, x, y) = ROUND_UP(ss * multiplier);
+                    imOut->rows_i32[y][x] = ROUND_UP(ss * multiplier);
                 }
             }
             if (box[2] % xscale && box[3] % yscale) {
@@ -1460,7 +1460,7 @@ ImagingReduceCorners_32bpc(
                         ss += line[xx + 0];
                     }
                 }
-                IMAGING_PIXEL_I(imOut, x, y) = ROUND_UP(ss * multiplier);
+                imOut->rows_i32[y][x] = ROUND_UP(ss * multiplier);
             }
             break;
 
@@ -1477,7 +1477,7 @@ ImagingReduceCorners_32bpc(
                             ss += line[xx + 0];
                         }
                     }
-                    IMAGING_PIXEL_F(imOut, x, y) = ss * multiplier;
+                    imOut->rows_f32[y][x] = ss * multiplier;
                 }
             }
             if (box[3] % yscale) {
@@ -1492,7 +1492,7 @@ ImagingReduceCorners_32bpc(
                             ss += line[xx + 0];
                         }
                     }
-                    IMAGING_PIXEL_F(imOut, x, y) = ss * multiplier;
+                    imOut->rows_f32[y][x] = ss * multiplier;
                 }
             }
             if (box[2] % xscale && box[3] % yscale) {
@@ -1507,7 +1507,7 @@ ImagingReduceCorners_32bpc(
                         ss += line[xx + 0];
                     }
                 }
-                IMAGING_PIXEL_F(imOut, x, y) = ss * multiplier;
+                imOut->rows_f32[y][x] = ss * multiplier;
             }
             break;
     }

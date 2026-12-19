@@ -720,7 +720,7 @@ _ImagingResampleVertical_32bpc(
                 for (xx = 0; xx < xsize; xx++) {
                     ss = 0.0;
                     for (y = 0; y < ymax; y++) {
-                        ss += IMAGING_PIXEL_I(imIn, xx, y + ymin) * k[y];
+                        ss += imIn->rows_i32[y + ymin][xx] * k[y];
                     }
                     lineOut[xx] = ROUND_UP(ss);
                 }
@@ -737,7 +737,7 @@ _ImagingResampleVertical_32bpc(
                 for (xx = 0; xx < xsize; xx++) {
                     ss = 0.0;
                     for (y = 0; y < ymax; y++) {
-                        ss += IMAGING_PIXEL_F(imIn, xx, y + ymin) * k[y];
+                        ss += imIn->rows_f32[y + ymin][xx] * k[y];
                     }
                     lineOut[xx] = ss;
                 }
