@@ -21,6 +21,14 @@ def test_imageops_box_blur() -> None:
     assert isinstance(i, Image.Image)
 
 
+def test_radius_sequence() -> None:
+    result = sample.filter(ImageFilter.BoxBlur(range(2)))
+    assert result == sample.filter(ImageFilter.BoxBlur((0, 1)))
+
+    with pytest.raises(ValueError, match="radius must be >= 0"):
+        ImageFilter.BoxBlur(range(-1, 1))
+
+
 def box_blur(image: Image.Image, radius: float = 1, n: int = 1) -> Image.Image:
     return image._new(image.im.box_blur((radius, radius), n))
 
