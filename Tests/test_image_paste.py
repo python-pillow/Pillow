@@ -229,6 +229,14 @@ class TestImagingPaste:
         )
 
     @pytest.mark.parametrize("mode", ["I;16", "I;16B"])
+    def test_image_mask_1_I16(self, mode: str) -> None:
+        im = Image.new(mode, (2, 1), 0x1234)
+        mask = Image.new("1", im.size)
+        mask.putpixel((1, 0), 1)
+        im.paste(Image.new(mode, im.size, 0xABCD), mask)
+        assert im.get_flattened_data() == (0x1234, 0xABCD)
+
+    @pytest.mark.parametrize("mode", ["I;16", "I;16B"])
     @pytest.mark.parametrize("dst, src, alpha", [(255, 256, 128), (0, 65535, 255)])
     def test_mask_L_I16_rounding(
         self, mode: str, dst: int, src: int, alpha: int
@@ -352,6 +360,11 @@ class TestImagingPaste:
         mask = Image.new("1", im.size, 1) if masked else None
         im.paste(0x1234, (0, 0, 1, 1), mask)
         assert im.getpixel((0, 0)) == 0x1234
+
+    def test_clear_I16(self) -> None:
+        im = Image.new("I;16", (2, 1), 0x1234)
+        im.paste(0, (1, 0, 2, 1))
+        assert im.get_flattened_data() == (0x1234, 0)
 
     def test_color_mask_1_I16(self) -> None:
         im = Image.new("I;16", (200, 200), 50)

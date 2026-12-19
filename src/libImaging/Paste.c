@@ -78,37 +78,33 @@ paste_mask_1(
     int x;
 
     PREPARE_PASTE_LOOP();
-    if (imOut->image8) {
-        int in_i16 = imIn->type == IMAGING_TYPE_I16;
-        int out_i16 = imOut->type == IMAGING_TYPE_I16;
+    if (pixelsize == 1) {
         for (; y != y_end; y += offset) {
             UINT8 *out = imOut->image8[y + dy] + dx;
-            if (out_i16) {
-                out += dx;
-            }
             UINT8 *in = imIn->image8[y + sy] + sx;
-            if (in_i16) {
-                in += sx;
-            }
             UINT8 *mask = imMask->image8[y + sy] + sx;
             for (x = 0; x < xsize; x++) {
-                if (*mask) {
+                if (*mask++) {
                     *out = *in;
                 }
-                if (in_i16) {
-                    in++;
-                }
-                if (out_i16) {
-                    out++;
-                    if (*mask) {
-                        *out = *in;
-                    }
-                }
-                out++, in++, mask++;
+                out++, in++;
             }
         }
-
-    } else {
+    } else if (pixelsize == 2) {
+        for (; y != y_end; y += offset) {
+            UINT8 *out = imOut->image8[y + dy] + dx * 2;
+            UINT8 *in = imIn->image8[y + sy] + sx * 2;
+            UINT8 *mask = imMask->image8[y + sy] + sx;
+            for (x = 0; x < xsize; x++) {
+                if (*mask++) {
+                    out[0] = in[0];
+                    out[1] = in[1];
+                }
+                out += 2;
+                in += 2;
+            }
+        }
+    } else if (pixelsize == 4) { /* LCOV_EXCL_LINE */
         for (; y != y_end; y += offset) {
             INT32 *out = imOut->image32[y + dy] + dx;
             INT32 *in = imIn->image32[y + sy] + sx;
@@ -392,31 +388,22 @@ fill(
 
     memcpy(&ink32, ink, pixelsize);
 
-    if (imOut->image8 || ink32 == 0L) {
-        int i16 = imOut->type == IMAGING_TYPE_I16;
-        if (i16 && ink32 != 0L) {
-            for (y = 0; y < ysize; y++) {
-                UINT16 *out = (UINT16 *)imOut->image[y + dy] + dx;
-                for (x = 0; x < xsize; x++) {
-                    *out++ =
-#ifdef WORDS_BIGENDIAN
-                        (ink[0] << 8) | ink[1];
-#else
-                        ink[0] | (ink[1] << 8);
-#endif
-                }
-            }
-        } else {
-            UINT8 ink8 = 0;
-            memcpy(&ink8, ink, sizeof(ink8));
-
-            dx *= pixelsize;
-            xsize *= pixelsize;
-            for (y = 0; y < ysize; y++) {
-                memset(imOut->image[y + dy] + dx, ink8, xsize);
+    if (pixelsize == 1 || ink32 == 0L) {
+        dx *= pixelsize;
+        xsize *= pixelsize;
+        for (y = 0; y < ysize; y++) {
+            memset(imOut->image[y + dy] + dx, ink[0], xsize);
+        }
+    } else if (pixelsize == 2) {
+        UINT16 ink16;
+        memcpy(&ink16, ink, sizeof(ink16));
+        for (y = 0; y < ysize; y++) {
+            UINT16 *out = (UINT16 *)imOut->image[y + dy] + dx;
+            for (x = 0; x < xsize; x++) {
+                *out++ = ink16;
             }
         }
-    } else {
+    } else if (pixelsize == 4) { /* LCOV_EXCL_LINE */
 #if defined _WIN32 && !defined _WIN64
         int i;
         dx *= pixelsize;
@@ -457,25 +444,29 @@ fill_mask_1(
 
     int x, y;
 
-    if (imOut->image8) {
-        int i16 = imOut->type == IMAGING_TYPE_I16;
+    if (pixelsize == 1) {
         for (y = 0; y < ysize; y++) {
             UINT8 *out = imOut->image8[y + dy] + dx;
-            if (i16) {
-                out += dx;
-            }
             UINT8 *mask = imMask->image8[y + sy] + sx;
             for (x = 0; x < xsize; x++) {
                 if (*mask++) {
-                    out[0] = ink[0];
-                    if (i16) {
-                        out[1] = ink[1];
-                    }
+                    *out = ink[0];
                 }
-                out += pixelsize;
+                out++;
             }
         }
-    } else {
+    } else if (pixelsize == 2) {
+        for (y = 0; y < ysize; y++) {
+            UINT8 *out = imOut->image8[y + dy] + dx * 2;
+            UINT8 *mask = imMask->image8[y + sy] + sx;
+            for (x = 0; x < xsize; x++) {
+                if (*mask++) {
+                    memcpy(out, ink, 2);
+                }
+                out += 2;
+            }
+        }
+    } else if (pixelsize == 4) { /* LCOV_EXCL_LINE */
         INT32 ink32;
         if (blend) {
             if (ink[3] < 128) {
