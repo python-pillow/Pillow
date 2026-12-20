@@ -111,6 +111,34 @@ class TestFileTiff:
             assert isinstance(im, TiffImagePlugin.TiffImageFile)
             im.save(outfile, save_all=True, append_images=[im], tiffinfo=im.tag_v2)
 
+    @pytest.mark.parametrize(
+        "test_file, header",
+        (
+            ("hopper_bigtiff.tif", bytes.fromhex("49492b00 08000000 1000000000000000")),
+            (
+                "hopper_bigtiff_be.tif",
+                bytes.fromhex("4d4d002b 00080000 0000000000000010"),
+            ),
+        ),
+    )
+    def test_bigtiff_exif(self, test_file: str, header: bytes) -> None:
+        with Image.open("Tests/images/" + test_file) as im:
+            exif = im.getexif()
+            # A value larger than eight bytes must be stored outside the entry.
+            exif[270] = "BigTIFF description"
+            data = exif.tobytes()
+
+        assert data[6:22] == header
+        reloaded = Image.Exif()
+        reloaded.load(data)
+        assert reloaded.bigtiff
+        assert reloaded[270] == "BigTIFF description"
+
+        from_fp = Image.Exif()
+        from_fp.load_from_fp(BytesIO(data[6:]))
+        assert from_fp.bigtiff
+        assert from_fp[270] == "BigTIFF description"
+
     def test_bigtiff_save(self, tmp_path: Path) -> None:
         outfile = tmp_path / "temp.tif"
         im = hopper()

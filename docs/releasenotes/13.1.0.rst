@@ -352,3 +352,10 @@ Semi-transparent text on RGB images
 When drawing text on an RGB image in ``RGBA`` mode, the alpha of the ``fill``
 color was ignored and the text was drawn fully opaque. The text is now blended
 according to the alpha.
+
+BigTIFF Exif offsets
+^^^^^^^^^^^^^^^^^^^^
+
+:py:meth:`~PIL.Image.Exif.tobytes` now uses the 16-byte BigTIFF header size as the
+default offset for BigTIFF metadata. The default for classic TIFF remains 8 bytes.
+:py:meth:`~PIL.Image.Exif.load` can now read the resulting metadata in either byte order.

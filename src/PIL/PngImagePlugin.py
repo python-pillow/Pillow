@@ -1596,7 +1596,7 @@ def _save(
 
     if exif := im.encoderinfo.get("exif"):
         if isinstance(exif, Image.Exif):
-            exif = exif.tobytes(8)
+            exif = exif.tobytes()
         if exif.startswith(b"Exif\x00\x00"):
             exif = exif[6:]
         chunk(fp, b"eXIf", exif)
