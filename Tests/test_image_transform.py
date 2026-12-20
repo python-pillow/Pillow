@@ -396,3 +396,28 @@ class TestImageTransformAffine:
 class TestImageTransformPerspective(TestImageTransformAffine):
     # Repeat all tests for AFFINE transformations with PERSPECTIVE
     transform = Image.Transform.PERSPECTIVE
+
+
+@pytest.mark.parametrize("mode", ["I;16", "I;16B", "I;16L", "I;16N"])
+@pytest.mark.parametrize(
+    "resample", [Image.Resampling.BILINEAR, Image.Resampling.BICUBIC]
+)
+def test_transform_i16(mode: str, resample: Image.Resampling) -> None:
+    im = Image.new(mode, (8, 4))
+    reference = Image.new("I", im.size)
+    for y in range(4):
+        for x, value in enumerate([0, 0, 65535, 65535, 0, 0, 4660 + y, 50000]):
+            im.putpixel((x, y), value)
+            reference.putpixel((x, y), value)
+
+    identity = im.transform(
+        im.size, Image.Transform.AFFINE, (1, 0, 0, 0, 1, 0), resample
+    )
+    assert identity.tobytes() == im.tobytes()
+
+    shift = (1, 0, 0.5, 0, 1, 0.25)
+    shifted = im.transform(im.size, Image.Transform.AFFINE, shift, resample)
+    expected = reference.transform(im.size, Image.Transform.AFFINE, shift, resample)
+    assert shifted.get_flattened_data() == tuple(
+        max(0, min(65535, value)) for value in expected.get_flattened_data()
+    )
