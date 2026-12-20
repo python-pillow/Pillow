@@ -165,7 +165,7 @@ ImagingNewPrologueSubtype(const ModeID mode, int xsize, int ysize, int size) {
     /* Setup image descriptor */
     im->mode = mode;
 
-    ImagingInitArrowFields(im);
+    ImagingInitLegacyArrowFields(im);
 
     /* Pointer array (allocate at least one line, to avoid MemoryError
        exceptions on platforms where calloc(0, x) returns NULL) */

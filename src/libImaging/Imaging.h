@@ -117,7 +117,10 @@ struct ImagingMemoryInstance {
     void (*destroy)(Imaging im);
 
     /* arrow */
-    int refcount;              /* Number of arrow arrays that have been allocated */
+    int refcount; /* Number of arrow arrays that have been allocated */
+
+    /* Deprecated and will be removed in Pillow 14 (2027-10-15).
+       Keep these fields for source and binary compatibility. */
     char band_names[4][3];     /* names of bands, max 2 char + null terminator */
     char arrow_band_format[2]; /* single character + null terminator */
 
@@ -787,7 +790,7 @@ _imaging_tell_pyFd(PyObject *fd);
 /* Arrow */
 
 extern void
-ImagingInitArrowFields(Imaging im);
+ImagingInitLegacyArrowFields(Imaging im);
 extern const char *
 ImagingArrowBandFormat(int type);
 extern int

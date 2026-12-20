@@ -60,15 +60,16 @@ Image.putpixel 'value' lists
 for assigning RGB and RGBA values to ``P`` and ``PA`` images. This has been deprecated,
 and will be removed in Pillow 15 (2028-10-15). Use tuples instead.
 
-ImagingMemoryInstance.image8 and image32
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ImagingMemoryInstance.image8, image32, band_names and arrow_band_format
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 .. deprecated:: 13.1.0
 
-Removing ``image8`` and ``image32`` from ``struct ImagingMemoryInstance`` in
-Pillow 14.0.0 (2027-10-15) will break C ABI compatibility. C extensions
-that access the structure through the capsule returned by
-``Image.Image.getim()`` must be rebuilt against the new ``Imaging.h``.
+Removing ``image8``, ``image32``, ``band_names`` and ``arrow_band_format`` from
+``struct ImagingMemoryInstance`` in Pillow 14.0.0 (2027-10-15) will break C ABI
+compatibility. C extensions that access the structure through the capsule
+returned by ``Image.Image.getim()`` must be rebuilt against the new
+``Imaging.h``.
 The ``IMAGING_PIXEL_*`` macros will also be removed.
 
 Check ``type`` for the sample type and ``pixelsize`` for the number of bytes

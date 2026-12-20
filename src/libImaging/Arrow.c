@@ -29,7 +29,7 @@ static const char band_names[][4][3] = {
 
 /* Keep the legacy fields populated for C extensions. */
 void
-ImagingInitArrowFields(Imaging im) {
+ImagingInitLegacyArrowFields(Imaging im) {
     memcpy(im->band_names, band_names[im->mode], sizeof(im->band_names));
     strcpy(im->arrow_band_format, ImagingArrowBandFormat(im->type));
 }
