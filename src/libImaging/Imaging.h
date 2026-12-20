@@ -32,22 +32,24 @@ extern "C" {
  * -------------------------------
  * 1        1           1
  * L        1           L
+ * LA       2           L, A
+ * La       2           L, a
  * P        1           P
- * I        4           I (32-bit integer, native byte order)
- * F        4           F (32-bit IEEE float, native byte order)
+ * PA       2           P, A
  * RGB      4           R, G, B, -
+ * RGBX     4           R, G, B, X
  * RGBA     4           R, G, B, A
+ * RGBa     4           R, G, B, a
  * CMYK     4           C, M, Y, K
  * YCbCr    4           Y, Cb, Cr, -
- * Lab      4           L, a, b, -
- *
- * experimental modes (incomplete):
- * LA       4           L, -, -, A
- * PA       4           P, -, -, A
- * I;16     2           I (16-bit integer, native byte order)
+ * LAB      4           L, a, b, -
+ * HSV      4           H, S, V, -
+ * I;16     2           I (16-bit unsigned integer, little-endian)
+ * I        4           I (32-bit signed integer, native byte order)
+ * F        4           F (32-bit IEEE float, native byte order)
  *
  * "P" is an 8-bit palette mode, which should be mapped through the
- * palette member to get an output image.  Check palette->mode to
+ * palette member to get an output image. Check palette->mode to
  * find the corresponding "real" mode.
  *
  * For information on how to access Imaging objects from your own C
@@ -133,9 +135,9 @@ struct ImagingMemoryInstance {
 /* Deprecated and will be removed in Pillow 14 (2027-10-15). */
 #define IMAGING_PIXEL_1(im, x, y) ((im)->image8[(y)][(x)])
 #define IMAGING_PIXEL_L(im, x, y) ((im)->image8[(y)][(x)])
-#define IMAGING_PIXEL_LA(im, x, y) ((im)->image[(y)][(x) * 4])
+#define IMAGING_PIXEL_LA(im, x, y) ((im)->image[(y)][(x) * 2])
 #define IMAGING_PIXEL_P(im, x, y) ((im)->image8[(y)][(x)])
-#define IMAGING_PIXEL_PA(im, x, y) ((im)->image[(y)][(x) * 4])
+#define IMAGING_PIXEL_PA(im, x, y) ((im)->image[(y)][(x) * 2])
 #define IMAGING_PIXEL_I(im, x, y) ((im)->image32[(y)][(x)])
 #define IMAGING_PIXEL_F(im, x, y) (((FLOAT32 *)(im)->image32[y])[x])
 #define IMAGING_PIXEL_RGB(im, x, y) ((im)->image[(y)][(x) * 4])

@@ -14,20 +14,17 @@
 /* fetch individual pixel */
 
 static void
-get_pixel_32_2bands(Imaging im, int x, int y, void *color) {
-    MUTEX_LOCK(&im->mutex);
-    char *out = color;
-    UINT8 *p = im->rows_u8[y] + x * 4;
-    out[0] = p[0];
-    out[1] = p[3];
-    MUTEX_UNLOCK(&im->mutex);
-}
-
-static void
 get_pixel_8(Imaging im, int x, int y, void *color) {
     char *out = color;
     MUTEX_LOCK(&im->mutex);
     out[0] = im->rows_u8[y][x];
+    MUTEX_UNLOCK(&im->mutex);
+}
+
+static void
+get_pixel_16(Imaging im, int x, int y, void *color) {
+    MUTEX_LOCK(&im->mutex);
+    memcpy(color, &im->rows_u8[y][x * 2], 2);
     MUTEX_UNLOCK(&im->mutex);
 }
 
@@ -74,9 +71,9 @@ put_pixel_8(Imaging im, int x, int y, const void *color) {
 }
 
 static void
-put_pixel_16L(Imaging im, int x, int y, const void *color) {
+put_pixel_16(Imaging im, int x, int y, const void *color) {
     MUTEX_LOCK(&im->mutex);
-    memcpy(&im->rows_u8[y][x + x], color, 2);
+    memcpy(&im->rows_u8[y][x * 2], color, 2);
     MUTEX_UNLOCK(&im->mutex);
 }
 
@@ -100,20 +97,20 @@ put_pixel_32(Imaging im, int x, int y, const void *color) {
 static struct ImagingAccessInstance accessors[] = {
     {IMAGING_MODE_1, get_pixel_8, put_pixel_8},
     {IMAGING_MODE_L, get_pixel_8, put_pixel_8},
-    {IMAGING_MODE_LA, get_pixel_32_2bands, put_pixel_32},
-    {IMAGING_MODE_La, get_pixel_32_2bands, put_pixel_32},
+    {IMAGING_MODE_LA, get_pixel_16, put_pixel_16},
+    {IMAGING_MODE_La, get_pixel_16, put_pixel_16},
     {IMAGING_MODE_I, get_pixel_32, put_pixel_32},
-    {IMAGING_MODE_I_16, get_pixel_16L, put_pixel_16L},
-    {IMAGING_MODE_I_16L, get_pixel_16L, put_pixel_16L},
+    {IMAGING_MODE_I_16, get_pixel_16L, put_pixel_16},
+    {IMAGING_MODE_I_16L, get_pixel_16L, put_pixel_16},
     {IMAGING_MODE_I_16B, get_pixel_16B, put_pixel_16B},
 #ifdef WORDS_BIGENDIAN
     {IMAGING_MODE_I_16N, get_pixel_16B, put_pixel_16B},
 #else
-    {IMAGING_MODE_I_16N, get_pixel_16L, put_pixel_16L},
+    {IMAGING_MODE_I_16N, get_pixel_16L, put_pixel_16},
 #endif
     {IMAGING_MODE_F, get_pixel_32, put_pixel_32},
     {IMAGING_MODE_P, get_pixel_8, put_pixel_8},
-    {IMAGING_MODE_PA, get_pixel_32_2bands, put_pixel_32},
+    {IMAGING_MODE_PA, get_pixel_16, put_pixel_16},
     {IMAGING_MODE_RGB, get_pixel_32, put_pixel_32},
     {IMAGING_MODE_RGBA, get_pixel_32, put_pixel_32},
     {IMAGING_MODE_RGBa, get_pixel_32, put_pixel_32},

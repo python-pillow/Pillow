@@ -408,24 +408,13 @@ unpackL4IR(UINT8 *out, const UINT8 *in, int pixels) {
 }
 
 static void
-unpackLA(UINT8 *_out, const UINT8 *in, int pixels) {
-    int i;
-    /* LA, pixel interleaved */
-    for (i = 0; i < pixels; i++) {
-        UINT32 iv = MAKE_UINT32(in[0], in[0], in[0], in[1]);
-        memcpy(_out, &iv, sizeof(iv));
-        in += 2;
-        _out += 4;
-    }
-}
-
-static void
-unpackLAL(UINT8 *_out, const UINT8 *in, int pixels) {
+unpackLAL(UINT8 *out, const UINT8 *in, int pixels) {
     int i;
     /* LA, line interleaved */
-    for (i = 0; i < pixels; i++, _out += 4) {
-        UINT32 iv = MAKE_UINT32(in[i], in[i], in[i], in[i + pixels]);
-        memcpy(_out, &iv, sizeof(iv));
+    for (i = 0; i < pixels; i++) {
+        out[0] = in[i];
+        out[1] = in[i + pixels];
+        out += 2;
     }
 }
 
@@ -1579,13 +1568,13 @@ static struct {
     {IMAGING_MODE_L, IMAGING_RAWMODE_LX, 16, unpackL16B},
 
     /* grayscale w. alpha */
-    {IMAGING_MODE_LA, IMAGING_RAWMODE_LA, 16, unpackLA},
+    {IMAGING_MODE_LA, IMAGING_RAWMODE_LA, 16, copy2},
     {IMAGING_MODE_LA, IMAGING_RAWMODE_LA_L, 16, unpackLAL},
     {IMAGING_MODE_LA, IMAGING_RAWMODE_L, 8, band0},
     {IMAGING_MODE_LA, IMAGING_RAWMODE_A, 8, band3},
 
     /* grayscale w. alpha premultiplied */
-    {IMAGING_MODE_La, IMAGING_RAWMODE_La, 16, unpackLA},
+    {IMAGING_MODE_La, IMAGING_RAWMODE_La, 16, copy2},
 
     /* palette */
     {IMAGING_MODE_P, IMAGING_RAWMODE_P_1, 1, unpackP1},
@@ -1599,9 +1588,9 @@ static struct {
     {IMAGING_MODE_P, IMAGING_RAWMODE_PX, 16, unpackL16B},
 
     /* palette w. alpha */
-    {IMAGING_MODE_PA, IMAGING_RAWMODE_PA, 16, unpackLA},
+    {IMAGING_MODE_PA, IMAGING_RAWMODE_PA, 16, copy2},
     {IMAGING_MODE_PA, IMAGING_RAWMODE_PA_L, 16, unpackLAL},
-    {IMAGING_MODE_PA, IMAGING_RAWMODE_LA, 16, unpackLA},
+    {IMAGING_MODE_PA, IMAGING_RAWMODE_LA, 16, copy2},
 
     /* true colour */
     {IMAGING_MODE_RGB, IMAGING_RAWMODE_RGB, 24, ImagingUnpackRGB},

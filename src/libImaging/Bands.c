@@ -45,11 +45,6 @@ ImagingGetBand(Imaging imIn, int band) {
         return (Imaging)ImagingError_ModeError("only 8-bit images supported");
     }
 
-    /* Special case for LXXA etc */
-    if (imIn->bands == 2 && band == 1) {
-        band = 3;
-    }
-
     imOut = ImagingNewDirty(IMAGING_MODE_L, imIn->xsize, imIn->ysize);
     if (!imOut) {
         return NULL;
@@ -59,6 +54,16 @@ ImagingGetBand(Imaging imIn, int band) {
     // restrict safe: imIn is read-only, imOut is a fresh allocation.
     int xsize = imIn->xsize;
     int ysize = imIn->ysize;
+    if (imIn->pixelsize == 2) {
+        for (y = 0; y < ysize; y++) {
+            UINT8 *restrict in = imIn->rows_u8[y] + band;
+            UINT8 *restrict out = imOut->rows_u8[y];
+            for (x = 0; x < xsize; x++) {
+                out[x] = in[x * 2];
+            }
+        }
+        return imOut;
+    }
     for (y = 0; y < ysize; y++) {
         UINT8 *restrict in = imIn->rows_u8[y] + band;
         UINT8 *restrict out = imOut->rows_u8[y];
@@ -129,18 +134,10 @@ ImagingSplit(Imaging imIn, Imaging bands[4]) {
             UINT8 *restrict in = imIn->rows_u8[y];
             UINT8 *restrict out0 = bands[0]->rows_u8[y];
             UINT8 *restrict out1 = bands[1]->rows_u8[y];
-            x = 0;
-            for (; x < xsize - 3; x += 4) {
-                UINT32 v = MAKE_UINT32(in[0], in[4], in[8], in[12]);
-                memcpy(out0 + x, &v, sizeof(v));
-                v = MAKE_UINT32(in[0 + 3], in[4 + 3], in[8 + 3], in[12 + 3]);
-                memcpy(out1 + x, &v, sizeof(v));
-                in += 16;
-            }
-            for (; x < xsize; x++) {
+            for (x = 0; x < xsize; x++) {
                 out0[x] = in[0];
-                out1[x] = in[3];
-                in += 4;
+                out1[x] = in[1];
+                in += 2;
             }
         }
     } else if (imIn->bands == 3) {
@@ -232,23 +229,18 @@ ImagingPutBand(Imaging imOut, Imaging imIn, int band) {
         return ImagingCopyInto(imOut, imIn);
     }
 
-    /* Special case for LXXA etc */
-    if (imOut->bands == 2 && band == 1) {
-        band = 3;
-    }
-
     /* Insert band into image */
     // restrict safe: imIn is single-band (bands verified 1),
     // imOut must be multi-band or we would have shortcut out above,
     // so they're distinct images with disparate buffers.
     int xsize = imIn->xsize;
     int ysize = imIn->ysize;
+    int pixelsize = imOut->pixelsize;
     for (y = 0; y < ysize; y++) {
         UINT8 *restrict in = imIn->rows_u8[y];
         UINT8 *restrict out = imOut->rows_u8[y] + band;
         for (x = 0; x < xsize; x++) {
-            *out = in[x];
-            out += 4;
+            out[x * pixelsize] = in[x];
         }
     }
 
@@ -278,21 +270,16 @@ ImagingFillBand(Imaging imOut, int band, int color) {
         return (Imaging)ImagingError_ValueError("band index out of range");
     }
 
-    /* Special case for LXXA etc */
-    if (imOut->bands == 2 && band == 1) {
-        band = 3;
-    }
-
     color = CLIP8(color);
 
     /* Insert color into image */
     int xsize = imOut->xsize;
     int ysize = imOut->ysize;
+    int pixelsize = imOut->pixelsize;
     for (y = 0; y < ysize; y++) {
         UINT8 *restrict out = imOut->rows_u8[y] + band;
         for (x = 0; x < xsize; x++) {
-            *out = (UINT8)color;
-            out += 4;
+            out[x * pixelsize] = (UINT8)color;
         }
     }
 
@@ -364,9 +351,11 @@ ImagingMerge(const ModeID mode, Imaging bands[4]) {
         for (y = 0; y < ysize; y++) {
             UINT8 *restrict in0 = bands[0]->rows_u8[y];
             UINT8 *restrict in1 = bands[1]->rows_u8[y];
-            UINT32 *restrict out = imOut->rows_u32[y];
+            UINT8 *restrict out = imOut->rows_u8[y];
             for (x = 0; x < xsize; x++) {
-                out[x] = MAKE_UINT32(in0[x], 0, 0, in1[x]);
+                out[0] = in0[x];
+                out[1] = in1[x];
+                out += 2;
             }
         }
     } else if (imOut->bands == 3) {

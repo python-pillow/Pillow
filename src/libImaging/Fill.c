@@ -48,15 +48,27 @@ ImagingFill(Imaging im, const void *colour) {
         for (int y = 1; y < ysize; y++) {
             memcpy(im->rows_u8[y], row, (size_t)xsize * 2);
         }
-    } else if (im->pixelsize == 1 || im->pixelsize == 4) { /* LCOV_EXCL_LINE */
-        INT32 c = 0L;
+        /* LCOV_EXCL_START */
+    } else if (im->pixelsize == 1 || im->pixelsize == 2 || im->pixelsize == 4) {
+        /* LCOV_EXCL_STOP */
+        union {
+            INT32 i32;
+            UINT16 u16;
+        } c = {0};
         memcpy(&c, colour, im->pixelsize);
-        if (im->pixelsize == 4 && c != 0L) {
+        if (im->pixelsize == 2 && c.u16 != 0) {
+            for (int y = 0; y < ysize; y++) {
+                UINT16 *restrict row = im->rows_u16[y];
+                for (int x = 0; x < xsize; x++) {
+                    row[x] = c.u16;
+                }
+            }
+        } else if (im->pixelsize == 4 && c.i32 != 0) {
             for (int y = 0; y < ysize; y++) {
                 // Restrict safe: sole owner of image data here.
                 INT32 *restrict row = im->rows_i32[y];
                 for (int x = 0; x < xsize; x++) {
-                    row[x] = c;
+                    row[x] = c.i32;
                 }
             }
         } else {

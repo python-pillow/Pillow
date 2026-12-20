@@ -227,25 +227,13 @@ packL16B(UINT8 *out, const UINT8 *in, int pixels) {
 }
 
 static void
-packLA(UINT8 *out, const UINT8 *in, int pixels) {
-    int i;
-    /* LA, pixel interleaved */
-    for (i = 0; i < pixels; i++) {
-        out[0] = in[R];
-        out[1] = in[A];
-        out += 2;
-        in += 4;
-    }
-}
-
-static void
 packLAL(UINT8 *out, const UINT8 *in, int pixels) {
     int i;
     /* LA, line interleaved */
     for (i = 0; i < pixels; i++) {
-        out[i] = in[R];
-        out[i + pixels] = in[A];
-        in += 4;
+        out[i] = in[0];
+        out[i + pixels] = in[1];
+        in += 2;
     }
 }
 
@@ -549,11 +537,11 @@ static struct {
     {IMAGING_MODE_L, IMAGING_RAWMODE_L_16B, 16, packL16B},
 
     /* grayscale w. alpha */
-    {IMAGING_MODE_LA, IMAGING_RAWMODE_LA, 16, packLA},
+    {IMAGING_MODE_LA, IMAGING_RAWMODE_LA, 16, copy2},
     {IMAGING_MODE_LA, IMAGING_RAWMODE_LA_L, 16, packLAL},
 
     /* grayscale w. alpha premultiplied */
-    {IMAGING_MODE_La, IMAGING_RAWMODE_La, 16, packLA},
+    {IMAGING_MODE_La, IMAGING_RAWMODE_La, 16, copy2},
 
     /* palette */
     {IMAGING_MODE_P, IMAGING_RAWMODE_P_1, 1, pack1},
@@ -562,7 +550,7 @@ static struct {
     {IMAGING_MODE_P, IMAGING_RAWMODE_P, 8, copy1},
 
     /* palette w. alpha */
-    {IMAGING_MODE_PA, IMAGING_RAWMODE_PA, 16, packLA},
+    {IMAGING_MODE_PA, IMAGING_RAWMODE_PA, 16, copy2},
     {IMAGING_MODE_PA, IMAGING_RAWMODE_PA_L, 16, packLAL},
 
     /* true colour */

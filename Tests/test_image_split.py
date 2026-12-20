@@ -45,6 +45,17 @@ def test_split_merge(mode: str) -> None:
     assert_image_equal(hopper(mode), expected)
 
 
+@pytest.mark.parametrize("mode", ("LA", "La", "PA"))
+def test_two_bands(mode: str) -> None:
+    data = bytes(range(20))
+    im = Image.frombytes(mode, (5, 2), data)
+    bands = im.split()
+    for i, band in enumerate(bands):
+        assert band.tobytes() == data[i::2]
+        assert_image_equal(im.getchannel(i), band)
+    assert Image.merge(mode, bands).tobytes() == data
+
+
 def test_split_open(tmp_path: Path) -> None:
     if features.check("zlib"):
         test_file = tmp_path / "temp.png"

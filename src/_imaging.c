@@ -694,9 +694,14 @@ getink(PyObject *color, Imaging im, char *ink) {
                     }
                 }
                 ink[0] = (char)CLIP8(r);
-                ink[1] = (char)CLIP8(g);
-                ink[2] = (char)CLIP8(b);
-                ink[3] = (char)CLIP8(a);
+                if (im->pixelsize == 2) {
+                    ink[1] = (char)CLIP8(a);
+                    ink[2] = ink[3] = 0;
+                } else {
+                    ink[1] = (char)CLIP8(g);
+                    ink[2] = (char)CLIP8(b);
+                    ink[3] = (char)CLIP8(a);
+                }
             }
             return ink;
         case IMAGING_TYPE_INT32:
@@ -1959,10 +1964,11 @@ _putdata_impl(ImagingObject *self, PyObject *args) {
                 x = 0, y++;
             }
         }
-    } else if (image->pixelsize == 4) { /* LCOV_EXCL_LINE */
+    } else if (image->pixelsize == 2 || image->pixelsize == 4) { /* LCOV_EXCL_LINE */
         for (i = x = y = 0; i < n; i++) {
             union {
                 char ink[4];
+                UINT16 ink16;
                 INT32 inkint;
             } u;
 
@@ -1974,7 +1980,11 @@ _putdata_impl(ImagingObject *self, PyObject *args) {
                 return NULL;
             }
             /* FIXME: what about scale and offset? */
-            image->rows_i32[y][x] = u.inkint;
+            if (image->pixelsize == 2) {
+                image->rows_u16[y][x] = u.ink16;
+            } else {
+                image->rows_i32[y][x] = u.inkint;
+            }
             if (++x >= (int)image->xsize) {
                 x = 0, y++;
             }
@@ -4664,9 +4674,6 @@ image_richcompare(PyObject *self, PyObject *other, int op) {
 #else
         mask = 0x00ffffff;
 #endif
-    } else if (a->bands == 2) {
-        // Two channels in four bytes, so ignore the middle two bytes
-        mask = 0xff0000ff;
     }
 
     const int equal = _compare_pixels(

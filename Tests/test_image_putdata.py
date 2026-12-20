@@ -28,6 +28,13 @@ def test_sanity() -> None:
         assert_image_equal(im1, im2)
 
 
+@pytest.mark.parametrize("mode", ("LA", "La", "PA"))
+def test_two_bands(mode: str) -> None:
+    im = Image.new(mode, (2, 1))
+    im.putdata([0x02000001, 0xFF030405])
+    assert im.get_flattened_data() == ((1, 2), (5, 255))
+
+
 def test_long_integers() -> None:
     # see bug-200802-systemerror
     def put(value: int) -> float | tuple[int, ...] | None:

@@ -19,6 +19,15 @@ def test_interface() -> None:
     assert im.getpixel((0, 0)) == (1, 2, 3, 5)
 
 
+@pytest.mark.parametrize("mode", ("LA", "PA"))
+def test_two_bands(mode: str) -> None:
+    im = Image.frombytes(mode, (2, 1), b"\x01\x02\x03\x04")
+    im.putalpha(Image.frombytes("L", im.size, b"\x05\x06"))
+    assert im.get_flattened_data() == ((1, 5), (3, 6))
+    im.putalpha(7)
+    assert im.get_flattened_data() == ((1, 7), (3, 7))
+
+
 def test_promote() -> None:
     im = Image.new("L", (1, 1), 1)
     assert im.getpixel((0, 0)) == 1

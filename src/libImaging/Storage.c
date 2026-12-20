@@ -76,13 +76,10 @@ ImagingNewPrologueSubtype(const ModeID mode, int xsize, int ysize, int size) {
 
     } else if (mode == IMAGING_MODE_PA) {
         /* 8-bit palette with alpha */
-        im->bands = 2;
-        im->pixelsize = 4;
+        im->bands = im->pixelsize = 2;
         im->palette = ImagingPaletteNew(IMAGING_MODE_RGB);
         strcpy(im->band_names[0], "P");
-        strcpy(im->band_names[1], "X");
-        strcpy(im->band_names[2], "X");
-        strcpy(im->band_names[3], "A");
+        strcpy(im->band_names[1], "A");
 
     } else if (mode == IMAGING_MODE_L) {
         /* 8-bit grayscale (luminance) images */
@@ -91,21 +88,15 @@ ImagingNewPrologueSubtype(const ModeID mode, int xsize, int ysize, int size) {
 
     } else if (mode == IMAGING_MODE_LA) {
         /* 8-bit grayscale (luminance) with alpha */
-        im->bands = 2;
-        im->pixelsize = 4;
+        im->bands = im->pixelsize = 2;
         strcpy(im->band_names[0], "L");
-        strcpy(im->band_names[1], "X");
-        strcpy(im->band_names[2], "X");
-        strcpy(im->band_names[3], "A");
+        strcpy(im->band_names[1], "A");
 
     } else if (mode == IMAGING_MODE_La) {
         /* 8-bit grayscale (luminance) with premultiplied alpha */
-        im->bands = 2;
-        im->pixelsize = 4;
+        im->bands = im->pixelsize = 2;
         strcpy(im->band_names[0], "L");
-        strcpy(im->band_names[1], "X");
-        strcpy(im->band_names[2], "X");
-        strcpy(im->band_names[3], "a");
+        strcpy(im->band_names[1], "a");
 
     } else if (mode == IMAGING_MODE_F) {
         /* 32-bit floating point images */
@@ -210,7 +201,8 @@ ImagingNewPrologueSubtype(const ModeID mode, int xsize, int ysize, int size) {
     /* Review algorithms that branch on pixelsize == 4 before allowing
        other pixel sizes for UINT8 images. */
     /* LCOV_EXCL_START */
-    if (im->type == IMAGING_TYPE_UINT8 && im->pixelsize != 1 && im->pixelsize != 4) {
+    if (im->type == IMAGING_TYPE_UINT8 && im->pixelsize != 1 && im->pixelsize != 2 &&
+        im->pixelsize != 4) {
         ImagingDelete(im);
         return ImagingError_ModeError("unsupported pixel size");
     }
