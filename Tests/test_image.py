@@ -28,6 +28,7 @@ from .helper import (
     assert_image_similar_tofile,
     assert_not_all_same,
     hopper,
+    is_android,
     is_win32,
     skip_unless_feature,
 )
@@ -258,7 +259,9 @@ class TestImage:
             assert im.readonly
             im.save(temp_file)
 
-    @pytest.mark.skipif(is_win32(), reason="Test requires opening tempfile twice")
+    @pytest.mark.skipif(
+        is_android() or is_win32(), reason="Test requires opening tempfile twice"
+    )
     def test_save_over_alias(self, tmp_path: Path) -> None:
         temp_file = tmp_path / "temp.bmp"
         original = Image.new("L", (1, 1), 1)
