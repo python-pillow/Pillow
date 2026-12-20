@@ -468,7 +468,7 @@ class GifImageFile(ImageFile.SeekableImageFile):
             return
         if self._frame_transparency is not None:
             if self.mode == "L":
-                frame_im = self.im.convert_transparent("LA", self._frame_transparency)
+                frame_im = self.im.convert_transparent("RGBA", self._frame_transparency)
             else:
                 self.im.putpalettealpha(self._frame_transparency, 0)
                 frame_im = self.im.convert("RGBA")
@@ -480,7 +480,7 @@ class GifImageFile(ImageFile.SeekableImageFile):
 
         self.im = self._prev_im
         self._mode = self.im.mode
-        if frame_im.mode in {"LA", "RGBA"}:
+        if frame_im.mode == "RGBA":
             self.im.paste(frame_im, self.dispose_extent, frame_im)
         else:
             self.im.paste(frame_im, self.dispose_extent)

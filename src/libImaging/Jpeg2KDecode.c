@@ -261,9 +261,13 @@ j2ku_gray_rgb(
     }
 }
 
-static void
-j2ku_graya_la(
-    opj_image_t *in, const JPEG2KTILEINFO *tileinfo, const UINT8 *tiledata, Imaging im
+static inline Py_ALWAYS_INLINE void
+j2ku_graya(
+    opj_image_t *in,
+    const JPEG2KTILEINFO *tileinfo,
+    const UINT8 *tiledata,
+    Imaging im,
+    int pixelsize
 ) {
     unsigned x0 = tileinfo->x0 - in->x0, y0 = tileinfo->y0 - in->y0;
     unsigned w = tileinfo->x1 - tileinfo->x0;
@@ -298,7 +302,7 @@ j2ku_graya_la(
     for (y = 0; y < h; ++y) {
         const UINT8 *data = &tiledata[csiz * y * w];
         const UINT8 *adata = &atiledata[acsiz * y * w];
-        UINT8 *row = im->rows_u8[y0 + y] + x0 * 4;
+        UINT8 *row = im->rows_u8[y0 + y] + x0 * pixelsize;
         for (x = 0; x < w; ++x) {
             UINT32 word = 0, aword = 0, byte;
 
@@ -331,11 +335,28 @@ j2ku_graya_la(
             }
 
             byte = j2ku_shift(offset + word, shift);
-            row[0] = row[1] = row[2] = byte;
-            row[3] = j2ku_shift(aoffset + aword, ashift);
-            row += 4;
+            *row++ = byte;
+            if (pixelsize == 4) {
+                *row++ = byte;
+                *row++ = byte;
+            }
+            *row++ = j2ku_shift(aoffset + aword, ashift);
         }
     }
+}
+
+static void
+j2ku_graya_la(
+    opj_image_t *in, const JPEG2KTILEINFO *tileinfo, const UINT8 *tiledata, Imaging im
+) {
+    j2ku_graya(in, tileinfo, tiledata, im, 2);
+}
+
+static void
+j2ku_graya_rgba(
+    opj_image_t *in, const JPEG2KTILEINFO *tileinfo, const UINT8 *tiledata, Imaging im
+) {
+    j2ku_graya(in, tileinfo, tiledata, im, 4);
 }
 
 static void
@@ -613,7 +634,7 @@ static const struct j2k_decode_unpacker j2k_unpackers[] = {
     {IMAGING_MODE_RGB, OPJ_CLRSPC_SRGB, 4, 1, j2ku_srgb_rgb},
     {IMAGING_MODE_RGB, OPJ_CLRSPC_SYCC, 4, 1, j2ku_sycc_rgb},
     {IMAGING_MODE_RGBA, OPJ_CLRSPC_GRAY, 1, 0, j2ku_gray_rgb},
-    {IMAGING_MODE_RGBA, OPJ_CLRSPC_GRAY, 2, 0, j2ku_graya_la},
+    {IMAGING_MODE_RGBA, OPJ_CLRSPC_GRAY, 2, 0, j2ku_graya_rgba},
     {IMAGING_MODE_RGBA, OPJ_CLRSPC_SRGB, 3, 1, j2ku_srgb_rgb},
     {IMAGING_MODE_RGBA, OPJ_CLRSPC_SYCC, 3, 1, j2ku_sycc_rgb},
     {IMAGING_MODE_RGBA, OPJ_CLRSPC_GRAY, 4, 1, j2ku_srgba_rgba},

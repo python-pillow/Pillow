@@ -180,6 +180,17 @@ _pickUnpackers(
         uint16_t bits_per_sample = 8;
 
         TIFFGetFieldDefaulted(tiff, TIFFTAG_BITSPERSAMPLE, &bits_per_sample);
+        if (im->pixelsize == 2) {
+            if (bits_per_sample != 8) {
+                state->errcode = IMAGING_CODEC_BROKEN;
+                return -1;
+            }
+            unpackers[0] =
+                ImagingFindUnpacker(IMAGING_MODE_LA, IMAGING_RAWMODE_L, NULL);
+            unpackers[1] =
+                ImagingFindUnpacker(IMAGING_MODE_LA, IMAGING_RAWMODE_A, NULL);
+            return 2;
+        }
         if (bits_per_sample != 8 && bits_per_sample != 16) {
             state->errcode = IMAGING_CODEC_BROKEN;
             return -1;

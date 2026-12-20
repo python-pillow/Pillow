@@ -68,10 +68,10 @@ encode_bc1_color(Imaging im, ImagingCodecState state, UINT8 *dst, int separate_a
 
             for (k = 0; k < 3; k++) {
                 current_rgba->color[k] =
-                    im->rows_u8[y][x + (im->pixelsize == 1 ? 0 : k)];
+                    im->rows_u8[y][x + (im->pixelsize == 4 ? k : 0)];
             }
             if (separate_alpha) {
-                if (im->rows_u8[y][x + 3] == 0) {
+                if (im->rows_u8[y][x + im->pixelsize - 1] == 0) {
                     current_rgba->color[3] = 0;
                     transparency = 1;
                     continue;
@@ -168,7 +168,7 @@ encode_bc2_block(Imaging im, ImagingCodecState state, UINT8 *dst) {
                 continue;
             }
 
-            current_alpha = im->rows_u8[y][x + 3];
+            current_alpha = im->rows_u8[y][x + im->pixelsize - 1];
             block[i + j * 4] = current_alpha;
         }
     }
@@ -273,7 +273,7 @@ ImagingBcnEncode(Imaging im, ImagingCodecState state, UINT8 *buf, int bytes) {
                     if (n == 2) {
                         encode_bc2_block(im, state, dst);
                     } else {
-                        encode_bc3_alpha(im, state, dst, 3);
+                        encode_bc3_alpha(im, state, dst, im->pixelsize - 1);
                     }
                     dst += 8;
                 } else {

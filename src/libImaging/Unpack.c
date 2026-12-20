@@ -1356,6 +1356,20 @@ UNPACK(unpackF64NF, C64N, FLOAT64, FLOAT32)
 /* Misc. unpackers */
 
 static void
+unpack_la_first(UINT8 *out, const UINT8 *in, int pixels) {
+    for (int x = 0; x < pixels; x++) {
+        out[x * 2] = in[x];
+    }
+}
+
+static void
+unpack_la_alpha(UINT8 *out, const UINT8 *in, int pixels) {
+    for (int x = 0; x < pixels; x++) {
+        out[x * 2 + 1] = in[x];
+    }
+}
+
+static void
 band0(UINT8 *out, const UINT8 *in, int pixels) {
     int i;
     /* band 0 only */
@@ -1570,8 +1584,8 @@ static struct {
     /* grayscale w. alpha */
     {IMAGING_MODE_LA, IMAGING_RAWMODE_LA, 16, copy2},
     {IMAGING_MODE_LA, IMAGING_RAWMODE_LA_L, 16, unpackLAL},
-    {IMAGING_MODE_LA, IMAGING_RAWMODE_L, 8, band0},
-    {IMAGING_MODE_LA, IMAGING_RAWMODE_A, 8, band3},
+    {IMAGING_MODE_LA, IMAGING_RAWMODE_L, 8, unpack_la_first},
+    {IMAGING_MODE_LA, IMAGING_RAWMODE_A, 8, unpack_la_alpha},
 
     /* grayscale w. alpha premultiplied */
     {IMAGING_MODE_La, IMAGING_RAWMODE_La, 16, copy2},
