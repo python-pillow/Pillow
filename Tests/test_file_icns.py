@@ -158,6 +158,35 @@ def test_not_an_icns_file() -> None:
             IcnsImagePlugin.IcnsFile(fp)
 
 
+@pytest.mark.parametrize("blocksize", [0, 1, 4, 7])
+def test_invalid_block_header_size(blocksize: int) -> None:
+    data = b"icns" + _binary.o32be(16) + b"is32" + _binary.o32be(blocksize)
+    with io.BytesIO(data) as fp:
+        with pytest.raises(SyntaxError, match="invalid block header"):
+            IcnsImagePlugin.IcnsFile(fp)
+
+
+@pytest.mark.parametrize(
+    "invalid_size",
+    [
+        (0, 0),
+        (0, 1024),
+        (1024, 0),
+        (-1024, -1024),
+        (600, 1024),
+        (1000, 1024),
+        (2048, 2048),
+    ],
+)
+def test_invalid_sizes(invalid_size: tuple[int, int]) -> None:
+    with Image.open(TEST_FILE) as im:
+        assert isinstance(im, IcnsImagePlugin.IcnsImageFile)
+        with pytest.raises(
+            ValueError, match="This is not one of the allowed sizes of this image"
+        ):
+            im.size = invalid_size
+
+
 @skip_unless_feature("jpg_2000")
 def test_icns_decompression_bomb() -> None:
     with Image.open(
