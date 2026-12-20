@@ -49,8 +49,8 @@ im_point_8_8(Imaging imOut, Imaging imIn, im_point_context *context) {
  * Contract: imIn is read-only and imOut must be a distinct image.
  */
 static void
-im_point_2x8_2x8(Imaging imOut, Imaging imIn, im_point_context *context) {
-    /* 2x8-bit source, 2x8-bit destination */
+im_point_to_2x8(Imaging imOut, Imaging imIn, im_point_context *context) {
+    int stride = imIn->pixelsize;
     UINT8 *table = (UINT8 *)context->table;
     UINT8 *table_256 = table + 256;
     int xsize = imIn->xsize;
@@ -59,11 +59,9 @@ im_point_2x8_2x8(Imaging imOut, Imaging imIn, im_point_context *context) {
         UINT8 *restrict out = imOut->rows_u8[y];
         for (int x = 0; x < xsize; x++) {
             out[0] = table[in[0]];
-            out[1] = 0;
-            out[2] = 0;
-            out[3] = table_256[in[3]];
-            in += 4;
-            out += 4;
+            out[1] = table_256[in[stride - 1]];
+            in += stride;
+            out += 2;
         }
     }
 }
@@ -209,7 +207,9 @@ ImagingPoint(Imaging imIn, ModeID mode, const void *table) {
     context.table = table;
 
     if (imIn->type == IMAGING_TYPE_UINT8) {
-        if (imIn->pixelsize == 1) {
+        if (imOut->pixelsize == 2) {
+            im_point_to_2x8(imOut, imIn, &context);
+        } else if (imIn->pixelsize == 1) {
             if (imOut->pixelsize == 1) {
                 im_point_8_8(imOut, imIn, &context);
             } else if (imOut->pixelsize == 4) { /* LCOV_EXCL_LINE */
@@ -217,9 +217,6 @@ ImagingPoint(Imaging imIn, ModeID mode, const void *table) {
             }
         } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
             switch (imIn->bands) {
-                case 2:
-                    im_point_2x8_2x8(imOut, imIn, &context);
-                    break;
                 case 3:
                     im_point_3x8_3x8(imOut, imIn, &context);
                     break;

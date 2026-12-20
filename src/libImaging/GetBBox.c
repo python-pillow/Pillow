@@ -45,9 +45,9 @@ ImagingGetBBox(Imaging im, int bbox[4], int alpha_only) {
         /* vectorisable OR-reduce of the row */              \
         type acc = 0;                                        \
         for (int x = 0; x < xsize; x++) {                    \
-            acc |= row[x] & mask;                            \
+            acc |= row[x];                                   \
         }                                                    \
-        if (!acc) {                                          \
+        if (!(acc & mask)) {                                 \
             continue;                                        \
         }                                                    \
         for (int x = 0; x < xsize; x++) {                    \
@@ -69,9 +69,9 @@ ImagingGetBBox(Imaging im, int bbox[4], int alpha_only) {
         /* vectorisable OR-reduce of the row */              \
         type acc = 0;                                        \
         for (int x = 0; x < xsize; x++) {                    \
-            acc |= row[x] & mask;                            \
+            acc |= row[x];                                   \
         }                                                    \
-        if (!acc) {                                          \
+        if (!(acc & mask)) {                                 \
             continue;                                        \
         }                                                    \
         for (int x = 0; x < xsize; x++) {                    \
@@ -90,9 +90,9 @@ ImagingGetBBox(Imaging im, int bbox[4], int alpha_only) {
             /* vectorisable OR-reduce of the left margin */  \
             type acc = 0;                                    \
             for (int x = 0; x < bbox[0]; x++) {              \
-                acc |= row[x] & mask;                        \
+                acc |= row[x];                               \
             }                                                \
-            if (acc) {                                       \
+            if (acc & mask) {                                \
                 for (int x = 0; x < bbox[0]; x++) {          \
                     if (row[x] & mask) {                     \
                         bbox[0] = x;                         \
@@ -105,9 +105,9 @@ ImagingGetBBox(Imaging im, int bbox[4], int alpha_only) {
             /* vectorisable OR-reduce of the right margin */ \
             type acc = 0;                                    \
             for (int x = bbox[2]; x < xsize; x++) {          \
-                acc |= row[x] & mask;                        \
+                acc |= row[x];                               \
             }                                                \
-            if (acc) {                                       \
+            if (acc & mask) {                                \
                 for (int x = xsize - 1; x >= bbox[2]; x--) { \
                     if (row[x] & mask) {                     \
                         bbox[2] = x + 1;                     \
@@ -120,18 +120,19 @@ ImagingGetBBox(Imaging im, int bbox[4], int alpha_only) {
 
     if (im->pixelsize == 1) {
         GETBBOX(0xff, UINT8, rows_u8);
-    } else if (im->type == IMAGING_TYPE_I16) {
-        // Since we're looking for zeroes, endianness doesn't matter.
-        GETBBOX(0xffff, UINT16, rows_u16);
+    } else if (im->pixelsize == 2) {
+        UINT16 mask = 0xffff;
+        if (alpha_only && im->type == IMAGING_TYPE_UINT8) {
+            ((UINT8 *)&mask)[0] = 0;
+        }
+        GETBBOX(mask, UINT16, rows_u16);
     } else if (im->pixelsize == 4) { /* LCOV_EXCL_LINE */
         INT32 mask = 0xffffffff;
         if (im->bands == 3) {
             ((UINT8 *)&mask)[3] = 0;
         } else if (
             alpha_only &&
-            (im->mode == IMAGING_MODE_RGBa || im->mode == IMAGING_MODE_RGBA ||
-             im->mode == IMAGING_MODE_La || im->mode == IMAGING_MODE_LA ||
-             im->mode == IMAGING_MODE_PA)
+            (im->mode == IMAGING_MODE_RGBa || im->mode == IMAGING_MODE_RGBA)
         ) {
 #ifdef WORDS_BIGENDIAN
             mask = 0x000000ff;
@@ -282,11 +283,8 @@ ImagingGetExtrema(Imaging im, void *extrema) {
     return 1; /* ok */
 }
 
-int
-ImagingGetExtremaMultiband(Imaging im, UINT8 extrema[8]) {
-    // Per-band min/max for 8-bit images (up to 4 bands).
-    // Writes 2 * im->bands bytes to extrema as [min0, max0, min1, max1, ...].
-    // Returns 1 on success, or 0 for an empty image.
+static inline int
+get_extrema_multiband(Imaging im, UINT8 extrema[8], int pixelsize) {
     UINT8 vmin[4], vmax[4];
 
     int xsize = im->xsize, ysize = im->ysize;
@@ -295,14 +293,14 @@ ImagingGetExtremaMultiband(Imaging im, UINT8 extrema[8]) {
     }
 
     UINT8 *restrict in = im->rows_u8[0];
-    for (int b = 0; b < 4; b++) {
+    for (int b = 0; b < pixelsize; b++) {
         vmin[b] = vmax[b] = in[b];
     }
 
     for (int y = 0; y < ysize; y++) {
         UINT8 *restrict in = im->rows_u8[y];
-        for (int x = 0; x < xsize; x++, in += 4) {
-            for (int b = 0; b < 4; b++) {
+        for (int x = 0; x < xsize; x++, in += pixelsize) {
+            for (int b = 0; b < pixelsize; b++) {
                 vmin[b] = MIN(vmin[b], in[b]);
                 vmax[b] = MAX(vmax[b], in[b]);
             }
@@ -310,11 +308,6 @@ ImagingGetExtremaMultiband(Imaging im, UINT8 extrema[8]) {
     }
 
     int bands = im->bands;
-    if (bands == 2) {
-        // The second band of a two-band image is stored in the fourth byte
-        vmin[1] = vmin[3];
-        vmax[1] = vmax[3];
-    }
     for (int b = 0; b < bands; b++) {
         extrema[b * 2 + 0] = vmin[b];
         extrema[b * 2 + 1] = vmax[b];
@@ -322,17 +315,34 @@ ImagingGetExtremaMultiband(Imaging im, UINT8 extrema[8]) {
     return 1;
 }
 
-static ImagingColorItem *
-getcolors32(Imaging im, int maxcolors, int *size);
+int
+ImagingGetExtremaMultiband(Imaging im, UINT8 extrema[8]) {
+    // Per-band min/max for 8-bit images (up to 4 bands).
+    // Writes 2 * im->bands bytes to extrema as [min0, max0, min1, max1, ...].
+    // Returns 1 on success, or 0 for an empty image.
+    if (im->pixelsize == 2) {
+        return get_extrema_multiband(im, extrema, 2);
+    }
+    return get_extrema_multiband(im, extrema, 4);
+}
+
+static inline Py_ALWAYS_INLINE ImagingColorItem *
+getcolors(Imaging im, int maxcolors, int *size, int pixelsize);
 
 ImagingColorItem *
 ImagingGetColors(Imaging im, int maxcolors, int *size) {
-    /* FIXME: add support for 8-bit images */
-    return getcolors32(im, maxcolors, size);
+    /* Single-byte images are handled via histogram() in Image.getcolors(). */
+    if (im->pixelsize == 2 && im->type == IMAGING_TYPE_UINT8) {
+        return getcolors(im, maxcolors, size, 2);
+    }
+    if (im->pixelsize == 4) {
+        return getcolors(im, maxcolors, size, 4);
+    }
+    return ImagingError_ModeError("modes 1, L, P and I;16 variants not supported");
 }
 
-static ImagingColorItem *
-getcolors32(Imaging im, int maxcolors, int *size) {
+static inline Py_ALWAYS_INLINE ImagingColorItem *
+getcolors(Imaging im, int maxcolors, int *size, int pixelsize) {
     unsigned int h;
     unsigned int i, incr;
     int colors;
@@ -373,29 +383,24 @@ getcolors32(Imaging im, int maxcolors, int *size) {
         return ImagingError_MemoryError(); /* just give up */
     }
 
-    if (im->pixelsize != 4) {
-        return ImagingError_ModeError("modes 1, L, P and I;16 variants not supported");
-    }
-
     table = calloc(code_size + 1, sizeof(ImagingColorItem));
     if (!table) {
         return ImagingError_MemoryError();
     }
 
     pixel_mask = 0xffffffff;
-    if (im->bands == 2) {
-        ((UINT8 *)&pixel_mask)[1] = 0;
-        ((UINT8 *)&pixel_mask)[2] = 0;
-    } else if (im->bands == 3) {
+    if (im->bands == 3) {
         ((UINT8 *)&pixel_mask)[3] = 0;
     }
 
     colors = 0;
+    int xsize = im->xsize;
 
     for (y = 0; y < im->ysize; y++) {
-        INT32 *p = im->rows_i32[y];
-        for (x = 0; x < im->xsize; x++) {
-            INT32 pixel = p[x] & pixel_mask;
+        const UINT16 *row16 = im->rows_u16[y];
+        const INT32 *row32 = im->rows_i32[y];
+        for (x = 0; x < xsize; x++) {
+            INT32 pixel = pixelsize == 2 ? row16[x] : row32[x] & pixel_mask;
             h = (pixel); /* null hashing */
             i = (~h) & code_mask;
             v = &table[i];

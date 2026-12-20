@@ -138,9 +138,7 @@ class TestImagingPaste:
         assert_image_equal(im, im2)
 
     def test_image_la_into_rgb(self) -> None:
-        # LA images are stored with two padding bytes per pixel.
-        # point() sets them to zero,
-        # so the image must be internally converted before pasting onto RGB
+        # Convert luminance to all three RGB channels before pasting.
         im = Image.new("RGB", (1, 1))
 
         source = Image.new("LA", (1, 1), (128, 255)).point(lambda v: v)
@@ -149,7 +147,7 @@ class TestImagingPaste:
         assert im.getpixel((0, 0)) == (128, 128, 128)
 
     @pytest.mark.parametrize("y", [10, -10])
-    @pytest.mark.parametrize("mode", ["L", "RGB"])
+    @pytest.mark.parametrize("mode", ["L", "LA", "RGB"])
     @pytest.mark.parametrize("mask_mode", ["", "1", "L", "LA", "RGBa"])
     def test_image_self(self, y: int, mode: str, mask_mode: str) -> None:
         im = getattr(self, "gradient_" + mode)
@@ -256,7 +254,7 @@ class TestImagingPaste:
         with pytest.raises(ValueError):
             im.paste(0, mask)
 
-    @pytest.mark.parametrize("mode", ["RGBA", "RGB", "L"])
+    @pytest.mark.parametrize("mode", ["RGBA", "RGB", "LA", "L"])
     def test_image_mask_LA(self, mode: str) -> None:
         im = Image.new(mode, (200, 200), "white")
         im2 = getattr(self, "gradient_" + mode)

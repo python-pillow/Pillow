@@ -494,23 +494,11 @@ bilinear_filter32F(void *out, Imaging im, double xin, double yin) {
 }
 
 static int
-bilinear_filter32LA(void *out, Imaging im, double xin, double yin) {
-    BILINEAR_HEAD(UINT8);
-    BILINEAR_BODY(im->rows_u8, 4, 0);
-    ((UINT8 *)out)[0] = (UINT8)v1;
-    ((UINT8 *)out)[1] = (UINT8)v1;
-    ((UINT8 *)out)[2] = (UINT8)v1;
-    BILINEAR_BODY(im->rows_u8, 4, 3);
-    ((UINT8 *)out)[3] = (UINT8)v1;
-    return 1;
-}
-
-static int
-bilinear_filter32RGB(void *out, Imaging im, double xin, double yin) {
+bilinear_filter8_multiband(void *out, Imaging im, double xin, double yin) {
     int b;
     BILINEAR_HEAD(UINT8);
     for (b = 0; b < im->bands; b++) {
-        BILINEAR_BODY(im->rows_u8, 4, b);
+        BILINEAR_BODY(im->rows_u8, im->pixelsize, b);
         ((UINT8 *)out)[b] = (UINT8)v1;
     }
     return 1;
@@ -533,7 +521,7 @@ bilinear_filter32RGB(void *out, Imaging im, double xin, double yin) {
     int x = FLOOR(xin);                                           \
     int y = FLOOR(yin);                                           \
     int x0, x1, x2, x3;                                           \
-    double v1, v2, v3, v4;                                        \
+    double v1, v2;                                                \
     double dx, dy;                                                \
     type *in;                                                     \
     int xsize = im->xsize, ysize = im->ysize;                     \
@@ -551,6 +539,7 @@ bilinear_filter32RGB(void *out, Imaging im, double xin, double yin) {
 
 #define BICUBIC_BODY(image, step, offset)                    \
     {                                                        \
+        double v3, v4;                                       \
         in = (image)[YCLIP(y)] + offset;                     \
         x0 = XCLIP(x + 0) * step;                            \
         x1 = XCLIP(x + 1) * step;                            \
@@ -613,30 +602,22 @@ bicubic_filter32F(void *out, Imaging im, double xin, double yin) {
 }
 
 static int
-bicubic_filter32LA(void *out, Imaging im, double xin, double yin) {
+bicubic_filter16LA(void *out, Imaging im, double xin, double yin) {
     BICUBIC_HEAD(UINT8);
-    BICUBIC_BODY(im->rows_u8, 4, 0);
-    if (v1 <= 0.0) {
-        ((UINT8 *)out)[0] = 0;
-        ((UINT8 *)out)[1] = 0;
-        ((UINT8 *)out)[2] = 0;
-    } else if (v1 >= 255.0) {
-        ((UINT8 *)out)[0] = 255;
-        ((UINT8 *)out)[1] = 255;
-        ((UINT8 *)out)[2] = 255;
-    } else {
-        ((UINT8 *)out)[0] = (UINT8)v1;
-        ((UINT8 *)out)[1] = (UINT8)v1;
-        ((UINT8 *)out)[2] = (UINT8)v1;
+    double rows[4][2];
+    x0 = XCLIP(x + 0) * 2;
+    x1 = XCLIP(x + 1) * 2;
+    x2 = XCLIP(x + 2) * 2;
+    x3 = XCLIP(x + 3) * 2;
+    for (int i = 0; i < 4; i++) {
+        in = im->rows_u8[YCLIP(y + i)];
+        BICUBIC(rows[i][0], in[x0], in[x1], in[x2], in[x3], dx);
+        BICUBIC(rows[i][1], in[x0 + 1], in[x1 + 1], in[x2 + 1], in[x3 + 1], dx);
     }
-    BICUBIC_BODY(im->rows_u8, 4, 3);
-    if (v1 <= 0.0) {
-        ((UINT8 *)out)[3] = 0;
-    } else if (v1 >= 255.0) {
-        ((UINT8 *)out)[3] = 255;
-    } else {
-        ((UINT8 *)out)[3] = (UINT8)v1;
-    }
+    BICUBIC(v1, rows[0][0], rows[1][0], rows[2][0], rows[3][0], dy);
+    BICUBIC(v2, rows[0][1], rows[1][1], rows[2][1], rows[3][1], dy);
+    ((UINT8 *)out)[0] = CLIP8(v1);
+    ((UINT8 *)out)[1] = CLIP8(v2);
     return 1;
 }
 
@@ -679,9 +660,9 @@ getfilter(Imaging im, ImagingResamplingType filterid) {
                 case IMAGING_TYPE_UINT8:
                     if (im->pixelsize == 1) {
                         return bilinear_filter8;
-                    } else if (im->pixelsize == 4) { /* LCOV_EXCL_LINE */
-                        return im->bands == 2 ? bilinear_filter32LA
-                                              : bilinear_filter32RGB;
+                    }
+                    if (im->pixelsize == 2 || im->pixelsize == 4) { /* LCOV_EXCL_LINE */
+                        return bilinear_filter8_multiband;
                     }
                     break; /* LCOV_EXCL_LINE */
                 case IMAGING_TYPE_INT32:
@@ -695,9 +676,10 @@ getfilter(Imaging im, ImagingResamplingType filterid) {
                 case IMAGING_TYPE_UINT8:
                     if (im->pixelsize == 1) {
                         return bicubic_filter8;
+                    } else if (im->pixelsize == 2) {
+                        return bicubic_filter16LA;
                     } else if (im->pixelsize == 4) { /* LCOV_EXCL_LINE */
-                        return im->bands == 2 ? bicubic_filter32LA
-                                              : bicubic_filter32RGB;
+                        return bicubic_filter32RGB;
                     }
                     break; /* LCOV_EXCL_LINE */
                 case IMAGING_TYPE_INT32:
@@ -878,6 +860,8 @@ ImagingScaleAffine(
 
     if (imIn->pixelsize == 1) {
         AFFINE_SCALE(UINT8, rows_u8);
+    } else if (imIn->pixelsize == 2) {
+        AFFINE_SCALE(UINT16, rows_u16);
     } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
         AFFINE_SCALE(INT32, rows_i32);
     }
@@ -968,6 +952,8 @@ affine_fixed(
 
     if (imIn->pixelsize == 1) {
         AFFINE_TRANSFORM_FIXED(UINT8, rows_u8)
+    } else if (imIn->pixelsize == 2) {
+        AFFINE_TRANSFORM_FIXED(UINT16, rows_u16)
     } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
         AFFINE_TRANSFORM_FIXED(INT32, rows_i32)
     }
@@ -1012,8 +998,7 @@ ImagingTransformAffine(
         return -1;
     }
 
-    if (filterid != IMAGING_TRANSFORM_NEAREST ||
-        (imIn->pixelsize != 1 && imIn->pixelsize != 4)) {
+    if (filterid != IMAGING_TRANSFORM_NEAREST || imIn->type == IMAGING_TYPE_I16) {
         return ImagingGenericTransform(
             imOut, imIn, x0, y0, x1, y1, affine_transform, a, filterid, fill
         );
@@ -1086,6 +1071,8 @@ ImagingTransformAffine(
 
     if (imIn->pixelsize == 1) {
         AFFINE_TRANSFORM(UINT8, rows_u8)
+    } else if (imIn->pixelsize == 2) {
+        AFFINE_TRANSFORM(UINT16, rows_u16)
     } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
         AFFINE_TRANSFORM(INT32, rows_i32)
     }

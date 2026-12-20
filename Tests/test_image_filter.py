@@ -274,6 +274,15 @@ def test_consistency(size: int) -> None:
 
 
 @pytest.mark.parametrize("size", (3, 5))
+def test_consistency_la(size: int) -> None:
+    kernel = ImageFilter.Kernel((size, size), EMBOSS_MATRIX[size], 0.3)
+    luminance, alpha = hopper("RGB").split()[:2]
+    im = Image.merge("LA", (luminance, alpha))
+    expected = Image.merge("LA", (luminance.filter(kernel), alpha.filter(kernel)))
+    assert_image_equal(im.filter(kernel), expected)
+
+
+@pytest.mark.parametrize("size", (3, 5))
 @pytest.mark.parametrize("mode", ("I;16", "I;16L", "I;16B", "I;16N"))
 def test_consistency_i16(size: int, mode: str) -> None:
     kernel = ImageFilter.Kernel((size, size), EMBOSS_MATRIX[size], 0.3)

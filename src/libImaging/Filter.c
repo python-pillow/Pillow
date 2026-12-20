@@ -231,7 +231,7 @@ ImagingFilter3x3(Imaging imOut, Imaging im, const float *kernel, float offset) {
                 out[x] = in0[x];
             }
         }
-    } else if (im->pixelsize == 4) { /* LCOV_EXCL_LINE */
+    } else if (im->pixelsize == 2 || im->pixelsize == 4) { /* LCOV_EXCL_LINE */
         // Add one time for rounding
         offset += 0.5;
         for (y = 1; y < ysize - 1; y++) {
@@ -240,20 +240,19 @@ ImagingFilter3x3(Imaging imOut, Imaging im, const float *kernel, float offset) {
             UINT8 *restrict in1 = im->rows_u8[y + 1];
             UINT8 *restrict out = imOut->rows_u8[y];
 
-            memcpy(out, in0, sizeof(UINT32));
-            if (im->bands == 2) {
+            memcpy(out, in0, im->pixelsize);
+            if (im->pixelsize == 2) {
                 for (x = 1; x < xsize - 1; x++) {
                     float ss0 = offset;
-                    float ss3 = offset;
-                    UINT32 v;
-                    ss0 += KERNEL1x3(in1, x * 4 + 0, &kernel[0], 4);
-                    ss3 += KERNEL1x3(in1, x * 4 + 3, &kernel[0], 4);
-                    ss0 += KERNEL1x3(in0, x * 4 + 0, &kernel[3], 4);
-                    ss3 += KERNEL1x3(in0, x * 4 + 3, &kernel[3], 4);
-                    ss0 += KERNEL1x3(in_1, x * 4 + 0, &kernel[6], 4);
-                    ss3 += KERNEL1x3(in_1, x * 4 + 3, &kernel[6], 4);
-                    v = MAKE_UINT32(clip8(ss0), 0, 0, clip8(ss3));
-                    memcpy(out + x * sizeof(v), &v, sizeof(v));
+                    float ss1 = offset;
+                    ss0 += KERNEL1x3(in1, x * 2 + 0, &kernel[0], 2);
+                    ss1 += KERNEL1x3(in1, x * 2 + 1, &kernel[0], 2);
+                    ss0 += KERNEL1x3(in0, x * 2 + 0, &kernel[3], 2);
+                    ss1 += KERNEL1x3(in0, x * 2 + 1, &kernel[3], 2);
+                    ss0 += KERNEL1x3(in_1, x * 2 + 0, &kernel[6], 2);
+                    ss1 += KERNEL1x3(in_1, x * 2 + 1, &kernel[6], 2);
+                    out[x * 2] = clip8(ss0);
+                    out[x * 2 + 1] = clip8(ss1);
                 }
             } else if (im->bands == 3) {
                 for (x = 1; x < xsize - 1; x++) {
@@ -296,7 +295,7 @@ ImagingFilter3x3(Imaging imOut, Imaging im, const float *kernel, float offset) {
                     memcpy(out + x * sizeof(v), &v, sizeof(v));
                 }
             }
-            memcpy(out + x * sizeof(UINT32), in0 + x * sizeof(UINT32), sizeof(UINT32));
+            memcpy(out + x * im->pixelsize, in0 + x * im->pixelsize, im->pixelsize);
         }
     }
     memcpy(imOut->image[y], im->image[y], im->linesize);
@@ -407,7 +406,7 @@ ImagingFilter5x5(Imaging imOut, Imaging im, const float *kernel, float offset) {
                 out[x + 1] = in0[x + 1];
             }
         }
-    } else if (im->pixelsize == 4) { /* LCOV_EXCL_LINE */
+    } else if (im->pixelsize == 2 || im->pixelsize == 4) { /* LCOV_EXCL_LINE */
         // Add one time for rounding
         offset += 0.5;
         for (y = 2; y < ysize - 2; y++) {
@@ -418,24 +417,23 @@ ImagingFilter5x5(Imaging imOut, Imaging im, const float *kernel, float offset) {
             UINT8 *restrict in2 = im->rows_u8[y + 2];
             UINT8 *restrict out = imOut->rows_u8[y];
 
-            memcpy(out, in0, sizeof(UINT32) * 2);
-            if (im->bands == 2) {
+            memcpy(out, in0, im->pixelsize * 2);
+            if (im->pixelsize == 2) {
                 for (x = 2; x < xsize - 2; x++) {
                     float ss0 = offset;
-                    float ss3 = offset;
-                    UINT32 v;
-                    ss0 += KERNEL1x5(in2, x * 4 + 0, &kernel[0], 4);
-                    ss3 += KERNEL1x5(in2, x * 4 + 3, &kernel[0], 4);
-                    ss0 += KERNEL1x5(in1, x * 4 + 0, &kernel[5], 4);
-                    ss3 += KERNEL1x5(in1, x * 4 + 3, &kernel[5], 4);
-                    ss0 += KERNEL1x5(in0, x * 4 + 0, &kernel[10], 4);
-                    ss3 += KERNEL1x5(in0, x * 4 + 3, &kernel[10], 4);
-                    ss0 += KERNEL1x5(in_1, x * 4 + 0, &kernel[15], 4);
-                    ss3 += KERNEL1x5(in_1, x * 4 + 3, &kernel[15], 4);
-                    ss0 += KERNEL1x5(in_2, x * 4 + 0, &kernel[20], 4);
-                    ss3 += KERNEL1x5(in_2, x * 4 + 3, &kernel[20], 4);
-                    v = MAKE_UINT32(clip8(ss0), 0, 0, clip8(ss3));
-                    memcpy(out + x * sizeof(v), &v, sizeof(v));
+                    float ss1 = offset;
+                    ss0 += KERNEL1x5(in2, x * 2 + 0, &kernel[0], 2);
+                    ss1 += KERNEL1x5(in2, x * 2 + 1, &kernel[0], 2);
+                    ss0 += KERNEL1x5(in1, x * 2 + 0, &kernel[5], 2);
+                    ss1 += KERNEL1x5(in1, x * 2 + 1, &kernel[5], 2);
+                    ss0 += KERNEL1x5(in0, x * 2 + 0, &kernel[10], 2);
+                    ss1 += KERNEL1x5(in0, x * 2 + 1, &kernel[10], 2);
+                    ss0 += KERNEL1x5(in_1, x * 2 + 0, &kernel[15], 2);
+                    ss1 += KERNEL1x5(in_1, x * 2 + 1, &kernel[15], 2);
+                    ss0 += KERNEL1x5(in_2, x * 2 + 0, &kernel[20], 2);
+                    ss1 += KERNEL1x5(in_2, x * 2 + 1, &kernel[20], 2);
+                    out[x * 2] = clip8(ss0);
+                    out[x * 2 + 1] = clip8(ss1);
                 }
             } else if (im->bands == 3) {
                 for (x = 2; x < xsize - 2; x++) {
@@ -492,9 +490,7 @@ ImagingFilter5x5(Imaging imOut, Imaging im, const float *kernel, float offset) {
                     memcpy(out + x * sizeof(v), &v, sizeof(v));
                 }
             }
-            memcpy(
-                out + x * sizeof(UINT32), in0 + x * sizeof(UINT32), sizeof(UINT32) * 2
-            );
+            memcpy(out + x * im->pixelsize, in0 + x * im->pixelsize, im->pixelsize * 2);
         }
     }
     memcpy(imOut->image[y], im->image[y], im->linesize);

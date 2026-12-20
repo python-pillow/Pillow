@@ -53,9 +53,10 @@ def assert_blur(
 ) -> None:
     # check grayscale image
     assert_image(box_blur(im, radius, passes), data, delta)
-    rgba = Image.merge("RGBA", (im, im, im, im))
-    for band in box_blur(rgba, radius, passes).split():
-        assert_image(band, data, delta)
+    for mode in ("LA", "RGBA"):
+        multiband = Image.merge(mode, (im,) * len(mode))
+        for band in box_blur(multiband, radius, passes).split():
+            assert_image(band, data, delta)
 
 
 def test_color_modes() -> None:

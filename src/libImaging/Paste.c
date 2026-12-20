@@ -172,6 +172,20 @@ paste_mask_L(
                 mask++;
             }
         }
+    } else if (pixelsize == 2) {
+        for (; y != y_end; y += offset) {
+            UINT8 *out = imOut->rows_u8[y + dy] + dx * 2;
+            UINT8 *in = imIn->rows_u8[y + sy] + sx * 2;
+            UINT8 *mask = imMask->rows_u8[y + sy] + sx;
+            for (x = 0; x < xsize; x++) {
+                UINT8 a = mask[0];
+                out[0] = BLEND(a, out[0], in[0], tmp1);
+                out[1] = BLEND(a, out[1], in[1], tmp1);
+                out += 2;
+                in += 2;
+                mask++;
+            }
+        }
     } else if (pixelsize == 4) { /* LCOV_EXCL_LINE */
         for (; y != y_end; y += offset) {
             UINT8 *out = imOut->rows_u8[y + dy] + dx * 4;
@@ -191,7 +205,7 @@ paste_mask_L(
     }
 }
 
-static inline void
+static inline Py_ALWAYS_INLINE void
 paste_mask_RGBA(
     Imaging imOut,
     Imaging imIn,
@@ -202,39 +216,55 @@ paste_mask_RGBA(
     int sy,
     int xsize,
     int ysize,
-    int pixelsize
+    int pixelsize,
+    int masksize
 ) {
-    /* paste with mode "RGBA" matte */
+    /* paste with mode "LA" or "RGBA" matte */
 
     int x;
     unsigned int tmp1;
 
+    int alpha = sx * masksize + masksize - 1;
     PREPARE_PASTE_LOOP();
     if (pixelsize == 1) {
         for (; y != y_end; y += offset) {
             UINT8 *out = imOut->rows_u8[y + dy] + dx;
             UINT8 *in = imIn->rows_u8[y + sy] + sx;
-            UINT8 *mask = imMask->rows_u8[y + sy] + sx * 4 + 3;
+            UINT8 *mask = imMask->rows_u8[y + sy] + alpha;
             for (x = 0; x < xsize; x++) {
                 *out = BLEND(*mask, *out, *in, tmp1);
-                out++, in++, mask += 4;
+                out++, in++, mask += masksize;
             }
         }
 
+    } else if (pixelsize == 2) {
+        for (; y != y_end; y += offset) {
+            UINT8 *out = imOut->rows_u8[y + dy] + dx * 2;
+            UINT8 *in = imIn->rows_u8[y + sy] + sx * 2;
+            UINT8 *mask = imMask->rows_u8[y + sy] + alpha;
+            for (x = 0; x < xsize; x++) {
+                UINT8 a = *mask;
+                out[0] = BLEND(a, out[0], in[0], tmp1);
+                out[1] = BLEND(a, out[1], in[1], tmp1);
+                out += 2;
+                in += 2;
+                mask += masksize;
+            }
+        }
     } else if (pixelsize == 4) { /* LCOV_EXCL_LINE */
         for (; y != y_end; y += offset) {
             UINT8 *out = imOut->rows_u8[y + dy] + dx * 4;
             UINT8 *in = imIn->rows_u8[y + sy] + sx * 4;
-            UINT8 *mask = imMask->rows_u8[y + sy] + sx * 4;
+            UINT8 *mask = imMask->rows_u8[y + sy] + alpha;
             for (x = 0; x < xsize; x++) {
-                UINT8 a = mask[3];
+                UINT8 a = *mask;
                 out[0] = BLEND(a, out[0], in[0], tmp1);
                 out[1] = BLEND(a, out[1], in[1], tmp1);
                 out[2] = BLEND(a, out[2], in[2], tmp1);
                 out[3] = BLEND(a, out[3], in[3], tmp1);
                 out += 4;
                 in += 4;
-                mask += 4;
+                mask += masksize;
             }
         }
     }
@@ -270,6 +300,20 @@ paste_mask_RGBa(
             }
         }
 
+    } else if (pixelsize == 2) {
+        for (; y != y_end; y += offset) {
+            UINT8 *out = imOut->rows_u8[y + dy] + dx * 2;
+            UINT8 *in = imIn->rows_u8[y + sy] + sx * 2;
+            UINT8 *mask = imMask->rows_u8[y + sy] + sx * 4;
+            for (x = 0; x < xsize; x++) {
+                UINT8 a = mask[3];
+                out[0] = PREBLEND(a, out[0], in[0], tmp1);
+                out[1] = PREBLEND(a, out[1], in[1], tmp1);
+                out += 2;
+                in += 2;
+                mask += 4;
+            }
+        }
     } else if (pixelsize == 4) { /* LCOV_EXCL_LINE */
         for (; y != y_end; y += offset) {
             UINT8 *out = imOut->rows_u8[y + dy] + dx * 4;
@@ -313,7 +357,7 @@ ImagingPaste(
         return -1;
     }
 
-    if (pixelsize != imIn->pixelsize) {
+    if (pixelsize != imIn->pixelsize || (pixelsize == 2 && imOut->type != imIn->type)) {
         (void)ImagingError_Mismatch("images must have compatible modes");
         return -1;
     }
@@ -359,9 +403,15 @@ ImagingPaste(
         return -1;
     } else if (imMask->mode == IMAGING_MODE_LA || imMask->mode == IMAGING_MODE_RGBA) {
         ImagingSectionEnter(&cookie);
-        paste_mask_RGBA(
-            imOut, imIn, imMask, dx0, dy0, sx0, sy0, xsize, ysize, pixelsize
-        );
+        if (imMask->pixelsize == 2) {
+            paste_mask_RGBA(
+                imOut, imIn, imMask, dx0, dy0, sx0, sy0, xsize, ysize, pixelsize, 2
+            );
+        } else {
+            paste_mask_RGBA(
+                imOut, imIn, imMask, dx0, dy0, sx0, sy0, xsize, ysize, pixelsize, 4
+            );
+        }
         ImagingSectionLeave(&cookie);
     } else if (imMask->mode == IMAGING_MODE_RGBa) {
         ImagingSectionEnter(&cookie);
@@ -531,21 +581,21 @@ fill_mask_L(
                 mask++;
             }
         }
-    } else if (pixelsize == 4) { /* LCOV_EXCL_LINE */
+    } else if (pixelsize == 2 || pixelsize == 4) { /* LCOV_EXCL_LINE */
         int alpha_channel =
             imOut->mode == IMAGING_MODE_RGBa || imOut->mode == IMAGING_MODE_RGBA ||
             imOut->mode == IMAGING_MODE_La || imOut->mode == IMAGING_MODE_LA ||
             imOut->mode == IMAGING_MODE_PA;
-        float alpha = blend ? (float)ink[3] / 255 : 1;
+        float alpha = blend ? (float)ink[pixelsize - 1] / 255 : 1;
         for (y = 0; y < ysize; y++) {
             UINT8 *out = imOut->rows_u8[y + dy] + dx * pixelsize;
             UINT8 *mask = imMask->rows_u8[y + sy] + sx;
             for (x = 0; x < xsize; x++) {
                 for (i = 0; i < pixelsize; i++) {
                     UINT8 channel_mask = *mask;
-                    if (alpha_channel && i != 3 && channel_mask != 0) {
-                        channel_mask =
-                            255 - (255 - channel_mask) * (1 - (255 - out[3]) / 255);
+                    if (alpha_channel && i != pixelsize - 1 && channel_mask != 0) {
+                        channel_mask = 255 - (255 - channel_mask) *
+                                                 (1 - (255 - out[pixelsize - 1]) / 255);
                     }
                     out[i] = BLEND(channel_mask * alpha, out[i], ink[i], tmp1);
                 }
@@ -585,7 +635,7 @@ fill_mask_RGBA(
             }
         }
 
-    } else if (pixelsize == 4) { /* LCOV_EXCL_LINE */
+    } else if (pixelsize == 2 || pixelsize == 4) { /* LCOV_EXCL_LINE */
         dx *= pixelsize;
         sx = sx * 4 + 3;
         for (y = 0; y < ysize; y++) {
@@ -631,7 +681,7 @@ fill_mask_RGBa(
             }
         }
 
-    } else if (pixelsize == 4) { /* LCOV_EXCL_LINE */
+    } else if (pixelsize == 2 || pixelsize == 4) { /* LCOV_EXCL_LINE */
         dx *= pixelsize;
         sx = sx * 4 + 3;
         for (y = 0; y < ysize; y++) {

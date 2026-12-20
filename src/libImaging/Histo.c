@@ -114,6 +114,17 @@ ImagingGetHistogram(Imaging im, Imaging imMask, void *minmax) {
                     }
                 }
             }
+        } else if (im->pixelsize == 2) {
+            for (int y = 0; y < ysize; y++) {
+                UINT8 *restrict in = im->rows_u8[y];
+                UINT8 *restrict mask = imMask->rows_u8[y];
+                for (int x = 0; x < xsize; x++, in += 2) {
+                    if (mask[x] != 0) {
+                        histogram[*in]++;
+                        histogram[in[1] + 256]++;
+                    }
+                }
+            }
         } else if (im->pixelsize == 4) { /* LCOV_EXCL_LINE */
             for (int y = 0; y < ysize; y++) {
                 UINT8 *restrict in = im->rows_u8[y];
@@ -121,13 +132,9 @@ ImagingGetHistogram(Imaging im, Imaging imMask, void *minmax) {
                 for (int x = 0; x < xsize; x++, in += 4) {
                     if (mask[x] != 0) {
                         histogram[*in]++;
-                        if (im->bands == 2) {
-                            histogram[*(in + 3) + 256]++;
-                        } else {
-                            histogram[*(in + 1) + 256]++;
-                            histogram[*(in + 2) + 512]++;
-                            histogram[*(in + 3) + 768]++;
-                        }
+                        histogram[*(in + 1) + 256]++;
+                        histogram[*(in + 2) + 512]++;
+                        histogram[*(in + 3) + 768]++;
                     }
                 }
             }
@@ -148,16 +155,16 @@ ImagingGetHistogram(Imaging im, Imaging imMask, void *minmax) {
                             histogram[in[x]]++;
                         }
                     }
-                } else if (im->pixelsize == 4) { /* LCOV_EXCL_LINE */
-                    if (im->bands == 2) {
-                        for (int y = 0; y < ysize; y++) {
-                            UINT8 *restrict in = im->rows_u8[y];
-                            for (int x = 0; x < xsize; x++, in += 4) {
-                                histogram[*in]++;
-                                histogram[in[3] + 256]++;
-                            }
+                } else if (im->pixelsize == 2) {
+                    for (int y = 0; y < ysize; y++) {
+                        UINT8 *restrict in = im->rows_u8[y];
+                        for (int x = 0; x < xsize; x++, in += 2) {
+                            histogram[*in]++;
+                            histogram[in[1] + 256]++;
                         }
-                    } else if (im->bands == 3) {
+                    }
+                } else if (im->pixelsize == 4) { /* LCOV_EXCL_LINE */
+                    if (im->bands == 3) {
                         for (int y = 0; y < ysize; y++) {
                             UINT8 *restrict in = im->rows_u8[y];
                             for (int x = 0; x < xsize; x++, in += 4) {

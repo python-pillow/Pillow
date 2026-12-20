@@ -367,27 +367,26 @@ _ImagingResampleHorizontal_8bpc(
                 lineOut[xx] = clip8(ss0);
             }
         }
-    } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
+    } else if (imIn->pixelsize == 2 || imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
         // Verify caller allocated distinct buffers.
         assert(imIn->image != imOut->image);
-        if (imIn->bands == 2) {
+        if (imIn->pixelsize == 2) {
             for (yy = 0; yy < ysize; yy++) {
                 // Restrict safe: imIn and imOut are distinct.
                 UINT8 *restrict lineIn = imIn->rows_u8[yy + offset];
                 UINT8 *restrict lineOut = imOut->rows_u8[yy];
                 for (xx = 0; xx < xsize; xx++) {
-                    UINT32 v;
                     xmin = bounds[xx * 2 + 0];
                     xmax = bounds[xx * 2 + 1];
                     k = &kk[xx * ksize];
-                    ss0 = ss3 = 1 << (PRECISION_BITS - 1);
-                    const UINT8 *p = lineIn + xmin * 4;
-                    for (x = 0; x < xmax; x++, p += 4) {
+                    ss0 = ss1 = 1 << (PRECISION_BITS - 1);
+                    const UINT8 *p = lineIn + xmin * 2;
+                    for (x = 0; x < xmax; x++, p += 2) {
                         ss0 += p[0] * k[x];
-                        ss3 += p[3] * k[x];
+                        ss1 += p[1] * k[x];
                     }
-                    v = MAKE_UINT32(clip8(ss0), 0, 0, clip8(ss3));
-                    memcpy(lineOut + xx * sizeof(v), &v, sizeof(v));
+                    lineOut[xx * 2] = clip8(ss0);
+                    lineOut[xx * 2 + 1] = clip8(ss1);
                 }
             }
         } else if (imIn->bands == 3) {
@@ -470,18 +469,19 @@ _ImagingResampleVertical_8bpc(
             k = &kk[yy * ksize];
             ymin = bounds[yy * 2 + 0];
             ymax = bounds[yy * 2 + 1];
+            UINT8 **rows = imIn->rows_u8 + ymin;
             for (xx = 0; xx < xsize; xx++) {
                 ss0 = 1 << (PRECISION_BITS - 1);
                 for (y = 0; y < ymax; y++) {
-                    ss0 += imIn->rows_u8[y + ymin][xx] * k[y];
+                    ss0 += rows[y][xx] * k[y];
                 }
                 lineOut[xx] = clip8(ss0);
             }
         }
-    } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
+    } else if (imIn->pixelsize == 2 || imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
         // Verify caller allocated distinct buffers.
         assert(imIn->image != imOut->image);
-        if (imIn->bands == 2) {
+        if (imIn->pixelsize == 2) {
             for (yy = 0; yy < ysize; yy++) {
                 // Restrict safe: imOut is a fresh allocation.
                 UINT8 *restrict lineOut = imOut->rows_u8[yy];
@@ -489,14 +489,13 @@ _ImagingResampleVertical_8bpc(
                 ymin = bounds[yy * 2 + 0];
                 ymax = bounds[yy * 2 + 1];
                 for (xx = 0; xx < xsize; xx++) {
-                    UINT32 v;
-                    ss0 = ss3 = 1 << (PRECISION_BITS - 1);
+                    ss0 = ss1 = 1 << (PRECISION_BITS - 1);
                     for (y = 0; y < ymax; y++) {
-                        ss0 += imIn->rows_u8[y + ymin][xx * 4 + 0] * k[y];
-                        ss3 += imIn->rows_u8[y + ymin][xx * 4 + 3] * k[y];
+                        ss0 += imIn->rows_u8[y + ymin][xx * 2 + 0] * k[y];
+                        ss1 += imIn->rows_u8[y + ymin][xx * 2 + 1] * k[y];
                     }
-                    v = MAKE_UINT32(clip8(ss0), 0, 0, clip8(ss3));
-                    memcpy(lineOut + xx * sizeof(v), &v, sizeof(v));
+                    lineOut[xx * 2] = clip8(ss0);
+                    lineOut[xx * 2 + 1] = clip8(ss1);
                 }
             }
         } else if (imIn->bands == 3) {

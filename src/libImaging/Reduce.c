@@ -49,41 +49,40 @@ ImagingReduceNxN(Imaging imOut, Imaging imIn, int box[4], int xscale, int yscale
                 imOut->rows_u8[y][x] = ss / scale;
             }
         }
-    } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
+    } else if (imIn->pixelsize == 2 || imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
         for (y = 0; y < box[3] / yscale; y++) {
             int yy_from = box[1] + y * yscale;
-            if (imIn->bands == 2) {
+            if (imIn->pixelsize == 2) {
                 for (x = 0; x < box[2] / xscale; x++) {
                     int xx_from = box[0] + x * xscale;
-                    UINT32 v;
-                    uint64_t ss0 = amend, ss3 = amend;
+                    uint64_t ss0 = amend, ss1 = amend;
                     for (yy = yy_from; yy < yy_from + yscale - 1; yy += 2) {
                         UINT8 *line0 = imIn->rows_u8[yy];
                         UINT8 *line1 = imIn->rows_u8[yy + 1];
                         for (xx = xx_from; xx < xx_from + xscale - 1; xx += 2) {
-                            ss0 += line0[xx * 4 + 0] + line0[xx * 4 + 4] +
-                                   line1[xx * 4 + 0] + line1[xx * 4 + 4];
-                            ss3 += line0[xx * 4 + 3] + line0[xx * 4 + 7] +
-                                   line1[xx * 4 + 3] + line1[xx * 4 + 7];
+                            ss0 += line0[xx * 2 + 0] + line0[xx * 2 + 2] +
+                                   line1[xx * 2 + 0] + line1[xx * 2 + 2];
+                            ss1 += line0[xx * 2 + 1] + line0[xx * 2 + 3] +
+                                   line1[xx * 2 + 1] + line1[xx * 2 + 3];
                         }
                         if (xscale & 0x01) {
-                            ss0 += line0[xx * 4 + 0] + line1[xx * 4 + 0];
-                            ss3 += line0[xx * 4 + 3] + line1[xx * 4 + 3];
+                            ss0 += line0[xx * 2 + 0] + line1[xx * 2 + 0];
+                            ss1 += line0[xx * 2 + 1] + line1[xx * 2 + 1];
                         }
                     }
                     if (yscale & 0x01) {
                         UINT8 *line = imIn->rows_u8[yy];
                         for (xx = xx_from; xx < xx_from + xscale - 1; xx += 2) {
-                            ss0 += line[xx * 4 + 0] + line[xx * 4 + 4];
-                            ss3 += line[xx * 4 + 3] + line[xx * 4 + 7];
+                            ss0 += line[xx * 2 + 0] + line[xx * 2 + 2];
+                            ss1 += line[xx * 2 + 1] + line[xx * 2 + 3];
                         }
                         if (xscale & 0x01) {
-                            ss0 += line[xx * 4 + 0];
-                            ss3 += line[xx * 4 + 3];
+                            ss0 += line[xx * 2 + 0];
+                            ss1 += line[xx * 2 + 1];
                         }
                     }
-                    v = MAKE_UINT32(ss0 / scale, 0, 0, ss3 / scale);
-                    memcpy(imOut->image[y] + x * sizeof(v), &v, sizeof(v));
+                    imOut->rows_u8[y][x * 2] = ss0 / scale;
+                    imOut->rows_u8[y][x * 2 + 1] = ss1 / scale;
                 }
             } else if (imIn->bands == 3) {
                 for (x = 0; x < box[2] / xscale; x++) {
@@ -199,27 +198,26 @@ ImagingReduce1xN(Imaging imOut, Imaging imIn, int box[4], int yscale) {
                 imOut->rows_u8[y][x] = ss / scale;
             }
         }
-    } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
+    } else if (imIn->pixelsize == 2 || imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
         for (y = 0; y < box[3] / yscale; y++) {
             int yy_from = box[1] + y * yscale;
-            if (imIn->bands == 2) {
+            if (imIn->pixelsize == 2) {
                 for (x = 0; x < box[2] / xscale; x++) {
                     int xx = box[0] + x * xscale;
-                    UINT32 v;
-                    uint64_t ss0 = amend, ss3 = amend;
+                    uint64_t ss0 = amend, ss1 = amend;
                     for (yy = yy_from; yy < yy_from + yscale - 1; yy += 2) {
                         UINT8 *line0 = imIn->rows_u8[yy];
                         UINT8 *line1 = imIn->rows_u8[yy + 1];
-                        ss0 += line0[xx * 4 + 0] + line1[xx * 4 + 0];
-                        ss3 += line0[xx * 4 + 3] + line1[xx * 4 + 3];
+                        ss0 += line0[xx * 2 + 0] + line1[xx * 2 + 0];
+                        ss1 += line0[xx * 2 + 1] + line1[xx * 2 + 1];
                     }
                     if (yscale & 0x01) {
                         UINT8 *line = imIn->rows_u8[yy];
-                        ss0 += line[xx * 4 + 0];
-                        ss3 += line[xx * 4 + 3];
+                        ss0 += line[xx * 2 + 0];
+                        ss1 += line[xx * 2 + 1];
                     }
-                    v = MAKE_UINT32(ss0 / scale, 0, 0, ss3 / scale);
-                    memcpy(imOut->image[y] + x * sizeof(v), &v, sizeof(v));
+                    imOut->rows_u8[y][x * 2] = ss0 / scale;
+                    imOut->rows_u8[y][x * 2 + 1] = ss1 / scale;
                 }
             } else if (imIn->bands == 3) {
                 for (x = 0; x < box[2] / xscale; x++) {
@@ -296,25 +294,24 @@ ImagingReduceNx1(Imaging imOut, Imaging imIn, int box[4], int xscale) {
                 imOut->rows_u8[y][x] = ss / scale;
             }
         }
-    } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
+    } else if (imIn->pixelsize == 2 || imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
         for (y = 0; y < box[3] / yscale; y++) {
             int yy = box[1] + y * yscale;
             UINT8 *line = imIn->rows_u8[yy];
-            if (imIn->bands == 2) {
+            if (imIn->pixelsize == 2) {
                 for (x = 0; x < box[2] / xscale; x++) {
                     int xx_from = box[0] + x * xscale;
-                    UINT32 v;
-                    uint64_t ss0 = amend, ss3 = amend;
+                    uint64_t ss0 = amend, ss1 = amend;
                     for (xx = xx_from; xx < xx_from + xscale - 1; xx += 2) {
-                        ss0 += line[xx * 4 + 0] + line[xx * 4 + 4];
-                        ss3 += line[xx * 4 + 3] + line[xx * 4 + 7];
+                        ss0 += line[xx * 2 + 0] + line[xx * 2 + 2];
+                        ss1 += line[xx * 2 + 1] + line[xx * 2 + 3];
                     }
                     if (xscale & 0x01) {
-                        ss0 += line[xx * 4 + 0];
-                        ss3 += line[xx * 4 + 3];
+                        ss0 += line[xx * 2 + 0];
+                        ss1 += line[xx * 2 + 1];
                     }
-                    v = MAKE_UINT32(ss0 / scale, 0, 0, ss3 / scale);
-                    memcpy(imOut->image[y] + x * sizeof(v), &v, sizeof(v));
+                    imOut->rows_u8[y][x * 2] = ss0 / scale;
+                    imOut->rows_u8[y][x * 2 + 1] = ss1 / scale;
                 }
             } else if (imIn->bands == 3) {
                 for (x = 0; x < box[2] / xscale; x++) {
@@ -380,19 +377,18 @@ ImagingReduce1x2(Imaging imOut, Imaging imIn, int box[4]) {
                 imOut->rows_u8[y][x] = (ss0 + amend) >> 1;
             }
         }
-    } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
+    } else if (imIn->pixelsize == 2 || imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
         for (y = 0; y < box[3] / yscale; y++) {
             int yy = box[1] + y * yscale;
             UINT8 *line0 = imIn->rows_u8[yy + 0];
             UINT8 *line1 = imIn->rows_u8[yy + 1];
-            if (imIn->bands == 2) {
+            if (imIn->pixelsize == 2) {
                 for (x = 0; x < box[2] / xscale; x++) {
                     int xx = box[0] + x * xscale;
-                    UINT32 v;
-                    ss0 = line0[xx * 4 + 0] + line1[xx * 4 + 0];
-                    ss3 = line0[xx * 4 + 3] + line1[xx * 4 + 3];
-                    v = MAKE_UINT32((ss0 + amend) >> 1, 0, 0, (ss3 + amend) >> 1);
-                    memcpy(imOut->image[y] + x * sizeof(v), &v, sizeof(v));
+                    ss0 = line0[xx * 2 + 0] + line1[xx * 2 + 0];
+                    ss1 = line0[xx * 2 + 1] + line1[xx * 2 + 1];
+                    imOut->rows_u8[y][x * 2] = (ss0 + amend) >> 1;
+                    imOut->rows_u8[y][x * 2 + 1] = (ss1 + amend) >> 1;
                 }
             } else if (imIn->bands == 3) {
                 for (x = 0; x < box[2] / xscale; x++) {
@@ -447,18 +443,17 @@ ImagingReduce2x1(Imaging imOut, Imaging imIn, int box[4]) {
                 imOut->rows_u8[y][x] = (ss0 + amend) >> 1;
             }
         }
-    } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
+    } else if (imIn->pixelsize == 2 || imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
         for (y = 0; y < box[3] / yscale; y++) {
             int yy = box[1] + y * yscale;
             UINT8 *line0 = imIn->rows_u8[yy + 0];
-            if (imIn->bands == 2) {
+            if (imIn->pixelsize == 2) {
                 for (x = 0; x < box[2] / xscale; x++) {
                     int xx = box[0] + x * xscale;
-                    UINT32 v;
-                    ss0 = line0[xx * 4 + 0] + line0[xx * 4 + 4];
-                    ss3 = line0[xx * 4 + 3] + line0[xx * 4 + 7];
-                    v = MAKE_UINT32((ss0 + amend) >> 1, 0, 0, (ss3 + amend) >> 1);
-                    memcpy(imOut->image[y] + x * sizeof(v), &v, sizeof(v));
+                    ss0 = line0[xx * 2 + 0] + line0[xx * 2 + 2];
+                    ss1 = line0[xx * 2 + 1] + line0[xx * 2 + 3];
+                    imOut->rows_u8[y][x * 2] = (ss0 + amend) >> 1;
+                    imOut->rows_u8[y][x * 2 + 1] = (ss1 + amend) >> 1;
                 }
             } else if (imIn->bands == 3) {
                 for (x = 0; x < box[2] / xscale; x++) {
@@ -514,21 +509,20 @@ ImagingReduce2x2(Imaging imOut, Imaging imIn, int box[4]) {
                 imOut->rows_u8[y][x] = (ss0 + amend) >> 2;
             }
         }
-    } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
+    } else if (imIn->pixelsize == 2 || imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
         for (y = 0; y < box[3] / yscale; y++) {
             int yy = box[1] + y * yscale;
             UINT8 *line0 = imIn->rows_u8[yy + 0];
             UINT8 *line1 = imIn->rows_u8[yy + 1];
-            if (imIn->bands == 2) {
+            if (imIn->pixelsize == 2) {
                 for (x = 0; x < box[2] / xscale; x++) {
                     int xx = box[0] + x * xscale;
-                    UINT32 v;
-                    ss0 = line0[xx * 4 + 0] + line0[xx * 4 + 4] + line1[xx * 4 + 0] +
-                          line1[xx * 4 + 4];
-                    ss3 = line0[xx * 4 + 3] + line0[xx * 4 + 7] + line1[xx * 4 + 3] +
-                          line1[xx * 4 + 7];
-                    v = MAKE_UINT32((ss0 + amend) >> 2, 0, 0, (ss3 + amend) >> 2);
-                    memcpy(imOut->image[y] + x * sizeof(v), &v, sizeof(v));
+                    ss0 = line0[xx * 2 + 0] + line0[xx * 2 + 2] + line1[xx * 2 + 0] +
+                          line1[xx * 2 + 2];
+                    ss1 = line0[xx * 2 + 1] + line0[xx * 2 + 3] + line1[xx * 2 + 1] +
+                          line1[xx * 2 + 3];
+                    imOut->rows_u8[y][x * 2] = (ss0 + amend) >> 2;
+                    imOut->rows_u8[y][x * 2 + 1] = (ss1 + amend) >> 2;
                 }
             } else if (imIn->bands == 3) {
                 for (x = 0; x < box[2] / xscale; x++) {
@@ -593,25 +587,19 @@ ImagingReduce1x3(Imaging imOut, Imaging imIn, int box[4]) {
                 imOut->rows_u8[y][x] = ((ss0 + amend) * multiplier) >> 24;
             }
         }
-    } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
+    } else if (imIn->pixelsize == 2 || imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
         for (y = 0; y < box[3] / yscale; y++) {
             int yy = box[1] + y * yscale;
             UINT8 *line0 = imIn->rows_u8[yy + 0];
             UINT8 *line1 = imIn->rows_u8[yy + 1];
             UINT8 *line2 = imIn->rows_u8[yy + 2];
-            if (imIn->bands == 2) {
+            if (imIn->pixelsize == 2) {
                 for (x = 0; x < box[2] / xscale; x++) {
                     int xx = box[0] + x * xscale;
-                    UINT32 v;
-                    ss0 = line0[xx * 4 + 0] + line1[xx * 4 + 0] + line2[xx * 4 + 0];
-                    ss3 = line0[xx * 4 + 3] + line1[xx * 4 + 3] + line2[xx * 4 + 3];
-                    v = MAKE_UINT32(
-                        ((ss0 + amend) * multiplier) >> 24,
-                        0,
-                        0,
-                        ((ss3 + amend) * multiplier) >> 24
-                    );
-                    memcpy(imOut->image[y] + x * sizeof(v), &v, sizeof(v));
+                    ss0 = line0[xx * 2 + 0] + line1[xx * 2 + 0] + line2[xx * 2 + 0];
+                    ss1 = line0[xx * 2 + 1] + line1[xx * 2 + 1] + line2[xx * 2 + 1];
+                    imOut->rows_u8[y][x * 2] = ((ss0 + amend) * multiplier) >> 24;
+                    imOut->rows_u8[y][x * 2 + 1] = ((ss1 + amend) * multiplier) >> 24;
                 }
             } else if (imIn->bands == 3) {
                 for (x = 0; x < box[2] / xscale; x++) {
@@ -670,23 +658,17 @@ ImagingReduce3x1(Imaging imOut, Imaging imIn, int box[4]) {
                 imOut->rows_u8[y][x] = ((ss0 + amend) * multiplier) >> 24;
             }
         }
-    } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
+    } else if (imIn->pixelsize == 2 || imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
         for (y = 0; y < box[3] / yscale; y++) {
             int yy = box[1] + y * yscale;
             UINT8 *line0 = imIn->rows_u8[yy + 0];
-            if (imIn->bands == 2) {
+            if (imIn->pixelsize == 2) {
                 for (x = 0; x < box[2] / xscale; x++) {
                     int xx = box[0] + x * xscale;
-                    UINT32 v;
-                    ss0 = line0[xx * 4 + 0] + line0[xx * 4 + 4] + line0[xx * 4 + 8];
-                    ss3 = line0[xx * 4 + 3] + line0[xx * 4 + 7] + line0[xx * 4 + 11];
-                    v = MAKE_UINT32(
-                        ((ss0 + amend) * multiplier) >> 24,
-                        0,
-                        0,
-                        ((ss3 + amend) * multiplier) >> 24
-                    );
-                    memcpy(imOut->image[y] + x * sizeof(v), &v, sizeof(v));
+                    ss0 = line0[xx * 2 + 0] + line0[xx * 2 + 2] + line0[xx * 2 + 4];
+                    ss1 = line0[xx * 2 + 1] + line0[xx * 2 + 3] + line0[xx * 2 + 5];
+                    imOut->rows_u8[y][x * 2] = ((ss0 + amend) * multiplier) >> 24;
+                    imOut->rows_u8[y][x * 2 + 1] = ((ss1 + amend) * multiplier) >> 24;
                 }
             } else if (imIn->bands == 3) {
                 for (x = 0; x < box[2] / xscale; x++) {
@@ -749,29 +731,23 @@ ImagingReduce3x3(Imaging imOut, Imaging imIn, int box[4]) {
                 imOut->rows_u8[y][x] = ((ss0 + amend) * multiplier) >> 24;
             }
         }
-    } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
+    } else if (imIn->pixelsize == 2 || imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
         for (y = 0; y < box[3] / yscale; y++) {
             int yy = box[1] + y * yscale;
             UINT8 *line0 = imIn->rows_u8[yy + 0];
             UINT8 *line1 = imIn->rows_u8[yy + 1];
             UINT8 *line2 = imIn->rows_u8[yy + 2];
-            if (imIn->bands == 2) {
+            if (imIn->pixelsize == 2) {
                 for (x = 0; x < box[2] / xscale; x++) {
                     int xx = box[0] + x * xscale;
-                    UINT32 v;
-                    ss0 = line0[xx * 4 + 0] + line0[xx * 4 + 4] + line0[xx * 4 + 8] +
-                          line1[xx * 4 + 0] + line1[xx * 4 + 4] + line1[xx * 4 + 8] +
-                          line2[xx * 4 + 0] + line2[xx * 4 + 4] + line2[xx * 4 + 8];
-                    ss3 = line0[xx * 4 + 3] + line0[xx * 4 + 7] + line0[xx * 4 + 11] +
-                          line1[xx * 4 + 3] + line1[xx * 4 + 7] + line1[xx * 4 + 11] +
-                          line2[xx * 4 + 3] + line2[xx * 4 + 7] + line2[xx * 4 + 11];
-                    v = MAKE_UINT32(
-                        ((ss0 + amend) * multiplier) >> 24,
-                        0,
-                        0,
-                        ((ss3 + amend) * multiplier) >> 24
-                    );
-                    memcpy(imOut->image[y] + x * sizeof(v), &v, sizeof(v));
+                    ss0 = line0[xx * 2 + 0] + line0[xx * 2 + 2] + line0[xx * 2 + 4] +
+                          line1[xx * 2 + 0] + line1[xx * 2 + 2] + line1[xx * 2 + 4] +
+                          line2[xx * 2 + 0] + line2[xx * 2 + 2] + line2[xx * 2 + 4];
+                    ss1 = line0[xx * 2 + 1] + line0[xx * 2 + 3] + line0[xx * 2 + 5] +
+                          line1[xx * 2 + 1] + line1[xx * 2 + 3] + line1[xx * 2 + 5] +
+                          line2[xx * 2 + 1] + line2[xx * 2 + 3] + line2[xx * 2 + 5];
+                    imOut->rows_u8[y][x * 2] = ((ss0 + amend) * multiplier) >> 24;
+                    imOut->rows_u8[y][x * 2 + 1] = ((ss1 + amend) * multiplier) >> 24;
                 }
             } else if (imIn->bands == 3) {
                 for (x = 0; x < box[2] / xscale; x++) {
@@ -849,31 +825,30 @@ ImagingReduce4x4(Imaging imOut, Imaging imIn, int box[4]) {
                 imOut->rows_u8[y][x] = (ss0 + amend) >> 4;
             }
         }
-    } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
+    } else if (imIn->pixelsize == 2 || imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
         for (y = 0; y < box[3] / yscale; y++) {
             int yy = box[1] + y * yscale;
             UINT8 *line0 = imIn->rows_u8[yy + 0];
             UINT8 *line1 = imIn->rows_u8[yy + 1];
             UINT8 *line2 = imIn->rows_u8[yy + 2];
             UINT8 *line3 = imIn->rows_u8[yy + 3];
-            if (imIn->bands == 2) {
+            if (imIn->pixelsize == 2) {
                 for (x = 0; x < box[2] / xscale; x++) {
                     int xx = box[0] + x * xscale;
-                    UINT32 v;
-                    ss0 = line0[xx * 4 + 0] + line0[xx * 4 + 4] + line0[xx * 4 + 8] +
-                          line0[xx * 4 + 12] + line1[xx * 4 + 0] + line1[xx * 4 + 4] +
-                          line1[xx * 4 + 8] + line1[xx * 4 + 12] + line2[xx * 4 + 0] +
-                          line2[xx * 4 + 4] + line2[xx * 4 + 8] + line2[xx * 4 + 12] +
-                          line3[xx * 4 + 0] + line3[xx * 4 + 4] + line3[xx * 4 + 8] +
-                          line3[xx * 4 + 12];
-                    ss3 = line0[xx * 4 + 3] + line0[xx * 4 + 7] + line0[xx * 4 + 11] +
-                          line0[xx * 4 + 15] + line1[xx * 4 + 3] + line1[xx * 4 + 7] +
-                          line1[xx * 4 + 11] + line1[xx * 4 + 15] + line2[xx * 4 + 3] +
-                          line2[xx * 4 + 7] + line2[xx * 4 + 11] + line2[xx * 4 + 15] +
-                          line3[xx * 4 + 3] + line3[xx * 4 + 7] + line3[xx * 4 + 11] +
-                          line3[xx * 4 + 15];
-                    v = MAKE_UINT32((ss0 + amend) >> 4, 0, 0, (ss3 + amend) >> 4);
-                    memcpy(imOut->image[y] + x * sizeof(v), &v, sizeof(v));
+                    ss0 = line0[xx * 2 + 0] + line0[xx * 2 + 2] + line0[xx * 2 + 4] +
+                          line0[xx * 2 + 6] + line1[xx * 2 + 0] + line1[xx * 2 + 2] +
+                          line1[xx * 2 + 4] + line1[xx * 2 + 6] + line2[xx * 2 + 0] +
+                          line2[xx * 2 + 2] + line2[xx * 2 + 4] + line2[xx * 2 + 6] +
+                          line3[xx * 2 + 0] + line3[xx * 2 + 2] + line3[xx * 2 + 4] +
+                          line3[xx * 2 + 6];
+                    ss1 = line0[xx * 2 + 1] + line0[xx * 2 + 3] + line0[xx * 2 + 5] +
+                          line0[xx * 2 + 7] + line1[xx * 2 + 1] + line1[xx * 2 + 3] +
+                          line1[xx * 2 + 5] + line1[xx * 2 + 7] + line2[xx * 2 + 1] +
+                          line2[xx * 2 + 3] + line2[xx * 2 + 5] + line2[xx * 2 + 7] +
+                          line3[xx * 2 + 1] + line3[xx * 2 + 3] + line3[xx * 2 + 5] +
+                          line3[xx * 2 + 7];
+                    imOut->rows_u8[y][x * 2] = (ss0 + amend) >> 4;
+                    imOut->rows_u8[y][x * 2 + 1] = (ss1 + amend) >> 4;
                 }
             } else if (imIn->bands == 3) {
                 for (x = 0; x < box[2] / xscale; x++) {
@@ -974,7 +949,7 @@ ImagingReduce5x5(Imaging imOut, Imaging imIn, int box[4]) {
                 imOut->rows_u8[y][x] = ((ss0 + amend) * multiplier) >> 24;
             }
         }
-    } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
+    } else if (imIn->pixelsize == 2 || imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
         for (y = 0; y < box[3] / yscale; y++) {
             int yy = box[1] + y * yscale;
             UINT8 *line0 = imIn->rows_u8[yy + 0];
@@ -982,35 +957,29 @@ ImagingReduce5x5(Imaging imOut, Imaging imIn, int box[4]) {
             UINT8 *line2 = imIn->rows_u8[yy + 2];
             UINT8 *line3 = imIn->rows_u8[yy + 3];
             UINT8 *line4 = imIn->rows_u8[yy + 4];
-            if (imIn->bands == 2) {
+            if (imIn->pixelsize == 2) {
                 for (x = 0; x < box[2] / xscale; x++) {
                     int xx = box[0] + x * xscale;
-                    UINT32 v;
-                    ss0 = line0[xx * 4 + 0] + line0[xx * 4 + 4] + line0[xx * 4 + 8] +
-                          line0[xx * 4 + 12] + line0[xx * 4 + 16] + line1[xx * 4 + 0] +
-                          line1[xx * 4 + 4] + line1[xx * 4 + 8] + line1[xx * 4 + 12] +
-                          line1[xx * 4 + 16] + line2[xx * 4 + 0] + line2[xx * 4 + 4] +
-                          line2[xx * 4 + 8] + line2[xx * 4 + 12] + line2[xx * 4 + 16] +
-                          line3[xx * 4 + 0] + line3[xx * 4 + 4] + line3[xx * 4 + 8] +
-                          line3[xx * 4 + 12] + line3[xx * 4 + 16] + line4[xx * 4 + 0] +
-                          line4[xx * 4 + 4] + line4[xx * 4 + 8] + line4[xx * 4 + 12] +
-                          line4[xx * 4 + 16];
-                    ss3 = line0[xx * 4 + 3] + line0[xx * 4 + 7] + line0[xx * 4 + 11] +
-                          line0[xx * 4 + 15] + line0[xx * 4 + 19] + line1[xx * 4 + 3] +
-                          line1[xx * 4 + 7] + line1[xx * 4 + 11] + line1[xx * 4 + 15] +
-                          line1[xx * 4 + 19] + line2[xx * 4 + 3] + line2[xx * 4 + 7] +
-                          line2[xx * 4 + 11] + line2[xx * 4 + 15] + line2[xx * 4 + 19] +
-                          line3[xx * 4 + 3] + line3[xx * 4 + 7] + line3[xx * 4 + 11] +
-                          line3[xx * 4 + 15] + line3[xx * 4 + 19] + line4[xx * 4 + 3] +
-                          line4[xx * 4 + 7] + line4[xx * 4 + 11] + line4[xx * 4 + 15] +
-                          line4[xx * 4 + 19];
-                    v = MAKE_UINT32(
-                        ((ss0 + amend) * multiplier) >> 24,
-                        0,
-                        0,
-                        ((ss3 + amend) * multiplier) >> 24
-                    );
-                    memcpy(imOut->image[y] + x * sizeof(v), &v, sizeof(v));
+                    ss0 = line0[xx * 2 + 0] + line0[xx * 2 + 2] + line0[xx * 2 + 4] +
+                          line0[xx * 2 + 6] + line0[xx * 2 + 8] + line1[xx * 2 + 0] +
+                          line1[xx * 2 + 2] + line1[xx * 2 + 4] + line1[xx * 2 + 6] +
+                          line1[xx * 2 + 8] + line2[xx * 2 + 0] + line2[xx * 2 + 2] +
+                          line2[xx * 2 + 4] + line2[xx * 2 + 6] + line2[xx * 2 + 8] +
+                          line3[xx * 2 + 0] + line3[xx * 2 + 2] + line3[xx * 2 + 4] +
+                          line3[xx * 2 + 6] + line3[xx * 2 + 8] + line4[xx * 2 + 0] +
+                          line4[xx * 2 + 2] + line4[xx * 2 + 4] + line4[xx * 2 + 6] +
+                          line4[xx * 2 + 8];
+                    ss1 = line0[xx * 2 + 1] + line0[xx * 2 + 3] + line0[xx * 2 + 5] +
+                          line0[xx * 2 + 7] + line0[xx * 2 + 9] + line1[xx * 2 + 1] +
+                          line1[xx * 2 + 3] + line1[xx * 2 + 5] + line1[xx * 2 + 7] +
+                          line1[xx * 2 + 9] + line2[xx * 2 + 1] + line2[xx * 2 + 3] +
+                          line2[xx * 2 + 5] + line2[xx * 2 + 7] + line2[xx * 2 + 9] +
+                          line3[xx * 2 + 1] + line3[xx * 2 + 3] + line3[xx * 2 + 5] +
+                          line3[xx * 2 + 7] + line3[xx * 2 + 9] + line4[xx * 2 + 1] +
+                          line4[xx * 2 + 3] + line4[xx * 2 + 5] + line4[xx * 2 + 7] +
+                          line4[xx * 2 + 9];
+                    imOut->rows_u8[y][x * 2] = ((ss0 + amend) * multiplier) >> 24;
+                    imOut->rows_u8[y][x * 2 + 1] = ((ss1 + amend) * multiplier) >> 24;
                 }
             } else if (imIn->bands == 3) {
                 for (x = 0; x < box[2] / xscale; x++) {
@@ -1104,7 +1073,8 @@ ImagingReduce5x5(Imaging imOut, Imaging imIn, int box[4]) {
     }
 }
 
-static void
+// Keep the edge handling out of the main reduction loops to limit register pressure.
+static Py_NO_INLINE void
 ImagingReduceCorners(Imaging imOut, Imaging imIn, int box[4], int xscale, int yscale) {
     /* Fill the last row and the last column for any xscale and yscale.
      */
@@ -1158,6 +1128,60 @@ ImagingReduceCorners(Imaging imOut, Imaging imIn, int box[4], int xscale, int ys
                 }
             }
             imOut->rows_u8[y][x] = ss / scale;
+        }
+    } else if (imIn->pixelsize == 2) {
+        if (box[2] % xscale) {
+            uint64_t scale = (uint64_t)(box[2] % xscale) * yscale;
+            uint64_t amend = scale / 2;
+            for (y = 0; y < box[3] / yscale; y++) {
+                int yy_from = box[1] + y * yscale;
+                uint64_t ss0 = amend, ss1 = amend;
+                x = box[2] / xscale;
+
+                for (yy = yy_from; yy < yy_from + yscale; yy++) {
+                    UINT8 *line = imIn->rows_u8[yy];
+                    for (xx = box[0] + x * xscale; xx < box[0] + box[2]; xx++) {
+                        ss0 += line[xx * 2 + 0];
+                        ss1 += line[xx * 2 + 1];
+                    }
+                }
+                imOut->rows_u8[y][x * 2] = ss0 / scale;
+                imOut->rows_u8[y][x * 2 + 1] = ss1 / scale;
+            }
+        }
+        if (box[3] % yscale) {
+            uint64_t scale = (uint64_t)xscale * (box[3] % yscale);
+            uint64_t amend = scale / 2;
+            y = box[3] / yscale;
+            for (x = 0; x < box[2] / xscale; x++) {
+                int xx_from = box[0] + x * xscale;
+                uint64_t ss0 = amend, ss1 = amend;
+                for (yy = box[1] + y * yscale; yy < box[1] + box[3]; yy++) {
+                    UINT8 *line = imIn->rows_u8[yy];
+                    for (xx = xx_from; xx < xx_from + xscale; xx++) {
+                        ss0 += line[xx * 2 + 0];
+                        ss1 += line[xx * 2 + 1];
+                    }
+                }
+                imOut->rows_u8[y][x * 2] = ss0 / scale;
+                imOut->rows_u8[y][x * 2 + 1] = ss1 / scale;
+            }
+        }
+        if (box[2] % xscale && box[3] % yscale) {
+            uint64_t scale = (uint64_t)(box[2] % xscale) * (box[3] % yscale);
+            uint64_t amend = scale / 2;
+            uint64_t ss0 = amend, ss1 = amend;
+            x = box[2] / xscale;
+            y = box[3] / yscale;
+            for (yy = box[1] + y * yscale; yy < box[1] + box[3]; yy++) {
+                UINT8 *line = imIn->rows_u8[yy];
+                for (xx = box[0] + x * xscale; xx < box[0] + box[2]; xx++) {
+                    ss0 += line[xx * 2 + 0];
+                    ss1 += line[xx * 2 + 1];
+                }
+            }
+            imOut->rows_u8[y][x * 2] = ss0 / scale;
+            imOut->rows_u8[y][x * 2 + 1] = ss1 / scale;
         }
     } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
         if (box[2] % xscale) {

@@ -47,7 +47,7 @@
 // need to care about it.
 static inline INT32
 ink16(Imaging im, const void *ink_) {
-    if (isImageI16BigEndian(im)) {
+    if (im->type == IMAGING_TYPE_I16 && isImageI16BigEndian(im)) {
         const UINT8 *in = ink_;
         UINT8 out[2];
         UINT16 ink;
@@ -56,7 +56,9 @@ ink16(Imaging im, const void *ink_) {
         memcpy(&ink, out, sizeof(ink));
         return ink;
     } else {
-        return (*(UINT16 *)ink_);
+        UINT16 ink;
+        memcpy(&ink, ink_, sizeof(ink));
+        return ink;
     }
 }
 
@@ -648,7 +650,7 @@ DRAW draw32rgba = {point32rgba, hline32rgba};
 /* -------------------------------------------------------------------- */
 
 #define DRAWINIT()                           \
-    if (im->type == IMAGING_TYPE_I16) {      \
+    if (im->pixelsize == 2) {                \
         draw = &draw16;                      \
         ink = ink16(im, ink_);               \
     } else if (im->pixelsize == 1) {         \
