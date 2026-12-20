@@ -789,9 +789,9 @@ def getProfileName(profile: _CmsProfileCompatible) -> str:
         model = profile.profile.model
         manufacturer = profile.profile.manufacturer
 
-        if not (model or manufacturer):
-            return (profile.profile.profile_description or "") + "\n"
-        if not manufacturer or (model and len(model) > 30):
+        if not model:
+            return (manufacturer or profile.profile.profile_description or "") + "\n"
+        if not manufacturer or len(model) > 30:
             return f"{model}\n"
         return f"{model} - {manufacturer}\n"
 

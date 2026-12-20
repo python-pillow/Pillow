@@ -120,6 +120,19 @@ def test_name() -> None:
     )
 
 
+def test_name_manufacturer_only() -> None:
+    skip_missing()
+    with open(SRGB, "rb") as f:
+        # Use the device model description as the manufacturer description.
+        data = f.read().replace(b"dmdd", b"dmnd", 1)
+    profile = ImageCms.getOpenProfile(BytesIO(data))
+
+    assert (
+        ImageCms.getProfileName(profile)
+        == "IEC 61966-2-1 Default RGB Colour Space - sRGB\n"
+    )
+
+
 def test_info() -> None:
     skip_missing()
     assert ImageCms.getProfileInfo(SRGB).splitlines() == [
