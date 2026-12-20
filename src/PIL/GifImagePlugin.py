@@ -748,7 +748,10 @@ def _write_multiple_frames(
         im_frame = frame_data.im
         if i == 0:
             # global header
-            for s in _get_global_header(im_frame, frame_data.encoderinfo):
+            disposal = any(frame.encoderinfo.get("disposal") for frame in im_frames)
+            for s in _get_global_header(
+                im_frame, frame_data.encoderinfo, disposal=disposal
+            ):
                 fp.write(s)
         elif not palette:
             frame_data.encoderinfo["include_color_table"] = True
@@ -970,20 +973,28 @@ def _get_background(
     return background
 
 
-def _get_global_header(im: Image.Image, info: dict[str, Any]) -> list[bytes]:
+def _get_global_header(
+    im: Image.Image, info: dict[str, Any], disposal: bool = False
+) -> list[bytes]:
     """Return a list of strings representing a GIF header"""
 
     # Header Block
     # https://www.matthewflickinger.com/lab/whatsinagif/bits_and_bytes.asp
 
     version = b"87a"
-    if im.info.get("version") == b"89a" or (
-        info
-        and (
-            "transparency" in info
-            or info.get("loop") is not None
-            or info.get("duration")
-            or info.get("comment")
+    if (
+        im.info.get("version") in (b"89a", b"GIF89a")
+        or info.get("version") in (b"89a", b"GIF89a")
+        or disposal
+        or (
+            info
+            and (
+                "transparency" in info
+                or info.get("loop") is not None
+                or info.get("duration")
+                or info.get("comment")
+                or info.get("disposal")
+            )
         )
     ):
         version = b"89a"

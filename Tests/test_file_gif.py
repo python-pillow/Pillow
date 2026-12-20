@@ -1198,8 +1198,10 @@ def test_retain_comment_in_subsequent_frames(tmp_path: Path) -> None:
 def test_version(tmp_path: Path) -> None:
     out = tmp_path / "temp.gif"
 
-    def assert_version_after_save(im: Image.Image, version: bytes) -> None:
-        im.save(out)
+    def assert_version_after_save(
+        im: Image.Image, version: bytes, **kwargs: Any
+    ) -> None:
+        im.save(out, **kwargs)
         with Image.open(out) as reread:
             assert reread.info["version"] == version
 
@@ -1222,7 +1224,18 @@ def test_version(tmp_path: Path) -> None:
 
         # Test that a GIF89a image is also saved in that format
         im.info["version"] = b"GIF89a"
-        assert_version_after_save(im, b"GIF87a")
+        assert_version_after_save(im, b"GIF89a")
+
+    # Test that disposal uses GIF89a, since it requires
+    # a Graphic Control Extension
+    im = Image.new("L", (100, 100), "#000")
+    assert_version_after_save(im, b"GIF89a", disposal=2)
+
+    # Test that disposal on a later frame uses GIF89a
+    im2 = Image.new("L", (100, 100), "#fff")
+    assert_version_after_save(
+        im, b"GIF89a", save_all=True, append_images=[im2], disposal=[0, 2]
+    )
 
 
 def test_append_images(tmp_path: Path) -> None:
