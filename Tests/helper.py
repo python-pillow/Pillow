@@ -269,6 +269,10 @@ def is_ppc64le() -> bool:
     return platform.machine() == "ppc64le"
 
 
+def is_android() -> bool:
+    return sys.platform.startswith("android")
+
+
 def is_win32() -> bool:
     return sys.platform.startswith("win32")
 
