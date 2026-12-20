@@ -213,6 +213,9 @@ _pickUnpackers(
             NULL
         );
 
+        if (im->bands == 2) {
+            unpackers[1] = unpackers[3];
+        }
         return im->bands;
     } else {
         unpackers[0] = state->shuffle;

@@ -1588,6 +1588,8 @@ static struct {
     /* grayscale w. alpha */
     {IMAGING_MODE_LA, IMAGING_RAWMODE_LA, 16, unpackLA},
     {IMAGING_MODE_LA, IMAGING_RAWMODE_LA_L, 16, unpackLAL},
+    {IMAGING_MODE_LA, IMAGING_RAWMODE_L, 8, band0},
+    {IMAGING_MODE_LA, IMAGING_RAWMODE_A, 8, band3},
 
     /* grayscale w. alpha premultiplied */
     {IMAGING_MODE_La, IMAGING_RAWMODE_La, 16, unpackLA},
