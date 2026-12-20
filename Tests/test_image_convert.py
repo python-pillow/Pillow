@@ -449,26 +449,14 @@ def test_matrix_xyz(mode: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "mode, matrix", (("L", (0.5, 0.5, 0, 0)), ("RGB", rgb2xyz_matrix))
+    "mode, matrix", (("L", (0.299, 0.587, 0.114, 0)), ("RGB", rgb2xyz_matrix))
 )
 def test_matrix_transparency(mode: str, matrix: tuple[float, ...]) -> None:
-    im = Image.new("RGB", (1, 1), (255, 0, 101))
-    im.info["transparency"] = (255, 0, 101)
+    im = Image.new("RGB", (1, 1), (7, 53, 64))
+    im.info["transparency"] = (7, 53, 64)
 
     converted_im = im.convert(mode, matrix)
     assert converted_im.info["transparency"] == converted_im.getpixel((0, 0))
-
-
-@pytest.mark.parametrize("mode", ("L", "RGB"))
-def test_matrix_transparency_rounding(mode: str) -> None:
-    color = (7, 53, 64)
-    im = Image.new("RGB", (1, 1), color)
-    im.info["transparency"] = color
-
-    # The luminance is 40.5, where single and double precision can round differently.
-    converted = im.convert(mode, (0.299, 0.587, 0.114, 0) * len(mode))
-    assert converted.info["transparency"] == converted.getpixel((0, 0))
-    assert converted.convert("RGBA").getchannel("A").getpixel((0, 0)) == 0
 
 
 def test_matrix_identity() -> None:

@@ -1106,12 +1106,9 @@ class Image:
             im = self.im.convert_matrix(mode, matrix)
             new_im = self._new(im)
             if has_transparency and self.im.bands == 3:
-                # Use the same precision and rounding as the image pixels.
-                color = tuple(self.info["transparency"])
-                trns_im = new(self.mode, (1, 1), color)
-                new_im.info["transparency"] = trns_im.im.convert_matrix(
-                    mode, matrix
-                ).getpixel((0, 0))
+                trns_im = core.fill(self.mode, (1, 1), self.info["transparency"])
+                trns_im = trns_im.convert_matrix(mode, matrix)
+                new_im.info["transparency"] = trns_im.getpixel((0, 0))
             return new_im
 
         if self.mode == "RGBA":
