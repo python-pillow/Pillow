@@ -391,6 +391,16 @@ values to a maximum of 255. You may wish to scale values before converting::
     >>> im_l2.getpixel((0, 0))
     200
 
+For a floating-point image (mode "F") with values between 0 and 1,
+converting directly to "L" produces only 0 and 1. To use the full
+grayscale range, multiply the values by 255 before converting::
+
+    >>> im = Image.new("F", (1, 1), 0.5)
+    >>> im.convert("L").getpixel((0, 0))
+    0
+    >>> im.point(lambda value: value * 255).convert("L").getpixel((0, 0))
+    127
+
 Image enhancement
 -----------------
 
