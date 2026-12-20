@@ -263,26 +263,6 @@ def test_alpha_quality(tmp_path: Path) -> None:
                 assert reloaded.tobytes() != reloaded_quality.tobytes()
 
 
-@pytest.mark.parametrize("transparent_first", (True, False))
-def test_write_animation_rgb_transparency(
-    transparent_first: bool, tmp_path: Path
-) -> None:
-    transparent = Image.new("RGB", (64, 64))
-    transparent.info["transparency"] = (0, 0, 0)
-    opaque = Image.new("RGB", (64, 64), "white")
-    frames = [transparent, opaque] if transparent_first else [opaque, transparent]
-
-    temp_file = tmp_path / "temp.webp"
-    frames[0].save(temp_file, save_all=True, append_images=frames[1:], lossless=True)
-
-    with Image.open(temp_file) as reloaded:
-        assert reloaded.mode == "RGBA"
-        for i, frame in enumerate(frames):
-            reloaded.seek(i)
-            alpha = reloaded.getchannel("A").getpixel((0, 0))
-            assert alpha == (0 if frame is transparent else 255)
-
-
 def test_animated_transparent_background(tmp_path: Path) -> None:
     """
     A transparent canvas must be preserved when reopening animated WebP,

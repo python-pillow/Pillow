@@ -185,9 +185,11 @@ class WebPImageFile(ImageFile.SeekableImageFile):
 
 def _convert_frame(im: Image.Image) -> Image.Image:
     # Make sure image mode is supported
-    if im.mode not in {"RGBX", "RGBA", "RGB"} or "transparency" in im.info:
-        im = im.convert("RGBA" if im.has_transparency_data else "RGB")
-    return im
+    if im.mode in {"RGBX", "RGBA"} or (
+        im.mode == "RGB" and "transparency" not in im.info
+    ):
+        return im
+    return im.convert("RGBA" if im.has_transparency_data else "RGB")
 
 
 def _save_all(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:

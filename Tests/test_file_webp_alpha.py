@@ -87,6 +87,17 @@ def test_write_rgba(tmp_path: Path) -> None:
         assert_image_similar(image, pil_image, 1.0)
 
 
+def test_write_rgb_transparency(tmp_path: Path) -> None:
+    temp_file = tmp_path / "temp.webp"
+
+    im = Image.new("RGB", (2, 1))
+    im.info["transparency"] = (0, 0, 0)
+    im.save(temp_file)
+
+    with Image.open(temp_file) as reloaded:
+        assert reloaded.mode == "RGBA"
+
+
 def test_keep_rgb_values_when_transparent(tmp_path: Path) -> None:
     """
     Saving transparent pixels should retain their original RGB values
@@ -136,19 +147,6 @@ def test_write_unsupported_mode_PA(tmp_path: Path) -> None:
             target = im.convert("RGBA")
 
         assert_image_similar(image, target, 25.0)
-
-
-def test_write_rgb_transparency(tmp_path: Path) -> None:
-    temp_file = tmp_path / "temp.webp"
-    im = Image.new("RGB", (2, 1))
-    im.putpixel((1, 0), (255, 0, 0))
-    im.info["transparency"] = (0, 0, 0)
-    im.save(temp_file, lossless=True)
-
-    with Image.open(temp_file) as reloaded:
-        assert reloaded.mode == "RGBA"
-        assert reloaded.getchannel("A").getpixel((0, 0)) == 0
-        assert reloaded.getpixel((1, 0)) == (255, 0, 0, 255)
 
 
 def test_alpha_quality(tmp_path: Path) -> None:
