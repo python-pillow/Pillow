@@ -356,3 +356,17 @@ def test_truncated_mask(monkeypatch: pytest.MonkeyPatch) -> None:
 
     with Image.open(io.BytesIO(data)) as im:
         assert im.mode == "RGB"
+
+
+def test_load_truncated_images_complete_32bit_bmp(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    expected = Image.new("RGBA", (16, 16), (255, 0, 0, 128))
+    output = io.BytesIO()
+    expected.save(output, "ico", bitmap_format="bmp")
+    output.seek(0)
+
+    monkeypatch.setattr(ImageFile, "LOAD_TRUNCATED_IMAGES", True)
+    with Image.open(output) as im:
+        assert im.mode == "RGBA"
+        assert_image_equal(im, expected)
