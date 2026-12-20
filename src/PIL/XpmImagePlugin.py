@@ -99,7 +99,7 @@ class XpmImageFile(ImageFile.ImageFile):
                 msg = "cannot read this XPM file"
                 raise ValueError(msg)
 
-        args: tuple[int, dict[bytes, bytes] | tuple[bytes, ...]]
+        args: tuple[int, dict[bytes, bytes] | dict[bytes, int]]
         if palette_length > 256:
             if transparent_key is not None:
                 self._mode = "RGBA"
@@ -114,7 +114,7 @@ class XpmImageFile(ImageFile.ImageFile):
             self._mode = "P"
             self.palette = ImagePalette.raw("RGB", b"".join(palette.values()))
             palette_keys = tuple(palette.keys())
-            args = (bpp, palette_keys)
+            args = (bpp, {key: index for index, key in enumerate(palette_keys)})
             if transparent_key is not None:
                 self.info["transparency"] = palette_keys.index(transparent_key)
 
@@ -158,8 +158,8 @@ class XpmDecoder(ImageFile.PyDecoder):
                     if self.mode in {"RGB", "RGBA"}:
                         data += palette[key]
                     else:
-                        data += o8(palette.index(key))
-                except (KeyError, ValueError):
+                        data += o8(palette[key])
+                except KeyError:
                     msg = "unknown color"
                     raise ValueError(msg)
         self.set_as_raw(bytes(data))
