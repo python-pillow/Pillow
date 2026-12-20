@@ -1420,7 +1420,17 @@ class TiffImageFile(ImageFile.SeekableImageFile):
         return px
 
     def load_end(self) -> None:
+        xmp = self.info.get("xmp")
         ImageOps.exif_transpose(self, in_place=True)
+        if (transposed_xmp := self.info.get("xmp")) != xmp:
+            # Keep the normalized packet in the TIFF tags and in the EXIF object
+            # callers may pass back to save(), without overwriting their edits.
+            for tags in (self.tag_v2, self.tag, self.getexif()):
+                if XMP in tags and tags[XMP] in (xmp, (xmp,)):
+                    if transposed_xmp:
+                        tags[XMP] = transposed_xmp
+                    else:
+                        del tags[XMP]
         if ExifTags.Base.Orientation in self.tag_v2:
             del self.tag_v2[ExifTags.Base.Orientation]
 
@@ -1924,6 +1934,9 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
             XMP,
         ):
             if key in im.tag_v2:
+                if key == XMP and key in ifd:
+                    # An explicitly supplied XMP packet takes precedence.
+                    continue
                 if key == IPTC_NAA_CHUNK and im.tag_v2.tagtype[key] not in (
                     TiffTags.BYTE,
                     TiffTags.UNDEFINED,

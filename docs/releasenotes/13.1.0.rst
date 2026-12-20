@@ -352,3 +352,11 @@ Semi-transparent text on RGB images
 When drawing text on an RGB image in ``RGBA`` mode, the alpha of the ``fill``
 color was ignored and the text was drawn fully opaque. The text is now blended
 according to the alpha.
+
+TIFF XMP orientation when saving
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When Pillow saves a TIFF it has already transposed, it no longer saves the original
+XMP orientation a second time. This also applies when reusing the result of
+:meth:`~PIL.Image.Image.getexif` on save. Unrelated XMP metadata is preserved,
+unless a new XMP packet is explicitly supplied through ``tiffinfo`` or ``exif``.
