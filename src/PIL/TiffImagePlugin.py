@@ -660,16 +660,17 @@ class ImageFileDirectory_v2(_IFDv2Base):
     def __str__(self) -> str:
         return str(dict(self))
 
-    def named(self) -> dict[str, Any]:
+    def named(self) -> dict[str | int, Any]:
         """
         :returns: dict of name|key: value
 
         Returns the complete tag dictionary, with named tags where possible.
         """
-        return {
-            TiffTags.lookup(code, self.group).name: value
-            for code, value in self.items()
-        }
+        named: dict[str | int, Any] = {}
+        for code, value in self.items():
+            name = TiffTags.lookup(code, self.group).name
+            named[code if name == "unknown" else name] = value
+        return named
 
     def __len__(self) -> int:
         return len(set(self._tagdata) | set(self._tag_offsets) | set(self._tags_v2))

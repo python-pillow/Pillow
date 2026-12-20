@@ -192,7 +192,7 @@ class TestFileLibTiff(LibTiffTestCase):
         for tag, value in itertools.chain(reloaded.items(), original.items()):
             if tag not in ignored:
                 val = original[tag]
-                if tag.endswith("Resolution"):
+                if isinstance(tag, str) and tag.endswith("Resolution"):
                     if legacy_api:
                         assert val[0][0] / val[0][1] == (
                             4294967295 / 113653537
