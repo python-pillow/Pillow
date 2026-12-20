@@ -20,9 +20,9 @@ if TYPE_CHECKING:
         ("L", ["I", "F", "LA", "RGB", "RGBA", "RGBX", "CMYK", "YCbCr", "HSV"]),
         ("I", ["L", "F"]),  # Technically I;32 can work for any 4x8bit storage.
         ("F", ["I", "L", "LA", "RGB", "RGBA", "RGBX", "CMYK", "YCbCr", "HSV"]),
-        ("LA", ["L", "F"]),
+        ("LA", ["L", "F", "RGBA"]),
         ("RGB", ["L", "F"]),
-        ("RGBA", ["L", "F"]),
+        ("RGBA", ["L", "F", "LA", "La", "PA"]),
         ("RGBX", ["L", "F"]),
         ("CMYK", ["L", "F"]),
         ("YCbCr", ["L", "F"]),
@@ -198,7 +198,7 @@ def test_mapped_image(mode: str) -> None:
 
 @pytest.mark.parametrize(
     "mode, ext",
-    (("L", "tif"), ("RGBA", "tif"), ("L", "ppm")),
+    (("L", "tif"), ("LA", "tif"), ("RGBA", "tif"), ("L", "ppm")),
 )
 def test_mapped_file(tmp_path: Path, mode: str, ext: str) -> None:
     expected = hopper(mode)
@@ -237,7 +237,7 @@ def test_empty_image(
     assert array
 
 
-@pytest.mark.parametrize("mode", ("L", "RGBA"))
+@pytest.mark.parametrize("mode", ("L", "LA", "La", "PA", "RGBA"))
 def test_frombuffer_image(mode: str) -> None:
     # Trigger from GHSA-4fj2-qr5f-54hc
     # Fixed, no error from GHSA-654x-cwwv-5j9c
@@ -246,7 +246,7 @@ def test_frombuffer_image(mode: str) -> None:
     img = Image.frombuffer(mode, size, buffer, "raw", mode, 0, 1)
 
     img2 = Image.fromarrow(img, mode, img.size)
-    assert img2.tobytes()
+    assert img2.tobytes() == buffer
 
 
 def test_mapped_image_pgm(tmp_path: Path) -> None:

@@ -786,6 +786,10 @@ _imaging_tell_pyFd(PyObject *fd);
 
 /* Arrow */
 
+extern void
+ImagingInitArrowFields(Imaging im);
+extern const char *
+ImagingArrowBandFormat(int type);
 extern int
 export_imaging_array(Imaging im, struct ArrowArray *array);
 extern int

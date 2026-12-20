@@ -87,7 +87,10 @@ PyImaging_MapBuffer(PyObject *self, PyObject *args) {
     int pixelsize;
     if (mode == IMAGING_MODE_L || mode == IMAGING_MODE_P) {
         pixelsize = 1;
-    } else if (isModeI16(mode)) {
+    } else if (
+        isModeI16(mode) || mode == IMAGING_MODE_LA || mode == IMAGING_MODE_La ||
+        mode == IMAGING_MODE_PA
+    ) {
         pixelsize = 2;
     } else {
         pixelsize = 4;

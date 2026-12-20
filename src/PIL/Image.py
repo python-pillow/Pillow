@@ -266,8 +266,20 @@ MODES = [
 ]
 
 # raw modes that may be memory mapped.  NOTE: if you change this, you
-# may have to modify the stride calculation in map.c too!
-_MAPMODES = ("L", "P", "RGBX", "RGBA", "CMYK", "I;16", "I;16L", "I;16B")
+# may have to modify the stride calculations in map.c and ImageFile.py too!
+_MAPMODES = (
+    "L",
+    "LA",
+    "La",
+    "P",
+    "PA",
+    "RGBX",
+    "RGBA",
+    "CMYK",
+    "I;16",
+    "I;16L",
+    "I;16B",
+)
 
 
 def getmodebase(mode: str) -> str:
@@ -3414,7 +3426,8 @@ def frombuffer(
     This function is similar to :py:func:`~PIL.Image.frombytes`, but uses data
     in the byte buffer, where possible.  This means that changes to the
     original buffer object are reflected in this image).  Not all modes can
-    share memory; supported modes include "L", "RGBX", "RGBA", and "CMYK".
+    share memory; supported modes include "L", "LA", "La", "PA", "RGBX",
+    "RGBA", and "CMYK".
 
     Note that this function decodes pixel data only, not entire images.
     If you have an entire image file in a string, wrap it in a
@@ -3447,7 +3460,7 @@ def frombuffer(
             args = mode, 0, 1
         if args[0] == mode and args[0] in _MAPMODES:
             im = Image()._new(core.map_buffer(data, size, decoder_name, 0, args))
-            if mode == "P":
+            if mode in ("P", "PA"):
                 from . import ImagePalette
 
                 im.palette = ImagePalette.ImagePalette("RGB", im.im.getpalette("RGB"))

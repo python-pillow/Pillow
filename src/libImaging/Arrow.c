@@ -2,6 +2,54 @@
 #include "Arrow.h"
 #include <string.h>
 
+/* Storage order, including padding channels. */
+static const char band_names[][4][3] = {
+    [IMAGING_MODE_UNKNOWN] = {""},
+    [IMAGING_MODE_1] = {"1"},
+    [IMAGING_MODE_CMYK] = {"C", "M", "Y", "K"},
+    [IMAGING_MODE_F] = {"F"},
+    [IMAGING_MODE_HSV] = {"H", "S", "V", "X"},
+    [IMAGING_MODE_I] = {"I"},
+    [IMAGING_MODE_L] = {"L"},
+    [IMAGING_MODE_LA] = {"L", "A"},
+    [IMAGING_MODE_LAB] = {"L", "a", "b", "X"},
+    [IMAGING_MODE_La] = {"L", "a"},
+    [IMAGING_MODE_P] = {"P"},
+    [IMAGING_MODE_PA] = {"P", "A"},
+    [IMAGING_MODE_RGB] = {"R", "G", "B", "X"},
+    [IMAGING_MODE_RGBA] = {"R", "G", "B", "A"},
+    [IMAGING_MODE_RGBX] = {"R", "G", "B", "X"},
+    [IMAGING_MODE_RGBa] = {"R", "G", "B", "a"},
+    [IMAGING_MODE_YCbCr] = {"Y", "Cb", "Cr", "X"},
+    [IMAGING_MODE_I_16] = {"I"},
+    [IMAGING_MODE_I_16L] = {"I"},
+    [IMAGING_MODE_I_16B] = {"I"},
+    [IMAGING_MODE_I_16N] = {"I"},
+};
+
+/* Keep the legacy fields populated for C extensions. */
+void
+ImagingInitArrowFields(Imaging im) {
+    memcpy(im->band_names, band_names[im->mode], sizeof(im->band_names));
+    strcpy(im->arrow_band_format, ImagingArrowBandFormat(im->type));
+}
+
+const char *
+ImagingArrowBandFormat(int type) {
+    switch (type) {
+        case IMAGING_TYPE_UINT8:
+            return "C";
+        case IMAGING_TYPE_INT32:
+            return "i";
+        case IMAGING_TYPE_FLOAT32:
+            return "f";
+        case IMAGING_TYPE_I16:
+            return "s";
+        default:
+            return "";
+    }
+}
+
 /**
  * Verify the given image is stored contiguously.
  *
@@ -81,9 +129,12 @@ ReleaseExportedSchema(struct ArrowSchema *array) {
     array->release = NULL;
 }
 
-char *
+static char *
 image_band_json(Imaging im) {
-    char *format = "{\"bands\": [\"%s\", \"%s\", \"%s\", \"%s\"]}";
+    const char (*names)[3] = band_names[im->mode];
+    const char *format = im->pixelsize == 2
+                             ? "{\"bands\": [\"%s\", \"%s\"]}"
+                             : "{\"bands\": [\"%s\", \"%s\", \"%s\", \"%s\"]}";
     char *json;
     // Bands can be 4 bands * 2 characters each
     int len = strlen(format) + 8 + 1;
@@ -95,15 +146,7 @@ image_band_json(Imaging im) {
         return NULL;
     }
 
-    err = PyOS_snprintf(
-        json,
-        len,
-        format,
-        im->band_names[0],
-        im->band_names[1],
-        im->band_names[2],
-        im->band_names[3]
-    );
+    err = PyOS_snprintf(json, len, format, names[0], names[1], names[2], names[3]);
     if (err < 0) {
         return NULL;
     }
@@ -124,14 +167,14 @@ single_band_json(Imaging im) {
         return NULL;
     }
 
-    err = PyOS_snprintf(json, len, format, im->band_names[0]);
+    err = PyOS_snprintf(json, len, format, band_names[im->mode][0]);
     if (err < 0) {
         return NULL;
     }
     return json;
 }
 
-char *
+static char *
 assemble_metadata(const char *band_json) {
     /* format is
        int32: number of key/value pairs (noted N below)
@@ -174,8 +217,8 @@ assemble_metadata(const char *band_json) {
     return buf;
 }
 
-int
-export_named_type(struct ArrowSchema *schema, char *format, const char *name) {
+static int
+export_named_type(struct ArrowSchema *schema, const char *format, const char *name) {
     char *formatp;
     char *namep;
     size_t format_len = strlen(format) + 1;
@@ -215,8 +258,9 @@ int
 export_imaging_schema(Imaging im, struct ArrowSchema *schema) {
     int retval = 0;
     char *band_json;
+    const char *format = ImagingArrowBandFormat(im->type);
 
-    if (strcmp(im->arrow_band_format, "") == 0) {
+    if (!format[0]) {
         return IMAGING_ARROW_INCOMPATIBLE_MODE;
     }
 
@@ -225,7 +269,7 @@ export_imaging_schema(Imaging im, struct ArrowSchema *schema) {
     }
 
     if (im->bands == 1) {
-        retval = export_named_type(schema, im->arrow_band_format, im->band_names[0]);
+        retval = export_named_type(schema, format, band_names[im->mode][0]);
         if (retval != 0) {
             return retval;
         }
@@ -238,11 +282,10 @@ export_imaging_schema(Imaging im, struct ArrowSchema *schema) {
         return retval;
     }
 
-    retval = export_named_type(schema, "+w:4", "");
+    retval = export_named_type(schema, im->pixelsize == 2 ? "+w:2" : "+w:4", "");
     if (retval != 0) {
         return retval;
     }
-    // if it's not 1 band, it's an int32 at the moment. 4 uint8 bands.
     schema->n_children = 1;
     schema->children = calloc(1, sizeof(struct ArrowSchema *));
     if (!schema->children) {
@@ -254,9 +297,8 @@ export_imaging_schema(Imaging im, struct ArrowSchema *schema) {
         schema->release(schema);
         return IMAGING_CODEC_MEMORY;
     }
-    retval = export_named_type(
-        schema->children[0], im->arrow_band_format, getModeData(im->mode)->name
-    );
+    retval =
+        export_named_type(schema->children[0], format, getModeData(im->mode)->name);
     if (retval != 0) {
         schema->release(schema);
         return retval;
@@ -378,7 +420,6 @@ export_fixed_pixel_array(Imaging im, struct ArrowArray *array) {
     }
     array->buffers[0] = NULL;  // no nulls, null bitmap can be omitted
 
-    // if it's not 1 band, it's an int32 at the moment. 4 uint8 bands.
     array->n_children = 1;
     array->children = calloc(1, sizeof(struct ArrowArray *));
     if (!array->children) {
@@ -394,7 +435,7 @@ export_fixed_pixel_array(Imaging im, struct ArrowArray *array) {
     MUTEX_UNLOCK(&im->mutex);
     *array->children[0] = (struct ArrowArray){
         // Data description
-        .length = length * 4,
+        .length = length * im->pixelsize,
         .offset = 0,
         .null_count = 0,
         .n_buffers = 2,
@@ -426,7 +467,7 @@ err:
 
 int
 export_imaging_array(Imaging im, struct ArrowArray *array) {
-    if (strcmp(im->arrow_band_format, "") == 0) {
+    if (!ImagingArrowBandFormat(im->type)[0]) {
         return IMAGING_ARROW_INCOMPATIBLE_MODE;
     }
 

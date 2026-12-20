@@ -61,58 +61,44 @@ ImagingNewPrologueSubtype(const ModeID mode, int xsize, int ysize, int size) {
     im->ysize = ysize;
     im->refcount = 1;
     im->type = IMAGING_TYPE_UINT8;
-    strcpy(im->arrow_band_format, "C");
 
     if (mode == IMAGING_MODE_1) {
         /* 1-bit images */
         im->bands = im->pixelsize = 1;
-        strcpy(im->band_names[0], "1");
 
     } else if (mode == IMAGING_MODE_P) {
         /* 8-bit palette mapped images */
         im->bands = im->pixelsize = 1;
         im->palette = ImagingPaletteNew(IMAGING_MODE_RGB);
-        strcpy(im->band_names[0], "P");
 
     } else if (mode == IMAGING_MODE_PA) {
         /* 8-bit palette with alpha */
         im->bands = im->pixelsize = 2;
         im->palette = ImagingPaletteNew(IMAGING_MODE_RGB);
-        strcpy(im->band_names[0], "P");
-        strcpy(im->band_names[1], "A");
 
     } else if (mode == IMAGING_MODE_L) {
         /* 8-bit grayscale (luminance) images */
         im->bands = im->pixelsize = 1;
-        strcpy(im->band_names[0], "L");
 
     } else if (mode == IMAGING_MODE_LA) {
         /* 8-bit grayscale (luminance) with alpha */
         im->bands = im->pixelsize = 2;
-        strcpy(im->band_names[0], "L");
-        strcpy(im->band_names[1], "A");
 
     } else if (mode == IMAGING_MODE_La) {
         /* 8-bit grayscale (luminance) with premultiplied alpha */
         im->bands = im->pixelsize = 2;
-        strcpy(im->band_names[0], "L");
-        strcpy(im->band_names[1], "a");
 
     } else if (mode == IMAGING_MODE_F) {
         /* 32-bit floating point images */
         im->bands = 1;
         im->pixelsize = 4;
         im->type = IMAGING_TYPE_FLOAT32;
-        strcpy(im->arrow_band_format, "f");
-        strcpy(im->band_names[0], "F");
 
     } else if (mode == IMAGING_MODE_I) {
         /* 32-bit integer images */
         im->bands = 1;
         im->pixelsize = 4;
         im->type = IMAGING_TYPE_INT32;
-        strcpy(im->arrow_band_format, "i");
-        strcpy(im->band_names[0], "I");
 
     } else if (isModeI16(mode)) {
         /* EXPERIMENTAL */
@@ -120,78 +106,44 @@ ImagingNewPrologueSubtype(const ModeID mode, int xsize, int ysize, int size) {
         im->bands = 1;
         im->pixelsize = 2;
         im->type = IMAGING_TYPE_I16;
-        strcpy(im->arrow_band_format, "s");
-        strcpy(im->band_names[0], "I");
 
     } else if (mode == IMAGING_MODE_RGB) {
         /* 24-bit true colour images */
         im->bands = 3;
         im->pixelsize = 4;
-        strcpy(im->band_names[0], "R");
-        strcpy(im->band_names[1], "G");
-        strcpy(im->band_names[2], "B");
-        strcpy(im->band_names[3], "X");
 
     } else if (mode == IMAGING_MODE_RGBX) {
         /* 32-bit true colour images with padding */
         im->bands = im->pixelsize = 4;
-        strcpy(im->band_names[0], "R");
-        strcpy(im->band_names[1], "G");
-        strcpy(im->band_names[2], "B");
-        strcpy(im->band_names[3], "X");
 
     } else if (mode == IMAGING_MODE_RGBA) {
         /* 32-bit true colour images with alpha */
         im->bands = im->pixelsize = 4;
-        strcpy(im->band_names[0], "R");
-        strcpy(im->band_names[1], "G");
-        strcpy(im->band_names[2], "B");
-        strcpy(im->band_names[3], "A");
 
     } else if (mode == IMAGING_MODE_RGBa) {
         /* 32-bit true colour images with premultiplied alpha */
         im->bands = im->pixelsize = 4;
-        strcpy(im->band_names[0], "R");
-        strcpy(im->band_names[1], "G");
-        strcpy(im->band_names[2], "B");
-        strcpy(im->band_names[3], "a");
 
     } else if (mode == IMAGING_MODE_CMYK) {
         /* 32-bit colour separation */
         im->bands = im->pixelsize = 4;
-        strcpy(im->band_names[0], "C");
-        strcpy(im->band_names[1], "M");
-        strcpy(im->band_names[2], "Y");
-        strcpy(im->band_names[3], "K");
 
     } else if (mode == IMAGING_MODE_YCbCr) {
         /* 24-bit video format */
         im->bands = 3;
         im->pixelsize = 4;
-        strcpy(im->band_names[0], "Y");
-        strcpy(im->band_names[1], "Cb");
-        strcpy(im->band_names[2], "Cr");
-        strcpy(im->band_names[3], "X");
 
     } else if (mode == IMAGING_MODE_LAB) {
         /* 24-bit color, luminance, + 2 color channels */
         /* L is uint8, a,b are int8 */
         im->bands = 3;
         im->pixelsize = 4;
-        strcpy(im->band_names[0], "L");
-        strcpy(im->band_names[1], "a");
-        strcpy(im->band_names[2], "b");
-        strcpy(im->band_names[3], "X");
 
     } else if (mode == IMAGING_MODE_HSV) {
         /* 24-bit color, luminance, + 2 color channels */
         /* L is uint8, a,b are int8 */
         im->bands = 3;
         im->pixelsize = 4;
-        strcpy(im->band_names[0], "H");
-        strcpy(im->band_names[1], "S");
-        strcpy(im->band_names[2], "V");
-        strcpy(im->band_names[3], "X");
 
     } else {
         free(im);
@@ -212,6 +164,8 @@ ImagingNewPrologueSubtype(const ModeID mode, int xsize, int ysize, int size) {
 
     /* Setup image descriptor */
     im->mode = mode;
+
+    ImagingInitArrowFields(im);
 
     /* Pointer array (allocate at least one line, to avoid MemoryError
        exceptions on platforms where calloc(0, x) returns NULL) */
@@ -717,61 +671,56 @@ ImagingNewArrow(
 
     int64_t pixels = (int64_t)xsize * (int64_t)ysize;
 
-    // fmt:off   // don't reformat this
+    const char *band_format = ImagingArrowBandFormat(im->type);
+    const char *pixel_format =
+        im->bands == 1 ? band_format  // single band, native sample type
+                       : (im->pixelsize == 2 ? "S" : "I");  // packed uint16 or uint32
+    int offset_width;
+
     // stored as a single array, one element per pixel, either single band
-    // or multiband, where each pixel is an I32.
-    if (((strcmp(schema->format, "I") == 0  // int32
-          && im->pixelsize == 4             // 4xchar* storage
-          && im->bands >= 2)                // INT32 into any INT32 Storage mode
-         ||                                 // (()||()) &&
-         (strcmp(schema->format, im->arrow_band_format) == 0  // same mode
-          && im->bands == 1))                                 // Single band match
-        && pixels == external_array->length) {
-        // one arrow element per, and it matches a pixelsize*char
-        if (!ImagingBorrowArrow(im, external_array, im->pixelsize, array_capsule)) {
-            ImagingDelete(im);
-            return NULL;
-        }
-        return im;
+    // or multiband, where each pixel is a uint16 or uint32.
+    if (strcmp(schema->format, pixel_format) == 0 && pixels == external_array->length) {
+        // The offset counts whole pixels.
+        offset_width = im->pixelsize;
     }
-    // Stored as [[r,g,b,a],...]
-    if (strcmp(schema->format, "+w:4") == 0  // 4 up array
-        && im->pixelsize == 4                // storage as 32 bpc
-        && schema->n_children > 0            // make sure schema is well formed.
-        && schema->children                  // make sure schema is well formed
-        && schema->children[0]               // make sure schema is well formed
-        && schema->children[0]->format       // make sure schema is well formed
-        && strcmp(schema->children[0]->format, "C") == 0  // Expected format
-        && strcmp(im->arrow_band_format, "C") == 0        // Expected Format
-        && pixels == external_array->length               // expected length
-        && external_array->n_children == 1                // array is well formed
-        && external_array->children                       // array is well formed
-        && 4 * pixels == external_array->children[0]->length) {
-        // 4 up element of char into pixelsize == 4
-        if (!ImagingBorrowArrow(im, external_array, 1, array_capsule)) {
-            ImagingDelete(im);
-            return NULL;
-        }
-        return im;
+    // Fixed-size lists, e.g. [[l,a],...] or [[r,g,b,a],...].
+    else if (
+        im->bands > 1 &&
+        strcmp(schema->format, im->pixelsize == 2 ? "+w:2" : "+w:4") == 0 &&
+        schema->n_children == 1         // make sure schema is well formed.
+        && schema->children             // make sure schema is well formed
+        && schema->children[0]          // make sure schema is well formed
+        && schema->children[0]->format  // make sure schema is well formed
+        && strcmp(schema->children[0]->format, band_format) == 0  // Expected format
+        && pixels == external_array->length                       // expected length
+        && external_array->n_children == 1  // array is well formed
+        && external_array->children         // array is well formed
+        && external_array->children[0]      // array is well formed
+        && pixels * im->pixelsize == external_array->children[0]->length
+    ) {
+        // The child array offset counts individual bytes.
+        offset_width = 1;
     }
-    // Stored as [r,g,b,a,r,g,b,a,...]
-    if (strcmp(schema->format, "C") == 0            // uint8
-        && im->pixelsize == 4                       // storage as 32 bpc
-        && schema->n_children == 0                  // make sure schema is well formed.
-        && strcmp(im->arrow_band_format, "C") == 0  // expected format
-        && 4 * pixels == external_array->length) {  // expected length
+    // Stored as [l,a,l,a,...] or [r,g,b,a,r,g,b,a,...]
+    else if (
+        im->bands > 1 && strcmp(schema->format, band_format) == 0  // uint8 samples
+        && schema->n_children == 0  // make sure schema is well formed.
+        && pixels * im->pixelsize == external_array->length
+    ) {
         // single flat array, interleaved storage.
-        if (!ImagingBorrowArrow(im, external_array, 1, array_capsule)) {
-            ImagingDelete(im);
-            return NULL;
-        }
-        return im;
+        offset_width = 1;
+    } else {
+        ImagingDelete(im);
+        return (Imaging)ImagingError_ValueError(
+            "Invalid Arrow array mode or size mismatch"
+        );
     }
-    // fmt: on
-    ImagingDelete(im);
-    return (Imaging)ImagingError_ValueError(
-        "Invalid Arrow array mode or size mismatch"
-    );
+
+    if (!ImagingBorrowArrow(im, external_array, offset_width, array_capsule)) {
+        ImagingDelete(im);
+        return NULL;
+    }
+    return im;
 }
 
 void

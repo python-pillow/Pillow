@@ -7,6 +7,15 @@ import pytest
 from PIL import Image
 
 
+@pytest.mark.parametrize("mode", ("LA", "La", "PA"))
+def test_two_band_stride(mode: str) -> None:
+    data = bytearray(b"abcdXXefghXX")
+    im = Image.frombuffer(mode, (2, 2), data, "raw", mode, 6, -1)
+    assert im.tobytes() == b"efghabcd"
+    im.putpixel((1, 0), (1, 2))
+    assert data[8:10] == b"\x01\x02"
+
+
 def test_overflow(monkeypatch: pytest.MonkeyPatch) -> None:
     # There is the potential to overflow comparisons in map.c
     # if there are > SIZE_MAX bytes in the image or if
