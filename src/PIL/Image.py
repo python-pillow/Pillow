@@ -4291,8 +4291,8 @@ class Exif(_ExifBase):
         self.load_from_fp(fp, tag_v2._offset)
 
         assert self._info is not None
-        self._info._frame = tag_v2._frame
-        self._info._frame_tag_offsets = tag_v2._frame_tag_offsets
+        self._info._key = tag_v2._key
+        self._info._file_tag_offsets = tag_v2._file_tag_offsets
 
     def _get_merged_dict(self) -> dict[int, Any]:
         merged_dict = dict(self)

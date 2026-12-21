@@ -577,6 +577,46 @@ def test_shared_resolution_offset() -> None:
         assert im.info["dpi"] == (72, 72)
 
 
+def _overlapping_ifd(offset: int, *entries: tuple[int, int, int, int]) -> bytes:
+    """An IFD, followed by data that tags 60000 and 60001 both use"""
+    count = len(entries) + 2
+    data_offset = offset + 2 + count * 12 + 4
+    return (
+        struct.pack("<H", count)
+        + b"".join(
+            struct.pack("<HHLL", *entry)
+            for entry in (
+                *entries,
+                (60000, 7, 100, data_offset),
+                (60001, 7, 100, data_offset),
+            )
+        )
+        + struct.pack("<L", 0)
+        + b"a" * 100
+    )
+
+
+def test_overlapping_tag_offsets_exif() -> None:
+    exif = Image.Exif()
+    exif.load(b"Exif\x00\x00II*\x00" + struct.pack("<L", 8) + _overlapping_ifd(8))
+    for tag in (60000, 60001):
+        with pytest.warns(UserWarning, match=f"Skipping tag {tag}"):
+            assert not exif[tag]
+
+
+def test_reload_tag_offsets() -> None:
+    # An IFD does not overlap with itself
+    ifd = TiffImagePlugin.ImageFileDirectory_v2()
+    ifd[270] = "a" * 100
+    fp = io.BytesIO(b"II*\x00" + struct.pack("<L", 8) + ifd.tobytes(8))
+
+    info = TiffImagePlugin.ImageFileDirectory_v2(fp.read(8))
+    for _ in range(2):
+        fp.seek(8)
+        info.load(fp)
+        assert info[270] == "a" * 100
+
+
 def test_tag_group_data() -> None:
     base_ifd = TiffImagePlugin.ImageFileDirectory_v2()
     interop_ifd = TiffImagePlugin.ImageFileDirectory_v2(group=40965)
