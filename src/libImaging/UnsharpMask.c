@@ -8,10 +8,8 @@
 
 #include "Imaging.h"
 
-typedef UINT8 pixel[4];
-
 static inline UINT8
-clip8(int in) {
+clip8(int64_t in) {
     if (in >= 255) {
         return 255;
     }
@@ -29,11 +27,8 @@ ImagingUnsharpMask(
     Imaging result;
 
     int x, y, diff;
-
-    pixel *lineIn = NULL;
-    pixel *lineOut = NULL;
-    UINT8 *lineIn8 = NULL;
-    UINT8 *lineOut8 = NULL;
+    int width = imIn->xsize * imIn->pixelsize;
+    UINT8 *lineIn, *lineOut;
 
     if (imIn->type != IMAGING_TYPE_UINT8) {
         return ImagingError_ModeError(
@@ -57,45 +52,15 @@ ImagingUnsharpMask(
     ImagingSectionEnter(&cookie);
 
     for (y = 0; y < imIn->ysize; y++) {
-        if (imIn->image8) {
-            lineIn8 = imIn->image8[y];
-            lineOut8 = imOut->image8[y];
-            for (x = 0; x < imIn->xsize; x++) {
-                /* compare in/out pixels, apply sharpening */
-                diff = lineIn8[x] - lineOut8[x];
-                if (abs(diff) > threshold) {
-                    /* add the diff*percent to the original pixel */
-                    lineOut8[x] = clip8(lineIn8[x] + diff * percent / 100);
-                } else {
-                    /* new pixel is the same as imIn */
-                    lineOut8[x] = lineIn8[x];
-                }
-            }
-        } else {
-            lineIn = (pixel *)imIn->image32[y];
-            lineOut = (pixel *)imOut->image32[y];
-            for (x = 0; x < imIn->xsize; x++) {
-                /* compare in/out pixels, apply sharpening */
-                diff = lineIn[x][0] - lineOut[x][0];
-                lineOut[x][0] = abs(diff) > threshold
-                                    ? clip8(lineIn[x][0] + diff * percent / 100)
-                                    : lineIn[x][0];
-
-                diff = lineIn[x][1] - lineOut[x][1];
-                lineOut[x][1] = abs(diff) > threshold
-                                    ? clip8(lineIn[x][1] + diff * percent / 100)
-                                    : lineIn[x][1];
-
-                diff = lineIn[x][2] - lineOut[x][2];
-                lineOut[x][2] = abs(diff) > threshold
-                                    ? clip8(lineIn[x][2] + diff * percent / 100)
-                                    : lineIn[x][2];
-
-                diff = lineIn[x][3] - lineOut[x][3];
-                lineOut[x][3] = abs(diff) > threshold
-                                    ? clip8(lineIn[x][3] + diff * percent / 100)
-                                    : lineIn[x][3];
-            }
+        lineIn = imIn->image8 ? imIn->image8[y] : (UINT8 *)imIn->image32[y];
+        lineOut = imOut->image8 ? imOut->image8[y] : (UINT8 *)imOut->image32[y];
+        for (x = 0; x < width; x++) {
+            /* compare in/out pixels, apply sharpening */
+            diff = lineIn[x] - lineOut[x];
+            /* add the diff*percent to the original pixel */
+            lineOut[x] = abs(diff) > threshold
+                             ? clip8(lineIn[x] + (int64_t)diff * percent / 100)
+                             : lineIn[x];
         }
     }
 

@@ -80,6 +80,16 @@ def test_usm_accuracy(test_images: dict[str, ImageFile.ImageFile]) -> None:
     assert i.tobytes() == src.tobytes()
 
 
+def test_usm_large_percent() -> None:
+    im = Image.new("L", (9, 1))
+    im.putpixel((4, 0), 255)
+
+    # diff * percent must not overflow a 32-bit int
+    assert (
+        im.filter(ImageFilter.UnsharpMask(2, 20_000_000, 0)).tobytes() == im.tobytes()
+    )
+
+
 def test_blur_accuracy(test_images: dict[str, ImageFile.ImageFile]) -> None:
     snakes = test_images["snakes"]
 
