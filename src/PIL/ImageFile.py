@@ -281,6 +281,9 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
                 from . import TiffImagePlugin
 
                 if isinstance(im, TiffImagePlugin.TiffImageFile):
+                    if exif._info is not None and exif.fp is fp:
+                        im._key_prefix = (*exif._info._key, 0, ifd_offset)
+                        im.tag_v2._file_tag_offsets = exif._info._file_tag_offsets
                     im._frame_pos = {ifd_offset: None}
                     im._seek_to(0)
                 im.load()

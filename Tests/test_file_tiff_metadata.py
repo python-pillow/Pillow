@@ -5,7 +5,7 @@ import struct
 
 import pytest
 
-from PIL import Image, TiffImagePlugin, TiffTags
+from PIL import ExifTags, Image, TiffImagePlugin, TiffTags
 from PIL.TiffImagePlugin import IFDRational
 
 from .helper import assert_deep_equal, hopper
@@ -615,6 +615,58 @@ def test_reload_tag_offsets() -> None:
         fp.seek(8)
         info.load(fp)
         assert info[270] == "a" * 100
+
+
+def test_overlapping_tag_offsets_nested_ifd() -> None:
+    data = b"II*\x00" + struct.pack("<LHHHLLL", 8, 1, 0x8769, 4, 1, 26, 0)
+    exif = Image.Exif()
+    exif.load(data + _overlapping_ifd(26))
+    with pytest.warns(UserWarning, match="Overlapping tag data"):
+        ifd = exif.get_ifd(ExifTags.IFD.Exif)
+    assert not ifd[60000]
+    assert not ifd[60001]
+
+
+def test_overlapping_tag_offsets_child_images() -> None:
+    def ifd(*extra: tuple[int, int, int, int]) -> bytes:
+        entries = (
+            (256, 4, 1, 1),
+            (257, 4, 1, 1),
+            (258, 3, 1, 8),
+            (259, 3, 1, 1),
+            (262, 3, 1, 1),
+            (273, 4, 1, 8),
+            (278, 4, 1, 1),
+            (279, 4, 1, 1),
+            *extra,
+        )
+        return (
+            struct.pack("<H", len(entries))
+            + b"".join(struct.pack("<HHLL", *entry) for entry in entries)
+            + struct.pack("<L", 0)
+        )
+
+    ifd_size = 2 + 9 * 12 + 4
+    subifds = 8 + ifd_size
+    children = (subifds + 8, subifds + 8 + ifd_size)
+    shared_data = children[1] + ifd_size
+    child = ifd((60000, 7, 100, shared_data))
+    data = (
+        b"II*\x00"
+        + struct.pack("<L", 8)
+        + ifd((330, 4, 2, subifds))
+        + struct.pack("<LL", *children)
+        + child * 2
+        + b"a" * 100
+    )
+    with Image.open(io.BytesIO(data)) as im:
+        assert isinstance(im, TiffImagePlugin.TiffImageFile)
+        child_images = im.get_child_images()
+    assert len(child_images) == 2
+    for child_im in child_images:
+        assert isinstance(child_im, TiffImagePlugin.TiffImageFile)
+        with pytest.warns(UserWarning, match="Overlapping tag data"):
+            assert not child_im.tag_v2[60000]
 
 
 def test_tag_group_data() -> None:
