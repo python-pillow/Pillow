@@ -120,6 +120,16 @@ def test_rawmode(mode: str, rawmode: str, data: bytes) -> None:
     assert decoded.tobytes("raw", rawmode) == data
 
 
+def test_frombytes_in_place() -> None:
+    mode, rawmode = (
+        ("I;16", "I;16B") if sys.byteorder == "little" else ("I;16B", "I;16")
+    )
+    data = bytearray(b"\x01\x02\x03\x04")
+    im = Image.frombuffer(mode, (2, 1), data)
+    im.frombytes(data, "raw", rawmode)
+    assert im.tobytes() == b"\x02\x01\x04\x03"
+
+
 def test_convert() -> None:
     im = original.copy()
 

@@ -1171,16 +1171,32 @@ ImagingUnpackLAB(UINT8 *out, const UINT8 *in, int pixels) {
     }
 }
 
-static void
-swap2(UINT8 *out, const UINT8 *in, int pixels) {
-    int i;
-    UINT8 *tmp = (UINT8 *)out;
-    for (i = 0; i < pixels; i++) {
-        C16S;
-        in += 2;
-        tmp += 2;
+static inline void
+swap2_restricted(UINT8 *restrict out, const UINT8 *restrict in, int pixels) {
+    for (int i = 0; i < pixels; i++, out += 2, in += 2) {
+        out[0] = in[1];
+        out[1] = in[0];
     }
 }
+
+static void
+swap2(UINT8 *out, const UINT8 *in, int pixels) {
+    size_t bytes = (size_t)pixels * 2;
+    uintptr_t dst = (uintptr_t)out, src = (uintptr_t)in;
+
+    if (dst - src >= bytes && src - dst >= bytes) {
+        swap2_restricted(out, in, pixels);
+        return;
+    }
+
+    memmove(out, in, bytes);
+    for (int i = 0; i < pixels; i++, out += 2) {
+        UINT8 tmp = out[0];
+        out[0] = out[1];
+        out[1] = tmp;
+    }
+}
+
 static void
 unpackI16R_I16(UINT8 *out, const UINT8 *in, int pixels) {
     int i;

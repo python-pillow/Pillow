@@ -426,10 +426,11 @@ packI16B(UINT8 *out, const UINT8 *in_, int pixels) {
     }
 }
 
+// restrict safe: the encoder writes to a separate output buffer.
 static void
-swap2(UINT8 *out, const UINT8 *in, int pixels) {
+swap2(UINT8 *restrict out, const UINT8 *restrict in, int pixels) {
     int i;
-    UINT8 *tmp = (UINT8 *)in;
+    const UINT8 *tmp = in;
     for (i = 0; i < pixels; i++) {
         C16S;
         out += 2;
