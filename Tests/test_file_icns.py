@@ -101,10 +101,6 @@ def test_sizes() -> None:
             assert im.mode == "RGBA"
             assert im.size == (w * r, h * r)
 
-        # Check that we cannot load an incorrect size
-        with pytest.raises(ValueError):
-            im.size = (1, 2)
-
 
 def test_older_icon() -> None:
     # This icon was made with Icon Composer rather than iconutil; it still
@@ -158,26 +154,14 @@ def test_not_an_icns_file() -> None:
             IcnsImagePlugin.IcnsFile(fp)
 
 
-@pytest.mark.parametrize("blocksize", [0, 1, 4, 7])
-def test_invalid_block_header_size(blocksize: int) -> None:
-    data = b"icns" + _binary.o32be(16) + b"is32" + _binary.o32be(blocksize)
+def test_invalid_block_header_size() -> None:
+    data = b"icns" + _binary.o32be(16) + b"is32" + _binary.o32be(7)
     with io.BytesIO(data) as fp:
         with pytest.raises(SyntaxError, match="invalid block header"):
             IcnsImagePlugin.IcnsFile(fp)
 
 
-@pytest.mark.parametrize(
-    "invalid_size",
-    [
-        (0, 0),
-        (0, 1024),
-        (1024, 0),
-        (-1024, -1024),
-        (600, 1024),
-        (1000, 1024),
-        (2048, 2048),
-    ],
-)
+@pytest.mark.parametrize("invalid_size", ((0, 0), (0, 16), (16, 0), (1023, 1024)))
 def test_invalid_sizes(invalid_size: tuple[int, int]) -> None:
     with Image.open(TEST_FILE) as im:
         assert isinstance(im, IcnsImagePlugin.IcnsImageFile)

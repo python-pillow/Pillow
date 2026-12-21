@@ -289,8 +289,8 @@ class IcnsImageFile(ImageFile.ImageFile):
         if value[0] > 0 and value[1] > 0:
             for size in self.info["sizes"]:
                 simple_size = size[0] * size[2], size[1] * size[2]
-                scale = simple_size[0] // value[0]
-                if scale > 0 and simple_size == (value[0] * scale, value[1] * scale):
+                scale = simple_size[0] / value[0]
+                if simple_size[1] / value[1] == scale:
                     if self._size != value:
                         self._im = None
                         self._size = value
