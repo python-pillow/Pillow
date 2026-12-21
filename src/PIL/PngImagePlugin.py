@@ -188,10 +188,9 @@ class ChunkStream:
             pos = self.fp.tell()
             length = i32(s)
 
-        if not is_cid(cid):
-            if not ImageFile.LOAD_TRUNCATED_IMAGES:
-                msg = f"broken PNG file (chunk {repr(cid)})"
-                raise SyntaxError(msg)
+        if not is_cid(cid) and not ImageFile.LOAD_TRUNCATED_IMAGES:
+            msg = f"broken PNG file (chunk {repr(cid)})"
+            raise SyntaxError(msg)
 
         return cid, pos, length
 
@@ -540,7 +539,7 @@ class PngStream(ChunkStream):
                 i = s.find(b"\0")
                 if i >= 0:
                     self.im_info["transparency"] = i
-            elif self.im_palette:
+            elif self.im_palette and self.im_palette[0] == "RGB":
                 # otherwise, we have a byte string with one alpha value
                 # for each palette entry.
                 # Entries after the end of the chunk are opaque
@@ -1087,7 +1086,7 @@ class PngImageFile(ImageFile.SeekableImageFile):
             except (struct.error, SyntaxError):
                 break
 
-            if cid == b"IEND":
+            if cid == b"IEND" or not is_cid(cid):
                 break
             elif cid == b"fcTL" and self.is_animated:
                 # start of the next frame, stop reading
@@ -1096,24 +1095,23 @@ class PngImageFile(ImageFile.SeekableImageFile):
                 break
 
             try:
-                self.png.call(cid, pos, length)
-            except UnicodeDecodeError:
-                break
-            except EOFError:
-                if cid == b"fdAT":
-                    length -= 4
                 try:
+                    self.png.call(cid, pos, length)
+                except UnicodeDecodeError:
+                    break
+                except EOFError:
+                    if cid == b"fdAT":
+                        length -= 4
                     ImageFile._safe_read(self.fp, length)
-                except OSError as e:
-                    if ImageFile.LOAD_TRUNCATED_IMAGES:
-                        break
-                    else:
-                        raise e
-            except AttributeError:
-                logger.debug("%r %s %s (unknown)", cid, pos, length)
-                s = ImageFile._safe_read(self.fp, length)
-                if cid[1:2].islower():
-                    self.private_chunks.append((cid, s, True))
+                except AttributeError:
+                    logger.debug("%r %s %s (unknown)", cid, pos, length)
+                    s = ImageFile._safe_read(self.fp, length)
+                    if cid[1:2].islower():
+                        self.private_chunks.append((cid, s, True))
+            except OSError:
+                if ImageFile.LOAD_TRUNCATED_IMAGES:
+                    break
+                raise
         self._text = self.png.im_text
         if not self.is_animated:
             self.png.close()

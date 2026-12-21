@@ -93,6 +93,25 @@ Two new image processing operations are available in ImageOps.
 Other changes
 =============
 
+Repeated PNG transparency chunks
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Repeated ``tRNS`` chunks no longer cause an already converted RGBA palette to be
+expanded again. Previously, each conversion could increase its size by a factor
+of approximately 4/3, causing exponential memory and CPU usage while opening a
+malformed palette PNG. Further conversions are now skipped.
+
+Truncated PNG chunks after image data
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When :py:data:`.ImageFile.LOAD_TRUNCATED_IMAGES` is enabled, truncated chunks after
+PNG image data are now tolerated consistently, including text and unknown chunks.
+Previously, these could raise :py:exc:`OSError` even when the pixels were complete.
+
+Reading trailing chunks now stops at an invalid chunk identifier, including when
+:py:data:`.ImageFile.LOAD_TRUNCATED_IMAGES` is enabled. This avoids parsing long
+runs of zero padding as individual chunks after the image data.
+
 Reducing by large factors
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -340,3 +359,9 @@ Wide pieslice outlines
 When the outline width exceeds either radius, :py:meth:`~PIL.ImageDraw.ImageDraw.pieslice`
 now fills the sector with the outline color. Previously the outline could extend
 outside the bounding box.
+
+ICC profiles without a model
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When an ICC profile has a manufacturer but no model,
+:py:func:`~PIL.ImageCms.getProfileName` now returns the manufacturer name alone.

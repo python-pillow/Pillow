@@ -92,6 +92,12 @@ def test_rt_metadata(tmp_path: Path) -> None:
 def test_read_metadata() -> None:
     with Image.open("Tests/images/hopper_g4.tif") as img:
         assert isinstance(img, TiffImagePlugin.TiffImageFile)
+
+        tag_offsets = img.tag_v2._tag_offsets
+        assert tag_offsets.keys() == {282, 283}
+        for tag in tag_offsets:
+            assert tag not in img.tag_v2._tagdata
+
         assert {
             "YResolution": IFDRational(4294967295, 113653537),
             "PlanarConfiguration": 1,
@@ -129,6 +135,15 @@ def test_read_metadata() -> None:
             "SamplesPerPixel": (1,),
             "StripOffsets": (8,),
         } == img.tag.named()
+
+
+def test_named_unknown_tags() -> None:
+    ifd = TiffImagePlugin.ImageFileDirectory_v2()
+    ifd[256] = 640
+    ifd[65000] = "a"
+    ifd[65001] = "b"
+
+    assert ifd.named() == {"ImageWidth": 640, 65000: "a", 65001: "b"}
 
 
 def test_write_metadata(tmp_path: Path) -> None:
@@ -523,84 +538,17 @@ def test_tag_offset() -> None:
     next_offset = struct.pack("Q", 0)
 
     f = io.BytesIO(tag_count + tag + next_offset)
+    ifd.load(f)
     with pytest.warns(UserWarning, match="Tag offset too large"):
-        ifd.load(f)
+        ifd[0]
 
 
-def test_tag_data_larger_than_file() -> None:
-    ifd = TiffImagePlugin.ImageFileDirectory_v2()
-
-    # Two BYTE tags that both claim the whole 30 byte IFD as their value.
-    tag_count = struct.pack("<H", 2)
-    tags = struct.pack("<HHLL", 0, 1, 30, 0) + struct.pack("<HHLL", 1, 1, 30, 0)
-    next_offset = struct.pack("<L", 0)
-
-    f = io.BytesIO(tag_count + tags + next_offset)
-    with pytest.warns(UserWarning, match="Tag data larger than file"):
-        ifd.load(f)
-    assert len(ifd[0]) == 30
-    assert 1 not in ifd
-
-
-def test_tag_data_larger_than_file_across_frames() -> None:
-    # Three 1x1 frames, each with a private BYTE tag that points to the same
-    # payload, which is more than half of the file.
-    payload_size = 400
-    ifd_size = 2 + 10 * 12 + 4
-    pixel_offset = 8 + payload_size
-    first_ifd = pixel_offset + 1
-
-    data = b"II\x2a\x00" + struct.pack("<L", first_ifd)
-    data += b"Z" * payload_size + b"\x7f"
-    for i in range(3):
-        data += struct.pack("<H", 10)
-        for tag in (256, 257, 258, 259, 262, 277):
-            value = 8 if tag == 258 else 1
-            data += struct.pack("<HHLH2x", tag, 3, 1, value)
-        for tag, value in ((273, pixel_offset), (278, 1), (279, 1)):
-            data += struct.pack("<HHLL", tag, 4, 1, value)
-        data += struct.pack("<HHLL", 65000, 1, payload_size, 8)
-        data += struct.pack("<L", first_ifd + (i + 1) * ifd_size if i < 2 else 0)
-
-    with Image.open(io.BytesIO(data)) as im:
-        assert isinstance(im, TiffImagePlugin.TiffImageFile)
-        assert len(im.tag_v2[65000]) == payload_size
-
-        for frame in (1, 2):
-            with pytest.warns(UserWarning, match="Tag data larger than file"):
-                im.seek(frame)
-            assert 65000 not in im.tag_v2
-        assert im.n_frames == 3
-
-        # Reloading a frame gives the same tags as before
-        im.seek(0)
-        assert len(im.tag_v2[65000]) == payload_size
-
-
-def test_tag_data_larger_than_file_across_exif_ifds() -> None:
-    # The Exif and GPS IFDs each have a private BYTE tag that points to the
-    # same payload, which is more than half of the data.
-    exif_offset = 8 + 2 + 2 * 12 + 4
-    gps_offset = exif_offset + 2 + 12 + 4
-    payload = b"Z" * 200
-
-    data = b"II\x2a\x00" + struct.pack("<L", 8)
-    ifd = TiffImagePlugin.ImageFileDirectory_v2()
-    ifd[34665] = exif_offset
-    ifd[34853] = gps_offset
-    data += ifd.tobytes()
-
-    for _ in range(2):
-        data += struct.pack("<H", 1)
-        data += struct.pack("<HHLL", 65000, 1, len(payload), gps_offset + 2 + 12 + 4)
-        data += struct.pack("<L", 0)
-    data += payload
-
-    exif = Image.Exif()
-    exif.load(data)
-    assert exif.get_ifd(34665)[65000] == payload
-    with pytest.warns(UserWarning, match="Tag data larger than file"):
-        assert 65000 not in exif.get_ifd(34853)
+def test_overlapping_tag_offsets(tmp_path: Path) -> None:
+    with Image.open("Tests/images/overlapping_tag_offsets.tiff") as reloaded:
+        reloaded.seek(1)
+        exif = reloaded.getexif()
+        with pytest.warns(UserWarning, match="Overlapping tag data. Skipping tag 269"):
+            exif.get(269)
 
 
 def test_tag_group_data() -> None:

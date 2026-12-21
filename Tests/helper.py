@@ -85,14 +85,10 @@ def assert_image_equal(a: Image.Image, b: Image.Image, msg: str | None = None) -
 
 
 def assert_image_equal_tofile(
-    a: Image.Image,
-    filename: str | Path,
-    msg: str | None = None,
-    mode: str | None = None,
+    a: Image.Image, filename: str | Path, msg: str | None = None
 ) -> None:
     with Image.open(filename) as im:
-        converted_im = im.convert(mode) if mode else im
-        assert_image_equal(a, converted_im, msg)
+        assert_image_equal(a, im, msg)
 
 
 def assert_image_similar(
@@ -271,6 +267,10 @@ def is_ppc64le() -> bool:
     import platform
 
     return platform.machine() == "ppc64le"
+
+
+def is_android() -> bool:
+    return sys.platform.startswith("android")
 
 
 def is_win32() -> bool:

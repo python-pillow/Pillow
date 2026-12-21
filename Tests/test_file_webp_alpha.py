@@ -87,6 +87,17 @@ def test_write_rgba(tmp_path: Path) -> None:
         assert_image_similar(image, pil_image, 1.0)
 
 
+def test_write_rgb_transparency(tmp_path: Path) -> None:
+    temp_file = tmp_path / "temp.webp"
+
+    im = Image.new("RGB", (2, 1))
+    im.info["transparency"] = (0, 0, 0)
+    im.save(temp_file)
+
+    with Image.open(temp_file) as reloaded:
+        assert reloaded.mode == "RGBA"
+
+
 def test_keep_rgb_values_when_transparent(tmp_path: Path) -> None:
     """
     Saving transparent pixels should retain their original RGB values
