@@ -16,15 +16,15 @@ ImagingReduceNxN(Imaging imOut, Imaging imIn, int box[4], int xscale, int yscale
     /* The most general implementation for any xscale and yscale
      */
     int x, y, xx, yy;
-    UINT32 multiplier = division_UINT32(yscale * xscale, 8);
-    UINT32 amend = yscale * xscale / 2;
+    uint64_t scale = (uint64_t)yscale * xscale;
+    uint64_t amend = scale / 2;
 
     if (imIn->image8) {
         for (y = 0; y < box[3] / yscale; y++) {
             int yy_from = box[1] + y * yscale;
             for (x = 0; x < box[2] / xscale; x++) {
                 int xx_from = box[0] + x * xscale;
-                UINT32 ss = amend;
+                uint64_t ss = amend;
                 for (yy = yy_from; yy < yy_from + yscale - 1; yy += 2) {
                     UINT8 *line0 = (UINT8 *)imIn->image8[yy];
                     UINT8 *line1 = (UINT8 *)imIn->image8[yy + 1];
@@ -45,7 +45,7 @@ ImagingReduceNxN(Imaging imOut, Imaging imIn, int box[4], int xscale, int yscale
                         ss += line[xx + 0];
                     }
                 }
-                imOut->image8[y][x] = (ss * multiplier) >> 24;
+                imOut->image8[y][x] = ss / scale;
             }
         }
     } else {
@@ -55,7 +55,7 @@ ImagingReduceNxN(Imaging imOut, Imaging imIn, int box[4], int xscale, int yscale
                 for (x = 0; x < box[2] / xscale; x++) {
                     int xx_from = box[0] + x * xscale;
                     UINT32 v;
-                    UINT32 ss0 = amend, ss3 = amend;
+                    uint64_t ss0 = amend, ss3 = amend;
                     for (yy = yy_from; yy < yy_from + yscale - 1; yy += 2) {
                         UINT8 *line0 = (UINT8 *)imIn->image[yy];
                         UINT8 *line1 = (UINT8 *)imIn->image[yy + 1];
@@ -81,16 +81,14 @@ ImagingReduceNxN(Imaging imOut, Imaging imIn, int box[4], int xscale, int yscale
                             ss3 += line[xx * 4 + 3];
                         }
                     }
-                    v = MAKE_UINT32(
-                        (ss0 * multiplier) >> 24, 0, 0, (ss3 * multiplier) >> 24
-                    );
+                    v = MAKE_UINT32(ss0 / scale, 0, 0, ss3 / scale);
                     memcpy(imOut->image[y] + x * sizeof(v), &v, sizeof(v));
                 }
             } else if (imIn->bands == 3) {
                 for (x = 0; x < box[2] / xscale; x++) {
                     int xx_from = box[0] + x * xscale;
                     UINT32 v;
-                    UINT32 ss0 = amend, ss1 = amend, ss2 = amend;
+                    uint64_t ss0 = amend, ss1 = amend, ss2 = amend;
                     for (yy = yy_from; yy < yy_from + yscale - 1; yy += 2) {
                         UINT8 *line0 = (UINT8 *)imIn->image[yy];
                         UINT8 *line1 = (UINT8 *)imIn->image[yy + 1];
@@ -121,19 +119,14 @@ ImagingReduceNxN(Imaging imOut, Imaging imIn, int box[4], int xscale, int yscale
                             ss2 += line[xx * 4 + 2];
                         }
                     }
-                    v = MAKE_UINT32(
-                        (ss0 * multiplier) >> 24,
-                        (ss1 * multiplier) >> 24,
-                        (ss2 * multiplier) >> 24,
-                        0
-                    );
+                    v = MAKE_UINT32(ss0 / scale, ss1 / scale, ss2 / scale, 0);
                     memcpy(imOut->image[y] + x * sizeof(v), &v, sizeof(v));
                 }
             } else {  // bands == 4
                 for (x = 0; x < box[2] / xscale; x++) {
                     int xx_from = box[0] + x * xscale;
                     UINT32 v;
-                    UINT32 ss0 = amend, ss1 = amend, ss2 = amend, ss3 = amend;
+                    uint64_t ss0 = amend, ss1 = amend, ss2 = amend, ss3 = amend;
                     for (yy = yy_from; yy < yy_from + yscale - 1; yy += 2) {
                         UINT8 *line0 = (UINT8 *)imIn->image[yy];
                         UINT8 *line1 = (UINT8 *)imIn->image[yy + 1];
@@ -169,12 +162,7 @@ ImagingReduceNxN(Imaging imOut, Imaging imIn, int box[4], int xscale, int yscale
                             ss3 += line[xx * 4 + 3];
                         }
                     }
-                    v = MAKE_UINT32(
-                        (ss0 * multiplier) >> 24,
-                        (ss1 * multiplier) >> 24,
-                        (ss2 * multiplier) >> 24,
-                        (ss3 * multiplier) >> 24
-                    );
+                    v = MAKE_UINT32(ss0 / scale, ss1 / scale, ss2 / scale, ss3 / scale);
                     memcpy(imOut->image[y] + x * sizeof(v), &v, sizeof(v));
                 }
             }
@@ -188,15 +176,15 @@ ImagingReduce1xN(Imaging imOut, Imaging imIn, int box[4], int yscale) {
      */
     int x, y, yy;
     int xscale = 1;
-    UINT32 multiplier = division_UINT32(yscale * xscale, 8);
-    UINT32 amend = yscale * xscale / 2;
+    uint64_t scale = (uint64_t)yscale * xscale;
+    uint64_t amend = scale / 2;
 
     if (imIn->image8) {
         for (y = 0; y < box[3] / yscale; y++) {
             int yy_from = box[1] + y * yscale;
             for (x = 0; x < box[2] / xscale; x++) {
                 int xx = box[0] + x * xscale;
-                UINT32 ss = amend;
+                uint64_t ss = amend;
                 for (yy = yy_from; yy < yy_from + yscale - 1; yy += 2) {
                     UINT8 *line0 = (UINT8 *)imIn->image8[yy];
                     UINT8 *line1 = (UINT8 *)imIn->image8[yy + 1];
@@ -206,7 +194,7 @@ ImagingReduce1xN(Imaging imOut, Imaging imIn, int box[4], int yscale) {
                     UINT8 *line = (UINT8 *)imIn->image8[yy];
                     ss += line[xx + 0];
                 }
-                imOut->image8[y][x] = (ss * multiplier) >> 24;
+                imOut->image8[y][x] = ss / scale;
             }
         }
     } else {
@@ -216,7 +204,7 @@ ImagingReduce1xN(Imaging imOut, Imaging imIn, int box[4], int yscale) {
                 for (x = 0; x < box[2] / xscale; x++) {
                     int xx = box[0] + x * xscale;
                     UINT32 v;
-                    UINT32 ss0 = amend, ss3 = amend;
+                    uint64_t ss0 = amend, ss3 = amend;
                     for (yy = yy_from; yy < yy_from + yscale - 1; yy += 2) {
                         UINT8 *line0 = (UINT8 *)imIn->image[yy];
                         UINT8 *line1 = (UINT8 *)imIn->image[yy + 1];
@@ -228,16 +216,14 @@ ImagingReduce1xN(Imaging imOut, Imaging imIn, int box[4], int yscale) {
                         ss0 += line[xx * 4 + 0];
                         ss3 += line[xx * 4 + 3];
                     }
-                    v = MAKE_UINT32(
-                        (ss0 * multiplier) >> 24, 0, 0, (ss3 * multiplier) >> 24
-                    );
+                    v = MAKE_UINT32(ss0 / scale, 0, 0, ss3 / scale);
                     memcpy(imOut->image[y] + x * sizeof(v), &v, sizeof(v));
                 }
             } else if (imIn->bands == 3) {
                 for (x = 0; x < box[2] / xscale; x++) {
                     int xx = box[0] + x * xscale;
                     UINT32 v;
-                    UINT32 ss0 = amend, ss1 = amend, ss2 = amend;
+                    uint64_t ss0 = amend, ss1 = amend, ss2 = amend;
                     for (yy = yy_from; yy < yy_from + yscale - 1; yy += 2) {
                         UINT8 *line0 = (UINT8 *)imIn->image[yy];
                         UINT8 *line1 = (UINT8 *)imIn->image[yy + 1];
@@ -251,19 +237,14 @@ ImagingReduce1xN(Imaging imOut, Imaging imIn, int box[4], int yscale) {
                         ss1 += line[xx * 4 + 1];
                         ss2 += line[xx * 4 + 2];
                     }
-                    v = MAKE_UINT32(
-                        (ss0 * multiplier) >> 24,
-                        (ss1 * multiplier) >> 24,
-                        (ss2 * multiplier) >> 24,
-                        0
-                    );
+                    v = MAKE_UINT32(ss0 / scale, ss1 / scale, ss2 / scale, 0);
                     memcpy(imOut->image[y] + x * sizeof(v), &v, sizeof(v));
                 }
             } else {  // bands == 4
                 for (x = 0; x < box[2] / xscale; x++) {
                     int xx = box[0] + x * xscale;
                     UINT32 v;
-                    UINT32 ss0 = amend, ss1 = amend, ss2 = amend, ss3 = amend;
+                    uint64_t ss0 = amend, ss1 = amend, ss2 = amend, ss3 = amend;
                     for (yy = yy_from; yy < yy_from + yscale - 1; yy += 2) {
                         UINT8 *line0 = (UINT8 *)imIn->image[yy];
                         UINT8 *line1 = (UINT8 *)imIn->image[yy + 1];
@@ -279,12 +260,7 @@ ImagingReduce1xN(Imaging imOut, Imaging imIn, int box[4], int yscale) {
                         ss2 += line[xx * 4 + 2];
                         ss3 += line[xx * 4 + 3];
                     }
-                    v = MAKE_UINT32(
-                        (ss0 * multiplier) >> 24,
-                        (ss1 * multiplier) >> 24,
-                        (ss2 * multiplier) >> 24,
-                        (ss3 * multiplier) >> 24
-                    );
+                    v = MAKE_UINT32(ss0 / scale, ss1 / scale, ss2 / scale, ss3 / scale);
                     memcpy(imOut->image[y] + x * sizeof(v), &v, sizeof(v));
                 }
             }
@@ -298,8 +274,8 @@ ImagingReduceNx1(Imaging imOut, Imaging imIn, int box[4], int xscale) {
      */
     int x, y, xx;
     int yscale = 1;
-    UINT32 multiplier = division_UINT32(yscale * xscale, 8);
-    UINT32 amend = yscale * xscale / 2;
+    uint64_t scale = (uint64_t)yscale * xscale;
+    uint64_t amend = scale / 2;
 
     if (imIn->image8) {
         for (y = 0; y < box[3] / yscale; y++) {
@@ -307,14 +283,14 @@ ImagingReduceNx1(Imaging imOut, Imaging imIn, int box[4], int xscale) {
             UINT8 *line = (UINT8 *)imIn->image8[yy];
             for (x = 0; x < box[2] / xscale; x++) {
                 int xx_from = box[0] + x * xscale;
-                UINT32 ss = amend;
+                uint64_t ss = amend;
                 for (xx = xx_from; xx < xx_from + xscale - 1; xx += 2) {
                     ss += line[xx + 0] + line[xx + 1];
                 }
                 if (xscale & 0x01) {
                     ss += line[xx + 0];
                 }
-                imOut->image8[y][x] = (ss * multiplier) >> 24;
+                imOut->image8[y][x] = ss / scale;
             }
         }
     } else {
@@ -325,7 +301,7 @@ ImagingReduceNx1(Imaging imOut, Imaging imIn, int box[4], int xscale) {
                 for (x = 0; x < box[2] / xscale; x++) {
                     int xx_from = box[0] + x * xscale;
                     UINT32 v;
-                    UINT32 ss0 = amend, ss3 = amend;
+                    uint64_t ss0 = amend, ss3 = amend;
                     for (xx = xx_from; xx < xx_from + xscale - 1; xx += 2) {
                         ss0 += line[xx * 4 + 0] + line[xx * 4 + 4];
                         ss3 += line[xx * 4 + 3] + line[xx * 4 + 7];
@@ -334,16 +310,14 @@ ImagingReduceNx1(Imaging imOut, Imaging imIn, int box[4], int xscale) {
                         ss0 += line[xx * 4 + 0];
                         ss3 += line[xx * 4 + 3];
                     }
-                    v = MAKE_UINT32(
-                        (ss0 * multiplier) >> 24, 0, 0, (ss3 * multiplier) >> 24
-                    );
+                    v = MAKE_UINT32(ss0 / scale, 0, 0, ss3 / scale);
                     memcpy(imOut->image[y] + x * sizeof(v), &v, sizeof(v));
                 }
             } else if (imIn->bands == 3) {
                 for (x = 0; x < box[2] / xscale; x++) {
                     int xx_from = box[0] + x * xscale;
                     UINT32 v;
-                    UINT32 ss0 = amend, ss1 = amend, ss2 = amend;
+                    uint64_t ss0 = amend, ss1 = amend, ss2 = amend;
                     for (xx = xx_from; xx < xx_from + xscale - 1; xx += 2) {
                         ss0 += line[xx * 4 + 0] + line[xx * 4 + 4];
                         ss1 += line[xx * 4 + 1] + line[xx * 4 + 5];
@@ -354,19 +328,14 @@ ImagingReduceNx1(Imaging imOut, Imaging imIn, int box[4], int xscale) {
                         ss1 += line[xx * 4 + 1];
                         ss2 += line[xx * 4 + 2];
                     }
-                    v = MAKE_UINT32(
-                        (ss0 * multiplier) >> 24,
-                        (ss1 * multiplier) >> 24,
-                        (ss2 * multiplier) >> 24,
-                        0
-                    );
+                    v = MAKE_UINT32(ss0 / scale, ss1 / scale, ss2 / scale, 0);
                     memcpy(imOut->image[y] + x * sizeof(v), &v, sizeof(v));
                 }
             } else {  // bands == 4
                 for (x = 0; x < box[2] / xscale; x++) {
                     int xx_from = box[0] + x * xscale;
                     UINT32 v;
-                    UINT32 ss0 = amend, ss1 = amend, ss2 = amend, ss3 = amend;
+                    uint64_t ss0 = amend, ss1 = amend, ss2 = amend, ss3 = amend;
                     for (xx = xx_from; xx < xx_from + xscale - 1; xx += 2) {
                         ss0 += line[xx * 4 + 0] + line[xx * 4 + 4];
                         ss1 += line[xx * 4 + 1] + line[xx * 4 + 5];
@@ -379,12 +348,7 @@ ImagingReduceNx1(Imaging imOut, Imaging imIn, int box[4], int xscale) {
                         ss2 += line[xx * 4 + 2];
                         ss3 += line[xx * 4 + 3];
                     }
-                    v = MAKE_UINT32(
-                        (ss0 * multiplier) >> 24,
-                        (ss1 * multiplier) >> 24,
-                        (ss2 * multiplier) >> 24,
-                        (ss3 * multiplier) >> 24
-                    );
+                    v = MAKE_UINT32(ss0 / scale, ss1 / scale, ss2 / scale, ss3 / scale);
                     memcpy(imOut->image[y] + x * sizeof(v), &v, sizeof(v));
                 }
             }
@@ -1137,12 +1101,11 @@ ImagingReduceCorners(Imaging imOut, Imaging imIn, int box[4], int xscale, int ys
 
     if (imIn->image8) {
         if (box[2] % xscale) {
-            int scale = (box[2] % xscale) * yscale;
-            UINT32 multiplier = division_UINT32(scale, 8);
-            UINT32 amend = scale / 2;
+            uint64_t scale = (uint64_t)(box[2] % xscale) * yscale;
+            uint64_t amend = scale / 2;
             for (y = 0; y < box[3] / yscale; y++) {
                 int yy_from = box[1] + y * yscale;
-                UINT32 ss = amend;
+                uint64_t ss = amend;
                 x = box[2] / xscale;
 
                 for (yy = yy_from; yy < yy_from + yscale; yy++) {
@@ -1151,31 +1114,29 @@ ImagingReduceCorners(Imaging imOut, Imaging imIn, int box[4], int xscale, int ys
                         ss += line[xx + 0];
                     }
                 }
-                imOut->image8[y][x] = (ss * multiplier) >> 24;
+                imOut->image8[y][x] = ss / scale;
             }
         }
         if (box[3] % yscale) {
-            int scale = xscale * (box[3] % yscale);
-            UINT32 multiplier = division_UINT32(scale, 8);
-            UINT32 amend = scale / 2;
+            uint64_t scale = (uint64_t)xscale * (box[3] % yscale);
+            uint64_t amend = scale / 2;
             y = box[3] / yscale;
             for (x = 0; x < box[2] / xscale; x++) {
                 int xx_from = box[0] + x * xscale;
-                UINT32 ss = amend;
+                uint64_t ss = amend;
                 for (yy = box[1] + y * yscale; yy < box[1] + box[3]; yy++) {
                     UINT8 *line = (UINT8 *)imIn->image8[yy];
                     for (xx = xx_from; xx < xx_from + xscale; xx++) {
                         ss += line[xx + 0];
                     }
                 }
-                imOut->image8[y][x] = (ss * multiplier) >> 24;
+                imOut->image8[y][x] = ss / scale;
             }
         }
         if (box[2] % xscale && box[3] % yscale) {
-            int scale = (box[2] % xscale) * (box[3] % yscale);
-            UINT32 multiplier = division_UINT32(scale, 8);
-            UINT32 amend = scale / 2;
-            UINT32 ss = amend;
+            uint64_t scale = (uint64_t)(box[2] % xscale) * (box[3] % yscale);
+            uint64_t amend = scale / 2;
+            uint64_t ss = amend;
             x = box[2] / xscale;
             y = box[3] / yscale;
             for (yy = box[1] + y * yscale; yy < box[1] + box[3]; yy++) {
@@ -1184,17 +1145,16 @@ ImagingReduceCorners(Imaging imOut, Imaging imIn, int box[4], int xscale, int ys
                     ss += line[xx + 0];
                 }
             }
-            imOut->image8[y][x] = (ss * multiplier) >> 24;
+            imOut->image8[y][x] = ss / scale;
         }
     } else {
         if (box[2] % xscale) {
-            int scale = (box[2] % xscale) * yscale;
-            UINT32 multiplier = division_UINT32(scale, 8);
-            UINT32 amend = scale / 2;
+            uint64_t scale = (uint64_t)(box[2] % xscale) * yscale;
+            uint64_t amend = scale / 2;
             for (y = 0; y < box[3] / yscale; y++) {
                 int yy_from = box[1] + y * yscale;
                 UINT32 v;
-                UINT32 ss0 = amend, ss1 = amend, ss2 = amend, ss3 = amend;
+                uint64_t ss0 = amend, ss1 = amend, ss2 = amend, ss3 = amend;
                 x = box[2] / xscale;
 
                 for (yy = yy_from; yy < yy_from + yscale; yy++) {
@@ -1206,24 +1166,18 @@ ImagingReduceCorners(Imaging imOut, Imaging imIn, int box[4], int xscale, int ys
                         ss3 += line[xx * 4 + 3];
                     }
                 }
-                v = MAKE_UINT32(
-                    (ss0 * multiplier) >> 24,
-                    (ss1 * multiplier) >> 24,
-                    (ss2 * multiplier) >> 24,
-                    (ss3 * multiplier) >> 24
-                );
+                v = MAKE_UINT32(ss0 / scale, ss1 / scale, ss2 / scale, ss3 / scale);
                 memcpy(imOut->image[y] + x * sizeof(v), &v, sizeof(v));
             }
         }
         if (box[3] % yscale) {
-            int scale = xscale * (box[3] % yscale);
-            UINT32 multiplier = division_UINT32(scale, 8);
-            UINT32 amend = scale / 2;
+            uint64_t scale = (uint64_t)xscale * (box[3] % yscale);
+            uint64_t amend = scale / 2;
             y = box[3] / yscale;
             for (x = 0; x < box[2] / xscale; x++) {
                 int xx_from = box[0] + x * xscale;
                 UINT32 v;
-                UINT32 ss0 = amend, ss1 = amend, ss2 = amend, ss3 = amend;
+                uint64_t ss0 = amend, ss1 = amend, ss2 = amend, ss3 = amend;
                 for (yy = box[1] + y * yscale; yy < box[1] + box[3]; yy++) {
                     UINT8 *line = (UINT8 *)imIn->image[yy];
                     for (xx = xx_from; xx < xx_from + xscale; xx++) {
@@ -1233,21 +1187,15 @@ ImagingReduceCorners(Imaging imOut, Imaging imIn, int box[4], int xscale, int ys
                         ss3 += line[xx * 4 + 3];
                     }
                 }
-                v = MAKE_UINT32(
-                    (ss0 * multiplier) >> 24,
-                    (ss1 * multiplier) >> 24,
-                    (ss2 * multiplier) >> 24,
-                    (ss3 * multiplier) >> 24
-                );
+                v = MAKE_UINT32(ss0 / scale, ss1 / scale, ss2 / scale, ss3 / scale);
                 memcpy(imOut->image[y] + x * sizeof(v), &v, sizeof(v));
             }
         }
         if (box[2] % xscale && box[3] % yscale) {
-            int scale = (box[2] % xscale) * (box[3] % yscale);
-            UINT32 multiplier = division_UINT32(scale, 8);
-            UINT32 amend = scale / 2;
+            uint64_t scale = (uint64_t)(box[2] % xscale) * (box[3] % yscale);
+            uint64_t amend = scale / 2;
             UINT32 v;
-            UINT32 ss0 = amend, ss1 = amend, ss2 = amend, ss3 = amend;
+            uint64_t ss0 = amend, ss1 = amend, ss2 = amend, ss3 = amend;
             x = box[2] / xscale;
             y = box[3] / yscale;
             for (yy = box[1] + y * yscale; yy < box[1] + box[3]; yy++) {
@@ -1259,12 +1207,7 @@ ImagingReduceCorners(Imaging imOut, Imaging imIn, int box[4], int xscale, int ys
                     ss3 += line[xx * 4 + 3];
                 }
             }
-            v = MAKE_UINT32(
-                (ss0 * multiplier) >> 24,
-                (ss1 * multiplier) >> 24,
-                (ss2 * multiplier) >> 24,
-                (ss3 * multiplier) >> 24
-            );
+            v = MAKE_UINT32(ss0 / scale, ss1 / scale, ss2 / scale, ss3 / scale);
             memcpy(imOut->image[y] + x * sizeof(v), &v, sizeof(v));
         }
     }
@@ -1286,7 +1229,7 @@ ImagingReduceNxN_16bpc(
     /* The most general implementation for any xscale and yscale
      */
     int x, y, xx, yy;
-    double multiplier = 1.0 / (yscale * xscale);
+    double multiplier = 1.0 / ((double)yscale * xscale);
 
     int bigendian = isImageI16BigEndian(imIn);
     for (y = 0; y < box[3] / yscale; y++) {
@@ -1329,7 +1272,7 @@ ImagingReduceCorners_16bpc(
 
     int bigendian = isImageI16BigEndian(imIn);
     if (box[2] % xscale) {
-        double multiplier = 1.0 / ((box[2] % xscale) * yscale);
+        double multiplier = 1.0 / ((double)(box[2] % xscale) * yscale);
         for (y = 0; y < box[3] / yscale; y++) {
             int yy_from = box[1] + y * yscale;
             double ss = 0;
@@ -1346,7 +1289,7 @@ ImagingReduceCorners_16bpc(
         }
     }
     if (box[3] % yscale) {
-        double multiplier = 1.0 / (xscale * (box[3] % yscale));
+        double multiplier = 1.0 / ((double)xscale * (box[3] % yscale));
         y = box[3] / yscale;
         UINT8 *lineOut = imOut->image8[y];
         for (x = 0; x < box[2] / xscale; x++) {
@@ -1363,7 +1306,7 @@ ImagingReduceCorners_16bpc(
         }
     }
     if (box[2] % xscale && box[3] % yscale) {
-        double multiplier = 1.0 / ((box[2] % xscale) * (box[3] % yscale));
+        double multiplier = 1.0 / ((double)(box[2] % xscale) * (box[3] % yscale));
         double ss = 0;
         x = box[2] / xscale;
         y = box[3] / yscale;
@@ -1386,7 +1329,7 @@ ImagingReduceNxN_32bpc(
     /* The most general implementation for any xscale and yscale
      */
     int x, y, xx, yy;
-    double multiplier = 1.0 / (yscale * xscale);
+    double multiplier = 1.0 / ((double)yscale * xscale);
 
     switch (imIn->type) {
         case IMAGING_TYPE_INT32:
@@ -1464,7 +1407,7 @@ ImagingReduceCorners_32bpc(
     switch (imIn->type) {
         case IMAGING_TYPE_INT32:
             if (box[2] % xscale) {
-                double multiplier = 1.0 / ((box[2] % xscale) * yscale);
+                double multiplier = 1.0 / ((double)(box[2] % xscale) * yscale);
                 for (y = 0; y < box[3] / yscale; y++) {
                     int yy_from = box[1] + y * yscale;
                     double ss = 0;
@@ -1479,7 +1422,7 @@ ImagingReduceCorners_32bpc(
                 }
             }
             if (box[3] % yscale) {
-                double multiplier = 1.0 / (xscale * (box[3] % yscale));
+                double multiplier = 1.0 / ((double)xscale * (box[3] % yscale));
                 y = box[3] / yscale;
                 for (x = 0; x < box[2] / xscale; x++) {
                     int xx_from = box[0] + x * xscale;
@@ -1494,7 +1437,8 @@ ImagingReduceCorners_32bpc(
                 }
             }
             if (box[2] % xscale && box[3] % yscale) {
-                double multiplier = 1.0 / ((box[2] % xscale) * (box[3] % yscale));
+                double multiplier =
+                    1.0 / ((double)(box[2] % xscale) * (box[3] % yscale));
                 double ss = 0;
                 x = box[2] / xscale;
                 y = box[3] / yscale;
@@ -1510,7 +1454,7 @@ ImagingReduceCorners_32bpc(
 
         case IMAGING_TYPE_FLOAT32:
             if (box[2] % xscale) {
-                double multiplier = 1.0 / ((box[2] % xscale) * yscale);
+                double multiplier = 1.0 / ((double)(box[2] % xscale) * yscale);
                 for (y = 0; y < box[3] / yscale; y++) {
                     int yy_from = box[1] + y * yscale;
                     double ss = 0;
@@ -1525,7 +1469,7 @@ ImagingReduceCorners_32bpc(
                 }
             }
             if (box[3] % yscale) {
-                double multiplier = 1.0 / (xscale * (box[3] % yscale));
+                double multiplier = 1.0 / ((double)xscale * (box[3] % yscale));
                 y = box[3] / yscale;
                 for (x = 0; x < box[2] / xscale; x++) {
                     int xx_from = box[0] + x * xscale;
@@ -1540,7 +1484,8 @@ ImagingReduceCorners_32bpc(
                 }
             }
             if (box[2] % xscale && box[3] % yscale) {
-                double multiplier = 1.0 / ((box[2] % xscale) * (box[3] % yscale));
+                double multiplier =
+                    1.0 / ((double)(box[2] % xscale) * (box[3] % yscale));
                 double ss = 0;
                 x = box[2] / xscale;
                 y = box[3] / yscale;

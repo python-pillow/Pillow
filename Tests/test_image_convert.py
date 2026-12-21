@@ -368,6 +368,22 @@ def test_trns_to_pa(mode: str, value: int | tuple[int, int, int]) -> None:
     assert im_pa.getchannel("A").get_flattened_data() == (255, 0)
 
 
+@pytest.mark.parametrize(
+    "mode, convert_mode",
+    (
+        ("La", "RGBA"),
+        ("RGBa", "LA"),
+    ),
+)
+def test_premultiplied_alpha(mode: str, convert_mode: str) -> None:
+    color = (100,) * (len(mode) - 1)
+    alpha = (100,)
+    im = Image.new(mode, (1, 1), color + alpha)
+
+    converted_im = im.convert(convert_mode)
+    assert converted_im.getpixel((0, 0)) == (255,) * (len(convert_mode) - 1) + alpha
+
+
 rgb2xyz_matrix = (
     0.412453, 0.357580, 0.180423, 0,
     0.212671, 0.715160, 0.072169, 0,
@@ -433,11 +449,11 @@ def test_matrix_xyz(mode: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "mode, matrix", (("L", (0.5, 0.5, 0, 0)), ("RGB", rgb2xyz_matrix))
+    "mode, matrix", (("L", (0.299, 0.587, 0.114, 0)), ("RGB", rgb2xyz_matrix))
 )
 def test_matrix_transparency(mode: str, matrix: tuple[float, ...]) -> None:
-    im = Image.new("RGB", (1, 1), (255, 0, 101))
-    im.info["transparency"] = (255, 0, 101)
+    im = Image.new("RGB", (1, 1), (7, 53, 64))
+    im.info["transparency"] = (7, 53, 64)
 
     converted_im = im.convert(mode, matrix)
     assert converted_im.info["transparency"] == converted_im.getpixel((0, 0))

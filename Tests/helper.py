@@ -85,14 +85,10 @@ def assert_image_equal(a: Image.Image, b: Image.Image, msg: str | None = None) -
 
 
 def assert_image_equal_tofile(
-    a: Image.Image,
-    filename: str | Path,
-    msg: str | None = None,
-    mode: str | None = None,
+    a: Image.Image, filename: str | Path, msg: str | None = None
 ) -> None:
     with Image.open(filename) as im:
-        converted_im = im.convert(mode) if mode else im
-        assert_image_equal(a, converted_im, msg)
+        assert_image_equal(a, im, msg)
 
 
 def assert_image_similar(
@@ -150,7 +146,15 @@ def skip_if_tsan(reason: str = "Test skipped on TSAN run") -> pytest.MarkDecorat
 
 def skip_unless_feature(feature: str) -> pytest.MarkDecorator:
     reason = f"{feature} not available"
-    return pytest.mark.skipif(not features.check(feature), reason=reason)
+    has_feature = features.check(feature)
+    mark = pytest.mark.skipif(not has_feature, reason=reason)
+    if (
+        has_feature
+        and feature in {"freetype2", "raqm"}
+        and features.version("freetype2") == "2.14.2"
+    ):
+        mark = pytest.mark.valgrind_known_leak("freetype2 is 2.14.2")(mark)
+    return mark
 
 
 def has_feature_version(feature: str, required: str) -> bool:
@@ -172,27 +176,6 @@ def skip_unless_feature_version(
     version_required = parse_version(required)
     version_available = parse_version(version)
     return pytest.mark.skipif(version_available < version_required, reason=reason)
-
-
-def mark_if_feature_version(
-    mark: pytest.MarkDecorator,
-    feature: str,
-    version_blacklist: str,
-    reason: str | None = None,
-) -> pytest.MarkDecorator:
-    version = features.version(feature)
-    if version is None:
-        return pytest.mark.pil_noop_mark()
-    if reason is None:
-        reason = f"{feature} is {version_blacklist}"
-    version_required = parse_version(version_blacklist)
-    version_available = parse_version(version)
-    if (
-        version_available.major == version_required.major
-        and version_available.minor == version_required.minor
-    ):
-        return mark(reason=reason)
-    return pytest.mark.pil_noop_mark()
 
 
 def is_pypy() -> bool:
@@ -284,6 +267,10 @@ def is_ppc64le() -> bool:
     import platform
 
     return platform.machine() == "ppc64le"
+
+
+def is_android() -> bool:
+    return sys.platform.startswith("android")
 
 
 def is_win32() -> bool:

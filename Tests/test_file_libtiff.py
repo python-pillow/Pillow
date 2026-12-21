@@ -192,7 +192,7 @@ class TestFileLibTiff(LibTiffTestCase):
         for tag, value in itertools.chain(reloaded.items(), original.items()):
             if tag not in ignored:
                 val = original[tag]
-                if tag.endswith("Resolution"):
+                if tag in {"XResolution", "YResolution"}:
                     if legacy_api:
                         assert val[0][0] / val[0][1] == (
                             4294967295 / 113653537
@@ -793,7 +793,7 @@ class TestFileLibTiff(LibTiffTestCase):
         fn = im.fp.fileno()
 
         os.fstat(fn)
-        im.load()  # this should close it.
+        im.close()  # this should close it.
         with pytest.raises(OSError):
             os.fstat(fn)
         im = None  # this should force even more closed.
@@ -1142,7 +1142,9 @@ class TestFileLibTiff(LibTiffTestCase):
         with Image.open(filename) as im:
             assert im.mode == "RGB"
             assert im.size == (256, 256)
-            assert im.tile == [("libtiff", (0, 0, 256, 256), 0, ("RGB", False, 5122))]
+            assert im.tile == [
+                ("libtiff", (0, 0, 256, 256), 0, ("RGB", False, 5122, 0, 0))
+            ]
             im.load()
 
             assert_image_equal_tofile(im, "Tests/images/pil168.png")
@@ -1152,7 +1154,8 @@ class TestFileLibTiff(LibTiffTestCase):
         with Image.open("Tests/images/copyleft.tiff") as im:
             assert im.mode == "RGB"
 
-            assert_image_equal_tofile(im, "Tests/images/copyleft.png", mode="RGB")
+            with Image.open("Tests/images/copyleft.png") as im2:
+                assert_image_equal(im, im2.convert("RGB"))
 
     def test_sampleformat_write(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
@@ -1346,9 +1349,12 @@ class TestFileLibTiff(LibTiffTestCase):
         ) as im:
             assert_image_equal_tofile(im, "Tests/images/old-style-jpeg-compression.png")
 
-    @pytest.mark.parametrize(
-        "file_name, mode, size, tile",
-        [
+    def test_wrong_bits_per_sample(self) -> None:
+        with pytest.warns(UserWarning, match="Overlapping tag data. Skipping tag 258"):
+            with pytest.raises(Image.UnidentifiedImageError):
+                Image.open("Tests/images/tiff_wrong_bits_per_sample_2.tiff")
+
+        for file_name, mode, size, tile in (
             (
                 "tiff_wrong_bits_per_sample.tiff",
                 "RGBA",
@@ -1356,31 +1362,17 @@ class TestFileLibTiff(LibTiffTestCase):
                 [("raw", (0, 0, 52, 53), 160, ("RGBA", 0, 1))],
             ),
             (
-                "tiff_wrong_bits_per_sample_2.tiff",
-                "RGB",
-                (16, 16),
-                [("raw", (0, 0, 16, 16), 8, ("RGB", 0, 1))],
-            ),
-            (
                 "tiff_wrong_bits_per_sample_3.tiff",
                 "RGBA",
                 (512, 256),
-                [("libtiff", (0, 0, 512, 256), 0, ("RGBA", False, 48782))],
+                [("libtiff", (0, 0, 512, 256), 0, ("RGBA", False, 48782, 0, 0))],
             ),
-        ],
-    )
-    def test_wrong_bits_per_sample(
-        self,
-        file_name: str,
-        mode: str,
-        size: tuple[int, int],
-        tile: list[tuple[str, tuple[int, int, int, int], int, tuple[Any, ...]]],
-    ) -> None:
-        with Image.open("Tests/images/" + file_name) as im:
-            assert im.mode == mode
-            assert im.size == size
-            assert im.tile == tile
-            im.load()
+        ):
+            with Image.open("Tests/images/" + file_name) as im:
+                assert im.mode == mode
+                assert im.size == size
+                assert im.tile == tile
+                im.load()
 
     def test_no_rows_per_strip(self) -> None:
         # This image does not have a RowsPerStrip TIFF tag
@@ -1503,7 +1495,7 @@ class TestFileLibTiff(LibTiffTestCase):
         monkeypatch.setattr(TiffImagePlugin, "READ_LIBTIFF", True)
         with Image.open("Tests/images/tiff_overflow_rows_per_strip.tif") as im:
             # Assert that the error code is IMAGING_CODEC_MEMORY
-            with pytest.raises(OSError, match="decoder error -9"):
+            with pytest.raises(OSError, match="out of memory when reading image file"):
                 im.load()
 
     def test_rgba_rows_per_strip_greater_than_height(self) -> None:
@@ -1577,6 +1569,18 @@ class TestFileLibTiff(LibTiffTestCase):
         # the end of its buffer
         with pytest.raises(SyntaxError, match="unknown pixel mode"):
             TiffImagePlugin.TiffImageFile(io.BytesIO(base64.b64decode(data)))
+
+    def test_tile_decompression_bomb(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        infile = "Tests/images/tiff_16bit_RGB.tiff"
+
+        monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 256 * 256 - 1)
+        with pytest.warns(Image.DecompressionBombWarning):
+            with Image.open(infile) as im:
+                assert_image_equal_tofile(im, "Tests/images/tiff_16bit_RGB_target.png")
+
+        monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 128 * 256 - 1)
+        with pytest.raises(Image.DecompressionBombError):
+            Image.open(infile)
 
     @pytest.mark.parametrize("compression", ("tiff_adobe_deflate", "jpeg"))
     def test_save_multistrip(self, compression: str, tmp_path: Path) -> None:

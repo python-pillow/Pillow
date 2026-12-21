@@ -345,6 +345,15 @@ def test_pdf_info(tmp_path: Path) -> None:
         check_pdf_pages_consistency(pdf)
 
 
+def test_pdf_info_carriage_return(tmp_path: Path) -> None:
+    text = "不"
+    assert b"\r" in PdfParser.encode_text(text)
+    pdf_filename = helper_save_as_pdf(tmp_path, "RGB", title=text)
+
+    with PdfParser.PdfParser(pdf_filename) as pdf:
+        assert pdf.info.Title == text
+
+
 def test_pdf_append_to_bytesio() -> None:
     im = hopper("RGB")
     f = io.BytesIO()

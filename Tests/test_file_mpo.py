@@ -112,13 +112,18 @@ def test_frame_size() -> None:
     with Image.open("Tests/images/frame_size.mpo") as im:
         assert im.size == (56, 70)
         im.load()
+        assert "dpi" in im.info
+        assert len(im.getexif()) == 13
 
         im.seek(1)
         assert im.size == (349, 434)
+        assert "dpi" not in im.info
+        assert len(im.getexif()) == 0
         im.load()
 
         im.seek(0)
         assert im.size == (56, 70)
+        assert len(im.getexif()) == 13
 
 
 def test_ignore_frame_size() -> None:
@@ -243,6 +248,20 @@ def test_mp_no_data() -> None:
     with Image.open("Tests/images/sugarshack_no_data.mpo") as im:
         with pytest.raises(ValueError):
             im.seek(1)
+
+
+def test_mp_no_start_of_scan() -> None:
+    with open("Tests/images/sugarshack.mpo", "rb") as fp:
+        data = bytearray(fp.read())
+
+    # Remove the start of scan markers from the second frame
+    offset = 60008
+    while (offset := data.find(b"\xff\xda", offset)) != -1:
+        data[offset + 1] = 0
+
+    with Image.open(BytesIO(data)) as im:
+        im.seek(1)
+        assert im.tile == []
 
 
 @pytest.mark.parametrize("test_file", test_files)

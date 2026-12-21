@@ -45,6 +45,7 @@ from ._util import DeferredError, is_path
 
 TYPE_CHECKING = False
 if TYPE_CHECKING:
+    from collections.abc import MutableMapping
     from typing import IO, Any, Self
 
     from ._typing import StrOrBytesPath
@@ -240,14 +241,14 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
     def get_child_images(self) -> list[ImageFile]:
         child_images = []
         exif = self.getexif()
-        ifds = []
+        ifds: list[tuple[MutableMapping[int, Any] | None, int]] = []
         if ExifTags.Base.SubIFDs in exif:
             subifd_offsets = exif[ExifTags.Base.SubIFDs]
             if subifd_offsets:
                 if not isinstance(subifd_offsets, tuple):
                     subifd_offsets = (subifd_offsets,)
                 ifds = [
-                    (exif._get_ifd_dict(subifd_offset), subifd_offset)
+                    (exif._get_ifd(subifd_offset), subifd_offset)
                     for subifd_offset in set(subifd_offsets)
                 ]
         ifd1 = exif.get_ifd(ExifTags.IFD.IFD1)
@@ -263,9 +264,11 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
                 offset = current_offset
 
             fp = self.fp
+            formats = ["TIFF"]
             if ifd is not None:
                 thumbnail_offset = ifd.get(ExifTags.Base.JpegIFOffset)
                 if thumbnail_offset is not None:
+                    formats = ["JPEG"]
                     thumbnail_offset += getattr(self, "_exif_offset", 0)
                     self.fp.seek(thumbnail_offset)
 
@@ -274,12 +277,10 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
                     data = self.fp.read(length)
                     fp = io.BytesIO(data)
 
-            with Image.open(fp) as im:
+            with Image.open(fp, formats=formats) as im:
                 from . import TiffImagePlugin
 
-                if thumbnail_offset is None and isinstance(
-                    im, TiffImagePlugin.TiffImageFile
-                ):
+                if isinstance(im, TiffImagePlugin.TiffImageFile):
                     im._frame_pos = {ifd_offset: None}
                     im._seek_to(0)
                 im.load()
@@ -404,9 +405,6 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
             # sort tiles in file order
             self.tile.sort(key=_tilesort)
 
-            # FIXME: This is a hack to handle TIFF's JpegTables tag.
-            prefix = getattr(self, "tile_prefix", b"")
-
             # Remove consecutive duplicates that only differ by their offset
             self.tile = [
                 list(tiles)[-1]
@@ -430,14 +428,22 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
                         decoder.setfd(self.fp)
                         err_code = decoder.decode(b"")[1]
                     else:
-                        b = prefix
+                        b = b""
                         while True:
                             read_bytes = self.decodermaxblock
+
+                            # If the decoder has not consumed the data it already
+                            # has, read at least as much again, so that data is
+                            # not passed to the decoder repeatedly in small steps
+                            read_bytes = max(read_bytes, len(b))
+
                             if i + 1 < len(self.tile):
+                                # Do not request to read past the next tile
                                 next_offset = self.tile[i + 1].offset
                                 if next_offset > offset:
                                     read_bytes = next_offset - offset
                             if fp_length is not None:
+                                # Do not request to read past the end of the file
                                 read_bytes = min(read_bytes, max(fp_length - offset, 0))
                             try:
                                 s = read(read_bytes)
@@ -458,6 +464,7 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
                                         f"({len(b)} bytes not processed)"
                                     )
                                     raise OSError(msg)
+                            offset += len(s)
 
                             b += s
                             n, err_code = decoder.decode(b)
@@ -612,7 +619,7 @@ class Parser:
 
     incremental = None
     image: ImageFile | None = None
-    data: bytes | None = None
+    data: bytearray | None = None
     decoder: Image.core.ImagingDecoder | PyDecoder | None = None
     offset = 0
     finished = 0
@@ -638,9 +645,8 @@ class Parser:
             return
 
         if self.data is None:
-            self.data = data
-        else:
-            self.data += data
+            self.data = bytearray()
+        self.data += data
 
         # parse what we have
         if self.decoder and self.image:

@@ -244,6 +244,7 @@ static inline int
 should_draw_dash(int i, int *dash_offset, PyObject *dash) {
     i += *dash_offset;
     int total = 0;
+    int draw = 0;
     int tuple_index = -1;
     int tuple_size = PyTuple_GET_SIZE(dash);
     while (total <= i) {
@@ -260,8 +261,9 @@ should_draw_dash(int i, int *dash_offset, PyObject *dash) {
             return 0;
         }
         total += v;
+        draw = !draw;
     }
-    return tuple_index % 2 == 0;
+    return draw;
 }
 
 static inline void
@@ -924,7 +926,7 @@ ImagingDrawPolygon(
 int
 ImagingDrawBitmap(Imaging im, int x0, int y0, Imaging bitmap, const void *ink, int op) {
     return ImagingFill2(
-        im, ink, bitmap, x0, y0, x0 + bitmap->xsize, y0 + bitmap->ysize
+        im, ink, bitmap, x0, y0, x0 + bitmap->xsize, y0 + bitmap->ysize, op
     );
 }
 

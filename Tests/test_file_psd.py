@@ -134,11 +134,13 @@ def test_seek_mode_change() -> None:
     with Image.open(test_file) as im:
         im.load()
         assert im.mode == "RGB"
+        expected = im.convert("RGBA")
 
         # Assert that C image is cleared after mode change
         im.seek(2)
         assert im.mode == "RGBA"
         assert im._im is None
+        assert_image_equal(im, expected)
 
 
 def test_seek_eoferror() -> None:

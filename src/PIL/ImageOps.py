@@ -322,6 +322,9 @@ def contain(
     :return: An image.
     """
 
+    if size[0] < 0 or size[1] < 0:
+        msg = "Width and height must be >= 0"
+        raise ValueError(msg)
     if image.height == 0:
         return image.crop((0, 0, size[0], 0))
     im_ratio = image.width / image.height
@@ -361,6 +364,9 @@ def cover(
     :return: An image.
     """
 
+    if size[0] < 0 or size[1] < 0:
+        msg = "Width and height must be >= 0"
+        raise ValueError(msg)
     if image.width == 0:
         return image.crop((0, 0, 0, size[1]))
     if image.height == 0:
@@ -389,12 +395,8 @@ def _new_with_fill(
     if image.palette:
         mode = image.palette.mode
         palette = ImagePalette.ImagePalette(mode, image.getpalette(mode))
-        if isinstance(color, tuple) and len(color) in (3, 4):
-            if image.mode == "PA":
-                alpha = color[3] if len(color) == 4 else 255
-                color = (palette.getcolor(color[:3], image), alpha)
-            else:
-                color = palette.getcolor(color, image)
+        if isinstance(color, tuple):
+            color = palette._get_fill(color, image)
     else:
         palette = None
     out = Image.new(image.mode, size, color)
@@ -574,7 +576,8 @@ def expand(
                    all four sides. A 2-tuple specifies the horizontal and
                    vertical border widths. A 4-tuple specifies the widths of
                    the left, top, right and bottom borders.
-    :param fill: Pixel fill value (a color value).  Default is 0 (black).
+    :param fill: Border color. The default is 0 (a black border in grayscale or
+                   RGB images, and a transparent border in RGBA images).
     :return: An image.
     """
     left, top, right, bottom = _border(border)

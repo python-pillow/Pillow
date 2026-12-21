@@ -82,9 +82,7 @@ class AvifImageFile(ImageFile.SeekableImageFile):
 
         assert self.fp is not None
         self._decoder = _avif.AvifDecoder(
-            self.fp.read(),
-            DECODE_CODEC_CHOICE,
-            _get_default_max_threads(),
+            self.fp.read(), DECODE_CODEC_CHOICE, _get_default_max_threads()
         )
 
         # Get info from decoder
@@ -124,7 +122,14 @@ class AvifImageFile(ImageFile.SeekableImageFile):
         if self._im is None:
             # We need to load the image data for this frame
             data, timescale, pts_in_timescales, duration_in_timescales = (
-                self._decoder.get_frame(self.__frame)
+                self._decoder.get_frame(
+                    self.__frame,
+                    (
+                        max(1, Image.MAX_IMAGE_PIXELS // 2)
+                        if Image.MAX_IMAGE_PIXELS is not None
+                        else 0
+                    ),
+                )
             )
             if not self.is_animated:
                 del self._decoder
@@ -194,7 +199,10 @@ def _save(
             exif_data.load(exif)
         if ExifTags.Base.Orientation in exif_data:
             exif_orientation = exif_data.pop(ExifTags.Base.Orientation)
-            exif = exif_data.tobytes() if exif_data else b""
+            try:
+                exif = exif_data.tobytes() if exif_data else b""
+            finally:
+                exif_data[ExifTags.Base.Orientation] = exif_orientation
         elif isinstance(exif, Image.Exif):
             exif = exif_data.tobytes()
 

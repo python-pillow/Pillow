@@ -50,12 +50,15 @@ def create_gbr_image(info: dict[str, int] = {}, magic_number: bytes = b"") -> By
 
 
 def test_invalid_file() -> None:
+    f = create_gbr_image({"header_size": 0})
+    with pytest.raises(SyntaxError, match="not a GIMP brush"):
+        GbrImagePlugin.GbrImageFile(f)
+
     for f in [
-        create_gbr_image({"header_size": 0}),
         create_gbr_image({"width": 0}),
         create_gbr_image({"height": 0}),
     ]:
-        with pytest.raises(SyntaxError, match="not a GIMP brush"):
+        with pytest.raises(SyntaxError, match="not identified by this driver"):
             GbrImagePlugin.GbrImageFile(f)
 
     invalid_file = "Tests/images/flower.jpg"

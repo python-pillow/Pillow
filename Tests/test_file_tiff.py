@@ -24,6 +24,7 @@ from .helper import (
     hopper,
     is_pypy,
     is_win32,
+    skip_unless_feature,
     timeout_unless_slower_valgrind,
 )
 
@@ -284,20 +285,23 @@ class TestFileTiff:
             assert "dpi" not in im.info
             assert "resolution" not in im.info
 
-    def test_resolution_per_frame(self, tmp_path: Path) -> None:
+    def test_info_per_frame(self, tmp_path: Path) -> None:
         outfile = tmp_path / "temp.tif"
         im = hopper()
         im2 = im.copy()
-        im2.encoderinfo = {"dpi": (300, 300)}
+        im2.encoderinfo = {"dpi": (300, 300), "icc_profile": b"test"}
         im.save(outfile, save_all=True, append_images=[im2])
         with Image.open(outfile) as im:
             assert "dpi" not in im.info
+            assert "icc_profile" not in im.info
 
             im.seek(1)
             assert im.info["dpi"] == (300, 300)
+            assert im.info["icc_profile"] == b"test"
 
             im.seek(0)
             assert "dpi" not in im.info
+            assert "icc_profile" not in im.info
 
     def test_invalid_file(self) -> None:
         invalid_file = "Tests/images/flower.jpg"
@@ -600,7 +604,7 @@ class TestFileTiff:
             assert exif[271] == "FLIR"
 
             gps = exif.get_ifd(0x8825)
-            assert list(gps.keys()) == [0, 1, 2, 3, 4, 5, 6, 18]
+            assert gps.keys() == {0, 1, 2, 3, 4, 5, 6, 18}
             assert gps[0] == b"\x03\x02\x00\x00"
             assert gps[18] == "WGS-84"
 
@@ -680,6 +684,23 @@ class TestFileTiff:
         with Image.open(filename) as reloaded:
             assert reloaded.size == (64, 128)
             assert_image_equal(reloaded, im.transpose(method))
+
+    def test_orientation_xmp(self, tmp_path: Path) -> None:
+        outfile = tmp_path / "temp.tif"
+        im = Image.new("1", (1, 2))
+        im.save(outfile, tiffinfo={700: b'tiff:Orientation="1"'})
+        with Image.open(outfile) as im_tiff:
+            # Specifying tiffinfo when saving should override existing tag_v2
+            xmpfile = tmp_path / "xmp.tif"
+            im_tiff.save(xmpfile, tiffinfo={700: b'tiff:Orientation="5"'})
+
+        with Image.open(xmpfile) as reloaded:
+            assert isinstance(reloaded, TiffImagePlugin.TiffImageFile)
+            assert reloaded.size == (2, 1)
+
+            reloaded.load()
+            assert reloaded.tag_v2[700] == b""
+            assert reloaded.getexif()[700] == b""
 
     @pytest.mark.parametrize("mode", ("1", "L"))
     def test_photometric(self, mode: str, tmp_path: Path) -> None:
@@ -841,6 +862,23 @@ class TestFileTiff:
         infile = "Tests/images/tiff_strip_planar_raw.tif"
         with Image.open(infile) as im:
             assert_image_equal_tofile(im, "Tests/images/tiff_adobe_deflate.png")
+
+    @pytest.mark.parametrize(
+        "libtiff", (pytest.param(True, marks=skip_unless_feature("libtiff")), False)
+    )
+    def test_strip_planar_la(
+        self, monkeypatch: pytest.MonkeyPatch, libtiff: bool
+    ) -> None:
+        monkeypatch.setattr(TiffImagePlugin, "READ_LIBTIFF", libtiff)
+        with Image.open("Tests/images/tiff_strip_planar_la.tif") as im:
+            assert im.get_flattened_data() == ((30, 60), (120, 220))
+
+    def test_strip_planar_16bit_RGB_raw(self) -> None:
+        # tiffcp -c none tiff_strip_planar_16bit_RGB.tiff \
+        # tiff_strip_planar_16bit_RGB_raw.tiff
+        infile = "Tests/images/tiff_strip_planar_16bit_RGB_raw.tiff"
+        with Image.open(infile) as im:
+            assert_image_equal_tofile(im, "Tests/images/tiff_16bit_RGB_target.png")
 
     def test_strip_planar_raw_with_overviews(self) -> None:
         # gdaladdo tiff_strip_planar_raw2.tif 2 4 8 16
@@ -1142,20 +1180,6 @@ class TestFileTiff:
 
         assert_image_equal_tofile(im, tmpfile)
 
-    def test_close_on_load_exclusive(self, tmp_path: Path) -> None:
-        # similar to test_fd_leak, but runs on unixlike os
-        tmpfile = tmp_path / "temp.tif"
-
-        with Image.open("Tests/images/uint16_1_4660.tif") as im:
-            im.save(tmpfile)
-
-        im = Image.open(tmpfile)
-        fp = im.fp
-        assert fp is not None
-        assert not fp.closed
-        im.load()
-        assert fp.closed
-
     def test_close_on_load_nonexclusive(self, tmp_path: Path) -> None:
         tmpfile = tmp_path / "temp.tif"
 
@@ -1223,11 +1247,10 @@ class TestFileTiffW32:
         fp = im.fp
         with pytest.raises(OSError):
             os.remove(tmpfile)
-        im.load()
-        assert fp.closed
 
         # this closes the mmap
         im.close()
+        assert fp.closed
 
         # this should not fail, as load should have closed the file pointer,
         # and close should have closed the mmap

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from io import BytesIO
+from typing import Any
 
 import pytest
 
@@ -45,6 +46,16 @@ def test_invalid_file() -> None:
         FpxImagePlugin.FpxImageFile(ole_file)
 
 
+@pytest.mark.parametrize("offset", (3216, 3224))
+def test_invalid_size_type(offset: int) -> None:
+    with open("Tests/images/input_bw_one_band.fpx", "rb") as f:
+        data = bytearray(f.read())
+    data[offset : offset + 4] = b"\x04\x00\x00\x00"
+    b = BytesIO(data)
+    with pytest.raises(ValueError, match="Invalid dimensions"):
+        Image.open(b)
+
+
 def test_invalid_tile_size() -> None:
     with open("Tests/images/input_bw_one_band.fpx", "rb") as f:
         data = bytearray(f.read())
@@ -78,6 +89,33 @@ def test_invalid_number_of_bands() -> None:
     with pytest.raises(OSError, match="Invalid number of bands"):
         with Image.open("Tests/images/input_bw_five_bands.fpx"):
             pass
+
+
+def test_jpeg_tables(monkeypatch: pytest.MonkeyPatch) -> None:
+    def _patch_jpeg_tables(tables: bytes) -> None:
+        import olefile
+
+        getproperties = olefile.OleFileIO.getproperties
+
+        def patched_getproperties(*args: Any, **kwargs: Any) -> dict[int, Any]:
+            prop = getproperties(*args, **kwargs)
+            prop[0x3010001] = tables
+            return prop
+
+        monkeypatch.setattr(olefile.OleFileIO, "getproperties", patched_getproperties)
+
+    for tables in (
+        b"non-0xFF junk",
+        b"\xff",  # Truncated
+        b"\xff\xd8",  # SOI
+    ):
+        _patch_jpeg_tables(tables)
+        with Image.open("Tests/images/input_bw_one_band.fpx"):
+            pass
+
+    _patch_jpeg_tables(b"\xff\x00")  # Not allowed marker
+    with pytest.raises(ValueError, match="Only SOI, DQT, DHT and EOI markers allowed"):
+        Image.open("Tests/images/input_bw_one_band.fpx")
 
 
 def test_oob_write() -> None:

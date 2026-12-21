@@ -827,16 +827,7 @@ class Image:
 
     def __getstate__(self) -> list[Any]:
         im_data = self.tobytes()  # load image first
-        palette = None
-        if self.palette:
-            if (
-                self.palette.mode == "RGBA"
-                and self.palette.rawmode is None
-                and len(self.palette.palette) > 768
-            ):
-                palette = self.palette.palette
-            else:
-                palette = self.getpalette()
+        palette = self.palette.getdata() if self.palette else None
         return [self.info, self.mode, self.size, palette, im_data]
 
     def __setstate__(self, state: list[Any]) -> None:
@@ -847,7 +838,12 @@ class Image:
         self._size = size
         self.im = core.new(mode, size)
         if mode in {"L", "LA", "P", "PA"} and palette:
-            self.putpalette(palette, "RGBA" if len(palette) > 768 else "RGB")
+            if isinstance(palette, tuple):
+                rawmode, palette = palette
+            else:
+                # Before Pillow 13.1.0, pickles stored palette without mode
+                rawmode = "RGBA" if len(palette) > 768 else "RGB"
+            self.putpalette(palette, rawmode)
         self.frombytes(data)
 
     def tobytes(self, encoder_name: str = "raw", *args: Any) -> bytes:
@@ -1005,7 +1001,7 @@ class Image:
             self.im.putpalette(self.palette.mode, mode, arr)
             self.palette.dirty = 0
             self.palette.rawmode = None
-            if "transparency" in self.info and mode in ("LA", "PA"):
+            if "transparency" in self.info and mode in {"LA", "PA"}:
                 if isinstance(self.info["transparency"], int):
                     self.im.putpalettealpha(self.info["transparency"], 0)
                 else:
@@ -1110,22 +1106,9 @@ class Image:
             im = self.im.convert_matrix(mode, matrix)
             new_im = self._new(im)
             if has_transparency and self.im.bands == 3:
-                transparency = new_im.info["transparency"]
-
-                def convert_transparency(
-                    m: list[float] | tuple[float, ...], v: tuple[int, int, int]
-                ) -> int:
-                    value = m[0] * v[0] + m[1] * v[1] + m[2] * v[2] + m[3] + 0.5
-                    return max(0, min(255, int(value)))
-
-                if mode == "L":
-                    transparency = convert_transparency(matrix, transparency)
-                elif len(mode) == 3:
-                    transparency = tuple(
-                        convert_transparency(matrix[i * 4 : i * 4 + 4], transparency)
-                        for i in range(len(transparency))
-                    )
-                new_im.info["transparency"] = transparency
+                trns_im = core.fill(self.mode, (1, 1), self.info["transparency"])
+                trns_im = trns_im.convert_matrix(mode, matrix)
+                new_im.info["transparency"] = trns_im.getpixel((0, 0))
             return new_im
 
         if self.mode == "RGBA":
@@ -1269,9 +1252,12 @@ class Image:
         except ValueError:
             try:
                 # normalize source image and try again
-                modebase = getmodebase(self.mode)
-                if modebase == self.mode:
-                    raise
+                if self.mode in {"La", "RGBa"}:
+                    modebase = self.mode.replace("a", "A")
+                else:
+                    modebase = getmodebase(self.mode)
+                    if modebase == self.mode:
+                        raise
                 im = im.convert(modebase)
                 im = im.convert(mode, dither)
             except KeyError as e:
@@ -1712,11 +1698,11 @@ class Image:
                 from . import TiffImagePlugin
 
                 assert isinstance(self, TiffImagePlugin.TiffImageFile)
-                self._exif.bigtiff = self.tag_v2._bigtiff
-                self._exif.endian = self.tag_v2._endian
 
                 assert self.fp is not None
-                self._exif.load_from_fp(self.fp, self.tag_v2._offset)
+                self._exif._load_from_tiff(self.fp, self.tag_v2)
+            else:
+                exif_info = b""
         if exif_info is not None:
             self._exif.load(exif_info)
 
@@ -1727,8 +1713,7 @@ class Image:
             if not xmp_tags and (xmp_tags := self.info.get("xmp")):
                 pattern = rb'tiff:Orientation(="|>)([0-9])'
             if xmp_tags:
-                match = re.search(pattern, xmp_tags)
-                if match:
+                if match := re.search(pattern, xmp_tags):
                     self._exif[ExifTags.Base.Orientation] = int(match[2])
 
         return self._exif
@@ -2250,16 +2235,8 @@ class Image:
             # or the core image needs its mode updated
             self.load()
 
-    def _get_palette_color(self, value: tuple[int, ...]) -> tuple[int, ...] | int:
-        if len(value) in {3, 4}:
-            # RGB or RGBA value for a P or PA image
-            if self.mode == "PA":
-                alpha = value[3] if len(value) == 4 else 255
-                value = value[:3]
-            assert self.palette is not None
-            palette_index = self.palette.getcolor(value, self)
-            return (palette_index, alpha) if self.mode == "PA" else palette_index
-        return value
+    def _get_palette_color(self, value: tuple[int, ...]) -> int | tuple[int, ...]:
+        return self.palette._get_fill(value, self) if self.palette else value
 
     def putpixel(
         self,
@@ -2760,9 +2737,14 @@ class Image:
         from . import ImageFile
 
         # may mutate self!
-        if isinstance(self, ImageFile.ImageFile) and os.path.abspath(
-            filename
-        ) == os.path.abspath(self.filename):
+        same_file = False
+        if isinstance(self, ImageFile.ImageFile):
+            try:
+                same_file = os.path.samefile(filename, self.filename)
+            except FileNotFoundError:
+                pass
+
+        if same_file:
             self._ensure_mutable()
         else:
             self.load()
@@ -3113,7 +3095,7 @@ class Image:
             if isinstance(fillcolor, tuple) and all(
                 isinstance(i, int) for i in fillcolor
             ):
-                fillcolor = palette.getcolor(cast("tuple[int, ...]", fillcolor), self)
+                fillcolor = palette._get_fill(cast("tuple[int, ...]", fillcolor), self)
 
         im = new(self.mode, size, fillcolor)
         im.info = self._copy_info()
@@ -4104,7 +4086,7 @@ def linear_gradient(mode: str) -> Image:
     """
     Generate 256x256 linear gradient from black to white, top to bottom.
 
-    :param mode: Input mode.
+    :param mode: The output mode. Must be "1", "L", "P", "I" or "F".
     """
     return Image()._new(core.linear_gradient(mode))
 
@@ -4113,7 +4095,7 @@ def radial_gradient(mode: str) -> Image:
     """
     Generate 256x256 radial gradient from black to white, centre to edge.
 
-    :param mode: Input mode.
+    :param mode: The output mode. Must be "1", "L", "P", "I" or "F".
     """
     return Image()._new(core.radial_gradient(mode))
 
@@ -4216,14 +4198,14 @@ class Exif(_ExifBase):
             pass
         return value
 
-    def _fixup_dict(self, src_dict: dict[int, Any]) -> dict[int, Any]:
+    def _fixup_dict(self, src_dict: MutableMapping[int, Any]) -> dict[int, Any]:
         # Helper function
         # returns a dict with any single item tuples/lists as individual values
         return {k: self._fixup(v) for k, v in src_dict.items()}
 
-    def _get_ifd_dict(
+    def _get_ifd(
         self, offset: int, group: int | None = None
-    ) -> dict[int, Any] | None:
+    ) -> TiffImagePlugin.ImageFileDirectory_v2 | None:
         try:
             # an offset pointer to the location of the nested embedded IFD.
             # It should be a long, but may be corrupted.
@@ -4235,7 +4217,7 @@ class Exif(_ExifBase):
 
             info = TiffImagePlugin.ImageFileDirectory_v2(self.head, group=group)
             info.load(self.fp)
-            return self._fixup_dict(dict(info))
+            return info
 
     def _get_head(self) -> bytes:
         version = b"\x2b" if self.bigtiff else b"\x2a"
@@ -4248,6 +4230,11 @@ class Exif(_ExifBase):
             head += b"\x00\x00\x00\x00"
         return head
 
+    def _reset(self) -> None:
+        self._data.clear()
+        self._hidden_data.clear()
+        self._ifds.clear()
+
     def load(self, data: bytes) -> None:
         # Extract EXIF information.  This is highly experimental,
         # and is likely to be replaced with something better in a future
@@ -4258,9 +4245,7 @@ class Exif(_ExifBase):
         if data == self._loaded_exif:
             return
         self._loaded_exif = data
-        self._data.clear()
-        self._hidden_data.clear()
-        self._ifds.clear()
+        self._reset()
         data = re.sub(b"^(Exif\x00\x00){1,2}", b"", data)
         if not data:
             self._info = None
@@ -4278,9 +4263,7 @@ class Exif(_ExifBase):
 
     def load_from_fp(self, fp: IO[bytes], offset: int | None = None) -> None:
         self._loaded_exif = None
-        self._data.clear()
-        self._hidden_data.clear()
-        self._ifds.clear()
+        self._reset()
 
         # process dictionary
         from . import TiffImagePlugin
@@ -4299,20 +4282,29 @@ class Exif(_ExifBase):
         self.fp.seek(offset)
         self._info.load(self.fp)
 
+    def _load_from_tiff(
+        self, fp: IO[bytes], tag_v2: TiffImagePlugin.ImageFileDirectory_v2
+    ) -> None:
+        self.bigtiff = tag_v2._bigtiff
+        self.endian = tag_v2._endian
+        self.load_from_fp(fp, tag_v2._offset)
+
+        assert self._info is not None
+        self._info._frame = tag_v2._frame
+        self._info._frame_tag_offsets = tag_v2._frame_tag_offsets
+
     def _get_merged_dict(self) -> dict[int, Any]:
         merged_dict = dict(self)
 
         # get EXIF extension
         if ExifTags.IFD.Exif in self:
-            ifd = self._get_ifd_dict(self[ExifTags.IFD.Exif], ExifTags.IFD.Exif)
-            if ifd:
-                merged_dict.update(ifd)
+            if ifd := self._get_ifd(self[ExifTags.IFD.Exif], ExifTags.IFD.Exif):
+                merged_dict.update(self._fixup_dict(ifd))
 
         # GPS
         if ExifTags.IFD.GPSInfo in self:
-            merged_dict[ExifTags.IFD.GPSInfo] = self._get_ifd_dict(
-                self[ExifTags.IFD.GPSInfo], ExifTags.IFD.GPSInfo
-            )
+            if ifd := self._get_ifd(self[ExifTags.IFD.GPSInfo], ExifTags.IFD.GPSInfo):
+                merged_dict[ExifTags.IFD.GPSInfo] = self._fixup_dict(ifd)
 
         return merged_dict
 
@@ -4344,15 +4336,17 @@ class Exif(_ExifBase):
         if tag not in self._ifds:
             if tag == ExifTags.IFD.IFD1:
                 if self._info is not None and self._info.next != 0:
-                    ifd = self._get_ifd_dict(self._info.next)
+                    ifd: MutableMapping[int, Any] | None = self._get_ifd(
+                        self._info.next
+                    )
                     if ifd is not None:
-                        self._ifds[tag] = ifd
+                        self._ifds[tag] = self._fixup_dict(ifd)
             elif tag in [ExifTags.IFD.Exif, ExifTags.IFD.GPSInfo]:
                 offset = self._hidden_data.get(tag, self.get(tag))
                 if offset is not None:
-                    ifd = self._get_ifd_dict(offset, tag)
+                    ifd = self._get_ifd(offset, tag)
                     if ifd is not None:
-                        self._ifds[tag] = ifd
+                        self._ifds[tag] = self._fixup_dict(ifd)
             elif tag in [ExifTags.IFD.Interop, ExifTags.IFD.MakerNote]:
                 if ExifTags.IFD.Exif not in self._ifds:
                     self.get_ifd(ExifTags.IFD.Exif)
@@ -4451,9 +4445,9 @@ class Exif(_ExifBase):
                         pass
                 else:
                     # Interop
-                    ifd = self._get_ifd_dict(tag_data, tag)
+                    ifd = self._get_ifd(tag_data, tag)
                     if ifd is not None:
-                        self._ifds[tag] = ifd
+                        self._ifds[tag] = self._fixup_dict(ifd)
         ifd = self._ifds.setdefault(tag, {})
         if tag == ExifTags.IFD.Exif and self._hidden_data:
             ifd = {

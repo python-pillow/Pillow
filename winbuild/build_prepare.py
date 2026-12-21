@@ -233,10 +233,17 @@ DEPS: dict[str, dict[str, Any]] = {
         "filename": f"libwebp-{V['libwebp']}.tar.gz",
         "license": "COPYING",
         "patch": {
+            r"src\dsp\cpu.h": {
+                # Removes the HAVE_CONFIG_H guard around MSVC SSE2 and AVX2 target
+                # definitions so they can be set even when a config header is present.
+                # Fixed after 1.6.0 by https://github.com/webmproject/libwebp/commit/dc2a7e4
+                "#if !defined(HAVE_CONFIG_H)\n#if defined(_MSC_VER)": "#if defined(_MSC_VER)",  # noqa: E501
+                "AVX2 targets\n#endif\n#endif": "AVX2 targets\n#endif",
+            },
             r"src\enc\picture_csp_enc.c": {
                 # link against libsharpyuv.lib
                 '#include "sharpyuv/sharpyuv.h"': '#include "sharpyuv/sharpyuv.h"\n#pragma comment(lib, "libsharpyuv.lib")',  # noqa: E501
-            }
+            },
         },
         "build": [
             *cmds_cmake(

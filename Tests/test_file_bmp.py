@@ -57,6 +57,14 @@ def test_large_palette() -> None:
         Image.open(b)
 
 
+def test_truncated_palette() -> None:
+    with open("Tests/images/bmp/g/pal8.bmp", "rb") as fp:
+        data = fp.read(1061)
+
+    with pytest.raises(OSError, match="Truncated File Read"):
+        BmpImagePlugin.BmpImageFile(io.BytesIO(data))
+
+
 def test_save_to_bytes() -> None:
     output = io.BytesIO()
     im = hopper()

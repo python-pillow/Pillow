@@ -401,8 +401,9 @@ j2k_encode_entry(Imaging im, ImagingCodecState state) {
         tile_width = params.cp_tdx;
         tile_height = params.cp_tdy;
     } else {
-        params.cp_tx0 = 0;
-        params.cp_ty0 = 0;
+        /* Single tile covering exactly the image area. */
+        params.cp_tx0 = params.image_offset_x0;
+        params.cp_ty0 = params.image_offset_y0;
         params.cp_tdx = 1;
         params.cp_tdy = 1;
 
@@ -599,6 +600,12 @@ j2k_encode_entry(Imaging im, ImagingCodecState state) {
             }
             if (tx1 > xsiz) {
                 tx1 = xsiz;
+            }
+
+            if (tx1 <= (unsigned)tx0 || ty1 <= (unsigned)ty0) {
+                state->errcode = IMAGING_CODEC_BROKEN;
+                state->state = J2K_STATE_FAILED;
+                goto quick_exit;
             }
 
             pixx = tx0 - params.image_offset_x0;

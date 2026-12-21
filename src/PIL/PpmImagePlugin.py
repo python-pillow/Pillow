@@ -237,7 +237,7 @@ class PpmPlainDecoder(ImageFile.PyDecoder):
                 if token not in (48, 49):
                     msg = b"Invalid token for this mode: %s" % bytes([token])
                     raise ValueError(msg)
-            data = (data + tokens)[:total_bytes]
+            data += tokens[: total_bytes - len(data)]
         invert = bytes.maketrans(b"01", b"\xff\x00")
         return data.translate(invert)
 

@@ -229,6 +229,7 @@ def SOF(self: JpegImageFile, name: str, marker: int) -> None:
 
     if marker in {0xFFC2, 0xFFC6, 0xFFCA, 0xFFCE}:
         self.info["progressive"] = self.info["progression"] = 1
+    self._lossless = marker in {0xFFC3, 0xFFCB}
 
     if self.icclist:
         # fixup icc profile
@@ -372,6 +373,7 @@ class JpegImageFile(ImageFile.ImageFile):
         self.layer: list[tuple[int, int, int, int]] = []
         self._huffman_dc: dict[Any, Any] = {}
         self._huffman_ac: dict[Any, Any] = {}
+        self._lossless = False
         self.quantization: dict[int, list[int]] = {}
         self.app: dict[str, bytes] = {}  # compatibility
         self.applist: list[tuple[str, bytes]] = []
@@ -442,6 +444,9 @@ class JpegImageFile(ImageFile.ImageFile):
         self, mode: str | None, size: tuple[int, int] | None
     ) -> tuple[str, tuple[int, int, float, float]] | None:
         if len(self.tile) != 1:
+            return None
+
+        if self._lossless:
             return None
 
         # Protect from second call
@@ -793,10 +798,12 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
             )
             i += 1
 
-    comment = info.get("comment", im.info.get("comment"))
-    if comment and len(comment) > MAX_BYTES_IN_MARKER:
-        msg = "Comment is too long"
-        raise ValueError(msg)
+    if comment := info.get("comment", im.info.get("comment")):
+        if isinstance(comment, str):
+            comment = comment.encode()
+        if len(comment) > MAX_BYTES_IN_MARKER:
+            msg = "Comment is too long"
+            raise ValueError(msg)
 
     # "progressive" is the official name, but older documentation
     # says "progression"

@@ -143,9 +143,9 @@ class SpiderImageFile(ImageFile.SeekableImageFile):
         self.istack = int(h[24])
         self.imgnumber = int(h[27])
 
-        self.n_frames = 1
         if self.istack == 0 and self.imgnumber == 0:
             # stk=0, img=0: a regular 2D image
+            self.n_frames = 1
             offset = hdrlen
         elif self.istack > 0 and self.imgnumber == 0:
             # stk>0, img=0: Opening the stack for the first time

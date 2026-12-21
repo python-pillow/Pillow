@@ -150,7 +150,13 @@ _tiffUnmapProc(thandle_t hdata, tdata_t base, toff_t size) {
 }
 
 int
-ImagingLibTiffInit(ImagingCodecState state, int fp, uint32_t offset) {
+ImagingLibTiffInit(
+    ImagingCodecState state,
+    int fp,
+    uint32_t offset,
+    uint32_t expected_tile_width,
+    uint32_t expected_tile_length
+) {
     TIFFSTATE *clientstate = (TIFFSTATE *)state->context;
 
     clientstate->loc = 0;
@@ -158,6 +164,8 @@ ImagingLibTiffInit(ImagingCodecState state, int fp, uint32_t offset) {
     clientstate->data = 0;
     clientstate->fp = fp;
     clientstate->ifd = offset;
+    clientstate->expected_tile_width = expected_tile_width;
+    clientstate->expected_tile_length = expected_tile_length;
     clientstate->eof = 0;
 
     return 1;
@@ -189,17 +197,19 @@ _pickUnpackers(
             bits_per_sample == 16 ? IMAGING_RAWMODE_R_16N : IMAGING_RAWMODE_R,
             NULL
         );
-        unpackers[1] = ImagingFindUnpacker(
-            IMAGING_MODE_RGBA,
-            bits_per_sample == 16 ? IMAGING_RAWMODE_G_16N : IMAGING_RAWMODE_G,
-            NULL
-        );
-        unpackers[2] = ImagingFindUnpacker(
-            IMAGING_MODE_RGBA,
-            bits_per_sample == 16 ? IMAGING_RAWMODE_B_16N : IMAGING_RAWMODE_B,
-            NULL
-        );
-        unpackers[3] = ImagingFindUnpacker(
+        if (im->bands != 2) {
+            unpackers[1] = ImagingFindUnpacker(
+                IMAGING_MODE_RGBA,
+                bits_per_sample == 16 ? IMAGING_RAWMODE_G_16N : IMAGING_RAWMODE_G,
+                NULL
+            );
+            unpackers[2] = ImagingFindUnpacker(
+                IMAGING_MODE_RGBA,
+                bits_per_sample == 16 ? IMAGING_RAWMODE_B_16N : IMAGING_RAWMODE_B,
+                NULL
+            );
+        }
+        unpackers[im->bands == 2 ? 1 : 3] = ImagingFindUnpacker(
             IMAGING_MODE_RGBA,
             bits_per_sample == 16 ? IMAGING_RAWMODE_A_16N : IMAGING_RAWMODE_A,
             NULL
@@ -589,6 +599,19 @@ ImagingLibTiffDecode(
     if (state->xsize != img_width || state->ysize != img_height) {
         state->errcode = IMAGING_CODEC_BROKEN;
         goto decode_err;
+    }
+
+    if (TIFFIsTiled(tiff) &&
+        (clientstate->expected_tile_width || clientstate->expected_tile_length)) {
+        uint32_t tile_width;
+        uint32_t tile_length;
+        TIFFGetField(tiff, TIFFTAG_TILEWIDTH, &tile_width);
+        TIFFGetField(tiff, TIFFTAG_TILELENGTH, &tile_length);
+        if (tile_width != clientstate->expected_tile_width ||
+            tile_length != clientstate->expected_tile_length) {
+            state->errcode = IMAGING_CODEC_BROKEN;
+            goto decode_err;
+        }
     }
 
     TIFFGetField(tiff, TIFFTAG_PHOTOMETRIC, &photometric);

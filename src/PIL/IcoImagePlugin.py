@@ -273,16 +273,17 @@ class IcoFile:
 
                 # Back up to start of bmp data
                 self.buf.seek(im.tile[0].offset)
-                # extract every 4th byte (eg. 3,7,11,15,...)
                 total_bytes = im.size[0] * im.size[1] * 4
-                alpha_bytes = self.buf.read(total_bytes)[3::4]
-                if ImageFile.LOAD_TRUNCATED_IMAGES and len(alpha_bytes) < total_bytes:
+                mask_data = self.buf.read(total_bytes)
+                if ImageFile.LOAD_TRUNCATED_IMAGES and len(mask_data) < total_bytes:
                     mask = None
                 else:
+                    # extract every 4th byte (eg. 3,7,11,15,...)
+                    mask_alpha = mask_data[3::4]
                     mask = (
                         im.mode,
                         "L",  # 8bpp
-                        alpha_bytes,  # source chars
+                        mask_alpha,  # source chars
                         ("L", 0, -1),  # 8bpp inverted, unpadded, reversed
                     )
             else:
