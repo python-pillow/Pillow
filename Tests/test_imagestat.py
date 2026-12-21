@@ -74,3 +74,39 @@ def test_variance_rounding() -> None:
     im = Image.new("L", (919, 405), 255)
     st = ImageStat.Stat(im)
     assert st.var == [0.0]
+
+
+def test_dominant_colors() -> None:
+    # The two most frequent colors are both blue.
+    im = Image.new("RGB", (9, 1), (0, 0, 250))
+    im.paste((0, 0, 254), (4, 0, 7, 1))
+    im.paste((0, 255, 0), (7, 0, 9, 1))
+
+    assert ImageStat.dominant_colors(im, 2) == [(0, 0, 252), (0, 255, 0)]
+    assert ImageStat.dominant_colors(im, 1) == [(0, 57, 196)]
+
+
+@pytest.mark.parametrize("mode", ("L", "P", "RGB", "RGBA"))
+def test_dominant_colors_solid(mode: str) -> None:
+    im = Image.new("L", (1, 1), 120).convert(mode)
+    assert ImageStat.dominant_colors(im) == [(120, 120, 120)]
+
+
+def test_dominant_colors_transparency() -> None:
+    im = Image.new("P", (3, 1))
+    im.putpalette([255, 0, 0, 0, 0, 255])
+    im.putpixel((2, 0), 1)
+    im.info["transparency"] = 0
+
+    assert ImageStat.dominant_colors(im) == [(255, 0, 0), (0, 0, 255)]
+    assert im.info["transparency"] == 0
+
+
+def test_dominant_colors_empty() -> None:
+    assert ImageStat.dominant_colors(Image.new("RGB", (0, 0))) == []
+
+
+@pytest.mark.parametrize("colors", (0, 257))
+def test_dominant_colors_invalid(colors: int) -> None:
+    with pytest.raises(ValueError, match="bad number of colors"):
+        ImageStat.dominant_colors(hopper(), colors)

@@ -90,6 +90,12 @@ Two new image processing operations are available in ImageOps.
 * :py:func:`~PIL.ImageOps.neon`: apply a neon glow effect, with arguments for color and
   alpha
 
+Dominant colors
+^^^^^^^^^^^^^^^
+
+:py:func:`~PIL.ImageStat.dominant_colors` groups similar colors in an image and
+returns a list of representative RGB colors, most frequent first.
+
 Other changes
 =============
 

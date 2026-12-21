@@ -10,3 +10,5 @@ for a region of an image.
 .. autoclass:: Stat
     :members:
     :special-members: __init__
+
+.. autofunction:: dominant_colors

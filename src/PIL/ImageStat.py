@@ -167,3 +167,43 @@ class Stat:
 
 
 Global = Stat  # compatibility
+
+
+def dominant_colors(image: Image.Image, colors: int = 5) -> list[tuple[int, int, int]]:
+    """
+    Group similar colors and return a representative RGB color for each group,
+    starting with the group containing the most pixels.
+
+    Unlike :py:meth:`~PIL.Image.Image.getcolors`, this uses
+    :py:meth:`~PIL.Image.Image.quantize` with k-means refinement, so the
+    representative colors may not occur in the original image.
+
+    :param image: A PIL image. All pixels are counted, ignoring transparency.
+    :param colors: Number of groups to form, from 1 to 256. With one group,
+        the result is the average color. To find the largest group, use the
+        first item in the result with multiple groups.
+    :returns: A list of up to ``colors`` RGB tuples, empty for an empty image.
+
+    .. versionadded:: 13.1.0
+    """
+    if not 1 <= colors <= 256:
+        msg = "bad number of colors"
+        raise ValueError(msg)
+
+    if "transparency" in image.info:
+        # Prevent quantize() from switching to RGBA and the octree quantizer.
+        image = image.copy()
+        del image.info["transparency"]
+    if image.mode not in {"L", "P", "RGB"}:
+        image = image.convert("RGB")
+
+    quantized = image.quantize(colors, kmeans=1)
+    palette = quantized.getpalette()
+    assert palette is not None
+    counts: dict[tuple[int, int, int], int] = {}
+    for i, count in enumerate(quantized.histogram()):
+        if count:
+            r, g, b = palette[i * 3 : i * 3 + 3]
+            color = (r, g, b)
+            counts[color] = counts.get(color, 0) + count
+    return sorted(counts, key=counts.__getitem__, reverse=True)
