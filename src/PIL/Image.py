@@ -2791,6 +2791,7 @@ class Image:
             raise
         finally:
             self.encoderinfo = encoderinfo
+            self._default_encoderinfo = {}
         if open_fp:
             fp.close()
 
