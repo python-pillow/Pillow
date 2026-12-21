@@ -570,16 +570,11 @@ def _normalize_palette(
             if index in used_palette_colors:
                 index = None
             used_palette_colors.append(index)
-        for i, index in enumerate(used_palette_colors):
-            if index is None:
-                for j in range(len(used_palette_colors)):
-                    if j not in used_palette_colors:
-                        used_palette_colors[i] = j
-                        break
-        dest_map: list[int] = []
-        for index in used_palette_colors:
-            assert index is not None
-            dest_map.append(index)
+        used = {index for index in used_palette_colors if index is not None}
+        free = (i for i in range(len(used_palette_colors)) if i not in used)
+        dest_map = [
+            index if index is not None else next(free) for index in used_palette_colors
+        ]
         im = im.remap_palette(dest_map)
     else:
         optimized_palette_colors = _get_optimize(im, info)
