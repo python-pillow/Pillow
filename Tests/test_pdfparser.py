@@ -17,6 +17,7 @@ from PIL.PdfParser import (
     PdfName,
     PdfParser,
     PdfStream,
+    XrefTable,
     decode_text,
     encode_text,
     pdf_repr,
@@ -27,6 +28,29 @@ from .helper import timeout_unless_slower_valgrind
 TYPE_CHECKING = False
 if TYPE_CHECKING:
     from pathlib import Path
+
+
+@pytest.mark.parametrize("replace", [False, True])
+def test_delete_existing_xref_entry(replace: bool) -> None:
+    table = XrefTable()
+    table[5] = (100, 0)
+    table.reading_finished = True
+    if replace:
+        table[5] = (200, 1)
+
+    del table[5]
+
+    assert 5 not in table
+    assert 5 not in table.keys()
+    with pytest.raises(KeyError):
+        table[5]
+    generation = 2 if replace else 1
+    assert table.deleted_entries[5] == generation
+
+    table[5] = (300, generation)
+    assert 5 in table
+    assert table[5] == (300, generation)
+    assert 5 not in table.deleted_entries
 
 
 def test_text_encode_decode() -> None:
