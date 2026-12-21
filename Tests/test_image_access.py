@@ -195,6 +195,19 @@ class TestImageGetPixel:
     def test_basic(self, mode: str) -> None:
         self.check(mode)
 
+    @pytest.mark.parametrize("value", (2**32, 2**32 + 1, 2**70, -(2**70), 1e100))
+    def test_out_of_range_coordinate(self, value: float) -> None:
+        im = hopper()
+        access = im.load()
+        assert access is not None
+        for xy in ((value, 0), (0, value)):
+            with pytest.raises(IndexError):
+                im.getpixel(xy)
+            with pytest.raises(IndexError):
+                access[xy]
+            with pytest.raises(IndexError):
+                access[xy] = 0
+
     def test_list(self) -> None:
         im = hopper()
         assert im.getpixel([0, 0]) == (20, 20, 70)

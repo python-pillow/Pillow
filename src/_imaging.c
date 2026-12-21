@@ -1374,55 +1374,45 @@ _getpalettemode(ImagingObject *self, PyObject *args) {
     return result;
 }
 
+/* Out-of-range values are clamped, so they end up as out-of-image coordinates. */
+static int
+_getcoord(PyObject *value, int *out) {
+    PyObject *int_value = NULL;
+    long v;
+    int overflow = 0;
+
+    if (PyFloat_Check(value)) {
+        double d = PyFloat_AS_DOUBLE(value);
+        *out = d > INT_MAX ? INT_MAX : d >= INT_MIN ? (int)d : INT_MIN;
+        return 0;
+    }
+    if (!PyLong_Check(value)) {
+        int_value = PyObject_CallMethod(value, "__int__", NULL);
+        if (int_value == NULL || !PyLong_Check(int_value)) {
+            Py_XDECREF(int_value);
+            PyErr_SetString(PyExc_TypeError, "an integer is required");
+            return -1;
+        }
+        value = int_value;
+    }
+    v = PyLong_AsLongAndOverflow(value, &overflow);
+    Py_XDECREF(int_value);
+    *out = overflow > 0 || v > INT_MAX   ? INT_MAX
+           : overflow < 0 || v < INT_MIN ? INT_MIN
+                                         : (int)v;
+    return 0;
+}
+
 static inline int
 _getxy(PyObject *xy, int *x, int *y) {
-    PyObject *value;
-
     if (!PyTuple_Check(xy) || PyTuple_GET_SIZE(xy) != 2) {
-        goto badarg;
+        PyErr_SetString(PyExc_TypeError, "argument must be sequence of length 2");
+        return -1;
     }
-
-    value = PyTuple_GET_ITEM(xy, 0);
-    if (PyLong_Check(value)) {
-        *x = PyLong_AsLong(value);
-    } else if (PyFloat_Check(value)) {
-        *x = (int)PyFloat_AS_DOUBLE(value);
-    } else {
-        PyObject *int_value = PyObject_CallMethod(value, "__int__", NULL);
-        if (int_value != NULL && PyLong_Check(int_value)) {
-            *x = PyLong_AsLong(int_value);
-            Py_DECREF(int_value);
-        } else {
-            Py_XDECREF(int_value);
-            goto badval;
-        }
+    if (_getcoord(PyTuple_GET_ITEM(xy, 0), x) < 0) {
+        return -1;
     }
-
-    value = PyTuple_GET_ITEM(xy, 1);
-    if (PyLong_Check(value)) {
-        *y = PyLong_AsLong(value);
-    } else if (PyFloat_Check(value)) {
-        *y = (int)PyFloat_AS_DOUBLE(value);
-    } else {
-        PyObject *int_value = PyObject_CallMethod(value, "__int__", NULL);
-        if (int_value != NULL && PyLong_Check(int_value)) {
-            *y = PyLong_AsLong(int_value);
-            Py_DECREF(int_value);
-        } else {
-            Py_XDECREF(int_value);
-            goto badval;
-        }
-    }
-
-    return 0;
-
-badarg:
-    PyErr_SetString(PyExc_TypeError, "argument must be sequence of length 2");
-    return -1;
-
-badval:
-    PyErr_SetString(PyExc_TypeError, "an integer is required");
-    return -1;
+    return _getcoord(PyTuple_GET_ITEM(xy, 1), y);
 }
 
 static PyObject *
