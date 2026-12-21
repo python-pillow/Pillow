@@ -267,7 +267,9 @@ MODES = [
 
 # raw modes that may be memory mapped.  NOTE: if you change this, you
 # may have to modify the stride calculation in map.c too!
-_MAPMODES = ("L", "P", "RGBX", "RGBA", "CMYK", "I;16", "I;16L", "I;16B")
+_MAPMODES = ("L", "P", "RGBX", "RGBA", "CMYK") + (
+    ("I;16", "I;16L") if sys.byteorder == "little" else ("I;16B",)
+)
 
 
 def getmodebase(mode: str) -> str:
@@ -3387,7 +3389,7 @@ def frombytes(
 
     _check_size(size)
 
-    im = new(mode, size)
+    im = new(mode, size, color=None)
     if im.width != 0 and im.height != 0:
         decoder_args: Any = args
         if len(decoder_args) == 1 and isinstance(decoder_args[0], tuple):

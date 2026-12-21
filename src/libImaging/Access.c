@@ -32,28 +32,9 @@ get_pixel_8(Imaging im, int x, int y, void *color) {
 }
 
 static void
-get_pixel_16L(Imaging im, int x, int y, void *color) {
+get_pixel_16(Imaging im, int x, int y, void *color) {
     MUTEX_LOCK(&im->mutex);
-    UINT8 *in = &im->rows_u8[y][x + x];
-#ifdef WORDS_BIGENDIAN
-    UINT16 out = in[0] + ((UINT16)in[1] << 8);
-    memcpy(color, &out, sizeof(out));
-#else
-    memcpy(color, in, sizeof(UINT16));
-#endif
-    MUTEX_UNLOCK(&im->mutex);
-}
-
-static void
-get_pixel_16B(Imaging im, int x, int y, void *color) {
-    MUTEX_LOCK(&im->mutex);
-    UINT8 *in = &im->rows_u8[y][x + x];
-#ifdef WORDS_BIGENDIAN
-    memcpy(color, in, sizeof(UINT16));
-#else
-    UINT16 out = in[1] + ((UINT16)in[0] << 8);
-    memcpy(color, &out, sizeof(out));
-#endif
+    memcpy(color, &im->rows_u16[y][x], sizeof(UINT16));
     MUTEX_UNLOCK(&im->mutex);
 }
 
@@ -74,19 +55,9 @@ put_pixel_8(Imaging im, int x, int y, const void *color) {
 }
 
 static void
-put_pixel_16L(Imaging im, int x, int y, const void *color) {
+put_pixel_16(Imaging im, int x, int y, const void *color) {
     MUTEX_LOCK(&im->mutex);
-    memcpy(&im->rows_u8[y][x + x], color, 2);
-    MUTEX_UNLOCK(&im->mutex);
-}
-
-static void
-put_pixel_16B(Imaging im, int x, int y, const void *color) {
-    MUTEX_LOCK(&im->mutex);
-    const char *in = color;
-    UINT8 *out = &im->rows_u8[y][x + x];
-    out[0] = in[1];
-    out[1] = in[0];
+    memcpy(&im->rows_u16[y][x], color, sizeof(UINT16));
     MUTEX_UNLOCK(&im->mutex);
 }
 
@@ -103,14 +74,10 @@ static struct ImagingAccessInstance accessors[] = {
     {IMAGING_MODE_LA, get_pixel_32_2bands, put_pixel_32},
     {IMAGING_MODE_La, get_pixel_32_2bands, put_pixel_32},
     {IMAGING_MODE_I, get_pixel_32, put_pixel_32},
-    {IMAGING_MODE_I_16, get_pixel_16L, put_pixel_16L},
-    {IMAGING_MODE_I_16L, get_pixel_16L, put_pixel_16L},
-    {IMAGING_MODE_I_16B, get_pixel_16B, put_pixel_16B},
-#ifdef WORDS_BIGENDIAN
-    {IMAGING_MODE_I_16N, get_pixel_16B, put_pixel_16B},
-#else
-    {IMAGING_MODE_I_16N, get_pixel_16L, put_pixel_16L},
-#endif
+    {IMAGING_MODE_I_16, get_pixel_16, put_pixel_16},
+    {IMAGING_MODE_I_16L, get_pixel_16, put_pixel_16},
+    {IMAGING_MODE_I_16B, get_pixel_16, put_pixel_16},
+    {IMAGING_MODE_I_16N, get_pixel_16, put_pixel_16},
     {IMAGING_MODE_F, get_pixel_32, put_pixel_32},
     {IMAGING_MODE_P, get_pixel_8, put_pixel_8},
     {IMAGING_MODE_PA, get_pixel_32_2bands, put_pixel_32},

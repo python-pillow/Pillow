@@ -1225,15 +1225,6 @@ ImagingReduceCorners(Imaging imOut, Imaging imIn, int box[4], int xscale, int ys
     }
 }
 
-static UINT16
-_i16_get(Imaging im, int y, int x) {
-    UINT8 *pixel = &im->rows_u8[y][x * 2];
-    if (isImageI16BigEndian(im)) {
-        return (pixel[0] << 8) | pixel[1];
-    }
-    return pixel[0] | (pixel[1] << 8);
-}
-
 static void
 ImagingReduceNxN_16bpc(
     Imaging imOut, Imaging imIn, int box[4], int xscale, int yscale
@@ -1243,33 +1234,30 @@ ImagingReduceNxN_16bpc(
     int x, y, xx, yy;
     double multiplier = 1.0 / ((double)yscale * xscale);
 
-    int bigendian = isImageI16BigEndian(imIn);
     for (y = 0; y < box[3] / yscale; y++) {
-        UINT8 *lineOut = imOut->rows_u8[y];
+        UINT16 *lineOut = imOut->rows_u16[y];
         int yy_from = box[1] + y * yscale;
         for (x = 0; x < box[2] / xscale; x++) {
             int xx_from = box[0] + x * xscale;
             double ss = 0;
             for (yy = yy_from; yy < yy_from + yscale - 1; yy += 2) {
                 for (xx = xx_from; xx < xx_from + xscale - 1; xx += 2) {
-                    ss += _i16_get(imIn, yy, xx) + _i16_get(imIn, yy, xx + 1) +
-                          _i16_get(imIn, yy + 1, xx) + _i16_get(imIn, yy + 1, xx + 1);
+                    ss += imIn->rows_u16[yy][xx] + imIn->rows_u16[yy][xx + 1] +
+                          imIn->rows_u16[yy + 1][xx] + imIn->rows_u16[yy + 1][xx + 1];
                 }
                 if (xscale & 0x01) {
-                    ss += _i16_get(imIn, yy, xx) + _i16_get(imIn, yy + 1, xx);
+                    ss += imIn->rows_u16[yy][xx] + imIn->rows_u16[yy + 1][xx];
                 }
             }
             if (yscale & 0x01) {
                 for (xx = xx_from; xx < xx_from + xscale - 1; xx += 2) {
-                    ss += _i16_get(imIn, yy, xx) + _i16_get(imIn, yy, xx + 1);
+                    ss += imIn->rows_u16[yy][xx] + imIn->rows_u16[yy][xx + 1];
                 }
                 if (xscale & 0x01) {
-                    ss += _i16_get(imIn, yy, xx);
+                    ss += imIn->rows_u16[yy][xx];
                 }
             }
-            int ss_int = CLIP16(ROUND_UP(ss * multiplier));
-            lineOut[x * 2 + (bigendian ? 1 : 0)] = ss_int & 0xFF;
-            lineOut[x * 2 + (bigendian ? 0 : 1)] = ss_int >> 8;
+            lineOut[x] = CLIP16(ROUND_UP(ss * multiplier));
         }
     }
 }
@@ -1282,7 +1270,6 @@ ImagingReduceCorners_16bpc(
      */
     int x, y, xx, yy;
 
-    int bigendian = isImageI16BigEndian(imIn);
     if (box[2] % xscale) {
         double multiplier = 1.0 / ((double)(box[2] % xscale) * yscale);
         for (y = 0; y < box[3] / yscale; y++) {
@@ -1291,30 +1278,26 @@ ImagingReduceCorners_16bpc(
             x = box[2] / xscale;
             for (yy = yy_from; yy < yy_from + yscale; yy++) {
                 for (xx = box[0] + x * xscale; xx < box[0] + box[2]; xx++) {
-                    ss += _i16_get(imIn, yy, xx);
+                    ss += imIn->rows_u16[yy][xx];
                 }
             }
-            UINT8 *lineOut = imOut->rows_u8[y];
-            int ss_int = CLIP16(ROUND_UP(ss * multiplier));
-            lineOut[x * 2 + (bigendian ? 1 : 0)] = ss_int & 0xFF;
-            lineOut[x * 2 + (bigendian ? 0 : 1)] = ss_int >> 8;
+            UINT16 *lineOut = imOut->rows_u16[y];
+            lineOut[x] = CLIP16(ROUND_UP(ss * multiplier));
         }
     }
     if (box[3] % yscale) {
         double multiplier = 1.0 / ((double)xscale * (box[3] % yscale));
         y = box[3] / yscale;
-        UINT8 *lineOut = imOut->rows_u8[y];
+        UINT16 *lineOut = imOut->rows_u16[y];
         for (x = 0; x < box[2] / xscale; x++) {
             int xx_from = box[0] + x * xscale;
             double ss = 0;
             for (yy = box[1] + y * yscale; yy < box[1] + box[3]; yy++) {
                 for (xx = xx_from; xx < xx_from + xscale; xx++) {
-                    ss += _i16_get(imIn, yy, xx);
+                    ss += imIn->rows_u16[yy][xx];
                 }
             }
-            int ss_int = CLIP16(ROUND_UP(ss * multiplier));
-            lineOut[x * 2 + (bigendian ? 1 : 0)] = ss_int & 0xFF;
-            lineOut[x * 2 + (bigendian ? 0 : 1)] = ss_int >> 8;
+            lineOut[x] = CLIP16(ROUND_UP(ss * multiplier));
         }
     }
     if (box[2] % xscale && box[3] % yscale) {
@@ -1324,13 +1307,11 @@ ImagingReduceCorners_16bpc(
         y = box[3] / yscale;
         for (yy = box[1] + y * yscale; yy < box[1] + box[3]; yy++) {
             for (xx = box[0] + x * xscale; xx < box[0] + box[2]; xx++) {
-                ss += _i16_get(imIn, yy, xx);
+                ss += imIn->rows_u16[yy][xx];
             }
         }
-        UINT8 *lineOut = imOut->rows_u8[y];
-        int ss_int = CLIP16(ROUND_UP(ss * multiplier));
-        lineOut[x * 2 + (bigendian ? 1 : 0)] = ss_int & 0xFF;
-        lineOut[x * 2 + (bigendian ? 0 : 1)] = ss_int >> 8;
+        UINT16 *lineOut = imOut->rows_u16[y];
+        lineOut[x] = CLIP16(ROUND_UP(ss * multiplier));
     }
 }
 

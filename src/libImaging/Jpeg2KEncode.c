@@ -106,43 +106,9 @@ j2k_pack_l(Imaging im, UINT8 *buf, unsigned x0, unsigned y0, unsigned w, unsigne
 
 static void
 j2k_pack_i16(Imaging im, UINT8 *buf, unsigned x0, unsigned y0, unsigned w, unsigned h) {
-    UINT8 *ptr = buf;
-    unsigned x, y;
-    for (y = 0; y < h; ++y) {
-        UINT8 *data = im->rows_u8[y + y0] + 2 * x0;
-        for (x = 0; x < w; ++x) {
-#ifdef WORDS_BIGENDIAN
-            ptr[0] = data[1];
-            ptr[1] = data[0];
-#else
-            ptr[0] = data[0];
-            ptr[1] = data[1];
-#endif
-            ptr += 2;
-            data += 2;
-        }
-    }
-}
-
-static void
-j2k_pack_i16b(
-    Imaging im, UINT8 *buf, unsigned x0, unsigned y0, unsigned w, unsigned h
-) {
-    UINT8 *ptr = buf;
-    unsigned x, y;
-    for (y = 0; y < h; ++y) {
-        UINT8 *data = im->rows_u8[y + y0] + 2 * x0;
-        for (x = 0; x < w; ++x) {
-#ifdef WORDS_BIGENDIAN
-            ptr[0] = data[0];
-            ptr[1] = data[1];
-#else
-            ptr[0] = data[1];
-            ptr[1] = data[0];
-#endif
-            ptr += 2;
-            data += 2;
-        }
+    for (unsigned y = 0; y < h; y++) {
+        memcpy(buf, im->rows_u16[y + y0] + x0, w * sizeof(UINT16));
+        buf += w * sizeof(UINT16);
     }
 }
 
@@ -334,7 +300,7 @@ j2k_encode_entry(Imaging im, ImagingCodecState state) {
     } else if (im->mode == IMAGING_MODE_I_16 || im->mode == IMAGING_MODE_I_16B) {
         components = 1;
         color_space = OPJ_CLRSPC_GRAY;
-        pack = im->mode == IMAGING_MODE_I_16 ? j2k_pack_i16 : j2k_pack_i16b;
+        pack = j2k_pack_i16;
         prec = 16;
     } else if (im->mode == IMAGING_MODE_LA) {
         components = 2;

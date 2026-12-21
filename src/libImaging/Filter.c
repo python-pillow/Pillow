@@ -136,15 +136,10 @@ ImagingExpand(Imaging imIn, int margin) {
 }
 
 float
-kernel_i16(int size, UINT8 *in0, int x, const float *kernel, int bigendian) {
-    int i;
+kernel_i16(int size, UINT16 *in0, int x, const float *kernel) {
     float result = 0;
-    int half_size = (size - 1) / 2;
-    for (i = 0; i < size; i++) {
-        int x1 = x + i - half_size;
-        result += (float)(in0[x1 * 2 + (bigendian ? 1 : 0)] +
-                          (in0[x1 * 2 + (bigendian ? 0 : 1)] << 8)) *
-                  kernel[i];
+    for (int i = 0; i < size; i++) {
+        result += in0[x + i - (size - 1) / 2] * kernel[i];
     }
     return result;
 }
@@ -189,27 +184,22 @@ ImagingFilter3x3(Imaging imOut, Imaging im, const float *kernel, float offset) {
         } else if (im->type == IMAGING_TYPE_I16) {
             // Add one time for rounding
             offset += 0.5;
-            int bigendian = isImageI16BigEndian(im);
             for (y = 1; y < ysize - 1; y++) {
-                UINT8 *restrict in_1 = im->rows_u8[y - 1];
-                UINT8 *restrict in0 = im->rows_u8[y];
-                UINT8 *restrict in1 = im->rows_u8[y + 1];
-                UINT8 *restrict out = imOut->rows_u8[y];
+                UINT16 *restrict in_1 = im->rows_u16[y - 1];
+                UINT16 *restrict in0 = im->rows_u16[y];
+                UINT16 *restrict in1 = im->rows_u16[y + 1];
+                UINT16 *restrict out = imOut->rows_u16[y];
 
                 out[0] = in0[0];
-                out[1] = in0[1];
                 for (x = 1; x < xsize - 1; x++) {
                     float ss = offset;
-                    ss += kernel_i16(3, in1, x, &kernel[0], bigendian);
-                    ss += kernel_i16(3, in0, x, &kernel[3], bigendian);
-                    ss += kernel_i16(3, in_1, x, &kernel[6], bigendian);
+                    ss += kernel_i16(3, in1, x, &kernel[0]);
+                    ss += kernel_i16(3, in0, x, &kernel[3]);
+                    ss += kernel_i16(3, in_1, x, &kernel[6]);
                     // NOT rounding here because `offset` already has a +0.5 bias.
-                    int ss_int = clip16(ss);
-                    out[x * 2 + (bigendian ? 1 : 0)] = (UINT8)(ss_int & 0xff);
-                    out[x * 2 + (bigendian ? 0 : 1)] = (UINT8)(ss_int >> 8);
+                    out[x] = clip16(ss);
                 }
-                out[x * 2] = in0[x * 2];
-                out[x * 2 + 1] = in0[x * 2 + 1];
+                out[x] = in0[x];
             }
         } else {
             // Add one time for rounding
@@ -351,35 +341,28 @@ ImagingFilter5x5(Imaging imOut, Imaging im, const float *kernel, float offset) {
         } else if (im->type == IMAGING_TYPE_I16) {
             // Add one time for rounding
             offset += 0.5;
-            int bigendian = isImageI16BigEndian(im);
             for (y = 2; y < ysize - 2; y++) {
-                UINT8 *restrict in_2 = im->rows_u8[y - 2];
-                UINT8 *restrict in_1 = im->rows_u8[y - 1];
-                UINT8 *restrict in0 = im->rows_u8[y];
-                UINT8 *restrict in1 = im->rows_u8[y + 1];
-                UINT8 *restrict in2 = im->rows_u8[y + 2];
-                UINT8 *restrict out = imOut->rows_u8[y];
+                UINT16 *restrict in_2 = im->rows_u16[y - 2];
+                UINT16 *restrict in_1 = im->rows_u16[y - 1];
+                UINT16 *restrict in0 = im->rows_u16[y];
+                UINT16 *restrict in1 = im->rows_u16[y + 1];
+                UINT16 *restrict in2 = im->rows_u16[y + 2];
+                UINT16 *restrict out = imOut->rows_u16[y];
 
                 out[0] = in0[0];
                 out[1] = in0[1];
-                out[2] = in0[2];
-                out[3] = in0[3];
                 for (x = 2; x < xsize - 2; x++) {
                     float ss = offset;
-                    ss += kernel_i16(5, in2, x, &kernel[0], bigendian);
-                    ss += kernel_i16(5, in1, x, &kernel[5], bigendian);
-                    ss += kernel_i16(5, in0, x, &kernel[10], bigendian);
-                    ss += kernel_i16(5, in_1, x, &kernel[15], bigendian);
-                    ss += kernel_i16(5, in_2, x, &kernel[20], bigendian);
+                    ss += kernel_i16(5, in2, x, &kernel[0]);
+                    ss += kernel_i16(5, in1, x, &kernel[5]);
+                    ss += kernel_i16(5, in0, x, &kernel[10]);
+                    ss += kernel_i16(5, in_1, x, &kernel[15]);
+                    ss += kernel_i16(5, in_2, x, &kernel[20]);
                     // NOT rounding here because `offset` already has a +0.5 bias.
-                    int ss_int = clip16(ss);
-                    out[x * 2 + (bigendian ? 1 : 0)] = (UINT8)(ss_int & 0xff);
-                    out[x * 2 + (bigendian ? 0 : 1)] = (UINT8)(ss_int >> 8);
+                    out[x] = clip16(ss);
                 }
-                out[x * 2 + 0] = in0[x * 2 + 0];
-                out[x * 2 + 1] = in0[x * 2 + 1];
-                out[x * 2 + 2] = in0[x * 2 + 2];
-                out[x * 2 + 3] = in0[x * 2 + 3];
+                out[x] = in0[x];
+                out[x + 1] = in0[x + 1];
             }
         } else {
             // Add one time for rounding

@@ -59,6 +59,8 @@
      out[0] = tmp[7]);
 
 #ifdef WORDS_BIGENDIAN
+#define copy2B copy2
+#define copy2L swap2
 #define C16B C16N
 #define C16L C16S
 #define C32B C32N
@@ -66,6 +68,8 @@
 #define C64B C64N
 #define C64L C64S
 #else
+#define copy2B swap2
+#define copy2L copy2
 #define C16B C16S
 #define C16L C16N
 #define C32B C32S
@@ -423,21 +427,11 @@ packI16B(UINT8 *out, const UINT8 *in_, int pixels) {
 }
 
 static void
-packI16N_I16B(UINT8 *out, const UINT8 *in, int pixels) {
+swap2(UINT8 *out, const UINT8 *in, int pixels) {
     int i;
     UINT8 *tmp = (UINT8 *)in;
     for (i = 0; i < pixels; i++) {
-        C16B;
-        out += 2;
-        tmp += 2;
-    }
-}
-static void
-packI16N_I16(UINT8 *out, const UINT8 *in, int pixels) {
-    int i;
-    UINT8 *tmp = (UINT8 *)in;
-    for (i = 0; i < pixels; i++) {
-        C16L;
+        C16S;
         out += 2;
         tmp += 2;
     }
@@ -652,19 +646,22 @@ static struct {
     {IMAGING_MODE_F, IMAGING_RAWMODE_F_32NF, 32, copy4},
 
     /* storage modes */
-    {IMAGING_MODE_I_16, IMAGING_RAWMODE_I_16, 16, copy2},
-#ifdef WORDS_BIGENDIAN
-    {IMAGING_MODE_I_16, IMAGING_RAWMODE_I_16B, 16, packI16N_I16},
-#else
-    {IMAGING_MODE_I_16, IMAGING_RAWMODE_I_16B, 16, packI16N_I16B},
-#endif
-    {IMAGING_MODE_I_16B, IMAGING_RAWMODE_I_16B, 16, copy2},
-    {IMAGING_MODE_I_16L, IMAGING_RAWMODE_I_16L, 16, copy2},
+    {IMAGING_MODE_I_16, IMAGING_RAWMODE_I_16, 16, copy2L},
+    {IMAGING_MODE_I_16, IMAGING_RAWMODE_I_16L, 16, copy2L},
+    {IMAGING_MODE_I_16, IMAGING_RAWMODE_I_16B, 16, copy2B},
+    {IMAGING_MODE_I_16, IMAGING_RAWMODE_I_16N, 16, copy2},
+    {IMAGING_MODE_I_16L, IMAGING_RAWMODE_I_16, 16, copy2L},
+    {IMAGING_MODE_I_16L, IMAGING_RAWMODE_I_16L, 16, copy2L},
+    {IMAGING_MODE_I_16L, IMAGING_RAWMODE_I_16B, 16, copy2B},
+    {IMAGING_MODE_I_16L, IMAGING_RAWMODE_I_16N, 16, copy2},
+    {IMAGING_MODE_I_16B, IMAGING_RAWMODE_I_16, 16, copy2L},
+    {IMAGING_MODE_I_16B, IMAGING_RAWMODE_I_16L, 16, copy2L},
+    {IMAGING_MODE_I_16B, IMAGING_RAWMODE_I_16B, 16, copy2B},
+    {IMAGING_MODE_I_16B, IMAGING_RAWMODE_I_16N, 16, copy2},
+    {IMAGING_MODE_I_16N, IMAGING_RAWMODE_I_16, 16, copy2L},
+    {IMAGING_MODE_I_16N, IMAGING_RAWMODE_I_16L, 16, copy2L},
+    {IMAGING_MODE_I_16N, IMAGING_RAWMODE_I_16B, 16, copy2B},
     {IMAGING_MODE_I_16N, IMAGING_RAWMODE_I_16N, 16, copy2},
-    // LibTiff native->image endian.
-    {IMAGING_MODE_I_16, IMAGING_RAWMODE_I_16N, 16, packI16N_I16},
-    {IMAGING_MODE_I_16L, IMAGING_RAWMODE_I_16N, 16, packI16N_I16},
-    {IMAGING_MODE_I_16B, IMAGING_RAWMODE_I_16N, 16, packI16N_I16B}
 };
 
 ImagingShuffler

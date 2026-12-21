@@ -38,15 +38,14 @@ ImagingFill(Imaging im, const void *colour) {
     ImagingSectionEnter(&cookie);
     MUTEX_LOCK(&im->mutex);
     if (im->type == IMAGING_TYPE_I16) {
-        const UINT8 *ink = colour;
-        int bigendian = isImageI16BigEndian(im);
-        UINT8 *row = im->rows_u8[0];
+        UINT16 ink;
+        memcpy(&ink, colour, sizeof(ink));
+        UINT16 *row = im->rows_u16[0];
         for (int x = 0; x < xsize; x++) {
-            row[2 * x] = ink[bigendian];
-            row[2 * x + 1] = ink[!bigendian];
+            row[x] = ink;
         }
         for (int y = 1; y < ysize; y++) {
-            memcpy(im->rows_u8[y], row, (size_t)xsize * 2);
+            memcpy(im->rows_u16[y], row, (size_t)xsize * sizeof(ink));
         }
     } else if (im->pixelsize == 1 || im->pixelsize == 4) { /* LCOV_EXCL_LINE */
         INT32 c = 0L;

@@ -358,6 +358,9 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
         if use_mmap:
             # try memory mapping
             decoder_name, extents, offset, args = self.tile[0]
+            if decoder_name == "raw" and offset < 0:
+                msg = "Tile offset cannot be negative"
+                raise ValueError(msg)
             if isinstance(args, str):
                 args = (args, 0, 1)
             if (
@@ -368,9 +371,6 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
                 and args[0] == self.mode
                 and args[0] in Image._MAPMODES
             ):
-                if offset < 0:
-                    msg = "Tile offset cannot be negative"
-                    raise ValueError(msg)
                 try:
                     # use mmap, if possible
                     import mmap

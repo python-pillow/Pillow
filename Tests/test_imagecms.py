@@ -101,6 +101,15 @@ def test_sanity() -> None:
     hopper().point(t)
 
 
+@pytest.mark.parametrize("mode", ("I;16L", "I;16B", "I;16N"))
+def test_native_grayscale(mode: str) -> None:
+    profile = "Tests/icc/sGrey-v2-nano.icc"
+    im = Image.new("I;16", (1, 1), 0x1234)
+    expected = ImageCms.buildTransform(profile, profile, "I;16", "I;16").apply(im)
+    transform = ImageCms.buildTransform(profile, profile, mode, "I;16")
+    assert_image_equal(transform.apply(im.convert(mode)), expected)
+
+
 def test_flags() -> None:
     assert ImageCms.Flags.NONE.value == 0
     assert ImageCms.Flags.GRIDPOINTS(0) == ImageCms.Flags.NONE

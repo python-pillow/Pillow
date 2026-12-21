@@ -196,13 +196,10 @@ ImagingGetHistogram(Imaging im, Imaging imMask, void *minmax) {
                 ImagingSectionEnter(&cookie);
                 MUTEX_LOCK(&im->mutex);
                 scale = 255.0F / (i16max - i16min);
-                int bigendian = isImageI16BigEndian(im);
                 for (int y = 0; y < ysize; y++) {
-                    UINT8 *restrict in = im->rows_u8[y];
-                    for (int x = 0; x < xsize; x++, in += 2) {
-                        UINT16 pixel = bigendian ? ((UINT16)in[0] << 8) + in[1]
-                                                 : in[0] + ((UINT16)in[1] << 8);
-                        int i = (pixel - i16min) * scale;
+                    UINT16 *restrict in = im->rows_u16[y];
+                    for (int x = 0; x < xsize; x++) {
+                        int i = (in[x] - i16min) * scale;
                         if (i >= 0 && i < 256) {
                             histogram[i]++;
                         }

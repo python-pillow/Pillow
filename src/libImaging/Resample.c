@@ -554,33 +554,28 @@ _ImagingResampleHorizontal_16bpc(
     int xx, yy, x, xmin, xmax, ss_int;
     double *k;
 
-    int bigendian = isImageI16BigEndian(imIn);
-
     MUTEX_LOCK(&imIn->mutex);
 
     // Sizes are invariant over the loop.
     int xsize = imOut->xsize, ysize = imOut->ysize;
-    // Verify caller allocated distinct buffers. This function only uses rows_u8.
-    assert(imIn->rows_u8 != imOut->rows_u8);
+    // Verify caller allocated distinct buffers. This function only uses rows_u16.
+    assert(imIn->rows_u16 != imOut->rows_u16);
 
     ImagingSectionEnter(&cookie);
     for (yy = 0; yy < ysize; yy++) {
         // Restrict safe: imIn and imOut are distinct.
-        UINT8 *restrict lineIn = imIn->rows_u8[yy + offset];
-        UINT8 *restrict lineOut = imOut->rows_u8[yy];
+        UINT16 *restrict lineIn = imIn->rows_u16[yy + offset];
+        UINT16 *restrict lineOut = imOut->rows_u16[yy];
         for (xx = 0; xx < xsize; xx++) {
             xmin = bounds[xx * 2 + 0];
             xmax = bounds[xx * 2 + 1];
             k = &kk[xx * ksize];
             ss = 0.0;
             for (x = 0; x < xmax; x++) {
-                ss += (lineIn[(x + xmin) * 2 + (bigendian ? 1 : 0)] +
-                       (lineIn[(x + xmin) * 2 + (bigendian ? 0 : 1)] << 8)) *
-                      k[x];
+                ss += lineIn[x + xmin] * k[x];
             }
             ss_int = CLIP16(ROUND_UP(ss));
-            lineOut[xx * 2 + (bigendian ? 1 : 0)] = ss_int & 0xFF;
-            lineOut[xx * 2 + (bigendian ? 0 : 1)] = ss_int >> 8;
+            lineOut[xx] = ss_int;
         }
     }
     MUTEX_UNLOCK(&imIn->mutex);
@@ -597,33 +592,28 @@ _ImagingResampleVertical_16bpc(
     int xx, yy, y, ymin, ymax, ss_int;
     double *k;
 
-    int bigendian = isImageI16BigEndian(imIn);
-
     MUTEX_LOCK(&imIn->mutex);
 
     // Sizes are invariant over the loop.
     int xsize = imOut->xsize, ysize = imOut->ysize;
-    // Verify caller allocated distinct buffers. This function only uses rows_u8.
-    assert(imIn->rows_u8 != imOut->rows_u8);
+    // Verify caller allocated distinct buffers. This function only uses rows_u16.
+    assert(imIn->rows_u16 != imOut->rows_u16);
 
     ImagingSectionEnter(&cookie);
 
     for (yy = 0; yy < ysize; yy++) {
         // imOut is a fresh allocation, so its row can be hoisted/restrict.
-        UINT8 *restrict lineOut = imOut->rows_u8[yy];
+        UINT16 *restrict lineOut = imOut->rows_u16[yy];
         ymin = bounds[yy * 2 + 0];
         ymax = bounds[yy * 2 + 1];
         k = &kk[yy * ksize];
         for (xx = 0; xx < xsize; xx++) {
             ss = 0.0;
             for (y = 0; y < ymax; y++) {
-                ss += (imIn->rows_u8[y + ymin][xx * 2 + (bigendian ? 1 : 0)] +
-                       (imIn->rows_u8[y + ymin][xx * 2 + (bigendian ? 0 : 1)] << 8)) *
-                      k[y];
+                ss += imIn->rows_u16[y + ymin][xx] * k[y];
             }
             ss_int = CLIP16(ROUND_UP(ss));
-            lineOut[xx * 2 + (bigendian ? 1 : 0)] = ss_int & 0xFF;
-            lineOut[xx * 2 + (bigendian ? 0 : 1)] = ss_int >> 8;
+            lineOut[xx] = ss_int;
         }
     }
     MUTEX_UNLOCK(&imIn->mutex);

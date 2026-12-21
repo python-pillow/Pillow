@@ -42,24 +42,6 @@
 
 #define INK8(ink) (*(UINT8 *)ink)
 
-// Convert getink()'s ink value into the image's storage order
-// and return in the native order so the drawing functions don't
-// need to care about it.
-static inline INT32
-ink16(Imaging im, const void *ink_) {
-    if (isImageI16BigEndian(im)) {
-        const UINT8 *in = ink_;
-        UINT8 out[2];
-        UINT16 ink;
-        out[0] = in[1];
-        out[1] = in[0];
-        memcpy(&ink, out, sizeof(ink));
-        return ink;
-    } else {
-        return (*(UINT16 *)ink_);
-    }
-}
-
 /*
  * Rounds around zero (up=away from zero, down=towards zero)
  * This guarantees that ROUND_UP|DOWN(f) == -ROUND_UP|DOWN(-f)
@@ -650,7 +632,9 @@ DRAW draw32rgba = {point32rgba, hline32rgba};
 #define DRAWINIT()                           \
     if (im->type == IMAGING_TYPE_I16) {      \
         draw = &draw16;                      \
-        ink = ink16(im, ink_);               \
+        UINT16 value;                        \
+        memcpy(&value, ink_, sizeof(value)); \
+        ink = value;                         \
     } else if (im->pixelsize == 1) {         \
         draw = &draw8;                       \
         ink = INK8(ink_);                    \

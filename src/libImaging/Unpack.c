@@ -64,6 +64,8 @@
      tmp[0] = in[7]);
 
 #ifdef WORDS_BIGENDIAN
+#define copy2B copy2
+#define copy2L swap2
 #define C16B C16N
 #define C16L C16S
 #define C32B C32N
@@ -71,6 +73,8 @@
 #define C64B C64N
 #define C64L C64S
 #else
+#define copy2B swap2
+#define copy2L copy2
 #define C16B C16S
 #define C16L C16N
 #define C32B C32S
@@ -1168,41 +1172,21 @@ ImagingUnpackLAB(UINT8 *out, const UINT8 *in, int pixels) {
 }
 
 static void
-unpackI16N_I16B(UINT8 *out, const UINT8 *in, int pixels) {
+swap2(UINT8 *out, const UINT8 *in, int pixels) {
     int i;
     UINT8 *tmp = (UINT8 *)out;
     for (i = 0; i < pixels; i++) {
-        C16B;
+        C16S;
         in += 2;
         tmp += 2;
-    }
-}
-static void
-unpackI16N_I16(UINT8 *out, const UINT8 *in, int pixels) {
-    int i;
-    UINT8 *tmp = (UINT8 *)out;
-    for (i = 0; i < pixels; i++) {
-        C16L;
-        in += 2;
-        tmp += 2;
-    }
-}
-static void
-unpackI16B_I16(UINT8 *out, const UINT8 *in, int pixels) {
-    int i;
-    for (i = 0; i < pixels; i++) {
-        out[0] = in[1];
-        out[1] = in[0];
-        in += 2;
-        out += 2;
     }
 }
 static void
 unpackI16R_I16(UINT8 *out, const UINT8 *in, int pixels) {
     int i;
     for (i = 0; i < pixels; i++) {
-        out[0] = BITFLIP[in[0]];
-        out[1] = BITFLIP[in[1]];
+        UINT16 pixel = BITFLIP[in[0]] | (BITFLIP[in[1]] << 8);
+        memcpy(out, &pixel, sizeof(pixel));
         in += 2;
         out += 2;
     }
@@ -1210,58 +1194,23 @@ unpackI16R_I16(UINT8 *out, const UINT8 *in, int pixels) {
 
 static void
 unpackI12_I16(UINT8 *out, const UINT8 *in, int pixels) {
-    /*  Fillorder 1/MSB -> LittleEndian, for 12bit integer grayscale tiffs.
-
-        According to the TIFF spec:
-
-        FillOrder = 2 should be used only when BitsPerSample = 1 and
-        the data is either uncompressed or compressed using CCITT 1D
-        or 2D compression, to avoid potentially ambiguous situations.
-
-        Yeah. I thought so. We'll see how well people read the spec.
-        We've got several fillorder=2 modes in TiffImagePlugin.py
-
-        There's no spec I can find. It appears that the in storage
-        layout is: 00 80 00 ... -> (128 , 0 ...). The samples are
-        stored in a single big bitian 12bit block, but need to be
-        pulled out to little endian format to be stored in a 2 byte
-        int.
-     */
-
+    /* Packed 12-bit grayscale TIFF samples, most significant bits first. */
     int i;
     UINT16 pixel;
-#ifdef WORDS_BIGENDIAN
-    UINT8 *tmp = (UINT8 *)&pixel;
-#endif
     for (i = 0; i < pixels - 1; i += 2) {
         pixel = (((UINT16)in[0]) << 4) + (in[1] >> 4);
-#ifdef WORDS_BIGENDIAN
-        out[0] = tmp[1];
-        out[1] = tmp[0];
-#else
         memcpy(out, &pixel, sizeof(pixel));
-#endif
 
         out += 2;
         pixel = (((UINT16)(in[1] & 0x0F)) << 8) + in[2];
-#ifdef WORDS_BIGENDIAN
-        out[0] = tmp[1];
-        out[1] = tmp[0];
-#else
         memcpy(out, &pixel, sizeof(pixel));
-#endif
 
         in += 3;
         out += 2;
     }
     if (i == pixels - 1) {
         pixel = (((UINT16)in[0]) << 4) + (in[1] >> 4);
-#ifdef WORDS_BIGENDIAN
-        out[0] = tmp[1];
-        out[1] = tmp[0];
-#else
         memcpy(out, &pixel, sizeof(pixel));
-#endif
     }
 }
 
@@ -1825,18 +1774,23 @@ static struct {
 #endif
 
     /* storage modes */
-    {IMAGING_MODE_I_16, IMAGING_RAWMODE_I_16, 16, copy2},
-    {IMAGING_MODE_I_16B, IMAGING_RAWMODE_I_16B, 16, copy2},
-    {IMAGING_MODE_I_16L, IMAGING_RAWMODE_I_16L, 16, copy2},
+    {IMAGING_MODE_I_16, IMAGING_RAWMODE_I_16, 16, copy2L},
+    {IMAGING_MODE_I_16, IMAGING_RAWMODE_I_16L, 16, copy2L},
+    {IMAGING_MODE_I_16, IMAGING_RAWMODE_I_16B, 16, copy2B},
+    {IMAGING_MODE_I_16, IMAGING_RAWMODE_I_16N, 16, copy2},
+    {IMAGING_MODE_I_16L, IMAGING_RAWMODE_I_16, 16, copy2L},
+    {IMAGING_MODE_I_16L, IMAGING_RAWMODE_I_16L, 16, copy2L},
+    {IMAGING_MODE_I_16L, IMAGING_RAWMODE_I_16B, 16, copy2B},
+    {IMAGING_MODE_I_16L, IMAGING_RAWMODE_I_16N, 16, copy2},
+    {IMAGING_MODE_I_16B, IMAGING_RAWMODE_I_16, 16, copy2L},
+    {IMAGING_MODE_I_16B, IMAGING_RAWMODE_I_16L, 16, copy2L},
+    {IMAGING_MODE_I_16B, IMAGING_RAWMODE_I_16B, 16, copy2B},
+    {IMAGING_MODE_I_16B, IMAGING_RAWMODE_I_16N, 16, copy2},
+    {IMAGING_MODE_I_16N, IMAGING_RAWMODE_I_16, 16, copy2L},
+    {IMAGING_MODE_I_16N, IMAGING_RAWMODE_I_16L, 16, copy2L},
+    {IMAGING_MODE_I_16N, IMAGING_RAWMODE_I_16B, 16, copy2B},
     {IMAGING_MODE_I_16N, IMAGING_RAWMODE_I_16N, 16, copy2},
-
-    {IMAGING_MODE_I_16, IMAGING_RAWMODE_I_16B, 16, unpackI16B_I16},
-    {IMAGING_MODE_I_16B, IMAGING_RAWMODE_I_16N, 16, unpackI16N_I16B},
     {IMAGING_MODE_I_16, IMAGING_RAWMODE_I_16R, 16, unpackI16R_I16},
-
-    // LibTiff native->image endian.
-    {IMAGING_MODE_I_16, IMAGING_RAWMODE_I_16N, 16, unpackI16N_I16},
-    {IMAGING_MODE_I_16L, IMAGING_RAWMODE_I_16N, 16, unpackI16N_I16},
 
     // 12 bit Tiffs stored in 16bits.
     {IMAGING_MODE_I_16, IMAGING_RAWMODE_I_12, 12, unpackI12_I16}

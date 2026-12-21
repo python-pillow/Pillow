@@ -296,20 +296,12 @@ ImagingPointTransform(Imaging imIn, double scale, double offset) {
             break;
         case IMAGING_TYPE_I16:
             ImagingSectionEnter(&cookie);
-            UINT16 v;
-            UINT8 *pixel;
-            int bigendian = isImageI16BigEndian(imIn);
             for (int y = 0; y < ysize; y++) {
-                UINT8 *restrict in = imIn->rows_u8[y];
-                UINT8 *restrict out = imOut->rows_u8[y];
+                UINT16 *restrict in = imIn->rows_u16[y];
+                UINT16 *restrict out = imOut->rows_u16[y];
                 /* FIXME: add clipping? */
                 for (int x = 0; x < xsize; x++) {
-                    pixel = in + x * 2;
-                    v = bigendian ? ((UINT16)pixel[0] << 8) + pixel[1]
-                                  : pixel[0] + ((UINT16)pixel[1] << 8);
-                    v = v * scale + offset;
-                    out[x * 2 + (bigendian ? 1 : 0)] = v;
-                    out[x * 2 + (bigendian ? 0 : 1)] = v >> 8;
+                    out[x] = in[x] * scale + offset;
                 }
             }
             ImagingSectionLeave(&cookie);

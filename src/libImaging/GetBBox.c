@@ -253,16 +253,10 @@ ImagingGetExtrema(Imaging im, void *extrema) {
             break;
         case IMAGING_TYPE_I16: {
             UINT16 v;
-            UINT8 *pixel = *im->rows_u8;
-            int bigendian = isImageI16BigEndian(im);
-            v = bigendian ? ((UINT16)pixel[0] << 8) + pixel[1]
-                          : pixel[0] + ((UINT16)pixel[1] << 8);
-            imin = imax = v;
+            imin = imax = im->rows_u16[0][0];
             for (int y = 0; y < ysize; y++) {
                 for (int x = 0; x < xsize; x++) {
-                    pixel = im->rows_u8[y] + x * sizeof(v);
-                    v = bigendian ? ((UINT16)pixel[0] << 8) + pixel[1]
-                                  : pixel[0] + ((UINT16)pixel[1] << 8);
+                    v = im->rows_u16[y][x];
                     if (imin > v) {
                         imin = v;
                     } else if (imax < v) {

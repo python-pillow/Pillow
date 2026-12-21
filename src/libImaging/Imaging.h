@@ -44,7 +44,7 @@ extern "C" {
  * experimental modes (incomplete):
  * LA       4           L, -, -, A
  * PA       4           P, -, -, A
- * I;16     2           I (16-bit integer, native byte order)
+ * I;16     2           I (unsigned 16-bit integer, native byte order)
  *
  * "P" is an 8-bit palette mode, which should be mapped through the
  * palette member to get an output image.  Check palette->mode to
@@ -288,12 +288,6 @@ extern void *
 ImagingError_Mismatch(const char *message); /* maps to ValueError */
 extern void *
 ImagingError_ValueError(const char *message);
-
-/* Helpers */
-/* ------- */
-
-int
-isImageI16BigEndian(Imaging im);
 
 /* Transform callbacks */
 /* ------------------- */

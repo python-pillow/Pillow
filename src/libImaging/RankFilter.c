@@ -52,39 +52,27 @@
 #define RANK_MIN(a, b) ((a) < (b) ? (a) : (b))
 #define RANK_MAX(a, b) ((a) < (b) ? (b) : (a))
 
-#define RANK_IDENTITY(v) (v)
-#define RANK_BSWAP16(v) ((UINT16)(((v) >> 8) | ((v) << 8)))
-
 // MINMAX_BODY and RANK_BODY are only meant to be expanded
 // inside ImagingRankFilter as they use its locals and labels.
-//
-// For both MINMAX_BODY and RANK_BODY,
-// `pixel` converts a stored value to one that compares correctly
-// in the native byte order, and converts it back.
-// They are `RANK_IDENTITY` except when dealing with 16bpc images
-// that are not in native byte order.
 
 // Minimum or maximum (per `op`) over each size x size window.
-#define MINMAX_BODY(type, rows, op, pixel)                 \
+#define MINMAX_BODY(type, rows, op)                        \
     do {                                                   \
         ImagingSectionEnter(&cookie);                      \
         for (int y = 0; y < ysize; y++) {                  \
             type *out = imOut->rows[y];                    \
             const type *in0 = im->rows[y];                 \
             for (int x = 0; x < xsize; x++) {              \
-                out[x] = pixel(in0[x]);                    \
+                out[x] = in0[x];                           \
             }                                              \
             for (int s = 0; s < size; s++) {               \
                 const type *row = im->rows[y + s];         \
                 for (int s2 = (s == 0); s2 < size; s2++) { \
                     const type *in = row + s2;             \
                     for (int x = 0; x < xsize; x++) {      \
-                        out[x] = op(out[x], pixel(in[x])); \
+                        out[x] = op(out[x], in[x]);        \
                     }                                      \
                 }                                          \
-            }                                              \
-            for (int x = 0; x < xsize; x++) {              \
-                out[x] = pixel(out[x]);                    \
             }                                              \
         }                                                  \
         ImagingSectionLeave(&cookie);                      \
@@ -95,7 +83,7 @@
 // malloc check ok: ImagingRankFilter rejects any size for which
 //                  size * size * sizeof(FLOAT32) would overflow.
 // restrict safe: buf is a private allocation, imOut is a fresh allocation.
-#define RANK_BODY(type, rows, pixel)                       \
+#define RANK_BODY(type, rows)                              \
     do {                                                   \
         type *restrict buf = malloc(size2 * sizeof(type)); \
         if (!buf) {                                        \
@@ -109,11 +97,11 @@
                 for (int s = 0; s < size; s++) {           \
                     const type *row = im->rows[y + s] + x; \
                     for (int s2 = 0; s2 < size; s2++) {    \
-                        *p++ = pixel(row[s2]);             \
+                        *p++ = row[s2];                    \
                     }                                      \
                 }                                          \
                 RANK_INNER_BODY(type, buf, size2, rank);   \
-                out[x] = pixel(buf[rank]);                 \
+                out[x] = buf[rank];                        \
             }                                              \
         }                                                  \
         ImagingSectionLeave(&cookie);                      \
@@ -160,37 +148,26 @@ ImagingRankFilter(Imaging im, int size, int rank) {
         return NULL;
     }
 
-#define RANK_DISPATCH(type, rows, pixel)              \
-    do {                                              \
-        if (rank == 0) {                              \
-            MINMAX_BODY(type, rows, RANK_MIN, pixel); \
-        } else if (rank == size2 - 1) {               \
-            MINMAX_BODY(type, rows, RANK_MAX, pixel); \
-        } else {                                      \
-            RANK_BODY(type, rows, pixel);             \
-        }                                             \
+#define RANK_DISPATCH(type, rows)              \
+    do {                                       \
+        if (rank == 0) {                       \
+            MINMAX_BODY(type, rows, RANK_MIN); \
+        } else if (rank == size2 - 1) {        \
+            MINMAX_BODY(type, rows, RANK_MAX); \
+        } else {                               \
+            RANK_BODY(type, rows);             \
+        }                                      \
     } while (0)
 
     /* expected: im->bands == 1 */
     if (im->type == IMAGING_TYPE_I16) {
-        // Compare in native byte order
-        if (
-#ifdef WORDS_BIGENDIAN
-            im->mode == IMAGING_MODE_I_16 || im->mode == IMAGING_MODE_I_16L
-#else
-            im->mode == IMAGING_MODE_I_16B
-#endif
-        ) {
-            RANK_DISPATCH(UINT16, rows_u16, RANK_BSWAP16);
-        } else {
-            RANK_DISPATCH(UINT16, rows_u16, RANK_IDENTITY);
-        }
+        RANK_DISPATCH(UINT16, rows_u16);
     } else if (im->type == IMAGING_TYPE_UINT8) {
-        RANK_DISPATCH(UINT8, rows_u8, RANK_IDENTITY);
+        RANK_DISPATCH(UINT8, rows_u8);
     } else if (im->type == IMAGING_TYPE_INT32) {
-        RANK_DISPATCH(INT32, rows_i32, RANK_IDENTITY);
+        RANK_DISPATCH(INT32, rows_i32);
     } else if (im->type == IMAGING_TYPE_FLOAT32) {
-        RANK_DISPATCH(FLOAT32, rows_f32, RANK_IDENTITY);
+        RANK_DISPATCH(FLOAT32, rows_f32);
     } else {
         /* safety net (we shouldn't end up here) */
         ImagingDelete(imOut);

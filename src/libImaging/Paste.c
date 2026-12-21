@@ -119,14 +119,10 @@ paste_mask_1(
     }
 }
 
-static inline void
-blend16(UINT8 *out, const UINT8 *in, int alpha, int out_low, int in_low) {
-    int dst = out[out_low] | (out[1 - out_low] << 8);
-    int src = in[in_low] | (in[1 - in_low] << 8);
+static inline UINT16
+blend16(UINT16 dst, UINT16 src, int alpha) {
     /* The DIV255 shortcut is only accurate for 8-bit samples. */
-    int value = (dst * (255 - alpha) + src * alpha + 127) / 255;
-    out[out_low] = (UINT8)value;
-    out[1 - out_low] = (UINT8)(value >> 8);
+    return (dst * (255 - alpha) + src * alpha + 127) / 255;
 }
 
 static inline void
@@ -159,17 +155,12 @@ paste_mask_L(
             }
         }
     } else if (imOut->type == IMAGING_TYPE_I16) {
-        int out_low = isImageI16BigEndian(imOut);
-        int in_low = isImageI16BigEndian(imIn);
         for (; y != y_end; y += offset) {
-            UINT8 *out = imOut->rows_u8[y + dy] + dx * 2;
-            UINT8 *in = imIn->rows_u8[y + sy] + sx * 2;
+            UINT16 *out = imOut->rows_u16[y + dy] + dx;
+            UINT16 *in = imIn->rows_u16[y + sy] + sx;
             UINT8 *mask = imMask->rows_u8[y + sy] + sx;
             for (x = 0; x < xsize; x++) {
-                blend16(out, in, *mask, out_low, in_low);
-                out += 2;
-                in += 2;
-                mask++;
+                out[x] = blend16(out[x], in[x], mask[x]);
             }
         }
     } else if (pixelsize == 4) { /* LCOV_EXCL_LINE */
@@ -521,14 +512,13 @@ fill_mask_L(
             }
         }
     } else if (imOut->type == IMAGING_TYPE_I16) {
-        int low = isImageI16BigEndian(imOut);
+        UINT16 ink16;
+        memcpy(&ink16, ink, sizeof(ink16));
         for (y = 0; y < ysize; y++) {
-            UINT8 *out = imOut->rows_u8[y + dy] + dx * 2;
+            UINT16 *out = imOut->rows_u16[y + dy] + dx;
             UINT8 *mask = imMask->rows_u8[y + sy] + sx;
             for (x = 0; x < xsize; x++) {
-                blend16(out, ink, *mask, low, 0);
-                out += 2;
-                mask++;
+                out[x] = blend16(out[x], ink16, mask[x]);
             }
         }
     } else if (pixelsize == 4) { /* LCOV_EXCL_LINE */
@@ -704,15 +694,6 @@ ImagingFill2(
 
     if (xsize <= 0 || ysize <= 0) {
         return 0;
-    }
-
-    /* Solid fills and binary masks copy the little-endian ink bytes directly. */
-    UINT8 ink16[2];
-    if (imOut->type == IMAGING_TYPE_I16 && isImageI16BigEndian(imOut) &&
-        (!imMask || imMask->mode == IMAGING_MODE_1)) {
-        ink16[0] = ((const UINT8 *)ink)[1];
-        ink16[1] = ((const UINT8 *)ink)[0];
-        ink = ink16;
     }
 
     if (!imMask) {

@@ -400,19 +400,6 @@ getbands(const ModeID mode) {
     return bands;
 }
 
-int
-isImageI16BigEndian(Imaging im) {
-    if (
-        im->mode == IMAGING_MODE_I_16B
-#ifdef WORDS_BIGENDIAN
-        || im->mode == IMAGING_MODE_I_16N
-#endif
-    ) {
-        return 1;
-    }
-    return 0;
-}
-
 #define TYPE_UINT8 (0x100 | sizeof(UINT8))
 #define TYPE_INT32 (0x200 | sizeof(INT32))
 #define TYPE_FLOAT16 (0x500 | sizeof(FLOAT16))
@@ -719,11 +706,12 @@ getink(PyObject *color, Imaging im, char *ink) {
             ftmp = f;
             memcpy(ink, &ftmp, sizeof(ftmp));
             return ink;
-        case IMAGING_TYPE_I16:
-            ink[0] = (UINT8)r;
-            ink[1] = (UINT8)(r >> 8);
+        case IMAGING_TYPE_I16: {
+            UINT16 value = (UINT16)r;
+            memcpy(ink, &value, sizeof(value));
             ink[2] = ink[3] = 0;
             return ink;
+        }
     }
 
     PyErr_SetString(PyExc_ValueError, wrong_mode);
@@ -1927,16 +1915,13 @@ _putdata_impl(ImagingObject *self, PyObject *args) {
             }
         }
     } else if (image->type == IMAGING_TYPE_I16) {
-        int bigendian = isImageI16BigEndian(image);
         for (i = x = y = 0; i < n; i++) {
             double value;
             set_value_to_item(seq, i);
             if (scale != 1.0 || offset != 0.0) {
                 value = value * scale + offset;
             }
-            int value_int = CLIP16(round(value));
-            image->rows_u8[y][x * 2 + (bigendian ? 1 : 0)] = (UINT8)(value_int & 0xff);
-            image->rows_u8[y][x * 2 + (bigendian ? 0 : 1)] = (UINT8)(value_int >> 8);
+            image->rows_u16[y][x] = CLIP16(round(value));
             if (++x >= (int)image->xsize) {
                 x = 0, y++;
             }

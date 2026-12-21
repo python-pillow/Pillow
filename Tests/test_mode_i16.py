@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import sys
+
 import pytest
 
 from PIL import Image
@@ -93,6 +95,31 @@ def test_tobytes() -> None:
     assert tobytes("I") == b"\x01\x00\x00\x00"[::order]
 
 
+@pytest.mark.parametrize("mode", ("I;16", "I;16L", "I;16B", "I;16N"))
+def test_native_storage(mode: str) -> None:
+    im = Image.new(mode, (1, 1), 0xABCD)
+    native = Image.fromarrow(im, "I;16N", im.size)
+    assert native.getpixel((0, 0)) == 0xABCD
+
+
+@pytest.mark.parametrize("mode", ("I;16", "I;16L", "I;16B", "I;16N"))
+@pytest.mark.parametrize(
+    "rawmode, data",
+    (
+        ("I;16", b"\xcd\xab"),
+        ("I;16L", b"\xcd\xab"),
+        ("I;16B", b"\xab\xcd"),
+        ("I;16N", (0xABCD).to_bytes(2, sys.byteorder)),
+    ),
+)
+def test_rawmode(mode: str, rawmode: str, data: bytes) -> None:
+    decoded = Image.frombytes(mode, (1, 1), data, "raw", rawmode)
+    im = Image.frombuffer(mode, (1, 1), data, "raw", rawmode, 0, 1)
+    assert decoded.mode == im.mode == mode
+    assert decoded.getpixel((0, 0)) == im.getpixel((0, 0)) == 0xABCD
+    assert decoded.tobytes("raw", rawmode) == data
+
+
 def test_convert() -> None:
     im = original.copy()
 
@@ -106,7 +133,9 @@ def test_convert() -> None:
 @pytest.mark.parametrize("target_mode", ("I;16", "I;16L", "I;16B", "I;16N"))
 def test_convert_i16(mode: str, target_mode: str) -> None:
     im = Image.new(mode, (1, 1), 4660)
-    assert im.convert(target_mode).getpixel((0, 0)) == 4660
+    converted = im.convert(target_mode)
+    assert converted.mode == target_mode
+    assert converted.getpixel((0, 0)) == 4660
 
 
 @pytest.mark.parametrize("mode", ("I;16", "I;16L", "I;16B", "I;16N"))

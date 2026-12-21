@@ -179,11 +179,7 @@ j2ku_gray_i(
                 const UINT16 *data = (const UINT16 *)&tiledata[2 * y * w];
                 UINT16 *row = im->rows_u16[y0 + y] + x0;
                 for (x = 0; x < w; ++x) {
-                    UINT16 pixel = j2ku_shift(offset + *data++, shift);
-#ifdef WORDS_BIGENDIAN
-                    pixel = (pixel >> 8) | (pixel << 8);
-#endif
-                    *row++ = pixel;
+                    *row++ = j2ku_shift(offset + *data++, shift);
                 }
             }
             break;
