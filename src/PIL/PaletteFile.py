@@ -40,7 +40,7 @@ class PaletteFile:
             if s.startswith(b"#"):
                 if mode_length == 3:
                     for mode in ("RGBA", "CMYK"):
-                        if s.rstrip() == b"# Mode: "+mode.encode():
+                        if s.rstrip() == b"# Mode: " + mode.encode():
                             self.rawmode = mode
                             palette = [o8(i) * 4 for i in range(256)]
                             mode_length = 4

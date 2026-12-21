@@ -285,7 +285,7 @@ def test_getpalette() -> None:
 
 
 def test_invalid_palette() -> None:
-    with pytest.raises(OSError):
+    with pytest.raises(OSError, match="cannot load palette"):
         ImagePalette.load("Tests/images/hopper.jpg")
 
     b = io.BytesIO(b"1" * 101)
