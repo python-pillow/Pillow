@@ -172,6 +172,22 @@ def test_trns(mode: str, value: int, convert_mode: str) -> None:
     assert converted.info["transparency"] == converted.getpixel((1, 0))
 
 
+@pytest.mark.parametrize(
+    "mode, value, convert_mode",
+    (("P", 1, "I"), ("RGB", (200, 100, 50), "I"), ("RGB", (200, 100, 50), "I;16")),
+)
+def test_trns_to_i(mode: str, value: int | tuple[int, ...], convert_mode: str) -> None:
+    im = Image.new(mode, (2, 1))
+    if mode == "P":
+        im.putpalette((0, 0, 0, 200, 100, 50))
+    im.putpixel((1, 0), value)
+    im.info["transparency"] = value
+
+    converted = im.convert(convert_mode)
+    assert converted.info["transparency"] != converted.getpixel((0, 0))
+    assert converted.info["transparency"] == converted.getpixel((1, 0))
+
+
 def test_trns_p(tmp_path: Path) -> None:
     im = hopper("P")
     im.info["transparency"] = 0

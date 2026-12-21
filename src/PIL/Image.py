@@ -1157,6 +1157,7 @@ class Image:
                 return new_im
             elif self.mode in {"1", "L", "I", "I;16", "RGB", "P"} and (
                 mode in {"L", "RGB", "P"}
+                or (self.mode in {"RGB", "P"} and mode in {"I", "I;16"})
             ):
                 t = self.info["transparency"]
                 if isinstance(t, bytes):
@@ -1190,7 +1191,7 @@ class Image:
                     else:
                         trns_im.putpixel((0, 0), t)
 
-                        if mode in {"L", "RGB"}:
+                        if mode in {"L", "I", "I;16", "RGB"}:
                             trns_im = trns_im.convert(mode)
                         else:
                             # can't just retrieve the palette number, got to do it
