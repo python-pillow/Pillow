@@ -1232,6 +1232,8 @@ class ImageFileDirectory_v1(ImageFileDirectory_v2):
         ifd._tagdata = original._tagdata
         ifd._tag_offset_fp = original._tag_offset_fp
         ifd._tag_offsets = original._tag_offsets
+        ifd._key = original._key
+        ifd._file_tag_offsets = original._file_tag_offsets
         ifd.tagtype = original.tagtype
         ifd.next = original.next  # an indicator for multipage tiffs
         return ifd
@@ -1251,6 +1253,8 @@ class ImageFileDirectory_v1(ImageFileDirectory_v2):
         ifd._tagdata = dict(self._tagdata)
         ifd._tag_offset_fp = self._tag_offset_fp
         ifd._tag_offsets = self._tag_offsets
+        ifd._key = self._key
+        ifd._file_tag_offsets = self._file_tag_offsets
         ifd.tagtype = dict(self.tagtype)
         ifd._tags_v2 = dict(self._tags_v2)
         return ifd
