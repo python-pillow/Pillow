@@ -121,8 +121,6 @@ static INT16 GR[] = {
     -108
 };
 
-#define A 3
-
 #define YCC2RGB(rgb, y, cb, cr)                       \
     {                                                 \
         int l = L[y];                                 \
@@ -140,7 +138,7 @@ ImagingUnpackYCC(UINT8 *out, const UINT8 *in, int pixels) {
     /* PhotoYCC triplets */
     for (i = 0; i < pixels; i++) {
         YCC2RGB(out, in[0], in[1], in[2]);
-        out[A] = 255;
+        out[3] = 255;
         out += 4;
         in += 3;
     }
@@ -158,7 +156,7 @@ ImagingUnpackYCCA(UINT8 *out, const UINT8 *in, int pixels) {
         rgb[2] = (in[3] == 0) ? 0 : (((int)in[2] * 255) / in[3]);
         /* Convert non-multiplied data to RGB */
         YCC2RGB(out, rgb[0], rgb[1], rgb[2]);
-        out[A] = in[3];
+        out[3] = in[3];
         out += 4;
         in += 4;
     }
