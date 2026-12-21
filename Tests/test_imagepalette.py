@@ -291,3 +291,7 @@ def test_invalid_palette() -> None:
     b = io.BytesIO(b"1" * 101)
     with pytest.raises(SyntaxError, match="bad palette file"):
         PaletteFile.PaletteFile(b)
+
+    b = io.BytesIO(b"1")
+    with pytest.raises(ValueError, match="bad palette entry"):
+        PaletteFile.PaletteFile(b)
