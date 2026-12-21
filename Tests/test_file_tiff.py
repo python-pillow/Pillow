@@ -853,6 +853,13 @@ class TestFileTiff:
         with Image.open(infile) as im:
             assert_image_equal_tofile(im, "Tests/images/tiff_adobe_deflate.png")
 
+    def test_strip_planar_16bit_RGB_raw(self) -> None:
+        # tiffcp -c none tiff_strip_planar_16bit_RGB.tiff \
+        # tiff_strip_planar_16bit_RGB_raw.tiff
+        infile = "Tests/images/tiff_strip_planar_16bit_RGB_raw.tiff"
+        with Image.open(infile) as im:
+            assert_image_equal_tofile(im, "Tests/images/tiff_16bit_RGB_target.png")
+
     def test_strip_planar_raw_with_overviews(self) -> None:
         # gdaladdo tiff_strip_planar_raw2.tif 2 4 8 16
         infile = "Tests/images/tiff_strip_planar_raw_with_overviews.tif"

@@ -1744,7 +1744,8 @@ class TiffImageFile(ImageFile.SeekableImageFile):
                 tile_rawmode = rawmode
                 if self._planar_configuration == 2:
                     # each band on it's own layer
-                    tile_rawmode = rawmode[layer]
+                    bands, sep, bits = rawmode.partition(";")
+                    tile_rawmode = bands[layer] + sep + bits
                     # adjust stride width accordingly
                     stride /= bps_count
 
