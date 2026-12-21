@@ -433,8 +433,8 @@ class ImageDraw:
             # To avoid expanding the polygon outwards,
             # use the fill as a mask
             mask = Image.new("1", self.im.size)
-            mask_ink = self._getink(1)[0]
             draw = Draw(mask)
+            mask_ink = draw._getink(1)[0]
             draw.draw.draw_polygon(xy, mask_ink, 1)
 
             self.draw.draw_polygon(xy, ink, 0, width * 2 - 1, None, mask.im)
