@@ -24,6 +24,7 @@ from .helper import (
     hopper,
     is_pypy,
     is_win32,
+    skip_unless_feature,
     timeout_unless_slower_valgrind,
 )
 
@@ -852,6 +853,16 @@ class TestFileTiff:
         infile = "Tests/images/tiff_strip_planar_raw.tif"
         with Image.open(infile) as im:
             assert_image_equal_tofile(im, "Tests/images/tiff_adobe_deflate.png")
+
+    @pytest.mark.parametrize(
+        "libtiff", (pytest.param(True, marks=skip_unless_feature("libtiff")), False)
+    )
+    def test_strip_planar_la(
+        self, monkeypatch: pytest.MonkeyPatch, libtiff: bool
+    ) -> None:
+        monkeypatch.setattr(TiffImagePlugin, "READ_LIBTIFF", libtiff)
+        with Image.open("Tests/images/tiff_strip_planar_la.tif") as im:
+            assert im.get_flattened_data() == ((30, 60), (120, 220))
 
     def test_strip_planar_16bit_RGB_raw(self) -> None:
         # tiffcp -c none tiff_strip_planar_16bit_RGB.tiff \
