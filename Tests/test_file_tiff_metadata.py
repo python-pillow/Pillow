@@ -137,6 +137,15 @@ def test_read_metadata() -> None:
         } == img.tag.named()
 
 
+def test_named_unknown_tags() -> None:
+    ifd = TiffImagePlugin.ImageFileDirectory_v2()
+    ifd[256] = 640
+    ifd[65000] = "a"
+    ifd[65001] = "b"
+
+    assert ifd.named() == {"ImageWidth": 640, 65000: "a", 65001: "b"}
+
+
 def test_write_metadata(tmp_path: Path) -> None:
     """Test metadata writing through the python code"""
     with Image.open("Tests/images/hopper.tif") as img:
