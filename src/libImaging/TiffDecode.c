@@ -18,10 +18,6 @@
 #include <unistd.h> /* lseek */
 #endif
 
-#ifndef uint
-#define uint uint32
-#endif
-
 #include "TiffCodecs.h"
 
 /*

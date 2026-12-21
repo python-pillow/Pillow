@@ -121,9 +121,6 @@ static INT16 GR[] = {
     -108
 };
 
-#define R 0
-#define G 1
-#define B 2
 #define A 3
 
 #define YCC2RGB(rgb, y, cb, cr)                       \
