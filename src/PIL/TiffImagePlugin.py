@@ -1424,6 +1424,8 @@ class TiffImageFile(ImageFile.SeekableImageFile):
         ImageOps.exif_transpose(self, in_place=True)
         if ExifTags.Base.Orientation in self.tag_v2:
             del self.tag_v2[ExifTags.Base.Orientation]
+        if XMP in self.tag_v2:
+            self.tag_v2[XMP] = self.getexif()[XMP] = self.info["xmp"]
 
     def _load_libtiff(self) -> None:
         """Overload method triggered when we detect a compressed tiff
@@ -1859,40 +1861,6 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
     ifd[IMAGEWIDTH] = im.size[0]
     ifd[IMAGELENGTH] = im.size[1]
 
-    # write any arbitrary tags passed in as an ImageFileDirectory
-    subifds: list[int] = []
-    if "tiffinfo" in encoderinfo:
-        info = encoderinfo["tiffinfo"]
-    elif "exif" in encoderinfo:
-        info = encoderinfo["exif"]
-        if isinstance(info, bytes):
-            exif = Image.Exif()
-            exif.load(info)
-            info = exif
-        elif isinstance(info, Image.Exif) and not libtiff:
-            subifds.extend(
-                key for key in TiffTags.TAGS_V2_GROUPS if info._ifds.get(key, {}) != {}
-            )
-    else:
-        info = {}
-    logger.debug("Tiffinfo Keys: %s", list(info))
-    if isinstance(info, ImageFileDirectory_v1):
-        info = info.to_v2()
-    for key in {*info, *subifds}:
-        if libtiff and key in {IMAGEWIDTH, IMAGELENGTH}:
-            continue
-        if isinstance(info, Image.Exif) and key in TiffTags.TAGS_V2_GROUPS:
-            ifd[key] = info.get_ifd(key)
-        else:
-            ifd[key] = info.get(key)
-        try:
-            ifd.tagtype[key] = info.tagtype[key]
-        except Exception:
-            pass  # might not be an IFD. Might not have populated type
-
-    # required for color libtiff images
-    ifd[PLANAR_CONFIGURATION] = 1
-
     legacy_ifd = {}
     if hasattr(im, "tag"):
         legacy_ifd = im.tag.to_v2()
@@ -1940,6 +1908,40 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
     icc = encoderinfo.get("icc_profile", im.info.get("icc_profile"))
     if icc:
         ifd[ICCPROFILE] = icc
+
+    # write any arbitrary tags passed in as an ImageFileDirectory
+    subifds: list[int] = []
+    if "tiffinfo" in encoderinfo:
+        info = encoderinfo["tiffinfo"]
+    elif "exif" in encoderinfo:
+        info = encoderinfo["exif"]
+        if isinstance(info, bytes):
+            exif = Image.Exif()
+            exif.load(info)
+            info = exif
+        elif isinstance(info, Image.Exif) and not libtiff:
+            subifds.extend(
+                key for key in TiffTags.TAGS_V2_GROUPS if info._ifds.get(key, {}) != {}
+            )
+    else:
+        info = {}
+    logger.debug("Tiffinfo Keys: %s", list(info))
+    if isinstance(info, ImageFileDirectory_v1):
+        info = info.to_v2()
+    for key in {*info, *subifds}:
+        if libtiff and key in {IMAGEWIDTH, IMAGELENGTH}:
+            continue
+        if isinstance(info, Image.Exif) and key in TiffTags.TAGS_V2_GROUPS:
+            ifd[key] = info.get_ifd(key)
+        else:
+            ifd[key] = info.get(key)
+        try:
+            ifd.tagtype[key] = info.tagtype[key]
+        except Exception:
+            pass  # might not be an IFD. Might not have populated type
+
+    # required for color libtiff images
+    ifd[PLANAR_CONFIGURATION] = 1
 
     for key, name in [
         (IMAGEDESCRIPTION, "description"),

@@ -688,10 +688,19 @@ class TestFileTiff:
     def test_orientation_xmp(self, tmp_path: Path) -> None:
         outfile = tmp_path / "temp.tif"
         im = Image.new("1", (1, 2))
-        im.save(outfile, tiffinfo={700: b'tiff:Orientation="5"'})
+        im.save(outfile, tiffinfo={700: b'tiff:Orientation="1"'})
+        with Image.open(outfile) as im_tiff:
+            # Specifying tiffinfo when saving should override existing tag_v2
+            xmpfile = tmp_path / "xmp.tif"
+            im_tiff.save(xmpfile, tiffinfo={700: b'tiff:Orientation="5"'})
 
-        with Image.open(outfile) as reloaded:
+        with Image.open(xmpfile) as reloaded:
+            assert isinstance(reloaded, TiffImagePlugin.TiffImageFile)
             assert reloaded.size == (2, 1)
+
+            reloaded.load()
+            assert reloaded.tag_v2[700] == b""
+            assert reloaded.getexif()[700] == b""
 
     @pytest.mark.parametrize("mode", ("1", "L"))
     def test_photometric(self, mode: str, tmp_path: Path) -> None:
