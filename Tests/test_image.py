@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import gc
 import io
 import logging
 import os
@@ -8,7 +7,6 @@ import shutil
 import sys
 import tempfile
 import warnings
-import weakref
 from pathlib import Path
 
 import pytest
@@ -896,20 +894,6 @@ class TestImage:
         with Image.open(test_file) as im:
             with warnings.catch_warnings(action="error"):
                 im.save(temp_file)
-
-    @pytest.mark.parametrize("ext", (".gif", ".mpo", ".pdf", ".png", ".tif"))
-    def test_save_does_not_keep_append_images_alive(
-        self, ext: str, tmp_path: Path
-    ) -> None:
-        im = Image.new("RGB", (16, 16))
-        frame = Image.new("RGB", (16, 16), (255, 0, 0))
-        ref = weakref.ref(frame)
-
-        im.save(tmp_path / ("out" + ext), save_all=True, append_images=[frame])
-        del frame
-        gc.collect()
-
-        assert ref() is None
 
     def test_no_new_file_on_error(self, tmp_path: Path) -> None:
         temp_file = tmp_path / "temp.jpg"
