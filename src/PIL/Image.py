@@ -1106,22 +1106,9 @@ class Image:
             im = self.im.convert_matrix(mode, matrix)
             new_im = self._new(im)
             if has_transparency and self.im.bands == 3:
-                transparency = new_im.info["transparency"]
-
-                def convert_transparency(
-                    m: list[float] | tuple[float, ...], v: tuple[int, int, int]
-                ) -> int:
-                    value = m[0] * v[0] + m[1] * v[1] + m[2] * v[2] + m[3] + 0.5
-                    return max(0, min(255, int(value)))
-
-                if mode == "L":
-                    transparency = convert_transparency(matrix, transparency)
-                elif len(mode) == 3:
-                    transparency = tuple(
-                        convert_transparency(matrix[i * 4 : i * 4 + 4], transparency)
-                        for i in range(len(transparency))
-                    )
-                new_im.info["transparency"] = transparency
+                trns_im = core.fill(self.mode, (1, 1), self.info["transparency"])
+                trns_im = trns_im.convert_matrix(mode, matrix)
+                new_im.info["transparency"] = trns_im.getpixel((0, 0))
             return new_im
 
         if self.mode == "RGBA":
@@ -4099,7 +4086,7 @@ def linear_gradient(mode: str) -> Image:
     """
     Generate 256x256 linear gradient from black to white, top to bottom.
 
-    :param mode: Input mode.
+    :param mode: The output mode. Must be "1", "L", "P", "I" or "F".
     """
     return Image()._new(core.linear_gradient(mode))
 
@@ -4108,7 +4095,7 @@ def radial_gradient(mode: str) -> Image:
     """
     Generate 256x256 radial gradient from black to white, centre to edge.
 
-    :param mode: Input mode.
+    :param mode: The output mode. Must be "1", "L", "P", "I" or "F".
     """
     return Image()._new(core.radial_gradient(mode))
 

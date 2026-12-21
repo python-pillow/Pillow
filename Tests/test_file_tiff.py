@@ -24,6 +24,7 @@ from .helper import (
     hopper,
     is_pypy,
     is_win32,
+    skip_unless_feature,
     timeout_unless_slower_valgrind,
 )
 
@@ -687,10 +688,19 @@ class TestFileTiff:
     def test_orientation_xmp(self, tmp_path: Path) -> None:
         outfile = tmp_path / "temp.tif"
         im = Image.new("1", (1, 2))
-        im.save(outfile, tiffinfo={700: b'tiff:Orientation="5"'})
+        im.save(outfile, tiffinfo={700: b'tiff:Orientation="1"'})
+        with Image.open(outfile) as im_tiff:
+            # Specifying tiffinfo when saving should override existing tag_v2
+            xmpfile = tmp_path / "xmp.tif"
+            im_tiff.save(xmpfile, tiffinfo={700: b'tiff:Orientation="5"'})
 
-        with Image.open(outfile) as reloaded:
+        with Image.open(xmpfile) as reloaded:
+            assert isinstance(reloaded, TiffImagePlugin.TiffImageFile)
             assert reloaded.size == (2, 1)
+
+            reloaded.load()
+            assert reloaded.tag_v2[700] == b""
+            assert reloaded.getexif()[700] == b""
 
     @pytest.mark.parametrize("mode", ("1", "L"))
     def test_photometric(self, mode: str, tmp_path: Path) -> None:
@@ -852,6 +862,23 @@ class TestFileTiff:
         infile = "Tests/images/tiff_strip_planar_raw.tif"
         with Image.open(infile) as im:
             assert_image_equal_tofile(im, "Tests/images/tiff_adobe_deflate.png")
+
+    @pytest.mark.parametrize(
+        "libtiff", (pytest.param(True, marks=skip_unless_feature("libtiff")), False)
+    )
+    def test_strip_planar_la(
+        self, monkeypatch: pytest.MonkeyPatch, libtiff: bool
+    ) -> None:
+        monkeypatch.setattr(TiffImagePlugin, "READ_LIBTIFF", libtiff)
+        with Image.open("Tests/images/tiff_strip_planar_la.tif") as im:
+            assert im.get_flattened_data() == ((30, 60), (120, 220))
+
+    def test_strip_planar_16bit_RGB_raw(self) -> None:
+        # tiffcp -c none tiff_strip_planar_16bit_RGB.tiff \
+        # tiff_strip_planar_16bit_RGB_raw.tiff
+        infile = "Tests/images/tiff_strip_planar_16bit_RGB_raw.tiff"
+        with Image.open(infile) as im:
+            assert_image_equal_tofile(im, "Tests/images/tiff_16bit_RGB_target.png")
 
     def test_strip_planar_raw_with_overviews(self) -> None:
         # gdaladdo tiff_strip_planar_raw2.tif 2 4 8 16
