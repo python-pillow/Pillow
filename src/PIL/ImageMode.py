@@ -43,6 +43,10 @@ def getmode(mode: str) -> ModeDescriptor:
         "1": (("1",), "L", "L", "|b1"),
         "L": (("L",), "L", "L", "|u1"),
         "I": (("I",), "L", "I", f"{endian}i4"),
+        "I;16": (("I",), "L", "L", f"{endian}u2"),
+        "I;16L": (("I",), "L", "L", f"{endian}u2"),
+        "I;16B": (("I",), "L", "L", f"{endian}u2"),
+        "I;16N": (("I",), "L", "L", f"{endian}u2"),
         "F": (("F",), "L", "F", f"{endian}f4"),
         "P": (("P",), "P", "L", "|u1"),
         "RGB": (("R", "G", "B"), "RGB", "L", "|u1"),
@@ -59,27 +63,4 @@ def getmode(mode: str) -> ModeDescriptor:
         "La": (("L", "a"), "L", "L", "|u1"),
         "PA": (("P", "A"), "RGB", "L", "|u1"),
     }
-    if mode in modes:
-        bands, base_mode, base_type, type_str = modes[mode]
-        return ModeDescriptor(mode, bands, base_mode, base_type, type_str)
-
-    mapping_modes = {
-        # I;16 == I;16L, and I;32 == I;32L
-        "I;16": "<u2",
-        "I;16S": "<i2",
-        "I;16L": "<u2",
-        "I;16LS": "<i2",
-        "I;16B": ">u2",
-        "I;16BS": ">i2",
-        "I;16N": f"{endian}u2",
-        "I;16NS": f"{endian}i2",
-        "I;32": "<u4",
-        "I;32B": ">u4",
-        "I;32L": "<u4",
-        "I;32S": "<i4",
-        "I;32BS": ">i4",
-        "I;32LS": "<i4",
-    }
-
-    type_str = mapping_modes[mode]
-    return ModeDescriptor(mode, ("I",), "L", "L", type_str)
+    return ModeDescriptor(mode, *modes[mode])

@@ -812,6 +812,8 @@ class Image:
             # Binary images need to be extended from bits to bytes
             # See: https://github.com/python-pillow/Pillow/issues/350
             new["data"] = self.tobytes("raw", "L")
+        elif self.mode.startswith("I;16"):
+            new["data"] = self.tobytes("raw", "I;16N")
         else:
             new["data"] = self.tobytes()
         new["shape"], new["typestr"] = _conv_type_shape(self)
@@ -3546,7 +3548,8 @@ def fromarray(obj: SupportsArrayInterface, mode: str | None = None) -> Image:
         if mode != typemode and mode not in color_modes:
             msg = "Invalid mode for data type"
             raise ValueError(msg)
-        rawmode = mode
+        if not mode.startswith("I;16"):
+            rawmode = mode
     else:
         mode = typemode
     if mode in ["1", "L", "I", "P", "F"]:
@@ -3650,8 +3653,8 @@ _fromarray_typemap = {
     ((1, 1), "|b1"): ("1", "1;8", []),
     ((1, 1), "|u1"): ("L", "L", ["P"]),
     ((1, 1), "|i1"): ("I", "I;8", []),
-    ((1, 1), "<u2"): ("I;16", "I;16", []),
-    ((1, 1), ">u2"): ("I;16B", "I;16B", []),
+    ((1, 1), "<u2"): ("I;16", "I;16", ["I;16L", "I;16B", "I;16N"]),
+    ((1, 1), ">u2"): ("I;16B", "I;16B", ["I;16", "I;16L", "I;16N"]),
     ((1, 1), "<i2"): ("I", "I;16S", []),
     ((1, 1), ">i2"): ("I", "I;16BS", []),
     ((1, 1), "<u4"): ("I", "I;32", []),

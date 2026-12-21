@@ -26,22 +26,14 @@ def test_sanity() -> None:
     assert m.basetype == "L"
     assert m.typestr == "|b1"
 
-    for mode in (
-        "I;16",
-        "I;16S",
-        "I;16L",
-        "I;16LS",
-        "I;16B",
-        "I;16BS",
-        "I;16N",
-        "I;16NS",
-    ):
+    for mode in ("I;16", "I;16L", "I;16B", "I;16N"):
         m = ImageMode.getmode(mode)
         assert m.mode == mode
         assert str(m) == mode
         assert m.bands == ("I",)
         assert m.basemode == "L"
         assert m.basetype == "L"
+        assert m.typestr == f"{Image._ENDIAN}u2"
 
     m = ImageMode.getmode("RGB")
     assert m.mode == "RGB"

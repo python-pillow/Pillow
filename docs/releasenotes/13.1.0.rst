@@ -24,6 +24,12 @@ C extensions that access pixel memory through :py:meth:`~PIL.Image.Image.getim`
 must now read and write unsigned 16-bit pixels in native byte order for
 ``I;16``, ``I;16L``, ``I;16B`` and ``I;16N`` images.
 
+Unsupported integer image modes
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+:py:func:`~PIL.ImageMode.getmode` now raises ``KeyError`` for signed ``I;16``
+variants and all ``I;32`` variants. Existing raw modes remain available.
+
 Deprecations
 ============
 
