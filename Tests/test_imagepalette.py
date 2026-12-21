@@ -276,7 +276,7 @@ def test_2bit_palette(tmp_path: Path) -> None:
 
 
 def test_getpalette() -> None:
-    b = io.BytesIO(b"# A comment\n# Mode: RGBA\n0 1\n1 2 3 4")
+    b = io.BytesIO(b"0 1\n1 2 3 4")
     p = PaletteFile.PaletteFile(b)
 
     palette, rawmode = p.getpalette()

@@ -31,16 +31,18 @@ class PaletteFile:
     def __init__(self, fp: IO[bytes]) -> None:
         palette = [o8(i) * 3 for i in range(256)]
 
-        pillow_header = False
-        for line_number, s in enumerate(iter(fp.readline, b"")):
+        while True:
+            s = fp.readline()
+
+            if not s:
+                break
             if s.startswith(b"#"):
-                # ImagePalette.save() identifies four-channel palettes by mode.
-                if line_number == 0:
-                    pillow_header = s.rstrip() == b"# Palette"
-                elif line_number == 1 and pillow_header:
-                    if s.rstrip() in (b"# Mode: RGBA", b"# Mode: CMYK"):
-                        self.rawmode = s.split()[-1].decode("ascii")
-                        palette = [bytes(4)] * 256
+                if mode_length == 3:
+                    for mode in ("RGBA", "CMYK"):
+                        if s.rstrip() == b"# Mode: "+mode.encode():
+                            self.rawmode = mode
+                            palette = [o8(i) * 4 for i in range(256)]
+                            break
                 continue
             if len(s) > 100:
                 msg = "bad palette file"
