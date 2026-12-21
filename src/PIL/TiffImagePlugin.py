@@ -666,7 +666,7 @@ class ImageFileDirectory_v2(_IFDv2Base):
 
         Returns the complete tag dictionary, with named tags where possible.
         """
-        named: dict[str | int, Any] = {}
+        named = {}
         for code, value in self.items():
             name = TiffTags.lookup(code, self.group).name
             named[code if name == "unknown" else name] = value
