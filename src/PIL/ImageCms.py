@@ -782,18 +782,22 @@ def getProfileName(profile: _CmsProfileCompatible) -> str:
         # add an extra newline to preserve pyCMS compatibility
         if not isinstance(profile, ImageCmsProfile):
             profile = ImageCmsProfile(profile)
-        # do it in python, not c.
-        #    // name was "%s - %s" (model, manufacturer) || Description ,
-        #    // but if the Model and Manufacturer were the same or the model
-        #    // was long, Just the model,  in 1.x
+        # do it in Python, not C.
+        # // name was "%s - %s" (model, manufacturer) || Description ,
+        # // but if the Model and Manufacturer were the same or the model
+        # // was long, Just the model, in 1.x
         model = profile.profile.model
         manufacturer = profile.profile.manufacturer
 
-        if not model:
-            return (manufacturer or profile.profile.profile_description or "") + "\n"
-        if not manufacturer or len(model) > 30:
-            return f"{model}\n"
-        return f"{model} - {manufacturer}\n"
+        if model:
+            if manufacturer and len(model) <= 30:
+                return f"{model} - {manufacturer}\n"
+            else:
+                return f"{model}\n"
+        elif manufacturer:
+            return f"{manufacturer}\n"
+        else:
+            return (profile.profile.profile_description or "") + "\n"
 
     except (AttributeError, OSError, TypeError, ValueError) as v:
         raise PyCMSError(v) from v

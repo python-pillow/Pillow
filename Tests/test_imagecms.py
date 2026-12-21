@@ -111,20 +111,20 @@ def test_flags() -> None:
     assert ImageCms.Flags.GRIDPOINTS(511) == ImageCms.Flags.GRIDPOINTS(255)
 
 
-def test_name() -> None:
+def test_name_model_only() -> None:
     skip_missing()
     # get profile information for file
     assert (
-        ImageCms.getProfileName(SRGB).strip()
-        == "IEC 61966-2-1 Default RGB Colour Space - sRGB"
+        ImageCms.getProfileName(SRGB)
+        == "IEC 61966-2-1 Default RGB Colour Space - sRGB\n"
     )
 
 
 def test_name_manufacturer_only() -> None:
     skip_missing()
     with open(SRGB, "rb") as f:
-        # Use the device model description as the manufacturer description.
-        data = f.read().replace(b"dmdd", b"dmnd", 1)
+        # Mark DeviceModelDesc as DeviceMfgDesc
+        data = f.read().replace(b"dmdd", b"dmnd")
     profile = ImageCms.getOpenProfile(BytesIO(data))
 
     assert (
