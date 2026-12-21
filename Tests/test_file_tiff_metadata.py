@@ -669,6 +669,16 @@ def test_overlapping_tag_offsets_child_images() -> None:
             assert not child_im.tag_v2[60000]
 
 
+def test_overlapping_tag_offsets_legacy() -> None:
+    fp = io.BytesIO(b"II*\x00" + struct.pack("<L", 8) + _overlapping_ifd(8))
+    v2 = TiffImagePlugin.ImageFileDirectory_v2(fp.read(8))
+    v2.load(fp)
+    v1 = TiffImagePlugin.ImageFileDirectory_v1.from_v2(v2)
+    for ifd in (v1, v1.to_v2()):
+        with pytest.warns(UserWarning, match="Overlapping tag data"):
+            assert not ifd[60000]
+
+
 def test_tag_group_data() -> None:
     base_ifd = TiffImagePlugin.ImageFileDirectory_v2()
     interop_ifd = TiffImagePlugin.ImageFileDirectory_v2(group=40965)
