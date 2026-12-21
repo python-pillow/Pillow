@@ -459,6 +459,24 @@ def test_issue_6194() -> None:
         assert im.getpixel((5, 5)) == 31
 
 
+def test_precision_above_16_bits(tmp_path: Path) -> None:
+    out = BytesIO()
+    Image.new("RGBA", (16, 16)).save(out, "JPEG2000", no_jp2=True)
+    data = bytearray(out.getvalue())
+
+    # Set each component in the SIZ marker to 24-bit precision
+    siz = data.index(b"\xff\x51")
+    csiz = struct.unpack_from(">H", data, siz + 38)[0]
+    for i in range(csiz):
+        data[siz + 40 + i * 3] = 23
+
+    outfile = tmp_path / "temp.j2k"
+    outfile.write_bytes(bytes(data))
+    with Image.open(outfile) as im:
+        with pytest.raises(OSError):
+            im.load()
+
+
 def test_unknown_j2k_mode() -> None:
     with pytest.raises(UnidentifiedImageError):
         with Image.open("Tests/images/unknown_mode.j2k"):

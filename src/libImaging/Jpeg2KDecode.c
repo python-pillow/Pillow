@@ -705,6 +705,16 @@ j2k_decode_entry(Imaging im, ImagingCodecState state) {
         goto quick_exit;
     }
 
+    /* Output modes hold at most 16 bits per component, and a component
+       above 16 bits would double the tile buffer for no extra output */
+    for (n = 0; n < image->numcomps; ++n) {
+        if (image->comps[n].prec < 1 || image->comps[n].prec > 16) {
+            state->errcode = IMAGING_CODEC_BROKEN;
+            state->state = J2K_STATE_FAILED;
+            goto quick_exit;
+        }
+    }
+
     /*
      * Find first component with subsampling.
      *
