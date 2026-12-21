@@ -4217,6 +4217,10 @@ class Exif(_ExifBase):
             from . import TiffImagePlugin
 
             info = TiffImagePlugin.ImageFileDirectory_v2(self.head, group=group)
+            if self._info is not None:
+                # The final zero matches the first frame of a child image
+                info._key = (*self._info._key, group or 0, offset, 0)
+                info._file_tag_offsets = self._info._file_tag_offsets
             info.load(self.fp)
             return info
 

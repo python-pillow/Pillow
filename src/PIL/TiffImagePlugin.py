@@ -717,9 +717,9 @@ class ImageFileDirectory_v2(_IFDv2Base):
                 warnings.warn(f"Tag data larger than file. Skipping tag {tag}")
                 return b""
             # Data no larger than the IFD entry pointing to it can safely be shared
-            if size > (
-                20 if self._bigtiff else 12
-            ) and self._file_tag_offsets.overlaps(offset, size):
+            if size > (20 if self._bigtiff else 12) and self._file_tag_offsets.overlaps(
+                offset, size
+            ):
                 warnings.warn(f"Overlapping tag data. Skipping tag {tag}")
                 return b""
             fp.seek(offset)
