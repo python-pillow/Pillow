@@ -674,9 +674,11 @@ def test_overlapping_tag_offsets_legacy() -> None:
     v2 = TiffImagePlugin.ImageFileDirectory_v2(fp.read(8))
     v2.load(fp)
     v1 = TiffImagePlugin.ImageFileDirectory_v1.from_v2(v2)
-    for ifd in (v1, v1.to_v2()):
-        with pytest.warns(UserWarning, match="Overlapping tag data"):
-            assert not ifd[60000]
+    copied_v2 = v1.to_v2()
+    with pytest.warns(UserWarning, match="Overlapping tag data"):
+        assert v1[60000] == (b"",)
+    with pytest.warns(UserWarning, match="Overlapping tag data"):
+        assert copied_v2[60000] == b""
 
 
 def test_tag_group_data() -> None:
