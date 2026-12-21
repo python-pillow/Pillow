@@ -610,7 +610,7 @@ def _write_single_frame(
             im.encoderinfo.setdefault(k, v)
     im_out = _normalize_palette(im_out, palette, im.encoderinfo)
 
-    for s in _get_global_header(im_out, im.encoderinfo):
+    for s in _get_global_header(im_out, im.encoderinfo, []):
         fp.write(s)
 
     # local image header
@@ -744,14 +744,12 @@ def _write_multiple_frames(
             im.encoderinfo["disposal"] = encoderinfo["disposal"]
         return False
 
+    other_infos = [frame_data.encoderinfo for frame_data in im_frames[1:]]
     for i, frame_data in enumerate(im_frames):
         im_frame = frame_data.im
         if i == 0:
             # global header
-            disposal = any(frame.encoderinfo.get("disposal") for frame in im_frames)
-            for s in _get_global_header(
-                im_frame, frame_data.encoderinfo, disposal=disposal
-            ):
+            for s in _get_global_header(im_frame, frame_data.encoderinfo, other_infos):
                 fp.write(s)
         elif not palette:
             frame_data.encoderinfo["include_color_table"] = True
@@ -974,30 +972,28 @@ def _get_background(
 
 
 def _get_global_header(
-    im: Image.Image, info: dict[str, Any], disposal: bool = False
+    im: Image.Image, info: dict[str, Any], other_infos: list[dict[str, Any]]
 ) -> list[bytes]:
     """Return a list of strings representing a GIF header"""
 
     # Header Block
     # https://www.matthewflickinger.com/lab/whatsinagif/bits_and_bytes.asp
 
-    version = b"87a"
-    if (
-        im.info.get("version") in (b"89a", b"GIF89a")
-        or info.get("version") in (b"89a", b"GIF89a")
-        or disposal
-        or (
-            info
-            and (
-                "transparency" in info
-                or info.get("loop") is not None
-                or info.get("duration")
-                or info.get("comment")
-                or info.get("disposal")
+    version = (
+        b"89a"
+        if (
+            im.info.get("version") == b"GIF89a"
+            or info.get("loop") is not None
+            or info.get("comment")
+            or any(
+                "transparency" in frame_info
+                or frame_info.get("duration")
+                or frame_info.get("disposal")
+                for frame_info in (info, *other_infos)
             )
         )
-    ):
-        version = b"89a"
+        else b"87a"
+    )
 
     background = _get_background(im, info.get("background"))
 
@@ -1092,7 +1088,7 @@ def getheader(
     im_mod = _normalize_palette(im, palette, info)
     im.palette = im_mod.palette
     im.im = im_mod.im
-    header = _get_global_header(im, info)
+    header = _get_global_header(im, info, [])
 
     return header, used_palette_colors
 

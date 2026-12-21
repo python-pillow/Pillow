@@ -93,13 +93,6 @@ Two new image processing operations are available in ImageOps.
 Other changes
 =============
 
-GIF89a header
-^^^^^^^^^^^^^
-
-When saving a GIF image that was opened from a GIF89a file, or when saving
-with a ``disposal`` method, which requires a Graphic Control Extension, the
-GIF89a header is now written instead of GIF87a.
-
 Repeated PNG transparency chunks
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

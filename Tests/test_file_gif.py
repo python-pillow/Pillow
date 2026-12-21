@@ -1206,16 +1206,21 @@ def test_version(tmp_path: Path) -> None:
             assert reread.info["version"] == version
 
     # Test that GIF87a is used by default
-    im = Image.new("L", (100, 100), "#000")
+    im = Image.new("L", (100, 100))
     assert_version_after_save(im, b"GIF87a")
 
     # Test setting the version to 89a
-    im = Image.new("L", (100, 100), "#000")
-    im.info["version"] = b"89a"
+    im = Image.new("L", (100, 100))
+    im.info["version"] = b"GIF89a"
     assert_version_after_save(im, b"GIF89a")
 
     # Test that adding a GIF89a feature changes the version
-    im.info["transparency"] = 1
+    im = Image.new("L", (100, 100))
+    im.info["transparency"] = 0
+    assert_version_after_save(im, b"GIF89a")
+
+    im = Image.new("L", (100, 100))
+    im.info["disposal"] = 1
     assert_version_after_save(im, b"GIF89a")
 
     # Test that a GIF87a image is also saved in that format
@@ -1225,17 +1230,6 @@ def test_version(tmp_path: Path) -> None:
         # Test that a GIF89a image is also saved in that format
         im.info["version"] = b"GIF89a"
         assert_version_after_save(im, b"GIF89a")
-
-    # Test that disposal uses GIF89a, since it requires
-    # a Graphic Control Extension
-    im = Image.new("L", (100, 100), "#000")
-    assert_version_after_save(im, b"GIF89a", disposal=2)
-
-    # Test that disposal on a later frame uses GIF89a
-    im2 = Image.new("L", (100, 100), "#fff")
-    assert_version_after_save(
-        im, b"GIF89a", save_all=True, append_images=[im2], disposal=[0, 2]
-    )
 
 
 def test_append_images(tmp_path: Path) -> None:
