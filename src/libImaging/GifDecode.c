@@ -51,7 +51,7 @@
                     return -1;                                         \
             }                                                          \
         if (state->y < state->ysize) {                                 \
-            out = im->image8[state->y + state->yoff] + state->xoff;    \
+            out = im->rows_u8[state->y + state->yoff] + state->xoff;   \
         }                                                              \
     }
 
@@ -89,7 +89,7 @@ ImagingGifDecode(Imaging im, ImagingCodecState state, UINT8 *buffer, Py_ssize_t 
         state->state = 1;
     }
 
-    out = im->image8[state->y + state->yoff] + state->xoff + state->x;
+    out = im->rows_u8[state->y + state->yoff] + state->xoff + state->x;
 
     for (;;) {
         if (state->state == 1) {

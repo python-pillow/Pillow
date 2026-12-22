@@ -54,6 +54,11 @@ def test_multiband(mode: str) -> None:
     assert_image_equal(out, expected)
 
 
+def test_multiband_mode_mismatch() -> None:
+    with pytest.raises(ValueError, match="matching output modes"):
+        hopper("RGB").point(list(range(256)) * 3, "YCbCr")
+
+
 @pytest.mark.parametrize("mode", ("I;16", "I;16L", "I;16B", "I;16N"))
 def test_16bit(mode: str) -> None:
     im = Image.new(mode, (1, 1), 0x1234)
@@ -102,6 +107,13 @@ def test_f_mode() -> None:
     im = hopper("F")
     with pytest.raises(ValueError):
         im.point([])
+
+
+def test_16bit_output() -> None:
+    # shouldn't segfault
+    im = Image.new("L", (1, 1))
+    with pytest.raises(ValueError):
+        im.point(list(range(256)), "I;16")
 
 
 def test_overstated_length() -> None:

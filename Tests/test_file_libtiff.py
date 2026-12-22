@@ -1267,6 +1267,25 @@ class TestFileLibTiff(LibTiffTestCase):
         with Image.open(infile) as im:
             assert_image_equal_tofile(im, "Tests/images/tiff_adobe_deflate.png")
 
+    def test_strip_planar_la(self) -> None:
+        ifd = TiffImagePlugin.ImageFileDirectory_v2()
+        ifd[TiffImagePlugin.IMAGEWIDTH] = 3
+        ifd[TiffImagePlugin.IMAGELENGTH] = 1
+        ifd[TiffImagePlugin.BITSPERSAMPLE] = (8, 8)
+        ifd[TiffImagePlugin.COMPRESSION] = 32773  # PackBits
+        ifd[TiffImagePlugin.PHOTOMETRIC_INTERPRETATION] = 1
+        ifd[TiffImagePlugin.SAMPLESPERPIXEL] = 2
+        ifd[TiffImagePlugin.EXTRASAMPLES] = (2,)
+        ifd[TiffImagePlugin.PLANAR_CONFIGURATION] = 2
+        ifd[STRIPOFFSETS] = (0, 4)
+        ifd[TiffImagePlugin.STRIPBYTECOUNTS] = (4, 4)
+        fp = io.BytesIO()
+        ifd.save(fp)
+        fp.write(b"\x02abc\x02xyz")
+        with Image.open(fp) as im:
+            assert im.mode == "LA"
+            assert im.tobytes() == b"axbycz"
+
     def test_tiled_planar_rgb(self) -> None:
         # gdal_translate -co TILED=yes -co INTERLEAVE=BAND -co COMPRESS=LZW \
         # tiff_tiled_raw.tif tiff_tiled_planar_lzw.tiff

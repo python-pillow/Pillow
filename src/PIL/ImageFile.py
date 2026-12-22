@@ -380,7 +380,9 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
 
                     if self.mode in {"L", "P"}:
                         pixelsize = 1
-                    elif self.mode.startswith("I;16"):
+                    elif self.mode in {"LA", "La", "PA"} or self.mode.startswith(
+                        "I;16"
+                    ):
                         pixelsize = 2
                     else:
                         pixelsize = 4

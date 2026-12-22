@@ -115,7 +115,7 @@ j2ku_gray_l(
         case 1:
             for (y = 0; y < h; ++y) {
                 const UINT8 *data = &tiledata[y * w];
-                UINT8 *row = (UINT8 *)im->image[y0 + y] + x0;
+                UINT8 *row = im->rows_u8[y0 + y] + x0;
                 for (x = 0; x < w; ++x) {
                     *row++ = j2ku_shift(offset + *data++, shift);
                 }
@@ -124,7 +124,7 @@ j2ku_gray_l(
         case 2:
             for (y = 0; y < h; ++y) {
                 const UINT16 *data = (const UINT16 *)&tiledata[2 * y * w];
-                UINT8 *row = (UINT8 *)im->image[y0 + y] + x0;
+                UINT8 *row = im->rows_u8[y0 + y] + x0;
                 for (x = 0; x < w; ++x) {
                     *row++ = j2ku_shift(offset + *data++, shift);
                 }
@@ -133,7 +133,7 @@ j2ku_gray_l(
         case 4:
             for (y = 0; y < h; ++y) {
                 const UINT32 *data = (const UINT32 *)&tiledata[4 * y * w];
-                UINT8 *row = (UINT8 *)im->image[y0 + y] + x0;
+                UINT8 *row = im->rows_u8[y0 + y] + x0;
                 for (x = 0; x < w; ++x) {
                     *row++ = j2ku_shift(offset + *data++, shift);
                 }
@@ -168,7 +168,7 @@ j2ku_gray_i(
         case 1:
             for (y = 0; y < h; ++y) {
                 const UINT8 *data = &tiledata[y * w];
-                UINT16 *row = (UINT16 *)im->image[y0 + y] + x0;
+                UINT16 *row = im->rows_u16[y0 + y] + x0;
                 for (x = 0; x < w; ++x) {
                     *row++ = j2ku_shift(offset + *data++, shift);
                 }
@@ -177,7 +177,7 @@ j2ku_gray_i(
         case 2:
             for (y = 0; y < h; ++y) {
                 const UINT16 *data = (const UINT16 *)&tiledata[2 * y * w];
-                UINT16 *row = (UINT16 *)im->image[y0 + y] + x0;
+                UINT16 *row = im->rows_u16[y0 + y] + x0;
                 for (x = 0; x < w; ++x) {
                     UINT16 pixel = j2ku_shift(offset + *data++, shift);
 #ifdef WORDS_BIGENDIAN
@@ -190,7 +190,7 @@ j2ku_gray_i(
         case 4:
             for (y = 0; y < h; ++y) {
                 const UINT32 *data = (const UINT32 *)&tiledata[4 * y * w];
-                UINT16 *row = (UINT16 *)im->image[y0 + y] + x0;
+                UINT16 *row = im->rows_u16[y0 + y] + x0;
                 for (x = 0; x < w; ++x) {
                     *row++ = j2ku_shift(offset + *data++, shift);
                 }
@@ -225,7 +225,7 @@ j2ku_gray_rgb(
         case 1:
             for (y = 0; y < h; ++y) {
                 const UINT8 *data = &tiledata[y * w];
-                UINT8 *row = (UINT8 *)im->image[y0 + y] + x0;
+                UINT8 *row = im->rows_u8[y0 + y] + x0;
                 for (x = 0; x < w; ++x) {
                     UINT8 byte = j2ku_shift(offset + *data++, shift);
                     row[0] = row[1] = row[2] = byte;
@@ -237,7 +237,7 @@ j2ku_gray_rgb(
         case 2:
             for (y = 0; y < h; ++y) {
                 const UINT16 *data = (UINT16 *)&tiledata[2 * y * w];
-                UINT8 *row = (UINT8 *)im->image[y0 + y] + x0;
+                UINT8 *row = im->rows_u8[y0 + y] + x0;
                 for (x = 0; x < w; ++x) {
                     UINT8 byte = j2ku_shift(offset + *data++, shift);
                     row[0] = row[1] = row[2] = byte;
@@ -249,7 +249,7 @@ j2ku_gray_rgb(
         case 4:
             for (y = 0; y < h; ++y) {
                 const UINT32 *data = (UINT32 *)&tiledata[4 * y * w];
-                UINT8 *row = (UINT8 *)im->image[y0 + y] + x0;
+                UINT8 *row = im->rows_u8[y0 + y] + x0;
                 for (x = 0; x < w; ++x) {
                     UINT8 byte = j2ku_shift(offset + *data++, shift);
                     row[0] = row[1] = row[2] = byte;
@@ -261,9 +261,13 @@ j2ku_gray_rgb(
     }
 }
 
-static void
-j2ku_graya_la(
-    opj_image_t *in, const JPEG2KTILEINFO *tileinfo, const UINT8 *tiledata, Imaging im
+static inline Py_ALWAYS_INLINE void
+j2ku_graya(
+    opj_image_t *in,
+    const JPEG2KTILEINFO *tileinfo,
+    const UINT8 *tiledata,
+    Imaging im,
+    int pixelsize
 ) {
     unsigned x0 = tileinfo->x0 - in->x0, y0 = tileinfo->y0 - in->y0;
     unsigned w = tileinfo->x1 - tileinfo->x0;
@@ -298,7 +302,7 @@ j2ku_graya_la(
     for (y = 0; y < h; ++y) {
         const UINT8 *data = &tiledata[csiz * y * w];
         const UINT8 *adata = &atiledata[acsiz * y * w];
-        UINT8 *row = (UINT8 *)im->image[y0 + y] + x0 * 4;
+        UINT8 *row = im->rows_u8[y0 + y] + x0 * pixelsize;
         for (x = 0; x < w; ++x) {
             UINT32 word = 0, aword = 0, byte;
 
@@ -331,11 +335,28 @@ j2ku_graya_la(
             }
 
             byte = j2ku_shift(offset + word, shift);
-            row[0] = row[1] = row[2] = byte;
-            row[3] = j2ku_shift(aoffset + aword, ashift);
-            row += 4;
+            *row++ = byte;
+            if (pixelsize == 4) {
+                *row++ = byte;
+                *row++ = byte;
+            }
+            *row++ = j2ku_shift(aoffset + aword, ashift);
         }
     }
+}
+
+static void
+j2ku_graya_la(
+    opj_image_t *in, const JPEG2KTILEINFO *tileinfo, const UINT8 *tiledata, Imaging im
+) {
+    j2ku_graya(in, tileinfo, tiledata, im, 2);
+}
+
+static void
+j2ku_graya_rgba(
+    opj_image_t *in, const JPEG2KTILEINFO *tileinfo, const UINT8 *tiledata, Imaging im
+) {
+    j2ku_graya(in, tileinfo, tiledata, im, 4);
 }
 
 static void
@@ -373,7 +394,7 @@ j2ku_srgb_rgb(
 
     for (y = 0; y < h; ++y) {
         const UINT8 *data[3];
-        UINT8 *row = (UINT8 *)im->image[y0 + y] + x0 * 4;
+        UINT8 *row = im->rows_u8[y0 + y] + x0 * 4;
         for (n = 0; n < 3; ++n) {
             data[n] = &cdata[n][csiz[n] * (y / dy[n]) * (w / dx[n])];
         }
@@ -437,7 +458,7 @@ j2ku_sycc_rgb(
 
     for (y = 0; y < h; ++y) {
         const UINT8 *data[3];
-        UINT8 *row = (UINT8 *)im->image[y0 + y] + x0 * 4;
+        UINT8 *row = im->rows_u8[y0 + y] + x0 * 4;
         UINT8 *row_start = row;
         for (n = 0; n < 3; ++n) {
             data[n] = &cdata[n][csiz[n] * (y / dy[n]) * (w / dx[n])];
@@ -504,7 +525,7 @@ j2ku_srgba_rgba(
 
     for (y = 0; y < h; ++y) {
         const UINT8 *data[4];
-        UINT8 *row = (UINT8 *)im->image[y0 + y] + x0 * 4;
+        UINT8 *row = im->rows_u8[y0 + y] + x0 * 4;
         for (n = 0; n < 4; ++n) {
             data[n] = &cdata[n][csiz[n] * (y / dy[n]) * (w / dx[n])];
         }
@@ -567,7 +588,7 @@ j2ku_sycca_rgba(
 
     for (y = 0; y < h; ++y) {
         const UINT8 *data[4];
-        UINT8 *row = (UINT8 *)im->image[y0 + y] + x0 * 4;
+        UINT8 *row = im->rows_u8[y0 + y] + x0 * 4;
         UINT8 *row_start = row;
         for (n = 0; n < 4; ++n) {
             data[n] = &cdata[n][csiz[n] * (y / dy[n]) * (w / dx[n])];
@@ -613,7 +634,7 @@ static const struct j2k_decode_unpacker j2k_unpackers[] = {
     {IMAGING_MODE_RGB, OPJ_CLRSPC_SRGB, 4, 1, j2ku_srgb_rgb},
     {IMAGING_MODE_RGB, OPJ_CLRSPC_SYCC, 4, 1, j2ku_sycc_rgb},
     {IMAGING_MODE_RGBA, OPJ_CLRSPC_GRAY, 1, 0, j2ku_gray_rgb},
-    {IMAGING_MODE_RGBA, OPJ_CLRSPC_GRAY, 2, 0, j2ku_graya_la},
+    {IMAGING_MODE_RGBA, OPJ_CLRSPC_GRAY, 2, 0, j2ku_graya_rgba},
     {IMAGING_MODE_RGBA, OPJ_CLRSPC_SRGB, 3, 1, j2ku_srgb_rgb},
     {IMAGING_MODE_RGBA, OPJ_CLRSPC_SYCC, 3, 1, j2ku_sycc_rgb},
     {IMAGING_MODE_RGBA, OPJ_CLRSPC_GRAY, 4, 1, j2ku_srgba_rgba},

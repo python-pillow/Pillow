@@ -49,6 +49,14 @@ bit2l(UINT8 *out, const UINT8 *in, int xsize) {
 }
 
 static void
+bit2la(UINT8 *out, const UINT8 *in, int xsize) {
+    for (int x = 0; x < xsize; x++) {
+        *out++ = *in++ ? 255 : 0;
+        *out++ = 255;
+    }
+}
+
+static void
 bit2rgb(UINT8 *out, const UINT8 *in, int xsize) {
     int x;
     for (x = 0; x < xsize; x++) {
@@ -110,33 +118,36 @@ static void
 lA2la(UINT8 *out, const UINT8 *in, int xsize) {
     int x;
     unsigned int alpha, pixel, tmp;
-    for (x = 0; x < xsize; x++, in += 4) {
-        alpha = in[3];
+    for (x = 0; x < xsize; x++, in += 2) {
+        alpha = in[1];
         pixel = MULDIV255(in[0], alpha, tmp);
-        *out++ = (UINT8)pixel;
-        *out++ = (UINT8)pixel;
         *out++ = (UINT8)pixel;
         *out++ = (UINT8)alpha;
     }
 }
 
-/* RGBa -> RGBA conversion to remove premultiplication
-   Needed for correct transforms/resizing on RGBA images */
+/* Remove premultiplication after transforming or resizing LA images. */
 static void
 la2lA(UINT8 *out, const UINT8 *in, int xsize) {
     int x;
     unsigned int alpha, pixel;
-    for (x = 0; x < xsize; x++, in += 4) {
-        alpha = in[3];
+    for (x = 0; x < xsize; x++, in += 2) {
+        alpha = in[1];
         if (alpha == 255 || alpha == 0) {
             pixel = in[0];
         } else {
             pixel = CLIP8((255 * in[0]) / alpha);
         }
         *out++ = (UINT8)pixel;
-        *out++ = (UINT8)pixel;
-        *out++ = (UINT8)pixel;
         *out++ = (UINT8)alpha;
+    }
+}
+
+static void
+l2la(UINT8 *out, const UINT8 *in, int xsize) {
+    for (int x = 0; x < xsize; x++) {
+        *out++ = *in++;
+        *out++ = 255;
     }
 }
 
@@ -167,7 +178,7 @@ l2hsv(UINT8 *out, const UINT8 *in, int xsize) {
 static void
 la2l(UINT8 *out, const UINT8 *in, int xsize) {
     int x;
-    for (x = 0; x < xsize; x++, in += 4) {
+    for (x = 0; x < xsize; x++, in += 2) {
         *out++ = in[0];
     }
 }
@@ -175,24 +186,24 @@ la2l(UINT8 *out, const UINT8 *in, int xsize) {
 static void
 la2rgb(UINT8 *out, const UINT8 *in, int xsize) {
     int x;
-    for (x = 0; x < xsize; x++, in += 4) {
+    for (x = 0; x < xsize; x++, in += 2) {
         UINT8 v = in[0];
         *out++ = v;
         *out++ = v;
         *out++ = v;
-        *out++ = in[3];
+        *out++ = in[1];
     }
 }
 
 static void
 la2hsv(UINT8 *out, const UINT8 *in, int xsize) {
     int x;
-    for (x = 0; x < xsize; x++, in += 4, out += 4) {
+    for (x = 0; x < xsize; x++, in += 2, out += 4) {
         UINT8 v = in[0];
         out[0] = 0;
         out[1] = 0;
         out[2] = v;
-        out[3] = in[3];
+        out[3] = in[1];
     }
 }
 
@@ -217,10 +228,10 @@ rgb2l(UINT8 *out, const UINT8 *in, int xsize) {
 static void
 rgb2la(UINT8 *out, const UINT8 *in, int xsize) {
     int x;
-    for (x = 0; x < xsize; x++, in += 4, out += 4) {
+    for (x = 0; x < xsize; x++, in += 4, out += 2) {
         /* ITU-R Recommendation 601-2 (assuming nonlinear RGB) */
-        out[0] = out[1] = out[2] = L24(in) >> 16;
-        out[3] = 255;
+        out[0] = L24(in) >> 16;
+        out[1] = 255;
     }
 }
 
@@ -395,10 +406,10 @@ rgb2rgba(UINT8 *out, const UINT8 *in, int xsize) {
 static void
 rgba2la(UINT8 *out, const UINT8 *in, int xsize) {
     int x;
-    for (x = 0; x < xsize; x++, in += 4, out += 4) {
+    for (x = 0; x < xsize; x++, in += 4, out += 2) {
         /* ITU-R Recommendation 601-2 (assuming nonlinear RGB) */
-        out[0] = out[1] = out[2] = L24(in) >> 16;
-        out[3] = in[3];
+        out[0] = L24(in) >> 16;
+        out[1] = in[3];
     }
 }
 
@@ -457,12 +468,12 @@ rgba2rgb_(UINT8 *out, const UINT8 *in, int xsize) {
 
 /*
  * Conversion of RGB + single transparent color either to
- * RGBA or LA, where any pixel matching the color will have the alpha channel set to 0,
- * or RGBa or La, where any pixel matching the color will have all channels set to 0
+ * RGBA, where any pixel matching the color will have the alpha channel set to 0,
+ * or RGBa, where any pixel matching the color will have all channels set to 0
  */
 
 static void
-rgbT2a(UINT8 *out, UINT8 *in, int xsize, int r, int g, int b, int premultiplied) {
+rgbT2a(UINT8 *out, int xsize, int r, int g, int b, int premultiplied) {
 #ifdef WORDS_BIGENDIAN
     UINT32 trns = ((r & 0xff) << 24) | ((g & 0xff) << 16) | ((b & 0xff) << 8) | 0xff;
     UINT32 repl = premultiplied ? 0 : (trns & 0xffffff00);
@@ -471,10 +482,9 @@ rgbT2a(UINT8 *out, UINT8 *in, int xsize, int r, int g, int b, int premultiplied)
     UINT32 repl = premultiplied ? 0 : (trns & 0x00ffffff);
 #endif
 
-    UINT8 *ref = in != NULL ? in : out;
-    for (int x = 0; x < xsize; x++, ref += sizeof(trns), out += sizeof(trns)) {
+    for (int x = 0; x < xsize; x++, out += sizeof(trns)) {
         UINT32 v;
-        memcpy(&v, ref, sizeof(v));
+        memcpy(&v, out, sizeof(v));
 #ifdef WORDS_BIGENDIAN
         v |= 0xff;
 #else
@@ -504,7 +514,7 @@ l2cmyk(UINT8 *out, const UINT8 *in, int xsize) {
 static void
 la2cmyk(UINT8 *out, const UINT8 *in, int xsize) {
     int x;
-    for (x = 0; x < xsize; x++, in += 4) {
+    for (x = 0; x < xsize; x++, in += 2) {
         *out++ = 0;
         *out++ = 0;
         *out++ = 0;
@@ -703,7 +713,7 @@ l2ycbcr(UINT8 *out, const UINT8 *in, int xsize) {
 static void
 la2ycbcr(UINT8 *out, const UINT8 *in, int xsize) {
     int x;
-    for (x = 0; x < xsize; x++, in += 4) {
+    for (x = 0; x < xsize; x++, in += 2) {
         *out++ = in[0];
         *out++ = 128;
         *out++ = 128;
@@ -722,9 +732,9 @@ ycbcr2l(UINT8 *out, const UINT8 *in, int xsize) {
 static void
 ycbcr2la(UINT8 *out, const UINT8 *in, int xsize) {
     int x;
-    for (x = 0; x < xsize; x++, in += 4, out += 4) {
-        out[0] = out[1] = out[2] = in[0];
-        out[3] = 255;
+    for (x = 0; x < xsize; x++, in += 4, out += 2) {
+        out[0] = in[0];
+        out[1] = 255;
     }
 }
 
@@ -917,7 +927,7 @@ static void
 pa2bit(UINT8 *out, const UINT8 *in, int xsize, ImagingPalette palette) {
     int x;
     /* FIXME: precalculate grayscale palette? */
-    for (x = 0; x < xsize; x++, in += 4) {
+    for (x = 0; x < xsize; x++, in += 2) {
         *out++ = (L(&palette->palette[in[0] * 4]) >= 128000) ? 255 : 0;
     }
 }
@@ -935,7 +945,7 @@ static void
 pa2l(UINT8 *out, const UINT8 *in, int xsize, ImagingPalette palette) {
     int x;
     /* FIXME: precalculate grayscale palette? */
-    for (x = 0; x < xsize; x++, in += 4) {
+    for (x = 0; x < xsize; x++, in += 2) {
         *out++ = L24(&palette->palette[in[0] * 4]) >> 16;
     }
 }
@@ -943,7 +953,7 @@ pa2l(UINT8 *out, const UINT8 *in, int xsize, ImagingPalette palette) {
 static void
 pa2p(UINT8 *out, const UINT8 *in, int xsize, ImagingPalette palette) {
     int x;
-    for (x = 0; x < xsize; x++, in += 4) {
+    for (x = 0; x < xsize; x++, in += 2) {
         *out++ = in[0];
     }
 }
@@ -955,8 +965,6 @@ p2pa(UINT8 *out, const UINT8 *in, int xsize, ImagingPalette palette) {
     for (x = 0; x < xsize; x++, in++) {
         const UINT8 *rgba = &palette->palette[in[0] * 4];
         *out++ = in[0];
-        *out++ = in[0];
-        *out++ = in[0];
         *out++ = rgb ? 255 : rgba[3];
     }
 }
@@ -965,10 +973,10 @@ static void
 p2la(UINT8 *out, const UINT8 *in, int xsize, ImagingPalette palette) {
     int x;
     /* FIXME: precalculate grayscale palette? */
-    for (x = 0; x < xsize; x++, out += 4) {
+    for (x = 0; x < xsize; x++, out += 2) {
         const UINT8 *rgba = &palette->palette[*in++ * 4];
-        out[0] = out[1] = out[2] = L24(rgba) >> 16;
-        out[3] = rgba[3];
+        out[0] = L24(rgba) >> 16;
+        out[1] = rgba[3];
     }
 }
 
@@ -976,9 +984,9 @@ static void
 pa2la(UINT8 *out, const UINT8 *in, int xsize, ImagingPalette palette) {
     int x;
     /* FIXME: precalculate grayscale palette? */
-    for (x = 0; x < xsize; x++, in += 4, out += 4) {
-        out[0] = out[1] = out[2] = L24(&palette->palette[in[0] * 4]) >> 16;
-        out[3] = in[3];
+    for (x = 0; x < xsize; x++, in += 2, out += 2) {
+        out[0] = L24(&palette->palette[in[0] * 4]) >> 16;
+        out[1] = in[1];
     }
 }
 
@@ -995,7 +1003,7 @@ static void
 pa2i(UINT8 *out_, const UINT8 *in, int xsize, ImagingPalette palette) {
     int x;
     INT32 *out = (INT32 *)out_;
-    for (x = 0; x < xsize; x++, in += 4) {
+    for (x = 0; x < xsize; x++, in += 2) {
         *out++ = L24(&palette->palette[in[0] * 4]) >> 16;
     }
 }
@@ -1013,7 +1021,7 @@ static void
 pa2f(UINT8 *out_, const UINT8 *in, int xsize, ImagingPalette palette) {
     int x;
     FLOAT32 *out = (FLOAT32 *)out_;
-    for (x = 0; x < xsize; x++, in += 4) {
+    for (x = 0; x < xsize; x++, in += 2) {
         *out++ = (float)L(&palette->palette[in[0] * 4]) / 1000.0F;
     }
 }
@@ -1037,7 +1045,7 @@ p2rgb(UINT8 *out, const UINT8 *in, int xsize, ImagingPalette palette) {
 
 static void
 pa2rgb(UINT8 *out, const UINT8 *in, int xsize, ImagingPalette palette) {
-    for (int x = 0; x < xsize; x++, in += 4, out += 4) {
+    for (int x = 0; x < xsize; x++, in += 2, out += 4) {
         UINT32 v;
         memcpy(&v, &palette->palette[in[0] * 4], sizeof(v));
         SET_ALPHA_32(v, 0xFF);
@@ -1058,7 +1066,7 @@ p2hsv(UINT8 *out, const UINT8 *in, int xsize, ImagingPalette palette) {
 static void
 pa2hsv(UINT8 *out, const UINT8 *in, int xsize, ImagingPalette palette) {
     int x;
-    for (x = 0; x < xsize; x++, in += 4, out += 4) {
+    for (x = 0; x < xsize; x++, in += 2, out += 4) {
         const UINT8 *rgb = &palette->palette[in[0] * 4];
         rgb2hsv_row(out, rgb);
         out[3] = 255;
@@ -1074,10 +1082,10 @@ p2rgba(UINT8 *out, const UINT8 *in, int xsize, ImagingPalette palette) {
 
 static void
 pa2rgba(UINT8 *out, const UINT8 *in, int xsize, ImagingPalette palette) {
-    for (int x = 0; x < xsize; x++, in += 4, out += 4) {
+    for (int x = 0; x < xsize; x++, in += 2, out += 4) {
         UINT32 v;
         memcpy(&v, &palette->palette[in[0] * 4], sizeof(v));
-        SET_ALPHA_32(v, in[3]);
+        SET_ALPHA_32(v, in[1]);
         memcpy(out, &v, sizeof(v));
     }
 }
@@ -1166,12 +1174,7 @@ frompalette(Imaging imIn, const ModeID mode, ImagingAllocator new_image) {
 
     ImagingSectionEnter(&cookie);
     for (y = 0; y < imIn->ysize; y++) {
-        (*convert)(
-            (UINT8 *)imOut->image[y],
-            (UINT8 *)imIn->image[y],
-            imIn->xsize,
-            imIn->palette
-        );
+        (*convert)(imOut->rows_u8[y], imIn->rows_u8[y], imIn->xsize, imIn->palette);
     }
     ImagingSectionLeave(&cookie);
 
@@ -1244,24 +1247,12 @@ topalette(
         /* Grayscale palette: copy data as is */
         ImagingSectionEnter(&cookie);
         for (y = 0; y < imIn->ysize; y++) {
-            if (alpha) {
-                if (imIn->mode == IMAGING_MODE_LA) {
-                    la2rgb(
-                        (UINT8 *)imOut->image[y], (UINT8 *)imIn->image[y], imIn->xsize
-                    );
-                } else {
-                    l2rgb(
-                        (UINT8 *)imOut->image[y], (UINT8 *)imIn->image[y], imIn->xsize
-                    );
-                }
+            if (imIn->pixelsize == imOut->pixelsize) {
+                memcpy(imOut->image[y], imIn->image[y], imIn->linesize);
+            } else if (alpha) {
+                l2la(imOut->rows_u8[y], imIn->rows_u8[y], imIn->xsize);
             } else {
-                if (imIn->mode == IMAGING_MODE_LA) {
-                    la2l(
-                        (UINT8 *)imOut->image[y], (UINT8 *)imIn->image[y], imIn->xsize
-                    );
-                } else {
-                    memcpy(imOut->image[y], imIn->image[y], imIn->linesize);
-                }
+                la2l(imOut->rows_u8[y], imIn->rows_u8[y], imIn->xsize);
             }
         }
         ImagingSectionLeave(&cookie);
@@ -1294,8 +1285,8 @@ topalette(
                 int r, r0, r1, r2;
                 int g, g0, g1, g2;
                 int b, b0, b1, b2;
-                UINT8 *in = (UINT8 *)imIn->image[y];
-                UINT8 *out = alpha ? (UINT8 *)imOut->image32[y] : imOut->image8[y];
+                UINT8 *in = imIn->rows_u8[y];
+                UINT8 *out = imOut->rows_u8[y];
                 int *e = errors;
 
                 r = r0 = r1 = 0;
@@ -1316,8 +1307,8 @@ topalette(
                         ImagingPaletteCacheUpdate(palette, r, g, b);
                     }
                     if (alpha) {
-                        out[x * 4] = out[x * 4 + 1] = out[x * 4 + 2] = (UINT8)cache[0];
-                        out[x * 4 + 3] = 255;
+                        out[x * 2] = (UINT8)cache[0];
+                        out[x * 2 + 1] = 255;
                     } else {
                         out[x] = (UINT8)cache[0];
                     }
@@ -1367,8 +1358,8 @@ topalette(
             ImagingSectionEnter(&cookie);
             for (y = 0; y < imIn->ysize; y++) {
                 int r, g, b;
-                UINT8 *in = (UINT8 *)imIn->image[y];
-                UINT8 *out = alpha ? (UINT8 *)imOut->image32[y] : imOut->image8[y];
+                UINT8 *in = imIn->rows_u8[y];
+                UINT8 *out = imOut->rows_u8[y];
 
                 for (x = 0; x < imIn->xsize; x++, in += 4) {
                     INT16 *cache;
@@ -1383,8 +1374,8 @@ topalette(
                         ImagingPaletteCacheUpdate(palette, r, g, b);
                     }
                     if (alpha) {
-                        out[x * 4] = out[x * 4 + 1] = out[x * 4 + 2] = (UINT8)cache[0];
-                        out[x * 4 + 3] = 255;
+                        out[x * 2] = (UINT8)cache[0];
+                        out[x * 2 + 1] = 255;
                     } else {
                         out[x] = (UINT8)cache[0];
                     }
@@ -1433,8 +1424,8 @@ tobilevel(Imaging imIn, ImagingAllocator new_image) {
         ImagingSectionEnter(&cookie);
         for (y = 0; y < imIn->ysize; y++) {
             int l, l0, l1, l2, d2;
-            UINT8 *in = (UINT8 *)imIn->image[y];
-            UINT8 *out = imOut->image8[y];
+            UINT8 *in = imIn->rows_u8[y];
+            UINT8 *out = imOut->rows_u8[y];
 
             l = l0 = l1 = 0;
 
@@ -1464,8 +1455,8 @@ tobilevel(Imaging imIn, ImagingAllocator new_image) {
         ImagingSectionEnter(&cookie);
         for (y = 0; y < imIn->ysize; y++) {
             int l, l0, l1, l2, d2;
-            UINT8 *in = (UINT8 *)imIn->image[y];
-            UINT8 *out = imOut->image8[y];
+            UINT8 *in = imIn->rows_u8[y];
+            UINT8 *out = imOut->rows_u8[y];
 
             l = l0 = l1 = 0;
 
@@ -1511,7 +1502,7 @@ static struct {
     {IMAGING_MODE_1, IMAGING_MODE_L, bit2l},
     {IMAGING_MODE_1, IMAGING_MODE_I, bit2i},
     {IMAGING_MODE_1, IMAGING_MODE_F, bit2f},
-    {IMAGING_MODE_1, IMAGING_MODE_LA, bit2rgb},
+    {IMAGING_MODE_1, IMAGING_MODE_LA, bit2la},
     {IMAGING_MODE_1, IMAGING_MODE_RGB, bit2rgb},
     {IMAGING_MODE_1, IMAGING_MODE_RGBA, bit2rgb},
     {IMAGING_MODE_1, IMAGING_MODE_RGBX, bit2rgb},
@@ -1520,7 +1511,7 @@ static struct {
     {IMAGING_MODE_1, IMAGING_MODE_HSV, bit2hsv},
 
     {IMAGING_MODE_L, IMAGING_MODE_1, l2bit},
-    {IMAGING_MODE_L, IMAGING_MODE_LA, l2rgb},
+    {IMAGING_MODE_L, IMAGING_MODE_LA, l2la},
     {IMAGING_MODE_L, IMAGING_MODE_I, l2i},
     {IMAGING_MODE_L, IMAGING_MODE_F, l2f},
     {IMAGING_MODE_L, IMAGING_MODE_RGB, l2rgb},
@@ -1762,7 +1753,7 @@ ImagingConvertUsingAllocator(
     ImagingSectionEnter(&cookie);
     MUTEX_LOCK(&imIn->mutex);
     for (int y = 0; y < imIn->ysize; y++) {
-        (*convert)((UINT8 *)imOut->image[y], (UINT8 *)imIn->image[y], imIn->xsize);
+        (*convert)(imOut->rows_u8[y], imIn->rows_u8[y], imIn->xsize);
     }
     MUTEX_UNLOCK(&imIn->mutex);
     ImagingSectionLeave(&cookie);
@@ -1776,9 +1767,6 @@ ImagingConvertTransparent(Imaging imIn, const ModeID mode, int r, int g, int b) 
     ImagingShuffler convert;
     Imaging imOut = NULL;
     int premultiplied = 0;
-    // If the transparency matches pixels in the source image, not the converted image
-    UINT8 *source;
-    int source_transparency = 0;
     int y;
 
     if (!imIn) {
@@ -1796,7 +1784,6 @@ ImagingConvertTransparent(Imaging imIn, const ModeID mode, int r, int g, int b) 
         (mode == IMAGING_MODE_LA || mode == IMAGING_MODE_La)
     ) {
         convert = rgb2la;
-        source_transparency = 1;
         if (mode == IMAGING_MODE_La) {
             premultiplied = 1;
         }
@@ -1806,13 +1793,13 @@ ImagingConvertTransparent(Imaging imIn, const ModeID mode, int r, int g, int b) 
         (mode == IMAGING_MODE_RGBA || mode == IMAGING_MODE_LA)
     ) {
         if (imIn->mode == IMAGING_MODE_1) {
-            convert = bit2rgb;
+            convert = mode == IMAGING_MODE_LA ? bit2la : bit2rgb;
         } else if (imIn->mode == IMAGING_MODE_I) {
             convert = i2rgb;
         } else if (imIn->mode == IMAGING_MODE_I_16) {
             convert = I16_RGB;
         } else {
-            convert = l2rgb;
+            convert = mode == IMAGING_MODE_LA ? l2la : l2rgb;
         }
         g = b = r;
     } else {
@@ -1832,27 +1819,56 @@ ImagingConvertTransparent(Imaging imIn, const ModeID mode, int r, int g, int b) 
     ImagingSectionEnter(&cookie);
     MUTEX_LOCK(&imIn->mutex);
     for (y = 0; y < imIn->ysize; y++) {
-        UINT8 *out = (UINT8 *)imOut->image[y];
-        (*convert)(out, (UINT8 *)imIn->image[y], imIn->xsize);
+        UINT8 *out = imOut->rows_u8[y];
+        if (mode == IMAGING_MODE_LA && imIn->mode == IMAGING_MODE_I) {
+            INT32 *in = imIn->rows_i32[y];
+            for (int x = 0; x < imIn->xsize; x++) {
+                *out++ = CLIP8(in[x]);
+                *out++ = in[x] == r ? 0 : 255;
+            }
+            continue;
+        }
+        if (mode == IMAGING_MODE_LA && imIn->mode == IMAGING_MODE_I_16) {
+            UINT8 *in = imIn->rows_u8[y];
+            for (int x = 0; x < imIn->xsize; x++, in += 2) {
+                int v = in[0] | (in[1] << 8);
+                *out++ = CLIP8(v);
+                *out++ = v == r ? 0 : 255;
+            }
+            continue;
+        }
+        (*convert)(out, imIn->rows_u8[y], imIn->xsize);
 
         if (imIn->mode == IMAGING_MODE_I) {
-            INT32 *in = (INT32 *)imIn->image32[y];
+            INT32 *in = imIn->rows_i32[y];
             for (int x = 0; x < imIn->xsize; x++, in++, out += 4) {
                 if (in[0] == r) {
                     out[3] = 0;
                 }
             }
         } else {
-            UINT8 *in = (UINT8 *)imIn->image[y];
+            UINT8 *in = imIn->rows_u8[y];
             if (imIn->mode == IMAGING_MODE_I_16) {
                 for (int x = 0; x < imIn->xsize; x++, in += 2, out += 4) {
                     if ((in[0] | (in[1] << 8)) == r) {
                         out[3] = 0;
                     }
                 }
+            } else if (imOut->pixelsize == 4) {
+                rgbT2a(out, imIn->xsize, r, g, b, premultiplied);
+            } else if (imIn->mode == IMAGING_MODE_RGB) {
+                for (int x = 0; x < imIn->xsize; x++, in += 4, out += 2) {
+                    if (in[0] == (UINT8)r && in[1] == (UINT8)g && in[2] == (UINT8)b) {
+                        out[0] = premultiplied ? 0 : in[0];
+                        out[1] = 0;
+                    }
+                }
             } else {
-                source = source_transparency ? in : NULL;
-                rgbT2a(out, source, imIn->xsize, r, g, b, premultiplied);
+                for (int x = 0; x < imIn->xsize; x++, out += 2) {
+                    if (out[0] == (UINT8)r) {
+                        out[1] = 0;
+                    }
+                }
             }
         }
     }

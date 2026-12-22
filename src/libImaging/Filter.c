@@ -89,43 +89,43 @@ ImagingExpand(Imaging imIn, int margin) {
         return NULL;
     }
 
-#define EXPAND_LINE(type, yin, yout)                     \
-    {                                                    \
-        const type *in = (const type *)imIn->image[yin]; \
-        type *out = (type *)imOut->image[yout];          \
-        for (x = 0; x < margin; x++) {                   \
-            out[x] = in[0];                              \
-        }                                                \
-        for (x = 0; x < xsize; x++) {                    \
-            out[x + margin] = in[x];                     \
-        }                                                \
-        for (x = 0; x < margin; x++) {                   \
-            out[margin + xsize + x] = in[xsize - 1];     \
-        }                                                \
+#define EXPAND_LINE(type, rows, yin, yout)           \
+    {                                                \
+        const type *in = imIn->rows[yin];            \
+        type *out = imOut->rows[yout];               \
+        for (x = 0; x < margin; x++) {               \
+            out[x] = in[0];                          \
+        }                                            \
+        for (x = 0; x < xsize; x++) {                \
+            out[x + margin] = in[x];                 \
+        }                                            \
+        for (x = 0; x < margin; x++) {               \
+            out[margin + xsize + x] = in[xsize - 1]; \
+        }                                            \
     }
 
-#define EXPAND(type)                                          \
-    {                                                         \
-        for (y = 0; y < margin; y++) {                        \
-            EXPAND_LINE(type, 0, y);                          \
-        }                                                     \
-        for (y = 0; y < ysize; y++) {                         \
-            EXPAND_LINE(type, y, y + margin);                 \
-        }                                                     \
-        for (y = 0; y < margin; y++) {                        \
-            EXPAND_LINE(type, ysize - 1, margin + ysize + y); \
-        }                                                     \
+#define EXPAND(type, rows)                                          \
+    {                                                               \
+        for (y = 0; y < margin; y++) {                              \
+            EXPAND_LINE(type, rows, 0, y);                          \
+        }                                                           \
+        for (y = 0; y < ysize; y++) {                               \
+            EXPAND_LINE(type, rows, y, y + margin);                 \
+        }                                                           \
+        for (y = 0; y < margin; y++) {                              \
+            EXPAND_LINE(type, rows, ysize - 1, margin + ysize + y); \
+        }                                                           \
     }
 
     ImagingSectionEnter(&cookie);
     MUTEX_LOCK(&imIn->mutex);
 
-    if (imIn->type == IMAGING_TYPE_I16) {
-        EXPAND(UINT16);
-    } else if (imIn->image8) {
-        EXPAND(UINT8);
-    } else {
-        EXPAND(INT32);
+    if (imIn->pixelsize == 1) {
+        EXPAND(UINT8, rows_u8);
+    } else if (imIn->pixelsize == 2) {
+        EXPAND(UINT16, rows_u16);
+    } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
+        EXPAND(INT32, rows_i32);
     }
     MUTEX_UNLOCK(&imIn->mutex);
     ImagingSectionLeave(&cookie);
@@ -171,10 +171,10 @@ ImagingFilter3x3(Imaging imOut, Imaging im, const float *kernel, float offset) {
     if (im->bands == 1) {
         if (im->type == IMAGING_TYPE_INT32) {
             for (y = 1; y < ysize - 1; y++) {
-                INT32 *restrict in_1 = (INT32 *)im->image[y - 1];
-                INT32 *restrict in0 = (INT32 *)im->image[y];
-                INT32 *restrict in1 = (INT32 *)im->image[y + 1];
-                INT32 *restrict out = (INT32 *)imOut->image[y];
+                INT32 *restrict in_1 = im->rows_i32[y - 1];
+                INT32 *restrict in0 = im->rows_i32[y];
+                INT32 *restrict in1 = im->rows_i32[y + 1];
+                INT32 *restrict out = imOut->rows_i32[y];
 
                 out[0] = in0[0];
                 for (x = 1; x < xsize - 1; x++) {
@@ -191,10 +191,10 @@ ImagingFilter3x3(Imaging imOut, Imaging im, const float *kernel, float offset) {
             offset += 0.5;
             int bigendian = isImageI16BigEndian(im);
             for (y = 1; y < ysize - 1; y++) {
-                UINT8 *restrict in_1 = (UINT8 *)im->image[y - 1];
-                UINT8 *restrict in0 = (UINT8 *)im->image[y];
-                UINT8 *restrict in1 = (UINT8 *)im->image[y + 1];
-                UINT8 *restrict out = (UINT8 *)imOut->image[y];
+                UINT8 *restrict in_1 = im->rows_u8[y - 1];
+                UINT8 *restrict in0 = im->rows_u8[y];
+                UINT8 *restrict in1 = im->rows_u8[y + 1];
+                UINT8 *restrict out = imOut->rows_u8[y];
 
                 out[0] = in0[0];
                 out[1] = in0[1];
@@ -215,10 +215,10 @@ ImagingFilter3x3(Imaging imOut, Imaging im, const float *kernel, float offset) {
             // Add one time for rounding
             offset += 0.5;
             for (y = 1; y < ysize - 1; y++) {
-                UINT8 *restrict in_1 = (UINT8 *)im->image[y - 1];
-                UINT8 *restrict in0 = (UINT8 *)im->image[y];
-                UINT8 *restrict in1 = (UINT8 *)im->image[y + 1];
-                UINT8 *restrict out = (UINT8 *)imOut->image[y];
+                UINT8 *restrict in_1 = im->rows_u8[y - 1];
+                UINT8 *restrict in0 = im->rows_u8[y];
+                UINT8 *restrict in1 = im->rows_u8[y + 1];
+                UINT8 *restrict out = imOut->rows_u8[y];
 
                 out[0] = in0[0];
                 for (x = 1; x < xsize - 1; x++) {
@@ -231,29 +231,28 @@ ImagingFilter3x3(Imaging imOut, Imaging im, const float *kernel, float offset) {
                 out[x] = in0[x];
             }
         }
-    } else {
+    } else if (im->pixelsize == 2 || im->pixelsize == 4) { /* LCOV_EXCL_LINE */
         // Add one time for rounding
         offset += 0.5;
         for (y = 1; y < ysize - 1; y++) {
-            UINT8 *restrict in_1 = (UINT8 *)im->image[y - 1];
-            UINT8 *restrict in0 = (UINT8 *)im->image[y];
-            UINT8 *restrict in1 = (UINT8 *)im->image[y + 1];
-            UINT8 *restrict out = (UINT8 *)imOut->image[y];
+            UINT8 *restrict in_1 = im->rows_u8[y - 1];
+            UINT8 *restrict in0 = im->rows_u8[y];
+            UINT8 *restrict in1 = im->rows_u8[y + 1];
+            UINT8 *restrict out = imOut->rows_u8[y];
 
-            memcpy(out, in0, sizeof(UINT32));
-            if (im->bands == 2) {
+            memcpy(out, in0, im->pixelsize);
+            if (im->pixelsize == 2) {
                 for (x = 1; x < xsize - 1; x++) {
                     float ss0 = offset;
-                    float ss3 = offset;
-                    UINT32 v;
-                    ss0 += KERNEL1x3(in1, x * 4 + 0, &kernel[0], 4);
-                    ss3 += KERNEL1x3(in1, x * 4 + 3, &kernel[0], 4);
-                    ss0 += KERNEL1x3(in0, x * 4 + 0, &kernel[3], 4);
-                    ss3 += KERNEL1x3(in0, x * 4 + 3, &kernel[3], 4);
-                    ss0 += KERNEL1x3(in_1, x * 4 + 0, &kernel[6], 4);
-                    ss3 += KERNEL1x3(in_1, x * 4 + 3, &kernel[6], 4);
-                    v = MAKE_UINT32(clip8(ss0), 0, 0, clip8(ss3));
-                    memcpy(out + x * sizeof(v), &v, sizeof(v));
+                    float ss1 = offset;
+                    ss0 += KERNEL1x3(in1, x * 2 + 0, &kernel[0], 2);
+                    ss1 += KERNEL1x3(in1, x * 2 + 1, &kernel[0], 2);
+                    ss0 += KERNEL1x3(in0, x * 2 + 0, &kernel[3], 2);
+                    ss1 += KERNEL1x3(in0, x * 2 + 1, &kernel[3], 2);
+                    ss0 += KERNEL1x3(in_1, x * 2 + 0, &kernel[6], 2);
+                    ss1 += KERNEL1x3(in_1, x * 2 + 1, &kernel[6], 2);
+                    out[x * 2] = clip8(ss0);
+                    out[x * 2 + 1] = clip8(ss1);
                 }
             } else if (im->bands == 3) {
                 for (x = 1; x < xsize - 1; x++) {
@@ -296,7 +295,7 @@ ImagingFilter3x3(Imaging imOut, Imaging im, const float *kernel, float offset) {
                     memcpy(out + x * sizeof(v), &v, sizeof(v));
                 }
             }
-            memcpy(out + x * sizeof(UINT32), in0 + x * sizeof(UINT32), sizeof(UINT32));
+            memcpy(out + x * im->pixelsize, in0 + x * im->pixelsize, im->pixelsize);
         }
     }
     memcpy(imOut->image[y], im->image[y], im->linesize);
@@ -327,12 +326,12 @@ ImagingFilter5x5(Imaging imOut, Imaging im, const float *kernel, float offset) {
     if (im->bands == 1) {
         if (im->type == IMAGING_TYPE_INT32) {
             for (y = 2; y < ysize - 2; y++) {
-                INT32 *restrict in_2 = (INT32 *)im->image[y - 2];
-                INT32 *restrict in_1 = (INT32 *)im->image[y - 1];
-                INT32 *restrict in0 = (INT32 *)im->image[y];
-                INT32 *restrict in1 = (INT32 *)im->image[y + 1];
-                INT32 *restrict in2 = (INT32 *)im->image[y + 2];
-                INT32 *restrict out = (INT32 *)imOut->image[y];
+                INT32 *restrict in_2 = im->rows_i32[y - 2];
+                INT32 *restrict in_1 = im->rows_i32[y - 1];
+                INT32 *restrict in0 = im->rows_i32[y];
+                INT32 *restrict in1 = im->rows_i32[y + 1];
+                INT32 *restrict in2 = im->rows_i32[y + 2];
+                INT32 *restrict out = imOut->rows_i32[y];
 
                 out[0] = in0[0];
                 out[1] = in0[1];
@@ -353,12 +352,12 @@ ImagingFilter5x5(Imaging imOut, Imaging im, const float *kernel, float offset) {
             offset += 0.5;
             int bigendian = isImageI16BigEndian(im);
             for (y = 2; y < ysize - 2; y++) {
-                UINT8 *restrict in_2 = (UINT8 *)im->image[y - 2];
-                UINT8 *restrict in_1 = (UINT8 *)im->image[y - 1];
-                UINT8 *restrict in0 = (UINT8 *)im->image[y];
-                UINT8 *restrict in1 = (UINT8 *)im->image[y + 1];
-                UINT8 *restrict in2 = (UINT8 *)im->image[y + 2];
-                UINT8 *restrict out = (UINT8 *)imOut->image[y];
+                UINT8 *restrict in_2 = im->rows_u8[y - 2];
+                UINT8 *restrict in_1 = im->rows_u8[y - 1];
+                UINT8 *restrict in0 = im->rows_u8[y];
+                UINT8 *restrict in1 = im->rows_u8[y + 1];
+                UINT8 *restrict in2 = im->rows_u8[y + 2];
+                UINT8 *restrict out = imOut->rows_u8[y];
 
                 out[0] = in0[0];
                 out[1] = in0[1];
@@ -385,12 +384,12 @@ ImagingFilter5x5(Imaging imOut, Imaging im, const float *kernel, float offset) {
             // Add one time for rounding
             offset += 0.5;
             for (y = 2; y < ysize - 2; y++) {
-                UINT8 *restrict in_2 = (UINT8 *)im->image[y - 2];
-                UINT8 *restrict in_1 = (UINT8 *)im->image[y - 1];
-                UINT8 *restrict in0 = (UINT8 *)im->image[y];
-                UINT8 *restrict in1 = (UINT8 *)im->image[y + 1];
-                UINT8 *restrict in2 = (UINT8 *)im->image[y + 2];
-                UINT8 *restrict out = (UINT8 *)imOut->image[y];
+                UINT8 *restrict in_2 = im->rows_u8[y - 2];
+                UINT8 *restrict in_1 = im->rows_u8[y - 1];
+                UINT8 *restrict in0 = im->rows_u8[y];
+                UINT8 *restrict in1 = im->rows_u8[y + 1];
+                UINT8 *restrict in2 = im->rows_u8[y + 2];
+                UINT8 *restrict out = imOut->rows_u8[y];
 
                 out[0] = in0[0];
                 out[1] = in0[1];
@@ -407,35 +406,34 @@ ImagingFilter5x5(Imaging imOut, Imaging im, const float *kernel, float offset) {
                 out[x + 1] = in0[x + 1];
             }
         }
-    } else {
+    } else if (im->pixelsize == 2 || im->pixelsize == 4) { /* LCOV_EXCL_LINE */
         // Add one time for rounding
         offset += 0.5;
         for (y = 2; y < ysize - 2; y++) {
-            UINT8 *restrict in_2 = (UINT8 *)im->image[y - 2];
-            UINT8 *restrict in_1 = (UINT8 *)im->image[y - 1];
-            UINT8 *restrict in0 = (UINT8 *)im->image[y];
-            UINT8 *restrict in1 = (UINT8 *)im->image[y + 1];
-            UINT8 *restrict in2 = (UINT8 *)im->image[y + 2];
-            UINT8 *restrict out = (UINT8 *)imOut->image[y];
+            UINT8 *restrict in_2 = im->rows_u8[y - 2];
+            UINT8 *restrict in_1 = im->rows_u8[y - 1];
+            UINT8 *restrict in0 = im->rows_u8[y];
+            UINT8 *restrict in1 = im->rows_u8[y + 1];
+            UINT8 *restrict in2 = im->rows_u8[y + 2];
+            UINT8 *restrict out = imOut->rows_u8[y];
 
-            memcpy(out, in0, sizeof(UINT32) * 2);
-            if (im->bands == 2) {
+            memcpy(out, in0, im->pixelsize * 2);
+            if (im->pixelsize == 2) {
                 for (x = 2; x < xsize - 2; x++) {
                     float ss0 = offset;
-                    float ss3 = offset;
-                    UINT32 v;
-                    ss0 += KERNEL1x5(in2, x * 4 + 0, &kernel[0], 4);
-                    ss3 += KERNEL1x5(in2, x * 4 + 3, &kernel[0], 4);
-                    ss0 += KERNEL1x5(in1, x * 4 + 0, &kernel[5], 4);
-                    ss3 += KERNEL1x5(in1, x * 4 + 3, &kernel[5], 4);
-                    ss0 += KERNEL1x5(in0, x * 4 + 0, &kernel[10], 4);
-                    ss3 += KERNEL1x5(in0, x * 4 + 3, &kernel[10], 4);
-                    ss0 += KERNEL1x5(in_1, x * 4 + 0, &kernel[15], 4);
-                    ss3 += KERNEL1x5(in_1, x * 4 + 3, &kernel[15], 4);
-                    ss0 += KERNEL1x5(in_2, x * 4 + 0, &kernel[20], 4);
-                    ss3 += KERNEL1x5(in_2, x * 4 + 3, &kernel[20], 4);
-                    v = MAKE_UINT32(clip8(ss0), 0, 0, clip8(ss3));
-                    memcpy(out + x * sizeof(v), &v, sizeof(v));
+                    float ss1 = offset;
+                    ss0 += KERNEL1x5(in2, x * 2 + 0, &kernel[0], 2);
+                    ss1 += KERNEL1x5(in2, x * 2 + 1, &kernel[0], 2);
+                    ss0 += KERNEL1x5(in1, x * 2 + 0, &kernel[5], 2);
+                    ss1 += KERNEL1x5(in1, x * 2 + 1, &kernel[5], 2);
+                    ss0 += KERNEL1x5(in0, x * 2 + 0, &kernel[10], 2);
+                    ss1 += KERNEL1x5(in0, x * 2 + 1, &kernel[10], 2);
+                    ss0 += KERNEL1x5(in_1, x * 2 + 0, &kernel[15], 2);
+                    ss1 += KERNEL1x5(in_1, x * 2 + 1, &kernel[15], 2);
+                    ss0 += KERNEL1x5(in_2, x * 2 + 0, &kernel[20], 2);
+                    ss1 += KERNEL1x5(in_2, x * 2 + 1, &kernel[20], 2);
+                    out[x * 2] = clip8(ss0);
+                    out[x * 2 + 1] = clip8(ss1);
                 }
             } else if (im->bands == 3) {
                 for (x = 2; x < xsize - 2; x++) {
@@ -492,9 +490,7 @@ ImagingFilter5x5(Imaging imOut, Imaging im, const float *kernel, float offset) {
                     memcpy(out + x * sizeof(v), &v, sizeof(v));
                 }
             }
-            memcpy(
-                out + x * sizeof(UINT32), in0 + x * sizeof(UINT32), sizeof(UINT32) * 2
-            );
+            memcpy(out + x * im->pixelsize, in0 + x * im->pixelsize, im->pixelsize * 2);
         }
     }
     memcpy(imOut->image[y], im->image[y], im->linesize);

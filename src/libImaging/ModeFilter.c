@@ -44,7 +44,7 @@ ImagingModeFilter(Imaging im, int size) {
     ImagingSectionEnter(&cookie);
 
     for (y = 0; y < imOut->ysize; y++) {
-        UINT8 *out = &IMAGING_PIXEL_L(imOut, 0, y);
+        UINT8 *out = imOut->rows_u8[y];
         y0 = size > y ? 0 : y - size;
         y1 = size >= imOut->ysize - 1 - y ? imOut->ysize - 1 : y + size;
         for (x = 0; x < imOut->xsize; x++) {
@@ -60,7 +60,7 @@ ImagingModeFilter(Imaging im, int size) {
 
             memset(histogram, 0, sizeof(histogram));
             for (yy = y0; yy <= y1; yy++) {
-                UINT8 *in = &IMAGING_PIXEL_L(im, 0, yy);
+                UINT8 *in = im->rows_u8[yy];
                 for (xx = x0; xx <= x1; xx++) {
                     histogram[in[xx]]++;
                 }
@@ -79,7 +79,7 @@ ImagingModeFilter(Imaging im, int size) {
             if (maxcount > 2) {
                 out[x] = maxpixel;
             } else {
-                out[x] = IMAGING_PIXEL_L(im, x, y);
+                out[x] = im->rows_u8[y][x];
             }
         }
     }

@@ -27,15 +27,17 @@ For single-band images, the exported array is width*height elements,
 with each pixel corresponding to the appropriate Arrow type.
 
 For multiband images, the exported array is width*height fixed-length
-four-element arrays of uint8. This is memory compatible with the raw
-image storage of four bytes per pixel.
+arrays of uint8. This is memory compatible with the raw image storage
+of two bytes per pixel for ``LA``, ``La`` and ``PA``, and four bytes per
+pixel for other multiband modes.
 
 Mode ``1`` images are exported as one uint8 byte/pixel, as this is
 consistent with the internal storage.
 
-Pillow will accept, but not produce, one other format. For any
-multichannel image with 32-bit storage per pixel, Pillow will accept
-an array of width*height int32 elements, which will then be
+Pillow will accept, but not produce, two other formats. For any
+multichannel image, Pillow will accept a flat array of interleaved
+uint8 values or an array of width*height native-endian unsigned integers (uint16
+for two-byte pixels, uint32 for four-byte pixels), which will then be
 interpreted using the mode-specific interpretation of the bytes.
 
 The image mode must match the Arrow band format when reading single

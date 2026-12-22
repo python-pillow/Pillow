@@ -37,8 +37,8 @@ im_point_8_8(Imaging imOut, Imaging imIn, im_point_context *context) {
     UINT8 *table = (UINT8 *)context->table;
     int xsize = imIn->xsize;
     for (int y = 0; y < imIn->ysize; y++) {
-        UINT8 *restrict in = imIn->image8[y];
-        UINT8 *restrict out = imOut->image8[y];
+        UINT8 *restrict in = imIn->rows_u8[y];
+        UINT8 *restrict out = imOut->rows_u8[y];
         for (int x = 0; x < xsize; x++) {
             out[x] = table[in[x]];
         }
@@ -49,21 +49,19 @@ im_point_8_8(Imaging imOut, Imaging imIn, im_point_context *context) {
  * Contract: imIn is read-only and imOut must be a distinct image.
  */
 static void
-im_point_2x8_2x8(Imaging imOut, Imaging imIn, im_point_context *context) {
-    /* 2x8-bit source, 2x8-bit destination */
+im_point_to_2x8(Imaging imOut, Imaging imIn, im_point_context *context) {
+    int stride = imIn->pixelsize;
     UINT8 *table = (UINT8 *)context->table;
     UINT8 *table_256 = table + 256;
     int xsize = imIn->xsize;
     for (int y = 0; y < imIn->ysize; y++) {
-        UINT8 *restrict in = (UINT8 *)imIn->image[y];
-        UINT8 *restrict out = (UINT8 *)imOut->image[y];
+        UINT8 *restrict in = imIn->rows_u8[y];
+        UINT8 *restrict out = imOut->rows_u8[y];
         for (int x = 0; x < xsize; x++) {
             out[0] = table[in[0]];
-            out[1] = 0;
-            out[2] = 0;
-            out[3] = table_256[in[3]];
-            in += 4;
-            out += 4;
+            out[1] = table_256[in[stride - 1]];
+            in += stride;
+            out += 2;
         }
     }
 }
@@ -79,8 +77,8 @@ im_point_3x8_3x8(Imaging imOut, Imaging imIn, im_point_context *context) {
     UINT8 *table_512 = table + 512;
     int xsize = imIn->xsize;
     for (int y = 0; y < imIn->ysize; y++) {
-        UINT8 *restrict in = (UINT8 *)imIn->image[y];
-        UINT8 *restrict out = (UINT8 *)imOut->image[y];
+        UINT8 *restrict in = imIn->rows_u8[y];
+        UINT8 *restrict out = imOut->rows_u8[y];
         for (int x = 0; x < xsize; x++) {
             out[0] = table[in[0]];
             out[1] = table_256[in[1]];
@@ -104,8 +102,8 @@ im_point_4x8_4x8(Imaging imOut, Imaging imIn, im_point_context *context) {
     UINT8 *table_768 = table + 768;
     int xsize = imIn->xsize;
     for (int y = 0; y < imIn->ysize; y++) {
-        UINT8 *restrict in = (UINT8 *)imIn->image[y];
-        UINT8 *restrict out = (UINT8 *)imOut->image[y];
+        UINT8 *restrict in = imIn->rows_u8[y];
+        UINT8 *restrict out = imOut->rows_u8[y];
         for (int x = 0; x < xsize; x++) {
             out[0] = table[in[0]];
             out[1] = table_256[in[1]];
@@ -126,8 +124,8 @@ im_point_8_32(Imaging imOut, Imaging imIn, im_point_context *context) {
     char *table = (char *)context->table;
     int xsize = imIn->xsize;
     for (int y = 0; y < imIn->ysize; y++) {
-        UINT8 *restrict in = imIn->image8[y];
-        INT32 *restrict out = imOut->image32[y];
+        UINT8 *restrict in = imIn->rows_u8[y];
+        INT32 *restrict out = imOut->rows_i32[y];
         for (int x = 0; x < xsize; x++) {
             memcpy(out + x, table + in[x] * sizeof(INT32), sizeof(INT32));
         }
@@ -143,8 +141,8 @@ im_point_32_8(Imaging imOut, Imaging imIn, im_point_context *context) {
     UINT8 *table = (UINT8 *)context->table;
     int xsize = imIn->xsize;
     for (int y = 0; y < imIn->ysize; y++) {
-        INT32 *restrict in = imIn->image32[y];
-        UINT8 *restrict out = imOut->image8[y];
+        INT32 *restrict in = imIn->rows_i32[y];
+        UINT8 *restrict out = imOut->rows_u8[y];
         for (int x = 0; x < xsize; x++) {
             int v = in[x];
             if (v < 0) {
@@ -177,7 +175,10 @@ ImagingPoint(Imaging imIn, ModeID mode, const void *table) {
     }
 
     if (imIn->type == IMAGING_TYPE_UINT8) {
-        if (imIn->mode != mode && !imIn->image8) {
+        if (isModeI16(mode)) {
+            return ImagingError_ValueError("I;16 output modes are not supported");
+        }
+        if (imIn->mode != mode && imIn->pixelsize != 1) {
             return (Imaging)ImagingError_ValueError(
                 "modes LA, La, PA, RGB, RGBX, RGBA, RGBa, CMYK, YCbCr, LAB or HSV only "
                 "supported for matching output modes"
@@ -206,27 +207,23 @@ ImagingPoint(Imaging imIn, ModeID mode, const void *table) {
     context.table = table;
 
     if (imIn->type == IMAGING_TYPE_UINT8) {
-        if (imIn->bands == imOut->bands && imIn->type == imOut->type) {
+        if (imOut->pixelsize == 2) {
+            im_point_to_2x8(imOut, imIn, &context);
+        } else if (imIn->pixelsize == 1) {
+            if (imOut->pixelsize == 1) {
+                im_point_8_8(imOut, imIn, &context);
+            } else if (imOut->pixelsize == 4) { /* LCOV_EXCL_LINE */
+                im_point_8_32(imOut, imIn, &context);
+            }
+        } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
             switch (imIn->bands) {
-                case 1:
-                    im_point_8_8(imOut, imIn, &context);
-                    break;
-                case 2:
-                    im_point_2x8_2x8(imOut, imIn, &context);
-                    break;
                 case 3:
                     im_point_3x8_3x8(imOut, imIn, &context);
                     break;
                 case 4:
                     im_point_4x8_4x8(imOut, imIn, &context);
                     break;
-                default:
-                    /* this cannot really happen */
-                    im_point_8_8(imOut, imIn, &context);
-                    break;
             }
-        } else {
-            im_point_8_32(imOut, imIn, &context);
         }
     } else {
         im_point_32_8(imOut, imIn, &context);
@@ -274,8 +271,8 @@ ImagingPointTransform(Imaging imIn, double scale, double offset) {
         case IMAGING_TYPE_INT32:
             ImagingSectionEnter(&cookie);
             for (int y = 0; y < ysize; y++) {
-                INT32 *restrict in = imIn->image32[y];
-                INT32 *restrict out = imOut->image32[y];
+                INT32 *restrict in = imIn->rows_i32[y];
+                INT32 *restrict out = imOut->rows_i32[y];
                 /* FIXME: add clipping? */
                 for (int x = 0; x < xsize; x++) {
                     out[x] = in[x] * scale + offset;
@@ -286,8 +283,8 @@ ImagingPointTransform(Imaging imIn, double scale, double offset) {
         case IMAGING_TYPE_FLOAT32:
             ImagingSectionEnter(&cookie);
             for (int y = 0; y < ysize; y++) {
-                FLOAT32 *restrict in = (FLOAT32 *)imIn->image32[y];
-                FLOAT32 *restrict out = (FLOAT32 *)imOut->image32[y];
+                FLOAT32 *restrict in = imIn->rows_f32[y];
+                FLOAT32 *restrict out = imOut->rows_f32[y];
                 for (int x = 0; x < xsize; x++) {
                     out[x] = in[x] * scale + offset;
                 }
@@ -300,8 +297,8 @@ ImagingPointTransform(Imaging imIn, double scale, double offset) {
             UINT8 *pixel;
             int bigendian = isImageI16BigEndian(imIn);
             for (int y = 0; y < ysize; y++) {
-                UINT8 *restrict in = imIn->image8[y];
-                UINT8 *restrict out = imOut->image8[y];
+                UINT8 *restrict in = imIn->rows_u8[y];
+                UINT8 *restrict out = imOut->rows_u8[y];
                 /* FIXME: add clipping? */
                 for (int x = 0; x < xsize; x++) {
                     pixel = in + x * 2;

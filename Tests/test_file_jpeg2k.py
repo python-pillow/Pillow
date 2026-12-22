@@ -128,6 +128,11 @@ def test_tiled_rt(card: ImageFile.ImageFile) -> None:
     assert_image_equal(im, card)
 
 
+def test_tiled_la_rt(card: ImageFile.ImageFile) -> None:
+    im = Image.merge("LA", (card.getchannel(0), card.getchannel(1)))
+    assert_image_equal(roundtrip(im, tile_size=(128, 128)), im)
+
+
 def test_tiled_offset_rt(card: ImageFile.ImageFile) -> None:
     im = roundtrip(card, tile_size=(128, 128), tile_offset=(0, 0), offset=(32, 32))
     assert_image_equal(im, card)

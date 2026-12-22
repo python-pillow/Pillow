@@ -47,7 +47,7 @@ ImagingPcdDecode(Imaging im, ImagingCodecState state, UINT8 *buf, Py_ssize_t byt
             out += 3;
         }
 
-        state->shuffle((UINT8 *)im->image[state->y], state->buffer, state->xsize);
+        state->shuffle(im->rows_u8[state->y], state->buffer, state->xsize);
 
         if (++state->y >= state->ysize) {
             return -1; /* This can hardly happen */
@@ -62,7 +62,7 @@ ImagingPcdDecode(Imaging im, ImagingCodecState state, UINT8 *buf, Py_ssize_t byt
             out += 3;
         }
 
-        state->shuffle((UINT8 *)im->image[state->y], state->buffer, state->xsize);
+        state->shuffle(im->rows_u8[state->y], state->buffer, state->xsize);
 
         if (++state->y >= state->ysize) {
             return -1;

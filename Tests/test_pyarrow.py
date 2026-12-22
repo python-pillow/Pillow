@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from typing import Any, NamedTuple
 
 import pytest
@@ -79,6 +80,9 @@ def _test_img_equals_int32_pyarray(
 
 
 # really hard to get a non-nullable list type
+fl_uint8_2_type = pyarrow.field(
+    "_", pyarrow.list_(pyarrow.field("_", pyarrow.uint8()).with_nullable(False), 2)
+).type
 fl_uint8_4_type = pyarrow.field(
     "_", pyarrow.list_(pyarrow.field("_", pyarrow.uint8()).with_nullable(False), 4)
 ).type
@@ -88,7 +92,7 @@ mode_dtype_mask = (
     ("L", pyarrow.uint8(), None),
     ("I", pyarrow.int32(), None),
     ("F", pyarrow.float32(), None),
-    ("LA", fl_uint8_4_type, [0, 3]),
+    ("LA", fl_uint8_2_type, None),
     ("RGB", fl_uint8_4_type, [0, 1, 2]),
     ("RGBA", fl_uint8_4_type, None),
     ("RGBX", fl_uint8_4_type, None),
@@ -213,8 +217,8 @@ INT32 = DataShape(
         ("L", DataShape(pyarrow.uint8(), 3, 1), None),
         ("I", DataShape(pyarrow.int32(), 1 << 24, 1), None),
         ("F", DataShape(pyarrow.float32(), 3.14159, 1), None),
-        ("LA", UINT_ARR, [0, 3]),
-        ("LA", UINT, [0, 3]),
+        ("LA", DataShape(fl_uint8_2_type, [1, 2], 1), None),
+        ("LA", DataShape(pyarrow.uint8(), 3, 2), None),
         ("RGB", UINT_ARR, [0, 1, 2]),
         ("RGBA", UINT_ARR, None),
         ("CMYK", UINT_ARR, None),
@@ -254,13 +258,11 @@ def test_fromarray_to_array(
 @pytest.mark.parametrize(
     "mode, data_tp, mask",
     (
-        ("LA", UINT32, [0, 3]),
         ("RGB", UINT32, [0, 1, 2]),
         ("RGBA", UINT32, None),
         ("CMYK", UINT32, None),
         ("YCbCr", UINT32, [0, 1, 2]),
         ("HSV", UINT32, [0, 1, 2]),
-        ("LA", INT32, [0, 3]),
         ("RGB", INT32, [0, 1, 2]),
         ("RGBA", INT32, None),
         ("CMYK", INT32, None),
@@ -278,10 +280,31 @@ def test_from_int32array(mode: str, data_tp: DataShape, mask: list[int] | None) 
     _test_img_equals_int32_pyarray(img, arr, mask, elts_per_pixel)
 
 
+@pytest.mark.parametrize("mode", ("LA", "La", "PA"))
+def test_from_uint16(mode: str) -> None:
+    arr = pyarrow.array([0, 0xAB45], type=pyarrow.uint16())
+    img = Image.fromarrow(arr.slice(1), mode, (1, 1))
+    assert img.tobytes() == (0xAB45).to_bytes(2, sys.byteorder)
+    exported = pyarrow.array(img)  # type: ignore[call-overload]
+    buffer = arr.buffers()[1]
+    assert buffer is not None
+    assert exported.values.buffers()[1].address == buffer.address + 2
+
+
+@pytest.mark.parametrize("data_tp", (UINT_ARR, UINT, UINT32, INT32))
+def test_reject_four_byte_la(data_tp: DataShape) -> None:
+    dtype, elt, elts_per_pixel = data_tp
+    arr = pyarrow.array([elt] * elts_per_pixel, type=dtype)
+    with pytest.raises(ValueError, match="Invalid Arrow array mode or size mismatch"):
+        Image.fromarrow(arr, "LA", (1, 1))
+
+
 @pytest.mark.parametrize(
     "mode, metadata",
     (
-        ("LA", ["L", "X", "X", "A"]),
+        ("LA", ["L", "A"]),
+        ("La", ["L", "a"]),
+        ("PA", ["P", "A"]),
         ("RGB", ["R", "G", "B", "X"]),
         ("RGBX", ["R", "G", "B", "X"]),
         ("RGBA", ["R", "G", "B", "A"]),
@@ -302,6 +325,19 @@ def test_image_metadata(mode: str, metadata: list[str]) -> None:
 
     assert "bands" in parsed_metadata
     assert parsed_metadata["bands"] == metadata
+
+
+@pytest.mark.parametrize("mode", ("RGB", "LA"))
+def test_image_metadata_after_mode_change(mode: str) -> None:
+    img = hopper(mode)
+    if mode == "RGB":
+        img.putalpha(255)
+    else:
+        img.putpalette(bytes(768))
+
+    arr = pyarrow.array(img)  # type: ignore[call-overload]
+    metadata = json.loads(arr.type.field(0).metadata[b"image"])
+    assert metadata["bands"] == list(img.getbands())
 
 
 def test_zero_dimension() -> None:

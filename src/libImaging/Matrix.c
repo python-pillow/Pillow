@@ -51,8 +51,8 @@ ImagingConvertMatrix(Imaging im, const ModeID mode, const float m[12]) {
         ImagingSectionEnter(&cookie);
         for (int y = 0; y < ysize; y++) {
             // restrict safe: im is read-only, imOut is a fresh allocation.
-            UINT8 *restrict in = (UINT8 *)im->image[y];
-            UINT8 *restrict out = (UINT8 *)imOut->image[y];
+            UINT8 *restrict in = im->rows_u8[y];
+            UINT8 *restrict out = imOut->rows_u8[y];
 
             for (int x = 0; x < xsize; x++) {
                 float v = m[0] * in[0] + m[1] * in[1] + m[2] * in[2] + m[3] + 0.5;
@@ -72,8 +72,8 @@ ImagingConvertMatrix(Imaging im, const ModeID mode, const float m[12]) {
 
         for (int y = 0; y < ysize; y++) {
             // restrict safe: im is read-only, imOut is a fresh allocation.
-            UINT8 *restrict in = (UINT8 *)im->image[y];
-            UINT8 *restrict out = (UINT8 *)imOut->image[y];
+            UINT8 *restrict in = im->rows_u8[y];
+            UINT8 *restrict out = imOut->rows_u8[y];
 
             ImagingSectionEnter(&cookie);
             for (int x = 0; x < xsize; x++) {

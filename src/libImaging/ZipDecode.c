@@ -215,7 +215,7 @@ ImagingZipDecode(Imaging im, ImagingCodecState state, UINT8 *buf, Py_ssize_t byt
                 /* Stuff pixels in their correct location, one by one */
                 for (i = 0; i < row_len; i += ((state->bits + 7) / 8)) {
                     state->shuffle(
-                        (UINT8 *)im->image[state->y] + col * im->pixelsize,
+                        im->rows_u8[state->y] + col * im->pixelsize,
                         state->buffer + context->prefix + i,
                         1
                     );
@@ -230,7 +230,7 @@ ImagingZipDecode(Imaging im, ImagingCodecState state, UINT8 *buf, Py_ssize_t byt
                     UINT8 byte = *(state->buffer + context->prefix + (i / 8));
                     byte <<= (i % 8);
                     state->shuffle(
-                        (UINT8 *)im->image[state->y] + col * im->pixelsize, &byte, 1
+                        im->rows_u8[state->y] + col * im->pixelsize, &byte, 1
                     );
                     col += COL_INCREMENT[context->pass];
                 }
@@ -252,8 +252,7 @@ ImagingZipDecode(Imaging im, ImagingCodecState state, UINT8 *buf, Py_ssize_t byt
             }
         } else {
             state->shuffle(
-                (UINT8 *)im->image[state->y + state->yoff] +
-                    state->xoff * im->pixelsize,
+                im->rows_u8[state->y + state->yoff] + state->xoff * im->pixelsize,
                 state->buffer + context->prefix,
                 state->xsize
             );

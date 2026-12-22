@@ -98,7 +98,7 @@ ImagingFliDecode(Imaging im, ImagingCodecState state, UINT8 *buf, Py_ssize_t byt
                 lines = I16(data);
                 data += 2;
                 for (l = y = 0; l < lines && y < state->ysize; l++, y++) {
-                    UINT8 *local_buf = (UINT8 *)im->image[y];
+                    UINT8 *local_buf = im->rows_u8[y];
                     int p, packets;
                     ERR_IF_DATA_OOB(2)
                     packets = I16(data);
@@ -111,7 +111,7 @@ ImagingFliDecode(Imaging im, ImagingCodecState state, UINT8 *buf, Py_ssize_t byt
                                 state->errcode = IMAGING_CODEC_OVERRUN;
                                 return -1;
                             }
-                            local_buf = (UINT8 *)im->image[y];
+                            local_buf = im->rows_u8[y];
                         } else {
                             /* store last byte (used if line width is odd) */
                             local_buf[state->xsize - 1] = (UINT8)packets;
@@ -162,7 +162,7 @@ ImagingFliDecode(Imaging im, ImagingCodecState state, UINT8 *buf, Py_ssize_t byt
                 ymax = y + I16(data + 2);
                 data += 4;
                 for (; y < ymax && y < state->ysize; y++) {
-                    UINT8 *out = (UINT8 *)im->image[y];
+                    UINT8 *out = im->rows_u8[y];
                     ERR_IF_DATA_OOB(1)
                     int p, packets = *data++;
                     for (p = x = 0; p < packets; p++, x += i) {
@@ -211,7 +211,7 @@ ImagingFliDecode(Imaging im, ImagingCodecState state, UINT8 *buf, Py_ssize_t byt
                 /* FLI BRUN chunk */
                 /* OOB, ok, we've got 4 bytes min on entry */
                 for (y = 0; y < state->ysize; y++) {
-                    UINT8 *out = (UINT8 *)im->image[y];
+                    UINT8 *out = im->rows_u8[y];
                     data += 1; /* ignore packetcount byte */
                     for (x = 0; x < state->xsize; x += i) {
                         ERR_IF_DATA_OOB(2)
@@ -254,7 +254,7 @@ ImagingFliDecode(Imaging im, ImagingCodecState state, UINT8 *buf, Py_ssize_t byt
                     return ptr - buf; /* bytes consumed */
                 }
                 for (y = 0; y < state->ysize; y++) {
-                    UINT8 *local_buf = (UINT8 *)im->image[y];
+                    UINT8 *local_buf = im->rows_u8[y];
                     memcpy(local_buf, data, state->xsize);
                     data += state->xsize;
                 }

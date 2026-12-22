@@ -12,12 +12,54 @@
 
 #define PRECISION_BITS 7
 
-typedef struct {
-    UINT8 r;
-    UINT8 g;
-    UINT8 b;
-    UINT8 a;
-} rgba8;
+static inline Py_ALWAYS_INLINE UINT8
+blend_channel(UINT8 src, UINT8 dst, UINT32 coef1, UINT32 coef2) {
+    UINT32 tmp = src * coef1 + dst * coef2;
+    return SHIFTFORDIV255(tmp + (0x80 << PRECISION_BITS)) >> PRECISION_BITS;
+}
+
+static inline Py_ALWAYS_INLINE void
+alpha_composite(Imaging imOut, Imaging imDst, Imaging imSrc, int pixelsize) {
+    int alpha = pixelsize - 1;
+    // Invariant over the loop.
+    int xsize = imDst->xsize;
+    int ysize = imDst->ysize;
+
+    for (int y = 0; y < ysize; y++) {
+        // restrict safe: imDst/imSrc are read-only, imOut is a fresh allocation.
+        UINT8 *restrict dst = imDst->rows_u8[y];
+        UINT8 *restrict src = imSrc->rows_u8[y];
+        UINT8 *restrict out = imOut->rows_u8[y];
+
+        for (int x = 0; x < xsize; x++) {
+            if (src[alpha] == 0) {
+                memcpy(out, dst, pixelsize);
+            } else {
+                // Integer implementation with increased precision.
+                // Each variable has extra meaningful bits.
+                // Divisions are rounded.
+
+                UINT32 blend = dst[alpha] * (255 - src[alpha]);
+                UINT32 outa255 = src[alpha] * 255 + blend;
+                // There we use 7 bits for precision.
+                // We could use more, but we go beyond 32 bits.
+                UINT32 coef1 = src[alpha] * 255 * 255 * (1 << PRECISION_BITS) / outa255;
+                UINT32 coef2 = 255 * (1 << PRECISION_BITS) - coef1;
+
+                out[0] = blend_channel(src[0], dst[0], coef1, coef2);
+                if (pixelsize == 4) {
+                    out[1] = blend_channel(src[1], dst[1], coef1, coef2);
+                    out[2] = blend_channel(src[2], dst[2], coef1, coef2);
+                }
+                out[alpha] = SHIFTFORDIV255(outa255 + 0x80);
+            }
+
+            dst += pixelsize;
+            src += pixelsize;
+            out += pixelsize;
+        }
+    }
+}
 
 /**
  * Alpha-composite imSrc over imDst, returning a newly allocated result.
@@ -47,50 +89,10 @@ ImagingAlphaComposite(Imaging imDst, Imaging imSrc) {
         return NULL;
     }
 
-    // Invariant over the loop.
-    int xsize = imDst->xsize;
-    int ysize = imDst->ysize;
-
-    for (int y = 0; y < ysize; y++) {
-        // restrict safe: imDst/imSrc are read-only, imOut is a fresh allocation.
-        rgba8 *restrict dst = (rgba8 *)imDst->image[y];
-        rgba8 *restrict src = (rgba8 *)imSrc->image[y];
-        rgba8 *restrict out = (rgba8 *)imOut->image[y];
-
-        for (int x = 0; x < xsize; x++) {
-            if (src->a == 0) {
-                // Copy 4 bytes at once.
-                *out = *dst;
-            } else {
-                // Integer implementation with increased precision.
-                // Each variable has extra meaningful bits.
-                // Divisions are rounded.
-
-                UINT32 tmpr, tmpg, tmpb;
-                UINT32 blend = dst->a * (255 - src->a);
-                UINT32 outa255 = src->a * 255 + blend;
-                // There we use 7 bits for precision.
-                // We could use more, but we go beyond 32 bits.
-                UINT32 coef1 = src->a * 255 * 255 * (1 << PRECISION_BITS) / outa255;
-                UINT32 coef2 = 255 * (1 << PRECISION_BITS) - coef1;
-
-                tmpr = src->r * coef1 + dst->r * coef2;
-                tmpg = src->g * coef1 + dst->g * coef2;
-                tmpb = src->b * coef1 + dst->b * coef2;
-                out->r =
-                    SHIFTFORDIV255(tmpr + (0x80 << PRECISION_BITS)) >> PRECISION_BITS;
-                out->g =
-                    SHIFTFORDIV255(tmpg + (0x80 << PRECISION_BITS)) >> PRECISION_BITS;
-                out->b =
-                    SHIFTFORDIV255(tmpb + (0x80 << PRECISION_BITS)) >> PRECISION_BITS;
-                out->a = SHIFTFORDIV255(outa255 + 0x80);
-            }
-
-            dst++;
-            src++;
-            out++;
-        }
+    if (imDst->pixelsize == 2) {
+        alpha_composite(imOut, imDst, imSrc, 2);
+    } else {
+        alpha_composite(imOut, imDst, imSrc, 4);
     }
-
     return imOut;
 }

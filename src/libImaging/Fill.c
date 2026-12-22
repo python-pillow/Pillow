@@ -40,23 +40,35 @@ ImagingFill(Imaging im, const void *colour) {
     if (im->type == IMAGING_TYPE_I16) {
         const UINT8 *ink = colour;
         int bigendian = isImageI16BigEndian(im);
-        UINT8 *row = im->image8[0];
+        UINT8 *row = im->rows_u8[0];
         for (int x = 0; x < xsize; x++) {
             row[2 * x] = ink[bigendian];
             row[2 * x + 1] = ink[!bigendian];
         }
         for (int y = 1; y < ysize; y++) {
-            memcpy(im->image8[y], row, (size_t)xsize * 2);
+            memcpy(im->rows_u8[y], row, (size_t)xsize * 2);
         }
-    } else {
-        INT32 c = 0L;
+        /* LCOV_EXCL_START */
+    } else if (im->pixelsize == 1 || im->pixelsize == 2 || im->pixelsize == 4) {
+        /* LCOV_EXCL_STOP */
+        union {
+            INT32 i32;
+            UINT16 u16;
+        } c = {0};
         memcpy(&c, colour, im->pixelsize);
-        if (im->image32 && c != 0L) {
+        if (im->pixelsize == 2 && c.u16 != 0) {
+            for (int y = 0; y < ysize; y++) {
+                UINT16 *restrict row = im->rows_u16[y];
+                for (int x = 0; x < xsize; x++) {
+                    row[x] = c.u16;
+                }
+            }
+        } else if (im->pixelsize == 4 && c.i32 != 0) {
             for (int y = 0; y < ysize; y++) {
                 // Restrict safe: sole owner of image data here.
-                INT32 *restrict row = im->image32[y];
+                INT32 *restrict row = im->rows_i32[y];
                 for (int x = 0; x < xsize; x++) {
-                    row[x] = c;
+                    row[x] = c.i32;
                 }
             }
         } else {
@@ -88,20 +100,21 @@ ImagingFillLinearGradient(const ModeID mode) {
 
     // Branch on pixel type outside the loops so the compiler can tighten them.
     // Restrict safe: sole owner of the freshly-allocated image data here.
-    if (im->image8) {
+    /* expected: im->bands == 1 */
+    if (im->type == IMAGING_TYPE_UINT8) {
         for (int y = 0; y < 256; y++) {
-            memset(im->image8[y], (unsigned char)y, 256);
+            memset(im->rows_u8[y], (unsigned char)y, 256);
         }
     } else if (im->type == IMAGING_TYPE_FLOAT32) {
         for (int y = 0; y < 256; y++) {
-            FLOAT32 *restrict row = (FLOAT32 *)im->image32[y];
+            FLOAT32 *restrict row = im->rows_f32[y];
             for (int x = 0; x < 256; x++) {
                 row[x] = y;
             }
         }
     } else {
         for (int y = 0; y < 256; y++) {
-            INT32 *restrict row = im->image32[y];
+            INT32 *restrict row = im->rows_i32[y];
             for (int x = 0; x < 256; x++) {
                 row[x] = y;
             }
@@ -134,19 +147,20 @@ ImagingFillRadialGradient(const ModeID mode) {
 
     // Branch on pixel type outside the loops so the compiler can tighten them.
     // Restrict safe: sole owner of the freshly-allocated image data here.
-    if (im->image8) {
+    /* expected: im->bands == 1 */
+    if (im->type == IMAGING_TYPE_UINT8) {
         for (int y = 0; y < 256; y++) {
-            UINT8 *restrict row = im->image8[y];
+            UINT8 *restrict row = im->rows_u8[y];
             ASSIGN_ROW(row, y);
         }
     } else if (im->type == IMAGING_TYPE_FLOAT32) {
         for (int y = 0; y < 256; y++) {
-            FLOAT32 *restrict row = (FLOAT32 *)im->image32[y];
+            FLOAT32 *restrict row = im->rows_f32[y];
             ASSIGN_ROW(row, y);
         }
     } else {
         for (int y = 0; y < 256; y++) {
-            INT32 *restrict row = im->image32[y];
+            INT32 *restrict row = im->rows_i32[y];
             ASSIGN_ROW(row, y);
         }
     }

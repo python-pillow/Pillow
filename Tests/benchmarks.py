@@ -209,6 +209,18 @@ def test_scale(
     bench(im.resize, dest, resampler)
 
 
+@pytest.mark.benchmark(group="scale")
+@pytest.mark.parametrize("mode", ["L", "LA"])
+@pytest.mark.parametrize("size", SIZES, ids=_format_size)
+def test_scale_vertical_box(
+    bench: BenchmarkFixture, mode: str, size: tuple[int, int]
+) -> None:
+    im = make_pillow_image(mode, size)
+    dest = (im.width, round(2.14 * im.height))
+    bench.extra_info["label"] = [f"{dest[0]}x{dest[1]}", "BOX"]
+    bench(im.resize, dest, Resampling.BOX)
+
+
 REDUCE_FACTORS = [
     (1, 2),  # ImagingReduce1x2
     (1, 3),  # ImagingReduce1x3
@@ -256,6 +268,35 @@ def test_box_blur(
     im = make_pillow_image(mode, size)
     bench.extra_info["label"] = [f"{radius}px"]
     bench(im.filter, ImageFilter.BoxBlur(radius))
+
+
+@pytest.mark.benchmark(group="blur")
+@pytest.mark.parametrize("mode", MODES)
+@pytest.mark.parametrize("size", SIZES, ids=_format_size)
+def test_unsharp_mask(
+    bench: BenchmarkFixture, mode: str, size: tuple[int, int]
+) -> None:
+    im = make_pillow_image(mode, size)
+    bench(im.filter, ImageFilter.UnsharpMask())
+
+
+@pytest.mark.benchmark(group="composition")
+@pytest.mark.parametrize("mask_mode", ["L", "LA", "RGBA"])
+@pytest.mark.parametrize("mode", ["L", *ALPHA_MODES])
+@pytest.mark.parametrize("size", SIZES, ids=_format_size)
+def test_paste_mask(
+    bench: BenchmarkFixture, mode: str, size: tuple[int, int], mask_mode: str
+) -> None:
+    im = make_pillow_image(mode, size)
+    source = make_pillow_image(mode, size, seed=1)
+    alpha = make_pillow_image("L", size)
+    if mask_mode == "L":
+        mask = alpha
+    else:
+        mask = Image.new(mask_mode, size)
+        mask.putalpha(alpha)
+    bench.extra_info["label"] = [f"{mask_mode} mask"]
+    bench(im.paste, source, (0, 0), mask)
 
 
 @pytest.mark.benchmark(group="composition")
@@ -911,6 +952,36 @@ def test_getbbox(
     im = make_bbox_image(mode, size, BBOX_SCENARIOS[scenario])
     bench.extra_info["label"] = [scenario]
     bench(im.getbbox)
+
+
+@pytest.mark.benchmark(group="bbox")
+@pytest.mark.parametrize("mode", MODES)
+@pytest.mark.parametrize("size", SIZES, ids=_format_size)
+def test_getprojection(
+    bench: BenchmarkFixture, mode: str, size: tuple[int, int]
+) -> None:
+    im = make_bbox_image(mode, size, BBOX_SCENARIOS["half-centered"])
+    bench(im.getprojection)
+
+
+@pytest.mark.benchmark(group="histogram")
+@pytest.mark.parametrize("scenario", ["solid", "quantized"])
+@pytest.mark.parametrize("mode", ["RGB", *ALPHA_MODES, "PA"])
+@pytest.mark.parametrize("size", SIZES, ids=_format_size)
+def test_getcolors(
+    bench: BenchmarkFixture, mode: str, size: tuple[int, int], scenario: str
+) -> None:
+    if scenario == "solid":
+        im = Image.new(mode, size)
+    else:
+        im = make_pillow_image(mode, size)
+        if "A" in mode:
+            im.putalpha(make_pillow_image("L", size))
+        # Limit each band to 16 values so getcolors() scans the entire image.
+        im = im.point([i // 16 for i in range(256)] * len(im.getbands()))
+    bench.extra_info["label"] = [scenario]
+    result = bench(im.getcolors, 16 ** len(im.getbands()))
+    assert result is not None
 
 
 @pytest.mark.benchmark(group="histogram")

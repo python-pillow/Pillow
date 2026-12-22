@@ -86,6 +86,7 @@ def _test_img_equals_int32_pyarray(
                 assert pixel[ix] == arr_pixel_tuple[elt]
 
 
+fl_uint8_2_type = DataType.list(Field("_", DataType.uint8()).with_nullable(False), 2)
 fl_uint8_4_type = DataType.list(Field("_", DataType.uint8()).with_nullable(False), 4)
 
 
@@ -95,7 +96,7 @@ fl_uint8_4_type = DataType.list(Field("_", DataType.uint8()).with_nullable(False
         ("L", DataType.uint8(), None),
         ("I", DataType.int32(), None),
         ("F", DataType.float32(), None),
-        ("LA", fl_uint8_4_type, [0, 3]),
+        ("LA", fl_uint8_2_type, None),
         ("RGB", fl_uint8_4_type, [0, 1, 2]),
         ("RGBA", fl_uint8_4_type, None),
         ("RGBX", fl_uint8_4_type, None),
@@ -198,8 +199,8 @@ INT32 = DataShape(
         ("L", DataShape(DataType.uint8(), 3, 1), None),
         ("I", DataShape(DataType.int32(), 1 << 24, 1), None),
         ("F", DataShape(DataType.float32(), 3.14159, 1), None),
-        ("LA", UINT_ARR, [0, 3]),
-        ("LA", UINT, [0, 3]),
+        ("LA", DataShape(fl_uint8_2_type, [1, 2], 1), None),
+        ("LA", DataShape(DataType.uint8(), 3, 2), None),
         ("RGB", UINT_ARR, [0, 1, 2]),
         ("RGBA", UINT_ARR, None),
         ("CMYK", UINT_ARR, None),
@@ -216,9 +217,9 @@ def test_fromarray(mode: str, data_tp: DataShape, mask: list[int] | None) -> Non
     dtype, elt, elts_per_pixel = data_tp
 
     ct_pixels = TEST_IMAGE_SIZE[0] * TEST_IMAGE_SIZE[1]
-    if dtype == fl_uint8_4_type:
+    if dtype in (fl_uint8_2_type, fl_uint8_4_type):
         tmp_arr = Array(elt * (ct_pixels * elts_per_pixel), type=DataType.uint8())
-        arr = fixed_size_list_array(tmp_arr, 4)
+        arr = fixed_size_list_array(tmp_arr, len(elt))
     else:
         arr = Array([elt] * (ct_pixels * elts_per_pixel), type=dtype)
     img = Image.fromarrow(arr, mode, TEST_IMAGE_SIZE)
@@ -229,7 +230,6 @@ def test_fromarray(mode: str, data_tp: DataShape, mask: list[int] | None) -> Non
 @pytest.mark.parametrize(
     "mode, mask",
     (
-        ("LA", [0, 3]),
         ("RGB", [0, 1, 2]),
         ("RGBA", None),
         ("CMYK", None),
@@ -251,7 +251,7 @@ def test_from_int32array(mode: str, mask: list[int] | None, data_tp: DataShape) 
 @pytest.mark.parametrize(
     "mode, metadata",
     (
-        ("LA", ["L", "X", "X", "A"]),
+        ("LA", ["L", "A"]),
         ("RGB", ["R", "G", "B", "X"]),
         ("RGBX", ["R", "G", "B", "X"]),
         ("RGBA", ["R", "G", "B", "A"]),

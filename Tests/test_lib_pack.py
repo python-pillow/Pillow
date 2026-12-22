@@ -308,6 +308,7 @@ class TestLibUnpack:
     def test_PA(self) -> None:
         self.assert_unpack("PA", "PA", 2, (1, 2), (3, 4), (5, 6))
         self.assert_unpack("PA", "PA;L", 2, (1, 4), (2, 5), (3, 6))
+        self.assert_unpack("PA", "LA", 2, (1, 2), (3, 4), (5, 6))
 
     def test_RGB(self) -> None:
         self.assert_unpack("RGB", "RGB", 3, (1, 2, 3), (4, 5, 6), (7, 8, 9))

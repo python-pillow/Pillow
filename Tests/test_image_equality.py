@@ -58,9 +58,8 @@ def test_equal_three_channels_four_bytes(mode: str) -> None:
 
 
 @pytest.mark.parametrize("mode", ("LA", "La", "PA"))
-def test_equal_two_channels_four_bytes(mode: str) -> None:
-    # Test that for LA/La/PA modes, where the data is stored in the 1st and 4th
-    # byte of each pixel, the middle bytes are ignored.
+def test_equal_two_channels(mode: str) -> None:
+    # The middle bytes of an integer color are ignored for two-channel images.
     img_a = Image.new(mode, (1, 1), 0x32000031)
     img_b = Image.new(mode, (1, 1), 0x32FFFF31)
     assert img_a.tobytes() == img_b.tobytes() == b"12"
