@@ -54,9 +54,7 @@ def grab(
                 left, top, right, bottom = bbox
                 args += ["-R", f"{left},{top},{right-left},{bottom-top}"]
             args += ["-x", filepath]
-            retcode = subprocess.call(args)
-            if retcode:
-                raise subprocess.CalledProcessError(retcode, args)
+            subprocess.check_call(args)
             im = Image.open(filepath)
             im.load()
             os.unlink(filepath)
@@ -68,9 +66,7 @@ def grab(
                     fh, filepath = tempfile.mkstemp(".png")
                     os.close(fh)
                     args = ["screencapture", "-l", str(window), "-o", "-x", filepath]
-                    retcode = subprocess.call(args)
-                    if retcode:
-                        raise subprocess.CalledProcessError(retcode, args)
+                    subprocess.check_call(args)
                     with Image.open(filepath) as im_no_shadow:
                         retina = im.width - im_no_shadow.width > 100
                     os.unlink(filepath)
@@ -136,9 +132,7 @@ def grab(
             fh, filepath = tempfile.mkstemp(".png")
             os.close(fh)
             args.append(filepath)
-            retcode = subprocess.call(args)
-            if retcode:
-                raise subprocess.CalledProcessError(retcode, args)
+            subprocess.check_call(args)
             im = Image.open(filepath)
             im.load()
             os.unlink(filepath)
