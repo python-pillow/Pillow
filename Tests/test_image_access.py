@@ -14,6 +14,7 @@ from .helper import assert_image_equal, hopper, is_freethreaded, is_win32
 TYPE_CHECKING = False
 if TYPE_CHECKING:
     from types import ModuleType
+    from typing import Any
 
 numpy: ModuleType | None
 try:
@@ -196,7 +197,7 @@ class TestImageGetPixel:
         self.check(mode)
 
     @pytest.mark.parametrize("value", (2**32, 2**32 + 1, 2**70, -(2**70), 1e100))
-    def test_out_of_range_coordinate(self, value: float) -> None:
+    def test_out_of_range_coordinate(self, value: Any) -> None:
         im = hopper()
         access = im.load()
         assert access is not None
