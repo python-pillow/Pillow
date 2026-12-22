@@ -50,7 +50,7 @@ class XpmImageFile(ImageFile.ImageFile):
             if not line:
                 msg = "broken XPM file"
                 raise SyntaxError(msg)
-            m = xpm_head.match(line)
+            m = xpm_head.match(line.lstrip())
             if m:
                 break
 
@@ -66,7 +66,7 @@ class XpmImageFile(ImageFile.ImageFile):
         transparent_key = None
 
         for _ in range(palette_length):
-            line = self.fp.readline().rstrip()
+            line = self.fp.readline().strip()
 
             c = line[1 : bpp + 1]
             s = line[bpp + 1 : -2].split()

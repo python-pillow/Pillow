@@ -109,6 +109,18 @@ static char *gromacs_xpm[] = {
         assert im.size == (4, 4)
 
 
+def test_indented_strings() -> None:
+    data = b"""/* XPM */
+static char *test[] = {
+    "1 1 1 1",
+    "a\tc #f00",
+    "a"
+};
+"""
+    with Image.open(BytesIO(data)) as im:
+        assert im.convert("RGB").get_flattened_data() == ((240, 0, 0),)
+
+
 def test_truncated_header() -> None:
     data = b"/* XPM */"
     with pytest.raises(SyntaxError, match="broken XPM file"):
