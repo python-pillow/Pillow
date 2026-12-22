@@ -4,9 +4,9 @@ from io import BytesIO
 
 import pytest
 
-from PIL import Image, XpmImagePlugin
+from PIL import Image, ImageFile, XpmImagePlugin
 
-from .helper import assert_image_similar, hopper
+from .helper import assert_image_equal, assert_image_similar, hopper
 
 TEST_FILE = "Tests/images/hopper.xpm"
 
@@ -132,12 +132,36 @@ def test_cannot_read_color() -> None:
     with open(TEST_FILE, "rb") as fp:
         data = fp.read().split(b"#")[0]
     with pytest.raises(ValueError, match="cannot read this XPM file"):
-        with Image.open(BytesIO(data)):
+        with Image.open(BytesIO(data + b"\n")):
             pass
 
     with pytest.raises(ValueError, match="cannot read this XPM file"):
-        with Image.open(BytesIO(data + b"invalid")):
+        with Image.open(BytesIO(data + b"invalid\n")):
             pass
+
+
+def test_truncated_palette() -> None:
+    with open(TEST_FILE, "rb") as fp:
+        data = fp.read().split(b"#")[0]
+    with pytest.raises(OSError, match="Truncated File Read"):
+        Image.open(BytesIO(data))
+
+
+def test_parser_feed() -> None:
+    data = b"""/* XPM */
+static char *test[] = {
+"2 1 2 1",
+"a\tc #FF0000",
+"b\tc #0000FF",
+"ab"};
+"""
+    with ImageFile.Parser() as p:
+        for i in range(len(data)):
+            p.feed(data[i : i + 1])
+
+    assert p.image is not None
+    with Image.open(BytesIO(data)) as expected:
+        assert_image_equal(p.image, expected)
 
 
 def test_not_enough_image_data() -> None:

@@ -23,7 +23,7 @@ from . import Image, ImageFile, ImagePalette
 from ._binary import o8
 
 # XPM header
-xpm_head = re.compile(rb'"([0-9]*)\s+([0-9]*)\s+([0-9]*)\s+([0-9]*)')
+xpm_head = re.compile(rb'"([0-9]+)\s+([0-9]+)\s+([0-9]+)\s+([0-9]+)')
 
 
 def _accept(prefix: bytes) -> bool:
@@ -66,7 +66,11 @@ class XpmImageFile(ImageFile.ImageFile):
         transparent_key = None
 
         for _ in range(palette_length):
-            line = self.fp.readline().strip()
+            line = self.fp.readline()
+            if not line.endswith(b"\n"):
+                msg = "Truncated File Read"
+                raise OSError(msg)
+            line = line.strip()
 
             c = line[1 : bpp + 1]
             s = line[bpp + 1 : -2].split()
