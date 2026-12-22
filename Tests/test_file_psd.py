@@ -161,6 +161,41 @@ def test_rgba() -> None:
         assert_image_equal_tofile(im, "Tests/images/imagedraw_square.png")
 
 
+def test_extra_channels() -> None:
+    with open(test_file, "rb") as fp:
+        data = fp.read()
+
+    # Set color mode to grayscale, so that only the first of the three channels is used
+    data = data[:24] + b"\x00\x01" + data[26:]
+
+    with Image.open(test_file) as expected:
+        with Image.open(io.BytesIO(data)) as im:
+            assert im.mode == "L"
+            assert_image_equal(im, expected.getchannel("R"))
+
+
+def test_extra_channels_cmyk() -> None:
+    # A 1x2 image with 5 channels. Each row of a channel is one pixel, stored in 2 bytes
+    values = (10, 20, 30, 40, 50, 60, 70, 80, 90, 100)
+    data = (
+        b"8BPS\x00\x01"
+        + bytes(6)
+        + b"\x00\x05"
+        + b"\x00\x00\x00\x02"
+        + b"\x00\x00\x00\x01"
+        + b"\x00\x08\x00\x04"
+        + bytes(12)
+        + b"\x00\x01"
+        + b"\x00\x02" * len(values)
+        + b"".join(bytes((0, value)) for value in values)
+    )
+
+    with Image.open(io.BytesIO(data)) as im:
+        assert im.mode == "CMYK"
+        assert im.getpixel((0, 0)) == (245, 225, 205, 185)
+        assert im.getpixel((0, 1)) == (235, 215, 195, 175)
+
+
 def test_negative_top_left_layer() -> None:
     with Image.open("Tests/images/negative_top_left_layer.psd") as im:
         assert isinstance(im, PsdImagePlugin.PsdImageFile)
