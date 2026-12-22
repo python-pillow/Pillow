@@ -460,6 +460,11 @@ class TestFileTiff:
             assert im.size == (20, 20)
             assert im.convert("RGB").getpixel((0, 0)) == (0, 0, 255)
 
+    def test_open_info_raw_modes(self) -> None:
+        # Every raw mode that can be chosen when opening must have an unpacker
+        for mode, rawmode in TiffImagePlugin.OPEN_INFO.values():
+            Image.frombytes(mode, (1, 1), bytes(16), "raw", rawmode)
+
     def test_multipage_last_frame(self) -> None:
         with Image.open("Tests/images/multipage-lastframe.tif") as im:
             im.load()

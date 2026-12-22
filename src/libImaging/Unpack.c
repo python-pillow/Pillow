@@ -448,6 +448,15 @@ unpackLR(UINT8 *out, const UINT8 *in, int pixels) {
 }
 
 static void
+unpackLIR(UINT8 *out, const UINT8 *in, int pixels) {
+    int i;
+    /* negative, bit reversed */
+    for (i = 0; i < pixels; i++) {
+        out[i] = ~BITFLIP[in[i]];
+    }
+}
+
+static void
 unpackL16(UINT8 *out, const UINT8 *in, int pixels) {
     /* int16 (upper byte, little endian) */
     int i;
@@ -538,6 +547,33 @@ unpackP4(UINT8 *out, const UINT8 *in, int pixels) {
                 *out++ = (byte >> 4) & 15;
         }
         pixels -= 2;
+    }
+}
+
+static void
+unpackP1R(UINT8 *out, const UINT8 *in, int pixels) {
+    /* bits (lsb first) */
+    int i;
+    for (i = 0; i < pixels; i++) {
+        out[i] = (in[i / 8] >> (i % 8)) & 1;
+    }
+}
+
+static void
+unpackP2R(UINT8 *out, const UINT8 *in, int pixels) {
+    /* bit pairs (bit order reversed) */
+    int i;
+    for (i = 0; i < pixels; i++) {
+        out[i] = (BITFLIP[in[i / 4]] >> (6 - i % 4 * 2)) & 3;
+    }
+}
+
+static void
+unpackP4R(UINT8 *out, const UINT8 *in, int pixels) {
+    /* nibbles (bit order reversed) */
+    int i;
+    for (i = 0; i < pixels; i++) {
+        out[i] = (BITFLIP[in[i / 2]] >> (4 - i % 2 * 4)) & 15;
     }
 }
 
@@ -1574,6 +1610,7 @@ static struct {
     {IMAGING_MODE_L, IMAGING_RAWMODE_L, 8, copy1},
     {IMAGING_MODE_L, IMAGING_RAWMODE_L_I, 8, unpackLI},
     {IMAGING_MODE_L, IMAGING_RAWMODE_L_R, 8, unpackLR},
+    {IMAGING_MODE_L, IMAGING_RAWMODE_L_IR, 8, unpackLIR},
     {IMAGING_MODE_L, IMAGING_RAWMODE_L_16, 16, unpackL16},
     {IMAGING_MODE_L, IMAGING_RAWMODE_L_16B, 16, unpackL16B},
     {IMAGING_MODE_L, IMAGING_RAWMODE_LX, 16, unpackL16B},
@@ -1589,10 +1626,13 @@ static struct {
 
     /* palette */
     {IMAGING_MODE_P, IMAGING_RAWMODE_P_1, 1, unpackP1},
+    {IMAGING_MODE_P, IMAGING_RAWMODE_P_1R, 1, unpackP1R},
     {IMAGING_MODE_P, IMAGING_RAWMODE_P_2, 2, unpackP2},
     {IMAGING_MODE_P, IMAGING_RAWMODE_P_2L, 2, unpackP2L},
+    {IMAGING_MODE_P, IMAGING_RAWMODE_P_2R, 2, unpackP2R},
     {IMAGING_MODE_P, IMAGING_RAWMODE_P_4, 4, unpackP4},
     {IMAGING_MODE_P, IMAGING_RAWMODE_P_4L, 4, unpackP4L},
+    {IMAGING_MODE_P, IMAGING_RAWMODE_P_4R, 4, unpackP4R},
     {IMAGING_MODE_P, IMAGING_RAWMODE_P, 8, copy1},
     {IMAGING_MODE_P, IMAGING_RAWMODE_P_R, 8, unpackLR},
     {IMAGING_MODE_P, IMAGING_RAWMODE_L, 8, copy1},

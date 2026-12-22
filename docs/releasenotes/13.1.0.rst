@@ -127,6 +127,13 @@ collapsed incorrectly, and the row-size arithmetic could overflow for very wide
 images. The ZIP decoder no longer accepts planar raw modes when interlacing is
 requested, since it cannot decode them correctly.
 
+TIFF images with reversed bit order
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Uncompressed TIFF images with a ``FillOrder`` of 2 raised a :py:exc:`ValueError` when
+loading if they had a 1, 2 or 4-bit palette, or were 8-bit grayscale with white as zero.
+They can now be read.
+
 Empty JPEG APP and COM segments
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

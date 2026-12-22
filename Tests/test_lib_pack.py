@@ -283,6 +283,7 @@ class TestLibUnpack:
         self.assert_unpack("L", "L", 1, 1, 2, 3, 4)
         self.assert_unpack("L", "L;I", 1, 254, 253, 252, 251)
         self.assert_unpack("L", "L;R", 1, 128, 64, 192, 32)
+        self.assert_unpack("L", "L;IR", 1, 127, 191, 63, 223)
         self.assert_unpack("L", "L;16", 2, 2, 4, 6, 8)
         self.assert_unpack("L", "L;16B", 2, 1, 3, 5, 7)
         self.assert_unpack("L", "L;16", b"\x00\xc6\x00\xaf", 198, 175)
@@ -297,11 +298,14 @@ class TestLibUnpack:
 
     def test_P(self) -> None:
         self.assert_unpack("P", "P;1", b"\xe4", 1, 1, 1, 0, 0, 1, 0, 0)
+        self.assert_unpack("P", "P;1R", b"\xe4", 0, 0, 1, 0, 0, 1, 1, 1)
         self.assert_unpack("P", "P;2", b"\xe4", 3, 2, 1, 0)
         self.assert_unpack("P", "P;2L", b"\xe4\x0f", 1, 1, 1, 0, 2, 3, 2, 2)
         self.assert_unpack("P", "P;2L", b"\xe4\x00", 1, 1, 1, 0)
+        self.assert_unpack("P", "P;2R", b"\xe4", 0, 2, 1, 3)
         self.assert_unpack("P", "P;4", b"\x02\xef", 0, 2, 14, 15)
         self.assert_unpack("P", "P;4L", b"\x02\xef\x00\x00", 2, 2, 2, 0)
+        self.assert_unpack("P", "P;4R", b"\x02\xef", 4, 0, 15, 7)
         self.assert_unpack("P", "P", 1, 1, 2, 3, 4)
         self.assert_unpack("P", "P;R", 1, 128, 64, 192, 32)
 
