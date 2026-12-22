@@ -82,7 +82,9 @@ struct j2k_decode_unpacker {
 static inline unsigned
 j2ku_shift(unsigned x, int n) {
     if (n < 0) {
-        return x >> -n;
+        /* Round to 8 bits, without letting the highest values wrap around to 0 */
+        x >>= -n - 1;
+        return (x & 0x1ff) == 0x1ff ? 0xff : (x + 1) >> 1;
     } else {
         return x << n;
     }
@@ -104,10 +106,6 @@ j2ku_gray_l(
 
     if (csiz == 3) {
         csiz = 4;
-    }
-
-    if (shift < 0) {
-        offset += 1 << (-shift - 1);
     }
 
     /* csiz*h*w + offset = tileinfo.datasize */
@@ -160,10 +158,6 @@ j2ku_gray_i(
         csiz = 4;
     }
 
-    if (shift < 0) {
-        offset += 1 << (-shift - 1);
-    }
-
     switch (csiz) {
         case 1:
             for (y = 0; y < h; ++y) {
@@ -212,10 +206,6 @@ j2ku_gray_rgb(
     int csiz = (in->comps[0].prec + 7) >> 3;
 
     unsigned x, y;
-
-    if (shift < 0) {
-        offset += 1 << (-shift - 1);
-    }
 
     if (csiz == 3) {
         csiz = 4;
@@ -284,13 +274,6 @@ j2ku_graya_la(
     }
     if (acsiz == 3) {
         acsiz = 4;
-    }
-
-    if (shift < 0) {
-        offset += 1 << (-shift - 1);
-    }
-    if (ashift < 0) {
-        aoffset += 1 << (-ashift - 1);
     }
 
     atiledata = tiledata + csiz * w * h;
@@ -364,10 +347,6 @@ j2ku_srgb_rgb(
             csiz[n] = 4;
         }
 
-        if (shifts[n] < 0) {
-            offsets[n] += 1 << (-shifts[n] - 1);
-        }
-
         cptr += csiz[n] * (w / dx[n]) * (h / dy[n]);
     }
 
@@ -426,10 +405,6 @@ j2ku_sycc_rgb(
 
         if (csiz[n] == 3) {
             csiz[n] = 4;
-        }
-
-        if (shifts[n] < 0) {
-            offsets[n] += 1 << (-shifts[n] - 1);
         }
 
         cptr += csiz[n] * (w / dx[n]) * (h / dy[n]);
@@ -495,10 +470,6 @@ j2ku_srgba_rgba(
             csiz[n] = 4;
         }
 
-        if (shifts[n] < 0) {
-            offsets[n] += 1 << (-shifts[n] - 1);
-        }
-
         cptr += csiz[n] * (w / dx[n]) * (h / dy[n]);
     }
 
@@ -556,10 +527,6 @@ j2ku_sycca_rgba(
 
         if (csiz[n] == 3) {
             csiz[n] = 4;
-        }
-
-        if (shifts[n] < 0) {
-            offsets[n] += 1 << (-shifts[n] - 1);
         }
 
         cptr += csiz[n] * (w / dx[n]) * (h / dy[n]);
