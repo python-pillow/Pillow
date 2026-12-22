@@ -242,6 +242,13 @@ GIMP gradients
 blend in HSV, as several of the gradients included with GIMP do, and segments that use
 the step blending function added in GIMP 2.10.8. Previously, these raised errors.
 
+PSD images with extra channels
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+RLE compressed PSD images were decoded incorrectly if they had more channels than the
+image mode uses, such as grayscale or CMYK images with transparency, or RGB images with
+more than one extra channel. This has been fixed. The extra channels are still ignored.
+
 QOI colorspace
 ^^^^^^^^^^^^^^
 
