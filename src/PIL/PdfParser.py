@@ -149,6 +149,8 @@ class XrefTable:
             del self.deleted_entries[key]
 
     def __getitem__(self, key: int) -> tuple[int, int]:
+        if key in self.deleted_entries:
+            raise KeyError(key)
         try:
             return self.new_entries[key]
         except KeyError:
@@ -175,8 +177,8 @@ class XrefTable:
 
     def __len__(self) -> int:
         return len(
-            set(self.existing_entries.keys())
-            | set(self.new_entries.keys()) ^ set(self.deleted_entries.keys())
+            (set(self.existing_entries.keys()) - set(self.deleted_entries.keys()))
+            | set(self.new_entries.keys())
         )
 
     def keys(self) -> set[int]:

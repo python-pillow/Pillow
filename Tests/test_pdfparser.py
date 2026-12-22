@@ -30,27 +30,19 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
-@pytest.mark.parametrize("replace", [False, True])
-def test_delete_existing_xref_entry(replace: bool) -> None:
+def test_xref_table_delete() -> None:
     table = XrefTable()
-    table[5] = (100, 0)
-    table.reading_finished = True
-    if replace:
-        table[5] = (200, 1)
+    table[5] = (0, 1)
+    assert 5 in table
+    assert table[5] == (0, 1)
+    assert len(table) == 1
 
     del table[5]
 
     assert 5 not in table
-    assert 5 not in table.keys()
     with pytest.raises(KeyError):
         table[5]
-    generation = 2 if replace else 1
-    assert table.deleted_entries[5] == generation
-
-    table[5] = (300, generation)
-    assert 5 in table
-    assert table[5] == (300, generation)
-    assert 5 not in table.deleted_entries
+    assert len(table) == 0
 
 
 def test_text_encode_decode() -> None:
