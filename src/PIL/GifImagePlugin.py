@@ -25,13 +25,7 @@
 #
 from __future__ import annotations
 
-__lazy_modules__ = {
-    "PIL._binary",
-    "PIL._util",
-    "itertools",
-    "math",
-    "subprocess",
-}
+__lazy_modules__ = {"PIL._binary", "PIL._util", "itertools", "math"}
 
 import itertools
 import math
