@@ -794,10 +794,7 @@ def get_interlace(im: Image.Image) -> int:
 def _write_local_header(
     fp: IO[bytes], im: Image.Image, offset: tuple[int, int], flags: int
 ) -> None:
-    try:
-        transparency = im.encoderinfo["transparency"]
-    except KeyError:
-        transparency = None
+    transparency = im.encoderinfo.get("transparency")
 
     if "duration" in im.encoderinfo:
         duration = int(im.encoderinfo["duration"] / 10)
@@ -986,7 +983,7 @@ def _get_global_header(
             or info.get("loop") is not None
             or info.get("comment")
             or any(
-                "transparency" in frame_info
+                frame_info.get("transparency") is not None
                 or frame_info.get("duration")
                 or frame_info.get("disposal")
                 for frame_info in (info, *other_infos)

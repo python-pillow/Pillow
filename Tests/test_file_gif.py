@@ -1198,10 +1198,8 @@ def test_retain_comment_in_subsequent_frames(tmp_path: Path) -> None:
 def test_version(tmp_path: Path) -> None:
     out = tmp_path / "temp.gif"
 
-    def assert_version_after_save(
-        im: Image.Image, version: bytes, **kwargs: Any
-    ) -> None:
-        im.save(out, **kwargs)
+    def assert_version_after_save(im: Image.Image, version: bytes) -> None:
+        im.save(out)
         with Image.open(out) as reread:
             assert reread.info["version"] == version
 
