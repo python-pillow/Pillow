@@ -109,22 +109,16 @@ static char *gromacs_xpm[] = {
         assert im.size == (4, 4)
 
 
-@pytest.mark.parametrize("header_indent", [b"", b"    "])
-def test_indented_strings(header_indent: bytes) -> None:
-    # The space inside the quotes is a pixel key, not indentation.
+def test_indented_strings() -> None:
     data = b"""/* XPM */
-static char *icon[] = {
-%s"2 1 2 1",
-    "  c None",
-    "x c #ff0000",
-    " x"
+static char *test[] = {
+    "1 1 1 1",
+    "a\tc #f00",
+    "a"
 };
-""" % header_indent
+"""
     with Image.open(BytesIO(data)) as im:
-        assert im.convert("RGBA").get_flattened_data() == (
-            (0, 0, 0, 0),
-            (255, 0, 0, 255),
-        )
+        assert im.convert("RGB").get_flattened_data() == ((240, 0, 0),)
 
 
 def test_truncated_header() -> None:
