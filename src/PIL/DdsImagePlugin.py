@@ -419,18 +419,36 @@ class DdsImageFile(ImageFile.ImageFile):
                 # ignoring flags which pertain to volume textures and cubemaps
                 (dxgi_format,) = struct.unpack("<I", self.fp.read(4))
                 self.fp.read(16)
-                if dxgi_format in {DXGI_FORMAT.BC1_UNORM, DXGI_FORMAT.BC1_TYPELESS}:
+                if dxgi_format in {
+                    DXGI_FORMAT.BC1_TYPELESS,
+                    DXGI_FORMAT.BC1_UNORM,
+                    DXGI_FORMAT.BC1_UNORM_SRGB,
+                }:
                     self._mode = "RGBA"
                     self.pixel_format = "BC1"
                     n = 1
-                elif dxgi_format in {DXGI_FORMAT.BC2_TYPELESS, DXGI_FORMAT.BC2_UNORM}:
+                    if dxgi_format == DXGI_FORMAT.BC1_UNORM_SRGB:
+                        self.info["gamma"] = 1 / 2.2
+                elif dxgi_format in {
+                    DXGI_FORMAT.BC2_TYPELESS,
+                    DXGI_FORMAT.BC2_UNORM,
+                    DXGI_FORMAT.BC2_UNORM_SRGB,
+                }:
                     self._mode = "RGBA"
                     self.pixel_format = "BC2"
                     n = 2
-                elif dxgi_format in {DXGI_FORMAT.BC3_TYPELESS, DXGI_FORMAT.BC3_UNORM}:
+                    if dxgi_format == DXGI_FORMAT.BC2_UNORM_SRGB:
+                        self.info["gamma"] = 1 / 2.2
+                elif dxgi_format in {
+                    DXGI_FORMAT.BC3_TYPELESS,
+                    DXGI_FORMAT.BC3_UNORM,
+                    DXGI_FORMAT.BC3_UNORM_SRGB,
+                }:
                     self._mode = "RGBA"
                     self.pixel_format = "BC3"
                     n = 3
+                    if dxgi_format == DXGI_FORMAT.BC3_UNORM_SRGB:
+                        self.info["gamma"] = 1 / 2.2
                 elif dxgi_format in {DXGI_FORMAT.BC4_TYPELESS, DXGI_FORMAT.BC4_UNORM}:
                     self._mode = "L"
                     self.pixel_format = "BC4"

@@ -118,6 +118,31 @@ def test_sanity_ati1_bc4u(image_path: str) -> None:
         assert_image_equal_tofile(im, TEST_FILE_ATI1.replace(".dds", ".png"))
 
 
+@pytest.mark.parametrize(
+    "image_path, dxgi_format, gamma",
+    (
+        (TEST_FILE_DXT1, DdsImagePlugin.DXGI_FORMAT.BC1_UNORM, None),
+        (TEST_FILE_DXT1, DdsImagePlugin.DXGI_FORMAT.BC1_UNORM_SRGB, 1 / 2.2),
+        (TEST_FILE_DXT3, DdsImagePlugin.DXGI_FORMAT.BC2_UNORM, None),
+        (TEST_FILE_DXT3, DdsImagePlugin.DXGI_FORMAT.BC2_UNORM_SRGB, 1 / 2.2),
+        (TEST_FILE_DXT5, DdsImagePlugin.DXGI_FORMAT.BC3_UNORM, None),
+        (TEST_FILE_DXT5, DdsImagePlugin.DXGI_FORMAT.BC3_UNORM_SRGB, 1 / 2.2),
+    ),
+)
+def test_dx10_bc1_bc2_bc3(
+    image_path: str, dxgi_format: int, gamma: float | None
+) -> None:
+    with open(image_path, "rb") as fp:
+        data = fp.read()
+    # Change FourCC to DX10, and insert the DX10 header
+    dx10_header = dxgi_format.to_bytes(4, "little") + bytes(16)
+    data = data[:84] + b"DX10" + data[88:128] + dx10_header + data[128:]
+
+    with Image.open(BytesIO(data)) as im:
+        assert im.info.get("gamma") == gamma
+        assert_image_equal_tofile(im, image_path)
+
+
 def test_dx10_bc2(tmp_path: Path) -> None:
     out = tmp_path / "temp.dds"
     with Image.open(TEST_FILE_DXT3) as im:
