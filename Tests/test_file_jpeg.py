@@ -609,6 +609,7 @@ class TestFileJpeg:
         with Image.open(filename) as im:
             with pytest.raises(OSError):
                 im.load()
+            assert im._im is None
 
             # Test that the error is raised if loaded a second time
             with pytest.raises(OSError):
