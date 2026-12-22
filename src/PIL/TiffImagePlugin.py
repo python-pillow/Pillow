@@ -2124,10 +2124,8 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
         # pseudo tag requires that the COMPRESS tag was already set.
         tags = list(atts.items())
         tags.sort()
-        if exif_tags:
-            exif_tags = list(exif_tags.items())
-            exif_tags.sort()
-        a = (rawmode, _fp, filename, tags, types, exif_tags)
+        exif_tags_list = sorted(exif_tags.items()) if exif_tags else None
+        a = (rawmode, _fp, filename, tags, types, exif_tags_list)
         encoder = Image._getencoder(im.mode, "libtiff", a, encoderconfig)
         try:
             encoder.setimage(im.im)
