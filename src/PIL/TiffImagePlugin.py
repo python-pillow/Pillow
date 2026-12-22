@@ -519,8 +519,8 @@ def _register_basic(idx_fmt_name: tuple[int, str, str]) -> None:
         return self._unpack(f"{len(data) // size}{fmt}", data)
 
     _load_dispatch[idx] = size, basic_handler  # noqa: F821
-    _write_dispatch[idx] = lambda self, *values: (  # noqa: F821
-        b"".join(self._pack(fmt, value) for value in values)
+    _write_dispatch[idx] = lambda self, *values: self._pack(  # noqa: F821
+        f"{len(values)}{fmt}", *values
     )
 
 

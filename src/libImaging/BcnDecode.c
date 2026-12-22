@@ -841,7 +841,7 @@ decode_bcn(
     int ymax = state->ysize + state->yoff;
     const UINT8 *ptr = src;
     switch (N) {
-#define DECODE_LOOP(NN, SZ, TY, ...)                                    \
+#define DECODE_LOOP(NN, SZ, TY)                                         \
     case NN:                                                            \
         while (bytes >= SZ) {                                           \
             TY col[16];                                                 \
