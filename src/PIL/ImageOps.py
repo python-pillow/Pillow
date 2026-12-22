@@ -396,6 +396,10 @@ def _new_with_fill(
         mode = image.palette.mode
         palette = ImagePalette.ImagePalette(mode, image.getpalette(mode))
         if isinstance(color, tuple):
+            if mode == "RGB" and not palette.palette:
+                # Unallocated indices display as black. Start with a full palette
+                # so getcolor() looks for an unused index for the border.
+                palette.palette = bytes(256 * 3)
             color = palette._get_fill(color, image)
     else:
         palette = None

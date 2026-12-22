@@ -315,6 +315,20 @@ def test_pa_color(color: str | tuple[int, ...]) -> None:
     assert padded_im.convert("RGBA").getpixel((0, 0)) == (255, 0, 0, 255)
 
 
+def test_color_fill_with_empty_palette() -> None:
+    im = Image.new("P", (2, 1))
+    im.putpixel((1, 0), 1)
+    red = (255, 0, 0)
+    black = (0, 0, 0)
+
+    expanded = ImageOps.expand(im, (1, 0), fill=red)
+    padded = ImageOps.pad(im, (4, 1), color="red")
+    for result in (expanded, padded):
+        assert result.mode == "P"
+        assert result.convert("RGB").get_flattened_data() == (red, black, black, red)
+    assert im.getpalette() == []
+
+
 def test_rgba_palette() -> None:
     im = Image.new("P", (1, 1))
 
