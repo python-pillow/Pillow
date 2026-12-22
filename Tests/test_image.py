@@ -647,6 +647,11 @@ class TestImage:
         assert set(im2.get_flattened_data()) <= set(im.get_flattened_data())
 
     @pytest.mark.parametrize("mode", ("I;16", "I;16L", "I;16B", "I;16N"))
+    def test_fill_i16(self, mode: str) -> None:
+        im = Image.new(mode, (5, 3), 0xABCD)
+        assert im.get_flattened_data() == (0xABCD,) * 15
+
+    @pytest.mark.parametrize("mode", ("I;16", "I;16L", "I;16B", "I;16N"))
     def test_blend_i16(self, mode: str) -> None:
         im1 = Image.new(mode, (2, 2), 10000)
         im2 = Image.new(mode, (2, 2), 20000)

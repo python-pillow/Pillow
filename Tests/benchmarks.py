@@ -711,7 +711,7 @@ def test_merge(bench: BenchmarkFixture, mode: str, size: tuple[int, int]) -> Non
 
 
 @pytest.mark.benchmark(group="allocate")
-@pytest.mark.parametrize("mode", MODES)
+@pytest.mark.parametrize("mode", [*MODES, "I;16", "I;16B"])
 @pytest.mark.parametrize("size", SIZES, ids=_format_size)
 def test_fill(bench: BenchmarkFixture, mode: str, size: tuple[int, int]) -> None:
     nbands = len(Image.new(mode, (1, 1)).getbands())
