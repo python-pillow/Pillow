@@ -358,10 +358,3 @@ ICC profiles without a model
 
 When an ICC profile has a manufacturer but no model,
 :py:func:`~PIL.ImageCms.getProfileName` now returns the manufacturer name alone.
-
-Deleted PDF objects
-^^^^^^^^^^^^^^^^^^^
-
-Deleting an existing object from :py:class:`~PIL.PdfParser.XrefTable` now
-removes it from membership tests and lookups, even if its offset was updated
-before deletion.

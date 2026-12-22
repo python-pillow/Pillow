@@ -168,17 +168,15 @@ class XrefTable:
             msg = f"object ID {key} cannot be deleted because it doesn't exist"
             raise IndexError(msg)
 
-        # A deleted replacement must not expose the previous offset again.
-        self.existing_entries.pop(key, None)
-
     def __contains__(self, key: int) -> bool:
-        return key in self.existing_entries or key in self.new_entries
+        return (
+            key in self.existing_entries or key in self.new_entries
+        ) and key not in self.deleted_entries
 
     def __len__(self) -> int:
         return len(
             set(self.existing_entries.keys())
-            | set(self.new_entries.keys())
-            | set(self.deleted_entries.keys())
+            | set(self.new_entries.keys()) ^ set(self.deleted_entries.keys())
         )
 
     def keys(self) -> set[int]:
