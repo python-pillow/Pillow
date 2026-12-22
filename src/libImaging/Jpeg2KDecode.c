@@ -708,7 +708,7 @@ j2k_decode_entry(Imaging im, ImagingCodecState state) {
     /* I;16 is the largest Jpeg2KImagePlugin mode,
        and a component above 16 bits doubles the tile buffer for no extra output */
     for (n = 0; n < image->numcomps; ++n) {
-        if (image->comps[n].prec < 1 || image->comps[n].prec > 16) {
+        if (image->comps[n].prec > 16) {
             state->errcode = IMAGING_CODEC_BROKEN;
             state->state = J2K_STATE_FAILED;
             goto quick_exit;
