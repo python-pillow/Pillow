@@ -237,6 +237,12 @@ In Pillow 13.0.0, loading an APNG frame before seeking to the next could cause
 frames using ``Disposal.OP_PREVIOUS`` and ``Blend.OP_OVER`` to be drawn over the
 wrong image. This has been fixed.
 
+Rewinding palette APNG images
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+After seeking back to an earlier frame of an APNG image in P mode, the palette was
+lost, and that frame and later ones were black. This has been fixed.
+
 Minimum C version
 ^^^^^^^^^^^^^^^^^
 

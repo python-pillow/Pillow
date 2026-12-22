@@ -907,6 +907,16 @@ def test_rewind() -> None:
         assert_image_equal(im, expected)
 
 
+@pytest.mark.parametrize("mode", ("palette", "palette_alpha"))
+def test_rewind_palette(mode: str) -> None:
+    with Image.open(f"Tests/images/apng/mode_{mode}.png") as im:
+        expected = im.convert("RGBA")
+
+        im.seek(1)
+        im.seek(0)
+        assert_image_equal(im.convert("RGBA"), expected)
+
+
 @pytest.mark.parametrize("mode", ("RGBA", "RGB", "P", "LA", "L"))
 @pytest.mark.parametrize("default_image", (True, False))
 @pytest.mark.parametrize("duplicate", (True, False))
