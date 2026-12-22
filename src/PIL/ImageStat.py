@@ -153,7 +153,7 @@ class Stat:
         """Variance for each band in the image."""
         return [
             (
-                (self.sum2[i] - (self.sum[i] ** 2) / self.count[i]) / self.count[i]
+                (self.count[i] * self.sum2[i] - self.sum[i] ** 2) / self.count[i] ** 2
                 if self.count[i]
                 else 0
             )
