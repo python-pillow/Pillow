@@ -651,6 +651,14 @@ class TestImage:
         im = Image.new(mode, (5, 3), 0xABCD)
         assert im.get_flattened_data() == (0xABCD,) * 15
 
+    def test_blend_rounding(self) -> None:
+        im1 = Image.new("L", (1, 1), 0)
+        im2 = Image.new("L", (1, 1), 1)
+
+        assert Image.blend(im1, im2, 0.25).getpixel((0, 0)) == 0
+        assert Image.blend(im1, im2, 0.5).getpixel((0, 0)) == 1
+        assert Image.blend(im1, im2, 0.75).getpixel((0, 0)) == 1
+
     @pytest.mark.parametrize("mode", ("I;16", "I;16L", "I;16B", "I;16N"))
     def test_blend_i16(self, mode: str) -> None:
         im1 = Image.new(mode, (2, 2), 10000)

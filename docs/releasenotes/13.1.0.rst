@@ -149,6 +149,14 @@ Coordinates ending in .5 were rounded to the nearest even integer, so a box of t
 size could give an image one pixel larger or smaller depending on where it was. They
 are now always rounded up.
 
+Rounding in Image.blend
+^^^^^^^^^^^^^^^^^^^^^^^
+
+:py:func:`~PIL.Image.blend` now rounds 8-bit channel values. Previously, it
+discarded the fractional part. For example, blending 0 and 1 with ``alpha=0.5``
+now gives 1 instead of 0. This also affects operations that use blending, such as
+:py:class:`~PIL.ImageEnhance.Brightness`.
+
 Android
 ^^^^^^^
 
