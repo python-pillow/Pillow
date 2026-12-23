@@ -104,7 +104,7 @@ ImagingGetHistogram(Imaging im, Imaging imMask, void *minmax) {
         }
         ImagingSectionEnter(&cookie);
         MUTEX_LOCK(&im->mutex);
-        if (im->image8) {
+        if (im->pixelsize == 1) {
             for (int y = 0; y < ysize; y++) {
                 UINT8 *restrict in = im->image8[y];
                 UINT8 *restrict mask = imMask->image8[y];
@@ -114,7 +114,7 @@ ImagingGetHistogram(Imaging im, Imaging imMask, void *minmax) {
                     }
                 }
             }
-        } else {
+        } else if (im->pixelsize == 4) { /* LCOV_EXCL_LINE */
             for (int y = 0; y < ysize; y++) {
                 UINT8 *restrict in = (UINT8 *)im->image32[y];
                 UINT8 *restrict mask = imMask->image8[y];
@@ -137,53 +137,18 @@ ImagingGetHistogram(Imaging im, Imaging imMask, void *minmax) {
     } else {
         /* mask not given; process pixels in image */
         FLOAT32 scale;
-        if (im->image8) {
-            if (im->type == IMAGING_TYPE_I16) {
-                if (!minmax) {
-                    ImagingHistogramDelete(h);
-                    return ImagingError_ValueError("min/max not given");
-                }
-
-                UINT16 i16min, i16max;
-                memcpy(&i16min, minmax, sizeof(i16min));
-                memcpy(&i16max, ((char *)minmax) + sizeof(i16min), sizeof(i16max));
-                if (i16min >= i16max) {
-                    return h;
-                }
+        switch (im->type) {
+            case IMAGING_TYPE_UINT8:
                 ImagingSectionEnter(&cookie);
                 MUTEX_LOCK(&im->mutex);
-                scale = 255.0F / (i16max - i16min);
-                int bigendian = isImageI16BigEndian(im);
-                for (int y = 0; y < ysize; y++) {
-                    UINT8 *restrict in = im->image8[y];
-                    for (int x = 0; x < xsize; x++, in += 2) {
-                        UINT16 pixel = bigendian ? ((UINT16)in[0] << 8) + in[1]
-                                                 : in[0] + ((UINT16)in[1] << 8);
-                        int i = (pixel - i16min) * scale;
-                        if (i >= 0 && i < 256) {
-                            histogram[i]++;
+                if (im->pixelsize == 1) {
+                    for (int y = 0; y < ysize; y++) {
+                        UINT8 *restrict in = im->image8[y];
+                        for (int x = 0; x < xsize; x++) {
+                            histogram[in[x]]++;
                         }
                     }
-                }
-                MUTEX_UNLOCK(&im->mutex);
-                ImagingSectionLeave(&cookie);
-            } else {
-                ImagingSectionEnter(&cookie);
-                MUTEX_LOCK(&im->mutex);
-                for (int y = 0; y < ysize; y++) {
-                    UINT8 *restrict in = im->image8[y];
-                    for (int x = 0; x < xsize; x++) {
-                        histogram[in[x]]++;
-                    }
-                }
-                MUTEX_UNLOCK(&im->mutex);
-                ImagingSectionLeave(&cookie);
-            }
-        } else {
-            switch (im->type) {
-                case IMAGING_TYPE_UINT8:
-                    ImagingSectionEnter(&cookie);
-                    MUTEX_LOCK(&im->mutex);
+                } else if (im->pixelsize == 4) { /* LCOV_EXCL_LINE */
                     if (im->bands == 2) {
                         for (int y = 0; y < ysize; y++) {
                             UINT8 *restrict in = (UINT8 *)im->image[y];
@@ -212,64 +177,94 @@ ImagingGetHistogram(Imaging im, Imaging imMask, void *minmax) {
                             }
                         }
                     }
-                    MUTEX_UNLOCK(&im->mutex);
-                    ImagingSectionLeave(&cookie);
-                    break;
-                case IMAGING_TYPE_INT32:
-                    if (!minmax) {
-                        ImagingHistogramDelete(h);
-                        return ImagingError_ValueError("min/max not given");
-                    }
+                }
+                MUTEX_UNLOCK(&im->mutex);
+                ImagingSectionLeave(&cookie);
+                break;
+            case IMAGING_TYPE_I16:
+                if (!minmax) {
+                    ImagingHistogramDelete(h);
+                    return ImagingError_ValueError("min/max not given");
+                }
 
-                    INT32 imin, imax;
-                    memcpy(&imin, minmax, sizeof(imin));
-                    memcpy(&imax, ((char *)minmax) + sizeof(imin), sizeof(imax));
-                    if (imin >= imax) {
-                        break;
-                    }
-                    ImagingSectionEnter(&cookie);
-                    MUTEX_LOCK(&im->mutex);
-                    scale = 255.0F / (imax - imin);
-                    for (int y = 0; y < ysize; y++) {
-                        INT32 *restrict in = im->image32[y];
-                        for (int x = 0; x < xsize; x++) {
-                            int i = (int)(((*in++) - imin) * scale);
-                            if (i >= 0 && i < 256) {
-                                histogram[i]++;
-                            }
+                UINT16 i16min, i16max;
+                memcpy(&i16min, minmax, sizeof(i16min));
+                memcpy(&i16max, ((char *)minmax) + sizeof(i16min), sizeof(i16max));
+                if (i16min >= i16max) {
+                    break;
+                }
+                ImagingSectionEnter(&cookie);
+                MUTEX_LOCK(&im->mutex);
+                scale = 255.0F / (i16max - i16min);
+                int bigendian = isImageI16BigEndian(im);
+                for (int y = 0; y < ysize; y++) {
+                    UINT8 *restrict in = im->image8[y];
+                    for (int x = 0; x < xsize; x++, in += 2) {
+                        UINT16 pixel = bigendian ? ((UINT16)in[0] << 8) + in[1]
+                                                 : in[0] + ((UINT16)in[1] << 8);
+                        int i = (pixel - i16min) * scale;
+                        if (i >= 0 && i < 256) {
+                            histogram[i]++;
                         }
                     }
-                    MUTEX_UNLOCK(&im->mutex);
-                    ImagingSectionLeave(&cookie);
-                    break;
-                case IMAGING_TYPE_FLOAT32:
-                    if (!minmax) {
-                        ImagingHistogramDelete(h);
-                        return ImagingError_ValueError("min/max not given");
-                    }
+                }
+                MUTEX_UNLOCK(&im->mutex);
+                ImagingSectionLeave(&cookie);
+                break;
+            case IMAGING_TYPE_INT32:
+                if (!minmax) {
+                    ImagingHistogramDelete(h);
+                    return ImagingError_ValueError("min/max not given");
+                }
 
-                    FLOAT32 fmin, fmax;
-                    memcpy(&fmin, minmax, sizeof(fmin));
-                    memcpy(&fmax, ((char *)minmax) + sizeof(fmin), sizeof(fmax));
-                    if (fmin >= fmax) {
-                        break;
-                    }
-                    ImagingSectionEnter(&cookie);
-                    MUTEX_LOCK(&im->mutex);
-                    scale = 255.0F / (fmax - fmin);
-                    for (int y = 0; y < ysize; y++) {
-                        FLOAT32 *restrict in = (FLOAT32 *)im->image32[y];
-                        for (int x = 0; x < xsize; x++) {
-                            int i = (int)(((*in++) - fmin) * scale);
-                            if (i >= 0 && i < 256) {
-                                histogram[i]++;
-                            }
+                INT32 imin, imax;
+                memcpy(&imin, minmax, sizeof(imin));
+                memcpy(&imax, ((char *)minmax) + sizeof(imin), sizeof(imax));
+                if (imin >= imax) {
+                    break;
+                }
+                ImagingSectionEnter(&cookie);
+                MUTEX_LOCK(&im->mutex);
+                scale = 255.0F / (imax - imin);
+                for (int y = 0; y < ysize; y++) {
+                    INT32 *restrict in = im->image32[y];
+                    for (int x = 0; x < xsize; x++) {
+                        int i = (int)(((*in++) - imin) * scale);
+                        if (i >= 0 && i < 256) {
+                            histogram[i]++;
                         }
                     }
-                    MUTEX_UNLOCK(&im->mutex);
-                    ImagingSectionLeave(&cookie);
+                }
+                MUTEX_UNLOCK(&im->mutex);
+                ImagingSectionLeave(&cookie);
+                break;
+            case IMAGING_TYPE_FLOAT32:
+                if (!minmax) {
+                    ImagingHistogramDelete(h);
+                    return ImagingError_ValueError("min/max not given");
+                }
+
+                FLOAT32 fmin, fmax;
+                memcpy(&fmin, minmax, sizeof(fmin));
+                memcpy(&fmax, ((char *)minmax) + sizeof(fmin), sizeof(fmax));
+                if (fmin >= fmax) {
                     break;
-            }
+                }
+                ImagingSectionEnter(&cookie);
+                MUTEX_LOCK(&im->mutex);
+                scale = 255.0F / (fmax - fmin);
+                for (int y = 0; y < ysize; y++) {
+                    FLOAT32 *restrict in = (FLOAT32 *)im->image32[y];
+                    for (int x = 0; x < xsize; x++) {
+                        int i = (int)(((*in++) - fmin) * scale);
+                        if (i >= 0 && i < 256) {
+                            histogram[i]++;
+                        }
+                    }
+                }
+                MUTEX_UNLOCK(&im->mutex);
+                ImagingSectionLeave(&cookie);
+                break;
         }
     }
 

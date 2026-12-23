@@ -30,6 +30,24 @@ def test_histogram_zero_size() -> None:
     assert Image.new("I", (0, 0)).histogram() == [0] * 256
 
 
+@pytest.mark.parametrize("mode", ("I;16", "I", "F"))
+def test_histogram_equal_extrema(mode: str) -> None:
+    assert Image.new(mode, (1, 1), 10).histogram() == [0] * 256
+
+
+@pytest.mark.parametrize("mode", ("I;16", "I", "F"))
+def test_histogram_extrema(mode: str) -> None:
+    im = Image.new(mode, (4, 1))
+    im.putdata([0, 10, 20, 30])
+    assert im.histogram(extrema=(10, 20)) == [1] + [0] * 254 + [1]
+
+
+@pytest.mark.parametrize("mode", ("I;16", "I", "F"))
+def test_histogram_missing_extrema(mode: str) -> None:
+    with pytest.raises(ValueError, match="min/max not given"):
+        Image.new(mode, (1, 1)).im.histogram()
+
+
 def test_histogram_masked() -> None:
     mask = Image.new("1", (128, 128), 0)
     crop_box = (0, 0, 128, 64)

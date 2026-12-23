@@ -348,7 +348,8 @@ _ImagingResampleHorizontal_8bpc(
 
     ImagingSectionEnter(&cookie);
 
-    if (imIn->image8) {
+    /* expected: imIn->type == IMAGING_TYPE_UINT8 */
+    if (imIn->pixelsize == 1) {
         // Verify caller allocated distinct buffers.
         assert(imIn->image8 != imOut->image8);
         for (yy = 0; yy < ysize; yy++) {
@@ -366,7 +367,7 @@ _ImagingResampleHorizontal_8bpc(
                 lineOut[xx] = clip8(ss0);
             }
         }
-    } else if (imIn->type == IMAGING_TYPE_UINT8) {
+    } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
         // Verify caller allocated distinct buffers.
         assert(imIn->image != imOut->image);
         if (imIn->bands == 2) {
@@ -459,7 +460,8 @@ _ImagingResampleVertical_8bpc(
 
     ImagingSectionEnter(&cookie);
 
-    if (imIn->image8) {
+    /* expected: imIn->type == IMAGING_TYPE_UINT8 */
+    if (imIn->pixelsize == 1) {
         // Verify caller allocated distinct buffers.
         assert(imIn->image8 != imOut->image8);
         for (yy = 0; yy < ysize; yy++) {
@@ -476,7 +478,7 @@ _ImagingResampleVertical_8bpc(
                 lineOut[xx] = clip8(ss0);
             }
         }
-    } else if (imIn->type == IMAGING_TYPE_UINT8) {
+    } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
         // Verify caller allocated distinct buffers.
         assert(imIn->image != imOut->image);
         if (imIn->bands == 2) {
@@ -773,26 +775,23 @@ ImagingResample(
         return (Imaging)ImagingError_ModeError("modes 1 and P not supported");
     }
 
-    if (imIn->type == IMAGING_TYPE_I16) {
-        ResampleHorizontal = _ImagingResampleHorizontal_16bpc;
-        ResampleVertical = _ImagingResampleVertical_16bpc;
-    } else if (imIn->image8) {
-        ResampleHorizontal = _ImagingResampleHorizontal_8bpc;
-        ResampleVertical = _ImagingResampleVertical_8bpc;
-    } else {
-        switch (imIn->type) {
-            case IMAGING_TYPE_UINT8:
-                ResampleHorizontal = _ImagingResampleHorizontal_8bpc;
-                ResampleVertical = _ImagingResampleVertical_8bpc;
-                break;
-            case IMAGING_TYPE_INT32:
-            case IMAGING_TYPE_FLOAT32:
-                ResampleHorizontal = _ImagingResampleHorizontal_32bpc;
-                ResampleVertical = _ImagingResampleVertical_32bpc;
-                break;
-            default:
-                return (Imaging)ImagingError_ModeError("mode not supported");
-        }
+    switch (imIn->type) {
+        case IMAGING_TYPE_UINT8:
+            ResampleHorizontal = _ImagingResampleHorizontal_8bpc;
+            ResampleVertical = _ImagingResampleVertical_8bpc;
+            break;
+        case IMAGING_TYPE_I16:
+            ResampleHorizontal = _ImagingResampleHorizontal_16bpc;
+            ResampleVertical = _ImagingResampleVertical_16bpc;
+            break;
+        case IMAGING_TYPE_INT32:
+        case IMAGING_TYPE_FLOAT32:
+            ResampleHorizontal = _ImagingResampleHorizontal_32bpc;
+            ResampleVertical = _ImagingResampleVertical_32bpc;
+            break;
+        default: /* LCOV_EXCL_START */
+            return (Imaging)ImagingError_ModeError("mode not supported");
+            /* LCOV_EXCL_STOP */
     }
 
     /* check filter */

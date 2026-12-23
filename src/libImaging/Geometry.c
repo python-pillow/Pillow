@@ -35,13 +35,11 @@ ImagingFlipLeftRight(Imaging imOut, Imaging imIn) {
     ImagingSectionEnter(&cookie);
     MUTEX_LOCK(&imIn->mutex);
 
-    if (imIn->image8) {
-        if (imIn->type == IMAGING_TYPE_I16) {
-            FLIP_LEFT_RIGHT(UINT16, image8)
-        } else {
-            FLIP_LEFT_RIGHT(UINT8, image8)
-        }
-    } else {
+    if (imIn->pixelsize == 1) {
+        FLIP_LEFT_RIGHT(UINT8, image8)
+    } else if (imIn->pixelsize == 2) {
+        FLIP_LEFT_RIGHT(UINT16, image8)
+    } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
         FLIP_LEFT_RIGHT(INT32, image32)
     }
 
@@ -109,13 +107,11 @@ ImagingRotate90(Imaging imOut, Imaging imIn) {
     ImagingSectionEnter(&cookie);
     MUTEX_LOCK(&imIn->mutex);
 
-    if (imIn->image8) {
-        if (imIn->type == IMAGING_TYPE_I16) {
-            ROTATE_90(UINT16, image8);
-        } else {
-            ROTATE_90(UINT8, image8);
-        }
-    } else {
+    if (imIn->pixelsize == 1) {
+        ROTATE_90(UINT8, image8);
+    } else if (imIn->pixelsize == 2) {
+        ROTATE_90(UINT16, image8);
+    } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
         ROTATE_90(INT32, image32);
     }
 
@@ -162,13 +158,11 @@ ImagingTranspose(Imaging imOut, Imaging imIn) {
     ImagingSectionEnter(&cookie);
     MUTEX_LOCK(&imIn->mutex);
 
-    if (imIn->image8) {
-        if (imIn->type == IMAGING_TYPE_I16) {
-            TRANSPOSE(UINT16, image8);
-        } else {
-            TRANSPOSE(UINT8, image8);
-        }
-    } else {
+    if (imIn->pixelsize == 1) {
+        TRANSPOSE(UINT8, image8);
+    } else if (imIn->pixelsize == 2) {
+        TRANSPOSE(UINT16, image8);
+    } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
         TRANSPOSE(INT32, image32);
     }
 
@@ -217,13 +211,11 @@ ImagingTransverse(Imaging imOut, Imaging imIn) {
     ImagingSectionEnter(&cookie);
     MUTEX_LOCK(&imIn->mutex);
 
-    if (imIn->image8) {
-        if (imIn->type == IMAGING_TYPE_I16) {
-            TRANSVERSE(UINT16, image8);
-        } else {
-            TRANSVERSE(UINT8, image8);
-        }
-    } else {
+    if (imIn->pixelsize == 1) {
+        TRANSVERSE(UINT8, image8);
+    } else if (imIn->pixelsize == 2) {
+        TRANSVERSE(UINT16, image8);
+    } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
         TRANSVERSE(INT32, image32);
     }
 
@@ -255,13 +247,11 @@ ImagingRotate180(Imaging imOut, Imaging imIn) {
     MUTEX_LOCK(&imIn->mutex);
 
     yr = ysize - 1;
-    if (imIn->image8) {
-        if (imIn->type == IMAGING_TYPE_I16) {
-            ROTATE_180(UINT16, image8)
-        } else {
-            ROTATE_180(UINT8, image8)
-        }
-    } else {
+    if (imIn->pixelsize == 1) {
+        ROTATE_180(UINT8, image8)
+    } else if (imIn->pixelsize == 2) {
+        ROTATE_180(UINT16, image8)
+    } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
         ROTATE_180(INT32, image32)
     }
 
@@ -309,13 +299,11 @@ ImagingRotate270(Imaging imOut, Imaging imIn) {
     ImagingSectionEnter(&cookie);
     MUTEX_LOCK(&imIn->mutex);
 
-    if (imIn->image8) {
-        if (imIn->type == IMAGING_TYPE_I16) {
-            ROTATE_270(UINT16, image8);
-        } else {
-            ROTATE_270(UINT8, image8);
-        }
-    } else {
+    if (imIn->pixelsize == 1) {
+        ROTATE_270(UINT8, image8);
+    } else if (imIn->pixelsize == 2) {
+        ROTATE_270(UINT16, image8);
+    } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
         ROTATE_270(INT32, image32);
     }
 
@@ -677,57 +665,52 @@ static ImagingTransformFilter
 getfilter(Imaging im, ImagingResamplingType filterid) {
     switch (filterid) {
         case IMAGING_TRANSFORM_NEAREST:
-            if (im->image8) {
-                switch (im->type) {
-                    case IMAGING_TYPE_UINT8:
-                        return nearest_filter8;
-                    case IMAGING_TYPE_I16:
-                        return nearest_filter16;
-                }
-            } else {
-                return nearest_filter32;
+            switch (im->pixelsize) {
+                case 1:
+                    return nearest_filter8;
+                case 2:
+                    return nearest_filter16;
+                case 4:
+                    return nearest_filter32;
             }
             break;
         case IMAGING_TRANSFORM_BILINEAR:
-            if (im->image8) {
-                return bilinear_filter8;
-            } else if (im->image32) {
-                switch (im->type) {
-                    case IMAGING_TYPE_UINT8:
-                        if (im->bands == 2) {
-                            return bilinear_filter32LA;
-                        } else {
-                            return bilinear_filter32RGB;
-                        }
-                    case IMAGING_TYPE_INT32:
-                        return bilinear_filter32I;
-                    case IMAGING_TYPE_FLOAT32:
-                        return bilinear_filter32F;
-                }
+            switch (im->type) {
+                case IMAGING_TYPE_UINT8:
+                    if (im->pixelsize == 1) {
+                        return bilinear_filter8;
+                    } else if (im->pixelsize == 4) { /* LCOV_EXCL_LINE */
+                        return im->bands == 2 ? bilinear_filter32LA
+                                              : bilinear_filter32RGB;
+                    }
+                    break; /* LCOV_EXCL_LINE */
+                case IMAGING_TYPE_INT32:
+                    return bilinear_filter32I;
+                case IMAGING_TYPE_FLOAT32:
+                    return bilinear_filter32F;
             }
             break;
         case IMAGING_TRANSFORM_BICUBIC:
-            if (im->image8) {
-                return bicubic_filter8;
-            } else if (im->image32) {
-                switch (im->type) {
-                    case IMAGING_TYPE_UINT8:
-                        if (im->bands == 2) {
-                            return bicubic_filter32LA;
-                        } else {
-                            return bicubic_filter32RGB;
-                        }
-                    case IMAGING_TYPE_INT32:
-                        return bicubic_filter32I;
-                    case IMAGING_TYPE_FLOAT32:
-                        return bicubic_filter32F;
-                }
+            switch (im->type) {
+                case IMAGING_TYPE_UINT8:
+                    if (im->pixelsize == 1) {
+                        return bicubic_filter8;
+                    } else if (im->pixelsize == 4) { /* LCOV_EXCL_LINE */
+                        return im->bands == 2 ? bicubic_filter32LA
+                                              : bicubic_filter32RGB;
+                    }
+                    break; /* LCOV_EXCL_LINE */
+                case IMAGING_TYPE_INT32:
+                    return bicubic_filter32I;
+                case IMAGING_TYPE_FLOAT32:
+                    return bicubic_filter32F;
             }
             break;
         default:
-            break;
+            ImagingError_ValueError("bad filter number");
+            return NULL;
     }
-    /* no such filter */
+    ImagingError_ModeError("resampling filter not supported for this image mode");
     return NULL;
 }
 
@@ -766,7 +749,6 @@ ImagingGenericTransform(
 
     ImagingTransformFilter filter = getfilter(imIn, filterid);
     if (!filter) {
-        ImagingError_ValueError("bad filter number");
         return -1;
     }
 
@@ -894,9 +876,9 @@ ImagingScaleAffine(
     ImagingSectionEnter(&cookie);
     MUTEX_LOCK(&imIn->mutex);
 
-    if (imIn->image8) {
+    if (imIn->pixelsize == 1) {
         AFFINE_SCALE(UINT8, image8);
-    } else {
+    } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
         AFFINE_SCALE(INT32, image32);
     }
 
@@ -984,9 +966,9 @@ affine_fixed(
     ImagingSectionEnter(&cookie);
     MUTEX_LOCK(&imIn->mutex);
 
-    if (imIn->image8) {
+    if (imIn->pixelsize == 1) {
         AFFINE_TRANSFORM_FIXED(UINT8, image8)
-    } else {
+    } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
         AFFINE_TRANSFORM_FIXED(INT32, image32)
     }
 
@@ -1030,7 +1012,8 @@ ImagingTransformAffine(
         return -1;
     }
 
-    if (filterid != IMAGING_TRANSFORM_NEAREST || imIn->type == IMAGING_TYPE_I16) {
+    if (filterid != IMAGING_TRANSFORM_NEAREST ||
+        (imIn->pixelsize != 1 && imIn->pixelsize != 4)) {
         return ImagingGenericTransform(
             imOut, imIn, x0, y0, x1, y1, affine_transform, a, filterid, fill
         );
@@ -1101,9 +1084,9 @@ ImagingTransformAffine(
     ImagingSectionEnter(&cookie);
     MUTEX_LOCK(&imIn->mutex);
 
-    if (imIn->image8) {
+    if (imIn->pixelsize == 1) {
         AFFINE_TRANSFORM(UINT8, image8)
-    } else {
+    } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
         AFFINE_TRANSFORM(INT32, image32)
     }
 

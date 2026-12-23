@@ -648,17 +648,17 @@ DRAW draw32rgba = {point32rgba, hline32rgba};
 /* -------------------------------------------------------------------- */
 
 #define DRAWINIT()                           \
-    if (im->image8) {                        \
-        if (im->type == IMAGING_TYPE_I16) {  \
-            draw = &draw16;                  \
-            ink = ink16(im, ink_);           \
-        } else {                             \
-            draw = &draw8;                   \
-            ink = INK8(ink_);                \
-        }                                    \
-    } else {                                 \
+    if (im->type == IMAGING_TYPE_I16) {      \
+        draw = &draw16;                      \
+        ink = ink16(im, ink_);               \
+    } else if (im->pixelsize == 1) {         \
+        draw = &draw8;                       \
+        ink = INK8(ink_);                    \
+    } else if (im->pixelsize == 4) {         \
         draw = (op) ? &draw32rgba : &draw32; \
         memcpy(&ink, ink_, sizeof(ink));     \
+    } else {                                 \
+        return 0;                            \
     }
 
 int
