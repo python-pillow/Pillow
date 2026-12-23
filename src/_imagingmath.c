@@ -69,8 +69,17 @@
 #define AND(type, v1, v2) (v1) & (v2)
 #define OR(type, v1, v2) (v1) | (v2)
 #define XOR(type, v1, v2) (v1) ^ (v2)
-#define LSHIFT(type, v1, v2) (v1) << (v2)
-#define RSHIFT(type, v1, v2) (v1) >> (v2)
+
+static int
+shift(int v1, int v2, int left) {
+    if (v2 < 0) {
+        PyErr_SetString(PyExc_ValueError, "negative shift count");
+        return 0;
+    }
+    return left ? v1 << v2 : v1 >> v2;
+}
+#define LSHIFT(type, v1, v2) shift(v1, v2, 1)
+#define RSHIFT(type, v1, v2) shift(v1, v2, 0)
 
 #define ABS_I(type, v1) abs((v1))
 #define ABS_F(type, v1) fabs((v1))
@@ -265,6 +274,9 @@ _binop(PyObject *self, PyObject *args) {
     }
 
     binop(out, im1, im2);
+    if (PyErr_Occurred()) {
+        return NULL;
+    }
 
     Py_RETURN_NONE;
 }
