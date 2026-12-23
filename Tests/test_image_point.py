@@ -55,8 +55,9 @@ def test_multiband(mode: str) -> None:
 
 
 def test_multiband_mode_mismatch() -> None:
+    im = hopper()
     with pytest.raises(ValueError, match="matching output modes"):
-        hopper("RGB").point(list(range(256)) * 3, "YCbCr")
+        im.point(list(range(256)) * 3, "YCbCr")
 
 
 @pytest.mark.parametrize("mode", ("I;16", "I;16L", "I;16B", "I;16N"))

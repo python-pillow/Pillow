@@ -243,9 +243,9 @@ class TestImagingPaste:
     def test_unsupported_mask_I16(self, mask_mode: str) -> None:
         im = Image.new("I;16", (1, 1))
         mask = Image.new(mask_mode, im.size)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="bad transparency mask"):
             im.paste(im.copy(), mask)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="bad transparency mask"):
             im.paste(0, mask)
 
     @pytest.mark.parametrize("mode", ["RGBA", "RGB", "L"])

@@ -288,7 +288,9 @@ class TestImageTransform:
     )
     def test_16bit_interpolation(self, mode: str, resample: Image.Resampling) -> None:
         im = Image.new(mode, (1, 1))
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match="resampling filter not supported for this image mode"
+        ):
             im.transform(im.size, Image.Transform.EXTENT, (0, 0, 1, 1), resample)
 
     def test_invalid_core_filter(self) -> None:
