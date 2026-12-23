@@ -31,6 +31,7 @@ import struct
 from . import Image, ImageFile
 from ._binary import i16le as i16
 from ._binary import o16le as o16
+from ._deprecate import deprecate
 
 TYPE_CHECKING = False
 if TYPE_CHECKING:
@@ -76,6 +77,9 @@ class MspImageFile(ImageFile.ImageFile):
             self.tile = [ImageFile._Tile("raw", None, 32, "1")]
         else:
             self.tile = [ImageFile._Tile("MSP", None, 32)]
+
+        if min(self.size) > 0:
+            deprecate("MSP image format", 15)
 
 
 class MspDecoder(ImageFile.PyDecoder):
@@ -176,6 +180,8 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
     if im.mode != "1":
         msg = f"cannot write mode {im.mode} as MSP"
         raise OSError(msg)
+
+    deprecate("MSP image format", 15)
 
     # create MSP header
     header = [0] * 16

@@ -871,6 +871,8 @@ will be saved.
 MSP
 ^^^
 
+.. deprecated:: 13.1.0
+
 Pillow identifies and reads MSP files from Windows 1 and 2. The library writes
 uncompressed (Windows 1) versions of this format.
 
