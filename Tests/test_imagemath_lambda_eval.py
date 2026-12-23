@@ -254,6 +254,21 @@ def test_binary_int32_min() -> None:
         pixel(ImageMath.lambda_eval(lambda args: args["M"] % args["N"], M=M, N=N))
         == "I 0"
     )
+    with pytest.raises(ValueError, match="value too large"):
+        assert (
+            pixel(ImageMath.lambda_eval(lambda args: args["M"] + args["M"], M=M))
+            == "I -2147483648"
+        )
+    with pytest.raises(ValueError, match="value too large"):
+        assert (
+            pixel(ImageMath.lambda_eval(lambda args: 0 - args["M"], M=M))
+            == "I -2147483648"
+        )
+    with pytest.raises(ValueError, match="value too large"):
+        assert (
+            pixel(ImageMath.lambda_eval(lambda args: args["M"] * args["M"], M=M))
+            == "I -2147483648"
+        )
 
 
 def test_bitwise_invert() -> None:

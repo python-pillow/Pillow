@@ -68,9 +68,28 @@ neg_i(int v1) {
 #define NEG_F(v1) -(v1)
 #define INVERT(v1) ~(v1)
 
-#define ADD(v1, v2) (v1) + (v2)
-#define SUB(v1, v2) (v1) - (v2)
-#define MUL(v1, v2) (v1) * (v2)
+static int
+add_sub_mul(int v1, int v2, int which) {
+    int64_t result;
+    if (which == 0) {
+        result = (int64_t)v1 + v2;
+    } else if (which == 1) {
+        result = (int64_t)v1 - v2;
+    } else {
+        result = (int64_t)v1 * v2;
+    }
+    if (result < INT32_MIN || result > INT32_MAX) {
+        PyErr_SetString(PyExc_ValueError, "value too large");
+        return 0;
+    }
+    return (int)result;
+}
+#define ADD_I(v1, v2) add_sub_mul(v1, v2, 0)
+#define ADD_F(v1, v2) (v1) + (v2)
+#define SUB_I(v1, v2) add_sub_mul(v1, v2, 1)
+#define SUB_F(v1, v2) (v1) - (v2)
+#define MUL_I(v1, v2) add_sub_mul(v1, v2, 2)
+#define MUL_F(v1, v2) (v1) * (v2)
 
 #define MINOP(v1, v2) ((v1) < (v2)) ? (v1) : (v2)
 #define MAXOP(v1, v2) ((v1) > (v2)) ? (v1) : (v2)
@@ -146,9 +165,9 @@ powi(int x, int y) {
 UNOP(abs_I, ABS_I, INT32)
 UNOP(neg_I, NEG_I, INT32)
 
-BINOP(add_I, ADD, INT32)
-BINOP(sub_I, SUB, INT32)
-BINOP(mul_I, MUL, INT32)
+BINOP(add_I, ADD_I, INT32)
+BINOP(sub_I, SUB_I, INT32)
+BINOP(mul_I, MUL_I, INT32)
 BINOP(div_I, DIV_I, INT32)
 BINOP(mod_I, MOD_I, INT32)
 BINOP(pow_I, POW_I, INT32)
@@ -174,9 +193,9 @@ BINOP(ge_I, GE, INT32)
 UNOP(abs_F, ABS_F, FLOAT32)
 UNOP(neg_F, NEG_F, FLOAT32)
 
-BINOP(add_F, ADD, FLOAT32)
-BINOP(sub_F, SUB, FLOAT32)
-BINOP(mul_F, MUL, FLOAT32)
+BINOP(add_F, ADD_F, FLOAT32)
+BINOP(sub_F, SUB_F, FLOAT32)
+BINOP(mul_F, MUL_F, FLOAT32)
 BINOP(div_F, DIV_F, FLOAT32)
 BINOP(mod_F, MOD_F, FLOAT32)
 BINOP(pow_F, POW_F, FLOAT32)
