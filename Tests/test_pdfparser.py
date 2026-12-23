@@ -359,3 +359,22 @@ def test_write_catalog_missing_parent() -> None:
         pdf.write_header()
         pdf.write_catalog()
         pdf.write_xref_and_trailer()
+
+
+@pytest.mark.parametrize(
+    "data, expected",
+    [
+        (b"(\\8)", b"8"),
+        (b"(\\9)", b"9"),
+        (b"(\\08)", b"\x008"),
+        (b"(\\400)", b"\x00"),
+        (b"(\\401)", b"\x01"),
+        (b"(\\777)", b"\xff"),
+        (b"(\\a)", b"a"),
+        (b"(a\\\rb)", b"ab"),
+        (b"(a\\\r\nb)", b"ab"),
+        (b"(a\\\\b)", b"a\\b"),
+    ],
+)
+def test_literal_string_escapes(data: bytes, expected: bytes) -> None:
+    assert PdfParser.get_value(data, 0) == (expected, len(data))
