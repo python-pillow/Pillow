@@ -56,7 +56,16 @@
         }                                                     \
     }
 
-#define NEG(type, v1) -(v1)
+static int
+neg_i(int v1) {
+    if (v1 == INT32_MIN) {
+        PyErr_SetString(PyExc_ValueError, "value too large");
+        return 0;
+    }
+    return -v1;
+}
+#define NEG_I(type, v1) neg_i(v1)
+#define NEG_F(type, v1) -(v1)
 #define INVERT(type, v1) ~(v1)
 
 #define ADD(type, v1, v2) (v1) + (v2)
@@ -81,8 +90,16 @@ shift(int v1, int v2, int left) {
 #define LSHIFT(type, v1, v2) shift(v1, v2, 1)
 #define RSHIFT(type, v1, v2) shift(v1, v2, 0)
 
-#define ABS_I(type, v1) abs((v1))
-#define ABS_F(type, v1) fabs((v1))
+static int
+abs_i(int v1) {
+    if (v1 == INT32_MIN) {
+        PyErr_SetString(PyExc_ValueError, "value too large");
+        return 0;
+    }
+    return abs(v1);
+}
+#define ABS_I(type, v1) abs_i(v1)
+#define ABS_F(type, v1) fabs(v1)
 
 /* --------------------------------------------------------------------
  * some day, we should add FPE protection mechanisms.  see pyfpe.h for
@@ -124,7 +141,7 @@ powi(int x, int y) {
 #define GE(type, v1, v2) (v1) >= (v2)
 
 UNOP(abs_I, ABS_I, INT32)
-UNOP(neg_I, NEG, INT32)
+UNOP(neg_I, NEG_I, INT32)
 
 BINOP(add_I, ADD, INT32)
 BINOP(sub_I, SUB, INT32)
@@ -152,7 +169,7 @@ BINOP(gt_I, GT, INT32)
 BINOP(ge_I, GE, INT32)
 
 UNOP(abs_F, ABS_F, FLOAT32)
-UNOP(neg_F, NEG, FLOAT32)
+UNOP(neg_F, NEG_F, FLOAT32)
 
 BINOP(add_F, ADD, FLOAT32)
 BINOP(sub_F, SUB, FLOAT32)
@@ -217,6 +234,9 @@ _unop(PyObject *self, PyObject *args) {
     }
 
     unop(out, im1);
+    if (PyErr_Occurred()) {
+        return NULL;
+    }
 
     Py_RETURN_NONE;
 }
