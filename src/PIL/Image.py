@@ -2480,30 +2480,35 @@ class Image:
         if self.mode in {"1", "P", "PA"}:
             resample = Resampling.NEAREST
 
-        if self.mode in {"LA", "RGBA"} and resample != Resampling.NEAREST:
-            im = self.convert({"LA": "La", "RGBA": "RGBa"}[self.mode])
-            im = im.resize(size, resample, box, reducing_gap)
-            return im.convert(self.mode)
-
-        self.load()
-
+        reduce_box = None
         if reducing_gap is not None and resample != Resampling.NEAREST:
             factor_x = int((box[2] - box[0]) / size[0] / reducing_gap) or 1
             factor_y = int((box[3] - box[1]) / size[1] / reducing_gap) or 1
             if factor_x > 1 or factor_y > 1:
                 reduce_box = self._get_safe_box(size, cast("Resampling", resample), box)
                 factor = (factor_x, factor_y)
-                self = (
-                    self.reduce(factor, box=reduce_box)
-                    if callable(self.reduce)
-                    else Image.reduce(self, factor, box=reduce_box)
-                )
                 box = (
                     (box[0] - reduce_box[0]) / factor_x,
                     (box[1] - reduce_box[1]) / factor_y,
                     (box[2] - reduce_box[0]) / factor_x,
                     (box[3] - reduce_box[1]) / factor_y,
                 )
+
+        if self.mode in {"LA", "RGBA"} and resample != Resampling.NEAREST:
+            im = self.convert({"LA": "La", "RGBA": "RGBa"}[self.mode])
+            if reduce_box is not None:
+                im = im.reduce(factor, box=reduce_box)
+            im = self._new(im.im.resize(size, resample, box))
+            return im.convert(self.mode)
+
+        if reduce_box is not None:
+            self = (
+                self.reduce(factor, box=reduce_box)
+                if callable(self.reduce)
+                else Image.reduce(self, factor, box=reduce_box)
+            )
+        else:
+            self.load()
 
         return self._new(self.im.resize(size, resample, box))
 
