@@ -67,6 +67,15 @@ class TestImagePutPixel:
 
         assert_image_equal(im1, im2)
 
+    def test_getpixel_overflow(self) -> None:
+        im = hopper()
+        with pytest.raises(OverflowError):
+            im.getpixel((2**100, 0))
+        with pytest.raises(OverflowError):
+            im.getpixel((0, 2**100))
+        with pytest.raises(OverflowError):
+            im.putpixel((2**100, 0), 0)
+
     def test_sanity_negative_index(self) -> None:
         im1 = hopper()
         im2 = Image.new(im1.mode, im1.size, 0)

@@ -1085,13 +1085,21 @@ memory_error:
 
 #include "libImaging/Jpeg2K.h"
 
-static void
+static int
 j2k_decode_coord_tuple(PyObject *tuple, int *x, int *y) {
     *x = *y = 0;
 
     if (tuple && PyTuple_Check(tuple) && PyTuple_GET_SIZE(tuple) == 2) {
-        *x = (int)PyLong_AsLong(PyTuple_GET_ITEM(tuple, 0));
-        *y = (int)PyLong_AsLong(PyTuple_GET_ITEM(tuple, 1));
+        long x_value = PyLong_AsLong(PyTuple_GET_ITEM(tuple, 0));
+        if (x_value == -1 && PyErr_Occurred()) {
+            return -1;
+        }
+        long y_value = PyLong_AsLong(PyTuple_GET_ITEM(tuple, 1));
+        if (y_value == -1 && PyErr_Occurred()) {
+            return -1;
+        }
+        *x = (int)x_value;
+        *y = (int)y_value;
 
         if (*x < 0) {
             *x = 0;
@@ -1100,6 +1108,7 @@ j2k_decode_coord_tuple(PyObject *tuple, int *x, int *y) {
             *y = 0;
         }
     }
+    return 0;
 }
 
 PyObject *
@@ -1205,11 +1214,18 @@ PyImaging_Jpeg2KEncoderNew(PyObject *self, PyObject *args) {
     context->format = codec_format;
     context->offset_x = context->offset_y = 0;
 
-    j2k_decode_coord_tuple(offset, &context->offset_x, &context->offset_y);
-    j2k_decode_coord_tuple(
-        tile_offset, &context->tile_offset_x, &context->tile_offset_y
-    );
-    j2k_decode_coord_tuple(tile_size, &context->tile_size_x, &context->tile_size_y);
+    if (j2k_decode_coord_tuple(
+            offset, &context->offset_x, &context->offset_y
+        ) < 0 ||
+        j2k_decode_coord_tuple(
+            tile_offset, &context->tile_offset_x, &context->tile_offset_y
+        ) < 0 ||
+        j2k_decode_coord_tuple(
+            tile_size, &context->tile_size_x, &context->tile_size_y
+        ) < 0) {
+        Py_DECREF(encoder);
+        return NULL;
+    }
 
     /* Error on illegal tile offsets */
     if (context->tile_size_x && context->tile_size_y) {
@@ -1260,10 +1276,15 @@ PyImaging_Jpeg2KEncoderNew(PyObject *self, PyObject *args) {
 
     context->num_resolutions = num_resolutions;
 
-    j2k_decode_coord_tuple(cblk_size, &context->cblk_width, &context->cblk_height);
-    j2k_decode_coord_tuple(
-        precinct_size, &context->precinct_width, &context->precinct_height
-    );
+    if (j2k_decode_coord_tuple(
+            cblk_size, &context->cblk_width, &context->cblk_height
+        ) < 0 ||
+        j2k_decode_coord_tuple(
+            precinct_size, &context->precinct_width, &context->precinct_height
+        ) < 0) {
+        Py_DECREF(encoder);
+        return NULL;
+    }
 
     context->irreversible = irreversible;
     context->progression = prog_order;
