@@ -326,6 +326,8 @@ def test_bitwise_leftshift() -> None:
     assert pixel(ImageMath.lambda_eval(lambda args: args["A"] << 1, A=A)) == "I 2"
     with pytest.raises(ValueError, match="negative shift count"):
         ImageMath.lambda_eval(lambda args: args["A"] << -1, A=A)
+    with pytest.raises(ValueError, match="shift count too large"):
+        ImageMath.lambda_eval(lambda args: args["A"] << 32, A=A)
 
 
 def test_bitwise_rightshift() -> None:
@@ -335,6 +337,8 @@ def test_bitwise_rightshift() -> None:
     assert pixel(ImageMath.lambda_eval(lambda args: args["A"] >> 1, A=A)) == "I 0"
     with pytest.raises(ValueError, match="negative shift count"):
         ImageMath.lambda_eval(lambda args: args["A"] >> -1, A=A)
+    with pytest.raises(ValueError, match="shift count too large"):
+        ImageMath.lambda_eval(lambda args: args["A"] >> 32, A=A)
 
 
 def test_logical_eq() -> None:

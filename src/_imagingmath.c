@@ -84,6 +84,9 @@ shift(int v1, int v2, int left) {
     if (v2 < 0) {
         PyErr_SetString(PyExc_ValueError, "negative shift count");
         return 0;
+    } else if (v2 >= 32) {
+        PyErr_SetString(PyExc_ValueError, "shift count too large");
+        return 0;
     }
     return left ? v1 << v2 : v1 >> v2;
 }
