@@ -52,8 +52,8 @@ ImagingUnsharpMask(
     ImagingSectionEnter(&cookie);
 
     for (y = 0; y < imIn->ysize; y++) {
-        lineIn = imIn->image8 ? imIn->image8[y] : (UINT8 *)imIn->image32[y];
-        lineOut = imOut->image8 ? imOut->image8[y] : (UINT8 *)imOut->image32[y];
+        lineIn = (UINT8 *)imIn->image[y];
+        lineOut = (UINT8 *)imOut->image[y];
         for (x = 0; x < width; x++) {
             /* compare in/out pixels, apply sharpening */
             diff = lineIn[x] - lineOut[x];
