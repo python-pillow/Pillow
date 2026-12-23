@@ -4731,10 +4731,20 @@ static PyTypeObject PixelAccess_Type = {
 
 /* -------------------------------------------------------------------- */
 
+static int
+_set_stat(PyObject *d, const char *key, int value) {
+    PyObject *v = PyLong_FromLong(value);
+    if (v == NULL) {
+        return -1;
+    }
+    int result = PyDict_SetItemString(d, key, v);
+    Py_DECREF(v);
+    return result;
+}
+
 static PyObject *
 _get_stats(PyObject *self, PyObject *args) {
     PyObject *d;
-    PyObject *v;
 
     if (!PyArg_ParseTuple(args, ":get_stats")) {
         return NULL;
@@ -4748,29 +4758,16 @@ _get_stats(PyObject *self, PyObject *args) {
     MUTEX_LOCK(&ImagingDefaultArena.mutex);
     ImagingMemoryArena arena = &ImagingDefaultArena;
 
-    v = PyLong_FromLong(arena->stats_new_count);
-    PyDict_SetItemString(d, "new_count", v ? v : Py_None);
-    Py_XDECREF(v);
-
-    v = PyLong_FromLong(arena->stats_allocated_blocks);
-    PyDict_SetItemString(d, "allocated_blocks", v ? v : Py_None);
-    Py_XDECREF(v);
-
-    v = PyLong_FromLong(arena->stats_reused_blocks);
-    PyDict_SetItemString(d, "reused_blocks", v ? v : Py_None);
-    Py_XDECREF(v);
-
-    v = PyLong_FromLong(arena->stats_reallocated_blocks);
-    PyDict_SetItemString(d, "reallocated_blocks", v ? v : Py_None);
-    Py_XDECREF(v);
-
-    v = PyLong_FromLong(arena->stats_freed_blocks);
-    PyDict_SetItemString(d, "freed_blocks", v ? v : Py_None);
-    Py_XDECREF(v);
-
-    v = PyLong_FromLong(arena->blocks_cached);
-    PyDict_SetItemString(d, "blocks_cached", v ? v : Py_None);
-    Py_XDECREF(v);
+    if (_set_stat(d, "new_count", arena->stats_new_count) < 0 ||
+        _set_stat(d, "allocated_blocks", arena->stats_allocated_blocks) < 0 ||
+        _set_stat(d, "reused_blocks", arena->stats_reused_blocks) < 0 ||
+        _set_stat(d, "reallocated_blocks", arena->stats_reallocated_blocks) < 0 ||
+        _set_stat(d, "freed_blocks", arena->stats_freed_blocks) < 0 ||
+        _set_stat(d, "blocks_cached", arena->blocks_cached) < 0) {
+        MUTEX_UNLOCK(&ImagingDefaultArena.mutex);
+        Py_DECREF(d);
+        return NULL;
+    }
 
     MUTEX_UNLOCK(&ImagingDefaultArena.mutex);
     return d;
