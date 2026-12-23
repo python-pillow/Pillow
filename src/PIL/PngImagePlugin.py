@@ -666,6 +666,8 @@ class PngStream(ChunkStream):
         if comp_method != 0:
             msg = f"Unknown compression method {comp_method} in zTXt chunk"
             raise SyntaxError(msg)
+        if not k:
+            return s
         try:
             v = _safe_zlib_decompress(v[1:])
         except ValueError:
@@ -676,12 +678,11 @@ class PngStream(ChunkStream):
         except zlib.error:
             v = b""
 
-        if k:
-            self.check_text_memory(len(v))
-            k_str = k.decode("latin-1", "strict")
-            v_str = v.decode("latin-1", "replace")
+        self.check_text_memory(len(v))
+        k_str = k.decode("latin-1", "strict")
+        v_str = v.decode("latin-1", "replace")
 
-            self.im_info[k_str] = self.im_text[k_str] = v_str
+        self.im_info[k_str] = self.im_text[k_str] = v_str
 
         return s
 
