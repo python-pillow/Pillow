@@ -1672,6 +1672,8 @@ FTEX
 
 .. versionadded:: 3.2.0
 
+.. deprecated:: 13.1.0
+
 The FTEX decoder reads textures used for 3D objects in
 Independence War 2: Edge Of Chaos. The plugin reads a single texture
 per file, in the compressed and uncompressed formats.
