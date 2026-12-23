@@ -339,6 +339,13 @@ GIMP gradients
 blend in HSV, as several of the gradients included with GIMP do, and segments that use
 the step blending function added in GIMP 2.10.8. Previously, these raised errors.
 
+Short reads from a container
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When a file returns fewer bytes than requested, :py:meth:`~PIL.ContainerIO.ContainerIO.read`
+now advances by the number of bytes returned. Subsequent reads can access the rest of the
+region instead of reaching its end early.
+
 More descriptive errors
 ^^^^^^^^^^^^^^^^^^^^^^^
 

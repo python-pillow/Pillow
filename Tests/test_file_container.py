@@ -95,6 +95,21 @@ def test_read_n(bytesmode: bool) -> None:
         assert data == "7\nT"
 
 
+def test_short_read() -> None:
+    class ShortReader(io.BytesIO):
+        def read(self, size: int = -1, /) -> bytes:
+            return super().read(2 if size < 0 else min(size, 2))
+
+    with ShortReader(b"xabcdefy") as stream:
+        container = ContainerIO.ContainerIO(stream, 1, 6)
+        assert container.read(6) == b"ab"
+        assert container.tell() == 2
+        assert container.read(4) == b"cd"
+        assert container.read(4) == b"ef"
+        assert container.tell() == 6
+        assert container.read(1) == b""
+
+
 @pytest.mark.parametrize("bytesmode", (True, False))
 def test_read_eof(bytesmode: bool) -> None:
     # Arrange
