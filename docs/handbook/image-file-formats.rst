@@ -1645,6 +1645,8 @@ GZIP_1 compressed images can be read.
 FLI, FLC
 ^^^^^^^^
 
+.. deprecated:: 13.1.0
+
 Pillow reads Autodesk FLI and FLC animations.
 
 The :py:meth:`~PIL.Image.open` method sets the following

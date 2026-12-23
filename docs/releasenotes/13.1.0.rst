@@ -32,6 +32,14 @@ Image.putpixel 'value' lists
 for assigning RGB and RGBA values to ``P`` and ``PA`` images. This has been deprecated,
 and will be removed in Pillow 15 (2028-10-15). Use tuples instead.
 
+FLI and FLC image formats
+^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Support for reading Autodesk FLI and FLC animations is deprecated and will be
+removed in Pillow 15 (2028-10-15). FFmpeg can convert many FLI and FLC files.
+Applications that need the existing decoding behavior can register an
+:ref:`external image plugin <image-plugins>` with a compatible decoder.
+
 API changes
 ===========
 

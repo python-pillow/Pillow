@@ -23,6 +23,7 @@ import os
 from . import Image, ImageFile, ImagePalette
 from ._binary import i16le as i16
 from ._binary import i32le as i32
+from ._deprecate import deprecate
 from ._util import DeferredError
 
 #
@@ -118,6 +119,9 @@ class FliImageFile(ImageFile.SeekableImageFile):
         self.__frame = -1
         self._fp = self.fp
         self.seek(0)
+
+        if min(self.size) > 0:
+            deprecate("FLI and FLC image formats", 15, plural=True)
 
     def _palette(self, palette: list[tuple[int, int, int]], shift: int) -> None:
         # load palette
