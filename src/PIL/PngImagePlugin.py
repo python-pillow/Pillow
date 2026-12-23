@@ -676,8 +676,8 @@ class PngStream(ChunkStream):
         except zlib.error:
             v = b""
 
+        self.check_text_memory(len(v))
         if k:
-            self.check_text_memory(len(v))
             k_str = k.decode("latin-1", "strict")
             v_str = v.decode("latin-1", "replace")
 

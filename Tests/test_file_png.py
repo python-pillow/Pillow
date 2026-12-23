@@ -195,6 +195,13 @@ def test_bad_ztxt() -> None:
     assert im.info == {"spam": "egg"}
 
 
+def test_ztxt_empty_key_text_memory(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(PngImagePlugin, "MAX_TEXT_MEMORY", 10)
+    data = b"\0\0" + zlib.compress(b"egg" * 2)
+    with pytest.raises(ValueError, match="Too much memory used in text chunks"):
+        load(HEAD + chunk(b"zTXt", data) + chunk(b"zTXt", data) + TAIL)
+
+
 def test_bad_itxt() -> None:
     im = load(HEAD + chunk(b"iTXt") + TAIL)
     assert im.info == {}
