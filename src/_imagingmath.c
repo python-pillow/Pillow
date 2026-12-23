@@ -33,7 +33,7 @@
             type *restrict p0 = (type *)out->image[y]; \
             type *restrict p1 = (type *)im1->image[y]; \
             for (int x = 0; x < xsize; x++) {          \
-                *p0 = op(type, *p1);                   \
+                *p0 = op(*p1);                         \
                 p0++;                                  \
                 p1++;                                  \
             }                                          \
@@ -48,7 +48,7 @@
             type *restrict p1 = (type *)im1->image[y];        \
             type *restrict p2 = (type *)im2->image[y];        \
             for (int x = 0; x < xsize; x++) {                 \
-                *p0 = op(type, *p1, *p2);                     \
+                *p0 = op(*p1, *p2);                           \
                 p0++;                                         \
                 p1++;                                         \
                 p2++;                                         \
@@ -64,20 +64,20 @@ neg_i(int v1) {
     }
     return -v1;
 }
-#define NEG_I(type, v1) neg_i(v1)
-#define NEG_F(type, v1) -(v1)
-#define INVERT(type, v1) ~(v1)
+#define NEG_I(v1) neg_i(v1)
+#define NEG_F(v1) -(v1)
+#define INVERT(v1) ~(v1)
 
-#define ADD(type, v1, v2) (v1) + (v2)
-#define SUB(type, v1, v2) (v1) - (v2)
-#define MUL(type, v1, v2) (v1) * (v2)
+#define ADD(v1, v2) (v1) + (v2)
+#define SUB(v1, v2) (v1) - (v2)
+#define MUL(v1, v2) (v1) * (v2)
 
-#define MINOP(type, v1, v2) ((v1) < (v2)) ? (v1) : (v2)
-#define MAXOP(type, v1, v2) ((v1) > (v2)) ? (v1) : (v2)
+#define MINOP(v1, v2) ((v1) < (v2)) ? (v1) : (v2)
+#define MAXOP(v1, v2) ((v1) > (v2)) ? (v1) : (v2)
 
-#define AND(type, v1, v2) (v1) & (v2)
-#define OR(type, v1, v2) (v1) | (v2)
-#define XOR(type, v1, v2) (v1) ^ (v2)
+#define AND(v1, v2) (v1) & (v2)
+#define OR(v1, v2) (v1) | (v2)
+#define XOR(v1, v2) (v1) ^ (v2)
 
 static int
 shift(int v1, int v2, int left) {
@@ -90,8 +90,8 @@ shift(int v1, int v2, int left) {
     }
     return left ? v1 << v2 : v1 >> v2;
 }
-#define LSHIFT(type, v1, v2) shift(v1, v2, 1)
-#define RSHIFT(type, v1, v2) shift(v1, v2, 0)
+#define LSHIFT(v1, v2) shift(v1, v2, 1)
+#define RSHIFT(v1, v2) shift(v1, v2, 0)
 
 static int
 abs_i(int v1) {
@@ -101,8 +101,8 @@ abs_i(int v1) {
     }
     return abs(v1);
 }
-#define ABS_I(type, v1) abs_i(v1)
-#define ABS_F(type, v1) fabs(v1)
+#define ABS_I(v1) abs_i(v1)
+#define ABS_F(v1) fabs(v1)
 
 /* --------------------------------------------------------------------
  * some day, we should add FPE protection mechanisms.  see pyfpe.h for
@@ -113,12 +113,12 @@ abs_i(int v1) {
  */
 
 /* Handle potential overflow of INT32_MIN / -1 */
-#define DIV_I(type, v1, v2) \
+#define DIV_I(v1, v2) \
     ((v2) == 0) ? 0 : ((v2) == -1 && (v1) == INT32_MIN) ? INT32_MIN : (v1) / (v2)
-#define DIV_F(type, v1, v2) ((v2) == 0.0F) ? 0.0F : (v1) / (v2)
+#define DIV_F(v1, v2) ((v2) == 0.0F) ? 0.0F : (v1) / (v2)
 
-#define MOD_I(type, v1, v2) ((v2) == 0 || (v2) == -1) ? 0 : (v1) % (v2)
-#define MOD_F(type, v1, v2) ((v2) == 0.0F) ? 0.0F : fmod((v1), (v2))
+#define MOD_I(v1, v2) ((v2) == 0 || (v2) == -1) ? 0 : (v1) % (v2)
+#define MOD_F(v1, v2) ((v2) == 0.0F) ? 0.0F : fmod((v1), (v2))
 
 static int
 powi(int x, int y) {
@@ -130,18 +130,18 @@ powi(int x, int y) {
     return v < INT32_MIN ? INT32_MIN : (v > INT32_MAX ? INT32_MAX : (int)v);
 }
 
-#define POW_I(type, v1, v2) powi(v1, v2)
-#define POW_F(type, v1, v2) powf(v1, v2) /* FIXME: EDOM handling */
+#define POW_I(v1, v2) powi(v1, v2)
+#define POW_F(v1, v2) powf(v1, v2) /* FIXME: EDOM handling */
 
-#define DIFF_I(type, v1, v2) abs((v1) - (v2))
-#define DIFF_F(type, v1, v2) fabs((v1) - (v2))
+#define DIFF_I(v1, v2) abs((v1) - (v2))
+#define DIFF_F(v1, v2) fabs((v1) - (v2))
 
-#define EQ(type, v1, v2) (v1) == (v2)
-#define NE(type, v1, v2) (v1) != (v2)
-#define LT(type, v1, v2) (v1) < (v2)
-#define LE(type, v1, v2) (v1) <= (v2)
-#define GT(type, v1, v2) (v1) > (v2)
-#define GE(type, v1, v2) (v1) >= (v2)
+#define EQ(v1, v2) (v1) == (v2)
+#define NE(v1, v2) (v1) != (v2)
+#define LT(v1, v2) (v1) < (v2)
+#define LE(v1, v2) (v1) <= (v2)
+#define GT(v1, v2) (v1) > (v2)
+#define GE(v1, v2) (v1) >= (v2)
 
 UNOP(abs_I, ABS_I, INT32)
 UNOP(neg_I, NEG_I, INT32)
