@@ -237,6 +237,12 @@ In Pillow 13.0.0, loading an APNG frame before seeking to the next could cause
 frames using ``Disposal.OP_PREVIOUS`` and ``Blend.OP_OVER`` to be drawn over the
 wrong image. This has been fixed.
 
+Rewinding GIF images
+^^^^^^^^^^^^^^^^^^^^
+
+If a later frame of a GIF extended outside of the image, the image was expanded, but
+seeking back to an earlier frame did not restore the original size. This has been fixed.
+
 Minimum C version
 ^^^^^^^^^^^^^^^^^
 

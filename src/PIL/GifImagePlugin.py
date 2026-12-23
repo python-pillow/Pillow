@@ -106,7 +106,7 @@ class GifImageFile(ImageFile.SeekableImageFile):
             raise SyntaxError(msg)
 
         self.info["version"] = s[:6]
-        self._size = i16(s, 6), i16(s, 8)
+        self.__screen_size = i16(s, 6), i16(s, 8)
         flags = s[10]
         bits = (flags & 7) + 1
 
@@ -167,6 +167,7 @@ class GifImageFile(ImageFile.SeekableImageFile):
             raise self._fp.ex
         if frame == 0:
             # rewind
+            self._size = self.__screen_size
             self.__offset = 0
             self.dispose: _imaging.ImagingCore | None = None
             self.__frame = -1

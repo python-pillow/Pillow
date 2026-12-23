@@ -1548,6 +1548,26 @@ def test_extents(
         assert im.im.size == (150, 150)
 
 
+@pytest.mark.parametrize(
+    "test_file", ("test_extents.gif", "test_extents_transparency.gif")
+)
+def test_extents_rewind(test_file: str) -> None:
+    with Image.open("Tests/images/" + test_file) as im:
+        first_frame = im.copy()
+
+        # The second frame expands the image
+        im.seek(1)
+        second_frame = im.copy()
+        assert second_frame.size == (150, 150)
+
+        im.seek(0)
+        assert im.size == (100, 100)
+        assert_image_equal(im, first_frame)
+
+        im.seek(1)
+        assert_image_equal(im, second_frame)
+
+
 def test_extents_transparency() -> None:
     with Image.open("Tests/images/test_extents_transparency.gif") as im:
         im.seek(1)
