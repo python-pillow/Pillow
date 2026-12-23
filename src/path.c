@@ -211,8 +211,8 @@ PyPath_Flatten(PyObject *data, double **pxy) {
         }
     }
 
-    if (!PySequence_Check(data)) {
-        PyErr_SetString(PyExc_TypeError, "argument must be sequence");
+    if (!PyList_CheckExact(data) && !PyTuple_CheckExact(data)) {
+        PyErr_SetString(PyExc_TypeError, "argument must be list or tuple");
         return -1;
     }
 
@@ -230,7 +230,7 @@ PyPath_Flatten(PyObject *data, double **pxy) {
     }
 
     /* Copy table to path array */
-    if (PyList_Check(data)) {
+    if (PyList_CheckExact(data)) {
         for (i = 0; i < n; i++) {
             PyObject *op = PyList_GetItemRef(data, i);
             if (op == NULL) {
@@ -244,30 +244,10 @@ PyPath_Flatten(PyObject *data, double **pxy) {
                 return -1;
             }
         }
-    } else if (PyTuple_Check(data)) {
+    } else if (PyTuple_CheckExact(data)) {
         for (i = 0; i < n; i++) {
             PyObject *op = PyTuple_GET_ITEM(data, i);
             j = assign_item_to_array(xy, j, op);
-            if (j == -1) {
-                free(xy);
-                return -1;
-            }
-        }
-    } else {
-        for (i = 0; i < n; i++) {
-            PyObject *op = PySequence_GetItem(data, i);
-            if (!op) {
-                /* treat IndexError as end of sequence */
-                if (PyErr_Occurred() && PyErr_ExceptionMatches(PyExc_IndexError)) {
-                    PyErr_Clear();
-                    break;
-                } else {
-                    free(xy);
-                    return -1;
-                }
-            }
-            j = assign_item_to_array(xy, j, op);
-            Py_DECREF(op);
             if (j == -1) {
                 free(xy);
                 return -1;
