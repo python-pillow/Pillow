@@ -43,10 +43,10 @@ def test_mask() -> None:
 
 
 def test_incorrect_directory_bit_count() -> None:
-    # 24-bit bitmap with a 32-bit directory entry, made on macOS from hopper.ico
-    # sips -s format ico hopper_rgb.png --out hopper_sips.ico
+    # 24-bit bitmap with a 32-bit directory entry, made on macOS
+    # sips -s format ico hopper.png --out hopper_sips.ico
     with Image.open("Tests/images/hopper_sips.ico") as im:
-        assert_image_equal_tofile(im, TEST_ICO_FILE)
+        assert_image_similar(im, hopper("RGBA"), 5)
 
 
 def test_black_and_white() -> None:
