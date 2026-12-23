@@ -106,6 +106,8 @@ def test_parsing() -> None:
     s = PdfParser.get_value(
         b"<</Name (value) /Length 5>>\nstream\nabcde\nendstream<<...", 0
     )[0]
+    with pytest.raises(PdfFormatError, match="bad or missing Length in stream dict"):
+        PdfParser.get_value(b"<</Name (value) /Length -1>>\nstream\n", 0)
     assert isinstance(s, PdfStream)
     assert s.dictionary.Name == "value"
     assert s.decode() == b"abcde"
