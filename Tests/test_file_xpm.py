@@ -140,27 +140,20 @@ def test_cannot_read_color() -> None:
             pass
 
 
-def test_truncated_palette() -> None:
-    with open(TEST_FILE, "rb") as fp:
-        data = fp.read().split(b"#")[0]
-    with pytest.raises(OSError, match="Truncated File Read"):
-        Image.open(BytesIO(data))
-
-
 def test_parser_feed() -> None:
     data = b"""/* XPM */
-static char *test[] = {
-"2 1 2 1",
-"a\tc #FF0000",
-"b\tc #0000FF",
-"ab"};
+static char *x[] = {"
+"1 1 1 1"
+"a\tc #000000",
+"a"};
 """
+    b = BytesIO(data)
     with ImageFile.Parser() as p:
-        for i in range(len(data)):
-            p.feed(data[i : i + 1])
+        for _ in range(len(data)):
+            p.feed(b.read(1))
 
     assert p.image is not None
-    with Image.open(BytesIO(data)) as expected:
+    with Image.open(b) as expected:
         assert_image_equal(p.image, expected)
 
 

@@ -50,8 +50,7 @@ class XpmImageFile(ImageFile.ImageFile):
             if not line:
                 msg = "broken XPM file"
                 raise SyntaxError(msg)
-            m = xpm_head.match(line.lstrip())
-            if m:
+            if m := xpm_head.match(line.lstrip()):
                 break
 
         self._size = int(m.group(1)), int(m.group(2))

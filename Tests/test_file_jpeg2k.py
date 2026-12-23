@@ -491,8 +491,8 @@ def test_parser_feed() -> None:
         data = f.read()
 
     # Act
-    p = ImageFile.Parser()
-    p.feed(data)
+    with ImageFile.Parser() as p:
+        p.feed(data)
 
     # Assert
     assert p.image is not None
