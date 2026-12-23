@@ -18,6 +18,7 @@ from __future__ import annotations
 import re
 
 from . import Image, ImageFile
+from ._deprecate import deprecate
 
 #
 # --------------------------------------------------------------------
@@ -89,6 +90,10 @@ class ImtImageFile(ImageFile.ImageFile):
                     self._size = xsize, ysize
                 elif k == b"pixel" and v == b"n8":
                     self._mode = "L"
+
+        # ImageFile rejects incomplete headers after _open() returns.
+        if self.mode and min(self.size) > 0:
+            deprecate("IMT image format", 15)
 
 
 #
