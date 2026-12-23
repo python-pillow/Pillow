@@ -1166,12 +1166,7 @@ frompalette(Imaging imIn, const ModeID mode, ImagingAllocator new_image) {
 
     ImagingSectionEnter(&cookie);
     for (y = 0; y < imIn->ysize; y++) {
-        (*convert)(
-            (UINT8 *)imOut->image[y],
-            (UINT8 *)imIn->image[y],
-            imIn->xsize,
-            imIn->palette
-        );
+        (*convert)(imOut->rows_u8[y], imIn->rows_u8[y], imIn->xsize, imIn->palette);
     }
     ImagingSectionLeave(&cookie);
 
@@ -1246,19 +1241,13 @@ topalette(
         for (y = 0; y < imIn->ysize; y++) {
             if (alpha) {
                 if (imIn->mode == IMAGING_MODE_LA) {
-                    la2rgb(
-                        (UINT8 *)imOut->image[y], (UINT8 *)imIn->image[y], imIn->xsize
-                    );
+                    la2rgb(imOut->rows_u8[y], imIn->rows_u8[y], imIn->xsize);
                 } else {
-                    l2rgb(
-                        (UINT8 *)imOut->image[y], (UINT8 *)imIn->image[y], imIn->xsize
-                    );
+                    l2rgb(imOut->rows_u8[y], imIn->rows_u8[y], imIn->xsize);
                 }
             } else {
                 if (imIn->mode == IMAGING_MODE_LA) {
-                    la2l(
-                        (UINT8 *)imOut->image[y], (UINT8 *)imIn->image[y], imIn->xsize
-                    );
+                    la2l(imOut->rows_u8[y], imIn->rows_u8[y], imIn->xsize);
                 } else {
                     memcpy(imOut->image[y], imIn->image[y], imIn->linesize);
                 }
@@ -1294,8 +1283,8 @@ topalette(
                 int r, r0, r1, r2;
                 int g, g0, g1, g2;
                 int b, b0, b1, b2;
-                UINT8 *in = (UINT8 *)imIn->image[y];
-                UINT8 *out = alpha ? (UINT8 *)imOut->image32[y] : imOut->image8[y];
+                UINT8 *in = imIn->rows_u8[y];
+                UINT8 *out = imOut->rows_u8[y];
                 int *e = errors;
 
                 r = r0 = r1 = 0;
@@ -1367,8 +1356,8 @@ topalette(
             ImagingSectionEnter(&cookie);
             for (y = 0; y < imIn->ysize; y++) {
                 int r, g, b;
-                UINT8 *in = (UINT8 *)imIn->image[y];
-                UINT8 *out = alpha ? (UINT8 *)imOut->image32[y] : imOut->image8[y];
+                UINT8 *in = imIn->rows_u8[y];
+                UINT8 *out = imOut->rows_u8[y];
 
                 for (x = 0; x < imIn->xsize; x++, in += 4) {
                     INT16 *cache;
@@ -1433,8 +1422,8 @@ tobilevel(Imaging imIn, ImagingAllocator new_image) {
         ImagingSectionEnter(&cookie);
         for (y = 0; y < imIn->ysize; y++) {
             int l, l0, l1, l2, d2;
-            UINT8 *in = (UINT8 *)imIn->image[y];
-            UINT8 *out = imOut->image8[y];
+            UINT8 *in = imIn->rows_u8[y];
+            UINT8 *out = imOut->rows_u8[y];
 
             l = l0 = l1 = 0;
 
@@ -1464,8 +1453,8 @@ tobilevel(Imaging imIn, ImagingAllocator new_image) {
         ImagingSectionEnter(&cookie);
         for (y = 0; y < imIn->ysize; y++) {
             int l, l0, l1, l2, d2;
-            UINT8 *in = (UINT8 *)imIn->image[y];
-            UINT8 *out = imOut->image8[y];
+            UINT8 *in = imIn->rows_u8[y];
+            UINT8 *out = imOut->rows_u8[y];
 
             l = l0 = l1 = 0;
 
@@ -1762,7 +1751,7 @@ ImagingConvertUsingAllocator(
     ImagingSectionEnter(&cookie);
     MUTEX_LOCK(&imIn->mutex);
     for (int y = 0; y < imIn->ysize; y++) {
-        (*convert)((UINT8 *)imOut->image[y], (UINT8 *)imIn->image[y], imIn->xsize);
+        (*convert)(imOut->rows_u8[y], imIn->rows_u8[y], imIn->xsize);
     }
     MUTEX_UNLOCK(&imIn->mutex);
     ImagingSectionLeave(&cookie);
@@ -1832,18 +1821,18 @@ ImagingConvertTransparent(Imaging imIn, const ModeID mode, int r, int g, int b) 
     ImagingSectionEnter(&cookie);
     MUTEX_LOCK(&imIn->mutex);
     for (y = 0; y < imIn->ysize; y++) {
-        UINT8 *out = (UINT8 *)imOut->image[y];
-        (*convert)(out, (UINT8 *)imIn->image[y], imIn->xsize);
+        UINT8 *out = imOut->rows_u8[y];
+        (*convert)(out, imIn->rows_u8[y], imIn->xsize);
 
         if (imIn->mode == IMAGING_MODE_I) {
-            INT32 *in = (INT32 *)imIn->image32[y];
+            INT32 *in = imIn->rows_i32[y];
             for (int x = 0; x < imIn->xsize; x++, in++, out += 4) {
                 if (in[0] == r) {
                     out[3] = 0;
                 }
             }
         } else {
-            UINT8 *in = (UINT8 *)imIn->image[y];
+            UINT8 *in = imIn->rows_u8[y];
             if (imIn->mode == IMAGING_MODE_I_16) {
                 for (int x = 0; x < imIn->xsize; x++, in += 2, out += 4) {
                     if ((in[0] | (in[1] << 8)) == r) {

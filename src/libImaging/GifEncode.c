@@ -311,8 +311,7 @@ ImagingGifEncode(Imaging im, ImagingCodecState state, UINT8 *buf, int bytes) {
             /* get another line of data */
             state->shuffle(
                 state->buffer,
-                (UINT8 *)im->image[state->y + state->yoff] +
-                    state->xoff * im->pixelsize,
+                im->rows_u8[state->y + state->yoff] + state->xoff * im->pixelsize,
                 state->xsize
             );
             state->x = 0;

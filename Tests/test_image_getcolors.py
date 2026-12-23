@@ -54,6 +54,11 @@ def test_two_bands(mode: str) -> None:
     assert im.getcolors() == [(2, (1, 2))]
 
 
+def test_16bit() -> None:
+    with pytest.raises(ValueError, match="I;16"):
+        Image.new("I;16", (1, 1)).getcolors()
+
+
 def test_negative_maxcolors() -> None:
     with hopper() as im:
         assert im.getcolors(-1) is None

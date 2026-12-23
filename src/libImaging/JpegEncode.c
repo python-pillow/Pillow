@@ -350,8 +350,7 @@ ImagingJpegEncode(Imaging im, ImagingCodecState state, UINT8 *buf, int bytes) {
             while (state->y < state->ysize) {
                 state->shuffle(
                     state->buffer,
-                    (UINT8 *)im->image[state->y + state->yoff] +
-                        state->xoff * im->pixelsize,
+                    im->rows_u8[state->y + state->yoff] + state->xoff * im->pixelsize,
                     state->xsize
                 );
                 ok = jpeg_write_scanlines(&context->cinfo, &state->buffer, 1);

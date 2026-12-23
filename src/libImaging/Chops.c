@@ -19,29 +19,29 @@
 #include "Imaging.h"
 
 // restrict safety: imIn1/imIn2 are read-only, and imOut is always freshly allocated
-#define CHOP(operation)                                 \
-    int x, y;                                           \
-    Imaging imOut = create(imIn1, imIn2);               \
-    if (!imOut) {                                       \
-        return NULL;                                    \
-    }                                                   \
-    int ysize = imOut->ysize;                           \
-    int linesize = imOut->linesize;                     \
-    for (y = 0; y < ysize; y++) {                       \
-        UINT8 *restrict out = (UINT8 *)imOut->image[y]; \
-        UINT8 *restrict in1 = (UINT8 *)imIn1->image[y]; \
-        UINT8 *restrict in2 = (UINT8 *)imIn2->image[y]; \
-        for (x = 0; x < linesize; x++) {                \
-            int temp = operation;                       \
-            if (temp <= 0) {                            \
-                out[x] = 0;                             \
-            } else if (temp >= 255) {                   \
-                out[x] = 255;                           \
-            } else {                                    \
-                out[x] = temp;                          \
-            }                                           \
-        }                                               \
-    }                                                   \
+#define CHOP(operation)                          \
+    int x, y;                                    \
+    Imaging imOut = create(imIn1, imIn2);        \
+    if (!imOut) {                                \
+        return NULL;                             \
+    }                                            \
+    int ysize = imOut->ysize;                    \
+    int linesize = imOut->linesize;              \
+    for (y = 0; y < ysize; y++) {                \
+        UINT8 *restrict out = imOut->rows_u8[y]; \
+        UINT8 *restrict in1 = imIn1->rows_u8[y]; \
+        UINT8 *restrict in2 = imIn2->rows_u8[y]; \
+        for (x = 0; x < linesize; x++) {         \
+            int temp = operation;                \
+            if (temp <= 0) {                     \
+                out[x] = 0;                      \
+            } else if (temp >= 255) {            \
+                out[x] = 255;                    \
+            } else {                             \
+                out[x] = temp;                   \
+            }                                    \
+        }                                        \
+    }                                            \
     return imOut;
 
 // restrict safety: imIn1/imIn2 are read-only, and imOut is always freshly allocated
@@ -58,9 +58,9 @@
     int ysize = imOut->ysize;                                               \
     int linesize = imOut->linesize;                                         \
     for (y = 0; y < ysize; y++) {                                           \
-        UINT8 *restrict out = (UINT8 *)imOut->image[y];                     \
-        UINT8 *restrict in1 = (UINT8 *)imIn1->image[y];                     \
-        UINT8 *restrict in2 = (UINT8 *)imIn2->image[y];                     \
+        UINT8 *restrict out = imOut->rows_u8[y];                            \
+        UINT8 *restrict in1 = imIn1->rows_u8[y];                            \
+        UINT8 *restrict in2 = imIn2->rows_u8[y];                            \
         for (x = 0; x < linesize; x++) {                                    \
             out[x] = operation;                                             \
         }                                                                   \

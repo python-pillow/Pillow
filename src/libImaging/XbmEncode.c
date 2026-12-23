@@ -39,7 +39,7 @@ ImagingXbmEncode(Imaging im, ImagingCodecState state, UINT8 *buf, int bytes) {
     while (bytes >= state->bytes) {
         state->shuffle(
             state->buffer,
-            (UINT8 *)im->image[state->y + state->yoff] + state->xoff * im->pixelsize,
+            im->rows_u8[state->y + state->yoff] + state->xoff * im->pixelsize,
             state->xsize
         );
 

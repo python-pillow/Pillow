@@ -1856,8 +1856,8 @@ _putdata_impl(ImagingObject *self, PyObject *args) {
     }
 
     image = self->image;
-
-    if (image->pixelsize == 1 && PyBytes_Check(data)) {
+    int byte_data = image->pixelsize == 1 && PyBytes_Check(data);
+    if (byte_data) {
         n = PyBytes_GET_SIZE(data);
     } else {
         Py_ssize_t reported = PySequence_Size(data);
@@ -1893,99 +1893,91 @@ _putdata_impl(ImagingObject *self, PyObject *args) {
             return NULL;                                                \
         }                                                               \
     }
-    if (image->image8) {
-        if (image->pixelsize == 1 && PyBytes_Check(data)) {
-            unsigned char *p;
-            p = (unsigned char *)PyBytes_AS_STRING(data);
-            if (scale == 1.0 && offset == 0.0) {
-                /* Plain string data */
-                for (i = y = 0; i < n; i += image->xsize, y++) {
-                    x = n - i;
-                    if (x > (int)image->xsize) {
-                        x = image->xsize;
-                    }
-                    memcpy(image->image8[y], p + i, x);
+
+    if (byte_data) {
+        const unsigned char *p = (const unsigned char *)PyBytes_AS_STRING(data);
+        if (scale == 1.0 && offset == 0.0) {
+            /* Plain string data */
+            for (i = y = 0; i < n; i += image->xsize, y++) {
+                x = n - i;
+                if (x > (int)image->xsize) {
+                    x = image->xsize;
                 }
-            } else {
-                /* Scaled and clipped string data */
-                for (i = x = y = 0; i < n; i++) {
-                    image->image8[y][x] = CLIP8((int)(p[i] * scale + offset));
-                    if (++x >= (int)image->xsize) {
-                        x = 0, y++;
-                    }
-                }
+                memcpy(image->rows_u8[y], p + i, x);
             }
         } else {
-            double value;
-            int bigendian = 0;
-            if (image->type == IMAGING_TYPE_I16) {
-                // I;16*
-                bigendian = isImageI16BigEndian(image);
-            }
+            /* Scaled and clipped string data */
             for (i = x = y = 0; i < n; i++) {
-                set_value_to_item(seq, i);
-                if (scale != 1.0 || offset != 0.0) {
-                    value = value * scale + offset;
-                }
-                if (image->type == IMAGING_TYPE_I16) {
-                    int value_int = CLIP16(round(value));
-                    image->image8[y][x * 2 + (bigendian ? 1 : 0)] =
-                        (UINT8)(value_int & 0xff);
-                    image->image8[y][x * 2 + (bigendian ? 0 : 1)] =
-                        (UINT8)(value_int >> 8);
-                } else {
-                    image->image8[y][x] = (UINT8)CLIP8(value);
-                }
+                image->rows_u8[y][x] = CLIP8((int)(p[i] * scale + offset));
                 if (++x >= (int)image->xsize) {
                     x = 0, y++;
                 }
             }
         }
-    } else {
-        /* 32-bit images */
-        switch (image->type) {
-            case IMAGING_TYPE_INT32:
-                for (i = x = y = 0; i < n; i++) {
-                    double value;
-                    set_value_to_item(seq, i);
-                    image->image32[y][x] = (INT32)(value * scale + offset);
-                    if (++x >= (int)image->xsize) {
-                        x = 0, y++;
-                    }
-                }
-                break;
-            case IMAGING_TYPE_FLOAT32:
-                for (i = x = y = 0; i < n; i++) {
-                    double value;
-                    set_value_to_item(seq, i);
-                    ((FLOAT32 *)image->image32[y])[x] =
-                        (FLOAT32)(value * scale + offset);
-                    if (++x >= (int)image->xsize) {
-                        x = 0, y++;
-                    }
-                }
-                break;
-            default:
-                for (i = x = y = 0; i < n; i++) {
-                    union {
-                        char ink[4];
-                        INT32 inkint;
-                    } u;
+    } else if (image->pixelsize == 1) {
+        for (i = x = y = 0; i < n; i++) {
+            double value;
+            set_value_to_item(seq, i);
+            if (scale != 1.0 || offset != 0.0) {
+                value = value * scale + offset;
+            }
+            image->rows_u8[y][x] = (UINT8)CLIP8(value);
+            if (++x >= (int)image->xsize) {
+                x = 0, y++;
+            }
+        }
+    } else if (image->type == IMAGING_TYPE_I16) {
+        int bigendian = isImageI16BigEndian(image);
+        for (i = x = y = 0; i < n; i++) {
+            double value;
+            set_value_to_item(seq, i);
+            if (scale != 1.0 || offset != 0.0) {
+                value = value * scale + offset;
+            }
+            int value_int = CLIP16(round(value));
+            image->rows_u8[y][x * 2 + (bigendian ? 1 : 0)] = (UINT8)(value_int & 0xff);
+            image->rows_u8[y][x * 2 + (bigendian ? 0 : 1)] = (UINT8)(value_int >> 8);
+            if (++x >= (int)image->xsize) {
+                x = 0, y++;
+            }
+        }
+    } else if (image->type == IMAGING_TYPE_INT32) {
+        for (i = x = y = 0; i < n; i++) {
+            double value;
+            set_value_to_item(seq, i);
+            image->rows_i32[y][x] = (INT32)(value * scale + offset);
+            if (++x >= (int)image->xsize) {
+                x = 0, y++;
+            }
+        }
+    } else if (image->type == IMAGING_TYPE_FLOAT32) {
+        for (i = x = y = 0; i < n; i++) {
+            double value;
+            set_value_to_item(seq, i);
+            image->rows_f32[y][x] = (FLOAT32)(value * scale + offset);
+            if (++x >= (int)image->xsize) {
+                x = 0, y++;
+            }
+        }
+    } else if (image->pixelsize == 4) { /* LCOV_EXCL_LINE */
+        for (i = x = y = 0; i < n; i++) {
+            union {
+                char ink[4];
+                INT32 inkint;
+            } u;
 
-                    u.inkint = 0;
+            u.inkint = 0;
 
-                    op = PySequence_Fast_GET_ITEM(seq, i);
-                    if (!op || !getink(op, image, u.ink)) {
-                        Py_DECREF(seq);
-                        return NULL;
-                    }
-                    /* FIXME: what about scale and offset? */
-                    image->image32[y][x] = u.inkint;
-                    if (++x >= (int)image->xsize) {
-                        x = 0, y++;
-                    }
-                }
-                break;
+            op = PySequence_Fast_GET_ITEM(seq, i);
+            if (!getink(op, image, u.ink)) {
+                Py_DECREF(seq);
+                return NULL;
+            }
+            /* FIXME: what about scale and offset? */
+            image->rows_i32[y][x] = u.inkint;
+            if (++x >= (int)image->xsize) {
+                x = 0, y++;
+            }
         }
     }
 

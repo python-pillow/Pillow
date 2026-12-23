@@ -74,6 +74,35 @@ def test_mode_i16_bytes(mode: str) -> None:
     assert im.get_flattened_data() == (1, 2, 3, 4)
 
 
+def test_mode_L_bytes() -> None:
+    im = Image.new("L", (2, 2), 10)
+    im.putdata(b"\x01\x02\x03")
+    assert im.get_flattened_data() == (1, 2, 3, 10)
+
+
+@pytest.mark.parametrize("data", (b"\x01\x02\xff", [1, 2, 255]))
+@pytest.mark.parametrize(
+    "scale, offset, expected", [(2, 0, (2, 4, 255)), (1, -2, (0, 0, 253))]
+)
+def test_mode_L_scaled(
+    data: bytes | list[int], scale: int, offset: int, expected: tuple[int, ...]
+) -> None:
+    im = Image.new("L", (1, 3))
+    im.putdata(data, scale, offset)
+    assert im.get_flattened_data() == expected
+
+
+def test_mode_i16_offset() -> None:
+    im = Image.new("I;16", (2, 1))
+    im.putdata([255, 65535], offset=1)
+    assert im.get_flattened_data() == (256, 65535)
+
+
+def test_invalid_color() -> None:
+    with pytest.raises(TypeError):
+        Image.new("RGB", (1, 1)).putdata([(1, 2)])
+
+
 def test_mode_F() -> None:
     src = hopper("L")
     data = src.get_flattened_data()

@@ -364,3 +364,19 @@ ICC profiles without a model
 
 When an ICC profile has a manufacturer but no model,
 :py:func:`~PIL.ImageCms.getProfileName` now returns the manufacturer name alone.
+
+16-bit images
+^^^^^^^^^^^^^
+
+:py:meth:`.Image.point` now raises :py:exc:`ValueError` for unsupported
+``I;16`` output modes that could previously cause a crash.
+
+:py:meth:`.Image.transform` now raises :py:exc:`ValueError` for bilinear and
+bicubic interpolation on 16-bit images. Nearest-neighbor sampling remains available.
+
+:py:meth:`.Image.paste` now respects the byte order of 16-bit images when
+pasting a solid color without a mask or with a mode ``1`` mask.
+
+With a mode ``L`` mask, :py:meth:`.Image.paste` now blends whole 16-bit samples
+instead of individual bytes. Masks in modes ``LA``, ``RGBA`` and ``RGBa`` now raise
+:py:exc:`ValueError` for 16-bit destinations.

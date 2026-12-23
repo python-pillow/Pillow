@@ -53,7 +53,7 @@ ImagingRawEncode(Imaging im, ImagingCodecState state, UINT8 *buf, int bytes) {
     while (bytes >= row) {
         state->shuffle(
             ptr,
-            (UINT8 *)im->image[state->y + state->yoff] + state->xoff * im->pixelsize,
+            im->rows_u8[state->y + state->yoff] + state->xoff * im->pixelsize,
             state->xsize
         );
 

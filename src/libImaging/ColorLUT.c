@@ -117,8 +117,8 @@ ImagingColorLUT3D_linear(
 
     ImagingSectionEnter(&cookie);
     for (y = 0; y < imOut->ysize; y++) {
-        UINT8 *rowIn = (UINT8 *)imIn->image[y];
-        char *rowOut = (char *)imOut->image[y];
+        UINT8 *rowIn = imIn->rows_u8[y];
+        UINT8 *rowOut = imOut->rows_u8[y];
         for (x = 0; x < imOut->xsize; x++) {
             UINT32 index1D = rowIn[x * 4 + 0] * scale1D;
             UINT32 index2D = rowIn[x * 4 + 1] * scale2D;
