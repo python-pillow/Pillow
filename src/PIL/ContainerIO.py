@@ -98,9 +98,9 @@ class ContainerIO(IO[AnyStr]):
         :returns: An 8-bit string.
         """
         n = self._read_length(n)
-        data = self.fh.read(n)
-        self.pos += len(data)
-        return data
+        s = self.fh.read(n)
+        self.pos += len(s)
+        return s
 
     def readline(self, n: int = -1) -> AnyStr:
         """
