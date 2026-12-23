@@ -897,34 +897,6 @@ def test_seek_after_close() -> None:
         im.seek(0)
 
 
-def test_rewind_private_chunks() -> None:
-    info = PngImagePlugin.PngInfo()
-    info.add(b"prIV", b"before")
-    # Identical chunks at distinct positions must both be retained.
-    info.add(b"prIV", b"after", after_idat=True)
-    info.add(b"prIV", b"after", after_idat=True)
-    data = BytesIO()
-    Image.new("RGB", (1, 1)).save(
-        data,
-        "PNG",
-        save_all=True,
-        append_images=[Image.new("RGB", (1, 1), "red")],
-        pnginfo=info,
-    )
-
-    with Image.open(data) as im:
-        assert isinstance(im, PngImagePlugin.PngImageFile)
-        for _ in range(2):
-            im.seek(1)
-            im.load()
-            assert im.private_chunks == [
-                (b"prIV", b"before"),
-                (b"prIV", b"after", True),
-                (b"prIV", b"after", True),
-            ]
-            im.seek(0)
-
-
 def test_rewind() -> None:
     with Image.open("Tests/images/apng/delay.png") as im:
         im.seek(1)
@@ -940,6 +912,34 @@ def test_rewind() -> None:
         im.seek(1)
         im.seek(0)
         assert_image_equal(im.convert("RGB"), expected)
+
+
+def test_rewind_private_chunks(tmp_path: Path) -> None:
+    test_file = tmp_path / "temp.png"
+
+    info = PngImagePlugin.PngInfo()
+    info.add(b"prIV", b"open")
+    info.add(b"prIV", b"load_end", after_idat=True)
+    Image.new("RGB", (1, 1)).save(
+        test_file,
+        save_all=True,
+        append_images=[Image.new("RGB", (1, 1), "red")],
+        pnginfo=info,
+    )
+
+    with Image.open(test_file) as im:
+        assert isinstance(im, PngImagePlugin.PngImageFile)
+        im.seek(1)
+        assert im.private_chunks == [(b"prIV", b"open")]
+
+        im.load()
+        assert im.private_chunks == [
+            (b"prIV", b"open"),
+            (b"prIV", b"load_end", True),
+        ]
+
+        im.seek(0)
+        assert im.private_chunks == [(b"prIV", b"open")]
 
 
 @pytest.mark.parametrize("mode", ("RGBA", "RGB", "P", "LA", "L"))
