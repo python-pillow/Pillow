@@ -132,6 +132,8 @@ will be saved, and the following options will also be available.
 BLP
 ^^^
 
+.. deprecated:: 13.1.0
+
 BLP is the Blizzard Mipmap Format, a texture format used in World of
 Warcraft. Pillow supports reading ``JPEG`` Compressed or raw ``BLP1``
 images, and all types of ``BLP2`` images.
