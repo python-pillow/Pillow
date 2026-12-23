@@ -2466,6 +2466,13 @@ class Image:
         if box is None:
             box = (0, 0, *self.size)
 
+        if self.mode in {"La", "RGBa"}:
+            from . import ImageChops
+
+            *colors, alpha = self.split()
+            bands = [ImageChops.darker(channel, alpha) for channel in colors]
+            self = merge(self.mode, (*bands, alpha))
+
         size = tuple(size)
         if self.size == size and box == (0, 0, *self.size):
             return self.copy()
