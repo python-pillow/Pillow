@@ -229,6 +229,14 @@ def test_save_bmp_mask(mode: str) -> None:
         assert reloaded.getchannel("A").getextrema() == (255, 255)
 
 
+@pytest.mark.parametrize("mode", ("LA", "I;16", "CMYK"))
+@pytest.mark.parametrize("size", ((16, 16), (32, 32)))
+def test_save_bmp_unsupported_mode(mode: str, size: tuple[int, int]) -> None:
+    im = Image.new(mode, size)
+    with pytest.raises(OSError, match=f"cannot write mode {mode} as BMP"):
+        im.save(io.BytesIO(), "ico", bitmap_format="bmp", sizes=[(16, 16)])
+
+
 def test_incorrect_size() -> None:
     with Image.open(TEST_ICO_FILE) as im:
         assert isinstance(im, IcoImagePlugin.IcoImageFile)
