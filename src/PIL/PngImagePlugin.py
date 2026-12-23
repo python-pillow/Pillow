@@ -940,6 +940,8 @@ class PngImageFile(ImageFile.SeekableImageFile):
                 self.png.rewind()
                 self.__prepare_idat = self.__rewind_idat
                 self._im = None
+                if self.palette:
+                    self.palette.dirty = 1
                 self.info = self.png.im_info
                 self.tile = self.png.im_tile
                 self.fp = self._fp
