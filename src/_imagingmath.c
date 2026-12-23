@@ -93,7 +93,8 @@
 
 static int
 powi(int x, int y) {
-    double v = pow(x, y) + 0.5;
+    errno = 0;
+    double v = round(pow(x, y));
     if (errno == EDOM) {
         return 0;
     }

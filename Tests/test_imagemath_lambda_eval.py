@@ -80,6 +80,9 @@ def test_ops() -> None:
     )
     assert pixel(ImageMath.lambda_eval(lambda args: args["B"] ** 2, **images)) == "I 4"
     assert (
+        pixel(ImageMath.lambda_eval(lambda args: (-args["B"]) ** 1, **images)) == "I -2"
+    )
+    assert (
         pixel(ImageMath.lambda_eval(lambda args: args["B"] ** 33, **images))
         == "I 2147483647"
     )
