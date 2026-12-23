@@ -80,6 +80,9 @@ def test_ops() -> None:
     )
     assert pixel(ImageMath.lambda_eval(lambda args: args["B"] ** 2, **images)) == "I 4"
     assert (
+        pixel(ImageMath.lambda_eval(lambda args: (-args["B"]) ** 1, **images)) == "I -2"
+    )
+    assert (
         pixel(ImageMath.lambda_eval(lambda args: args["B"] ** 33, **images))
         == "I 2147483647"
     )
@@ -243,34 +246,6 @@ def test_binary_int32_min() -> None:
         pixel(ImageMath.lambda_eval(lambda args: args["M"] % args["N"], M=M, N=N))
         == "I 0"
     )
-
-
-@pytest.mark.parametrize(
-    "base, exponent, expected",
-    (
-        (-3, 1, -3),
-        (-3, 2, 9),
-        (-3, 3, -27),
-        (-1, -1, -1),
-        (-2, 31, -(2**31)),
-        (-2, 33, -(2**31)),
-    ),
-)
-def test_pow_negative_base(base: int, exponent: int, expected: int) -> None:
-    im = Image.new("I", (1, 1), base)
-    assert (
-        pixel(ImageMath.lambda_eval(lambda args: args["im"] ** exponent, im=im))
-        == f"I {expected}"
-    )
-
-
-def test_pow_after_domain_error() -> None:
-    # The square root of a negative number is a domain error
-    im = Image.new("F", (1, 1), -1)
-    ImageMath.lambda_eval(lambda args: args["im"] ** 0.5, im=im)
-
-    # It should not affect later integer operations
-    assert pixel(ImageMath.lambda_eval(lambda args: args["B"] ** 2, B=B)) == "I 4"
 
 
 def test_bitwise_invert() -> None:

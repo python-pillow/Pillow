@@ -112,18 +112,6 @@ Reading trailing chunks now stops at an invalid chunk identifier, including when
 :py:data:`.ImageFile.LOAD_TRUNCATED_IMAGES` is enabled. This avoids parsing long
 runs of zero padding as individual chunks after the image data.
 
-ImageMath integer operations
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-Dividing the minimum 32-bit integer by -1 in :py:mod:`~PIL.ImageMath`, or taking the
-modulo, overflowed and could crash the Python process. Division now returns the minimum
-32-bit integer, and modulo returns 0.
-
-Raising integers to a power returned a value one too high for negative results, e.g.
-``(-3) ** 3`` gave -26. It could also return 0 for every pixel, if an earlier
-floating point operation had a domain error, such as the square root of a negative
-number. These have been fixed.
-
 Reducing by large factors
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 

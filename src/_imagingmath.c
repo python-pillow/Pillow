@@ -93,10 +93,8 @@
 
 static int
 powi(int x, int y) {
-    // Clear any error left by an earlier operation
     errno = 0;
-    // Use floor() so that negative values are also rounded to the nearest integer
-    double v = floor(pow(x, y) + 0.5);
+    double v = round(pow(x, y));
     if (errno == EDOM) {
         return 0;
     }
