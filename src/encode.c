@@ -1214,9 +1214,7 @@ PyImaging_Jpeg2KEncoderNew(PyObject *self, PyObject *args) {
     context->format = codec_format;
     context->offset_x = context->offset_y = 0;
 
-    if (j2k_decode_coord_tuple(
-            offset, &context->offset_x, &context->offset_y
-        ) < 0 ||
+    if (j2k_decode_coord_tuple(offset, &context->offset_x, &context->offset_y) < 0 ||
         j2k_decode_coord_tuple(
             tile_offset, &context->tile_offset_x, &context->tile_offset_y
         ) < 0 ||
@@ -1276,9 +1274,8 @@ PyImaging_Jpeg2KEncoderNew(PyObject *self, PyObject *args) {
 
     context->num_resolutions = num_resolutions;
 
-    if (j2k_decode_coord_tuple(
-            cblk_size, &context->cblk_width, &context->cblk_height
-        ) < 0 ||
+    if (j2k_decode_coord_tuple(cblk_size, &context->cblk_width, &context->cblk_height) <
+            0 ||
         j2k_decode_coord_tuple(
             precinct_size, &context->precinct_width, &context->precinct_height
         ) < 0) {
