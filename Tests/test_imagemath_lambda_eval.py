@@ -19,6 +19,7 @@ B = Image.new("L", (1, 1), 2)
 Z = Image.new("L", (1, 1), 0)  # Z for zero
 F = Image.new("F", (1, 1), 3)
 I = Image.new("I", (1, 1), 4)  # noqa: E741
+M = Image.new("I", (1, 1), -(2**31))
 
 A2 = A.resize((2, 2))
 B2 = B.resize((2, 2))
@@ -209,6 +210,14 @@ def test_abs() -> None:
     assert pixel(ImageMath.lambda_eval(lambda args: abs(args["B"]), B=B)) == "I 2"
 
 
+def test_unary_int32_min() -> None:
+    with pytest.raises(ValueError, match="value too large"):
+        ImageMath.lambda_eval(lambda args: -args["M"], M=M)
+
+    with pytest.raises(ValueError, match="value too large"):
+        ImageMath.lambda_eval(lambda args: abs(args["M"]), M=M)
+
+
 def test_binary_mod() -> None:
     assert (
         pixel(ImageMath.lambda_eval(lambda args: args["A"] % args["A"], A=A)) == "I 0"
@@ -236,7 +245,6 @@ def test_binary_mod() -> None:
 
 def test_binary_int32_min() -> None:
     # INT32_MIN / -1 does not fit in 32 bits
-    M = Image.new("I", (1, 1), -(2**31))
     N = Image.new("I", (1, 1), -1)
     assert (
         pixel(ImageMath.lambda_eval(lambda args: args["M"] / args["N"], M=M, N=N))
@@ -246,6 +254,21 @@ def test_binary_int32_min() -> None:
         pixel(ImageMath.lambda_eval(lambda args: args["M"] % args["N"], M=M, N=N))
         == "I 0"
     )
+    with pytest.raises(ValueError, match="value too large"):
+        assert (
+            pixel(ImageMath.lambda_eval(lambda args: args["M"] + args["M"], M=M))
+            == "I -2147483648"
+        )
+    with pytest.raises(ValueError, match="value too large"):
+        assert (
+            pixel(ImageMath.lambda_eval(lambda args: 0 - args["M"], M=M))
+            == "I -2147483648"
+        )
+    with pytest.raises(ValueError, match="value too large"):
+        assert (
+            pixel(ImageMath.lambda_eval(lambda args: args["M"] * args["M"], M=M))
+            == "I -2147483648"
+        )
 
 
 def test_bitwise_invert() -> None:
@@ -316,6 +339,10 @@ def test_bitwise_leftshift() -> None:
     assert pixel(ImageMath.lambda_eval(lambda args: args["Z"] << 1, Z=Z)) == "I 0"
     assert pixel(ImageMath.lambda_eval(lambda args: args["A"] << 0, A=A)) == "I 1"
     assert pixel(ImageMath.lambda_eval(lambda args: args["A"] << 1, A=A)) == "I 2"
+    with pytest.raises(ValueError, match="negative shift count"):
+        ImageMath.lambda_eval(lambda args: args["A"] << -1, A=A)
+    with pytest.raises(ValueError, match="shift count too large"):
+        ImageMath.lambda_eval(lambda args: args["A"] << 32, A=A)
 
 
 def test_bitwise_rightshift() -> None:
@@ -323,6 +350,10 @@ def test_bitwise_rightshift() -> None:
     assert pixel(ImageMath.lambda_eval(lambda args: args["Z"] >> 1, Z=Z)) == "I 0"
     assert pixel(ImageMath.lambda_eval(lambda args: args["A"] >> 0, A=A)) == "I 1"
     assert pixel(ImageMath.lambda_eval(lambda args: args["A"] >> 1, A=A)) == "I 0"
+    with pytest.raises(ValueError, match="negative shift count"):
+        ImageMath.lambda_eval(lambda args: args["A"] >> -1, A=A)
+    with pytest.raises(ValueError, match="shift count too large"):
+        ImageMath.lambda_eval(lambda args: args["A"] >> 32, A=A)
 
 
 def test_logical_eq() -> None:
