@@ -92,6 +92,10 @@ PyImaging_MapBuffer(PyObject *self, PyObject *args) {
     } else {
         pixelsize = 4;
     }
+    if (xsize > INT_MAX / pixelsize) {
+        PyErr_SetString(PyExc_MemoryError, "Integer overflow in xsize");
+        return NULL;
+    }
     if (stride <= xsize * pixelsize) {
         stride = xsize * pixelsize;
     }

@@ -68,10 +68,10 @@ encode_bc1_color(Imaging im, ImagingCodecState state, UINT8 *dst, int separate_a
 
             for (k = 0; k < 3; k++) {
                 current_rgba->color[k] =
-                    (UINT8)im->image[y][x + (im->pixelsize == 1 ? 0 : k)];
+                    im->rows_u8[y][x + (im->pixelsize == 1 ? 0 : k)];
             }
             if (separate_alpha) {
-                if ((UINT8)im->image[y][x + 3] == 0) {
+                if (im->rows_u8[y][x + 3] == 0) {
                     current_rgba->color[3] = 0;
                     transparency = 1;
                     continue;
@@ -168,7 +168,7 @@ encode_bc2_block(Imaging im, ImagingCodecState state, UINT8 *dst) {
                 continue;
             }
 
-            current_alpha = (UINT8)im->image[y][x + 3];
+            current_alpha = im->rows_u8[y][x + 3];
             block[i + j * 4] = current_alpha;
         }
     }
@@ -202,7 +202,7 @@ encode_bc3_alpha(Imaging im, ImagingCodecState state, UINT8 *dst, int o) {
                 continue;
             }
 
-            current_alpha = (UINT8)im->image[y][x + o];
+            current_alpha = im->rows_u8[y][x + o];
             block[i + j * 4] = current_alpha;
 
             if (first || current_alpha < alpha_min) {

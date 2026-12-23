@@ -117,7 +117,7 @@ def test_16bit() -> None:
     with Image.open("Tests/images/16bit.cropped.tif") as img:
         np_img = numpy.array(img)
         _test_img_equals_nparray(img, np_img)
-    assert np_img.dtype == numpy.dtype("<u2")
+    assert np_img.dtype == numpy.uint16
 
 
 def test_1bit() -> None:
@@ -128,6 +128,16 @@ def test_1bit() -> None:
     assert img.mode == "1"
     arr_back = numpy.array(img)
     numpy.testing.assert_array_equal(arr, arr_back)
+
+
+@pytest.mark.parametrize("dtype, inferred", (("<u2", "I;16"), (">u2", "I;16B")))
+def test_fromarray_uint16(dtype: str, inferred: str) -> None:
+    data = numpy.array([[0x1234, 0xABCD]], dtype=dtype)
+    assert Image.fromarray(data).mode == inferred
+    for mode in ("I;16", "I;16L", "I;16B", "I;16N"):
+        im = Image.fromarray(data, mode)
+        assert im.mode == mode
+        assert im.get_flattened_data() == (0x1234, 0xABCD)
 
 
 def test_save_tiff_uint16() -> None:
@@ -153,9 +163,10 @@ def test_save_tiff_uint16() -> None:
         ("RGBX", numpy.uint8),
         ("CMYK", numpy.uint8),
         ("YCbCr", numpy.uint8),
-        ("I;16", "<u2"),
-        ("I;16B", ">u2"),
-        ("I;16L", "<u2"),
+        ("I;16", numpy.uint16),
+        ("I;16B", numpy.uint16),
+        ("I;16L", numpy.uint16),
+        ("I;16N", numpy.uint16),
         ("HSV", numpy.uint8),
     ),
 )

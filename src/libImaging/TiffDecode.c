@@ -310,7 +310,7 @@ _decodeAsRGBA(Imaging im, ImagingCodecState state, TIFF *tiff) {
              current_row < MIN((INT32)rows_per_block, state->ysize - state->y);
              current_row++) {
             state->shuffle(
-                (UINT8 *)im->image[state->y + state->yoff + current_row] +
+                im->rows_u8[state->y + state->yoff + current_row] +
                     state->xoff * im->pixelsize,
                 state->buffer + current_row * row_byte_size,
                 state->xsize
@@ -417,7 +417,7 @@ _decodeTile(
                 // iterate over each line in the tile and stuff data into image
                 for (tile_y = 0; tile_y < current_tile_length; tile_y++) {
                     shuffler(
-                        (UINT8 *)im->image[tile_y + y] + x * im->pixelsize,
+                        im->rows_u8[tile_y + y] + x * im->pixelsize,
                         state->buffer + tile_y * row_byte_size,
                         current_tile_width
                     );
@@ -514,7 +514,7 @@ _decodeStrip(
                  strip_row < MIN((INT32)rows_per_strip, state->ysize - state->y);
                  strip_row++) {
                 shuffler(
-                    (UINT8 *)im->image[state->y + state->yoff + strip_row] +
+                    im->rows_u8[state->y + state->yoff + strip_row] +
                         state->xoff * im->pixelsize,
                     state->buffer + strip_row * row_byte_size,
                     state->xsize
@@ -660,8 +660,8 @@ ImagingLibTiffDecode(
                     );
 
                     for (y = state->yoff; y < state->ysize; y++) {
-                        UINT8 *ptr = (UINT8 *)im->image[y + state->yoff] +
-                                     state->xoff * im->pixelsize;
+                        UINT8 *ptr =
+                            im->rows_u8[y + state->yoff] + state->xoff * im->pixelsize;
                         shuffle(ptr, ptr, state->xsize);
                     }
                 }

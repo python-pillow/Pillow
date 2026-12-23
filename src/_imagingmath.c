@@ -26,27 +26,27 @@
 
 // Contract: `out` is the same size and type as `im1`,
 //           and a different image.
-#define UNOP(name, op, type)                           \
-    static void name(Imaging out, Imaging im1) {       \
-        int xsize = out->xsize;                        \
-        for (int y = 0; y < out->ysize; y++) {         \
-            type *restrict p0 = (type *)out->image[y]; \
-            type *restrict p1 = (type *)im1->image[y]; \
-            for (int x = 0; x < xsize; x++) {          \
-                *p0 = op(type, *p1);                   \
-                p0++;                                  \
-                p1++;                                  \
-            }                                          \
-        }                                              \
+#define UNOP(name, op, type, rows)               \
+    static void name(Imaging out, Imaging im1) { \
+        int xsize = out->xsize;                  \
+        for (int y = 0; y < out->ysize; y++) {   \
+            type *restrict p0 = out->rows[y];    \
+            type *restrict p1 = im1->rows[y];    \
+            for (int x = 0; x < xsize; x++) {    \
+                *p0 = op(type, *p1);             \
+                p0++;                            \
+                p1++;                            \
+            }                                    \
+        }                                        \
     }
 
-#define BINOP(name, op, type)                                 \
+#define BINOP(name, op, type, rows)                           \
     static void name(Imaging out, Imaging im1, Imaging im2) { \
         int xsize = out->xsize;                               \
         for (int y = 0; y < out->ysize; y++) {                \
-            type *restrict p0 = (type *)out->image[y];        \
-            type *restrict p1 = (type *)im1->image[y];        \
-            type *restrict p2 = (type *)im2->image[y];        \
+            type *restrict p0 = out->rows[y];                 \
+            type *restrict p1 = im1->rows[y];                 \
+            type *restrict p2 = im2->rows[y];                 \
             for (int x = 0; x < xsize; x++) {                 \
                 *p0 = op(type, *p1, *p2);                     \
                 p0++;                                         \
@@ -114,54 +114,54 @@ powi(int x, int y) {
 #define GT(type, v1, v2) (v1) > (v2)
 #define GE(type, v1, v2) (v1) >= (v2)
 
-UNOP(abs_I, ABS_I, INT32)
-UNOP(neg_I, NEG, INT32)
+UNOP(abs_I, ABS_I, INT32, rows_i32)
+UNOP(neg_I, NEG, INT32, rows_i32)
 
-BINOP(add_I, ADD, INT32)
-BINOP(sub_I, SUB, INT32)
-BINOP(mul_I, MUL, INT32)
-BINOP(div_I, DIV_I, INT32)
-BINOP(mod_I, MOD_I, INT32)
-BINOP(pow_I, POW_I, INT32)
-BINOP(diff_I, DIFF_I, INT32)
+BINOP(add_I, ADD, INT32, rows_i32)
+BINOP(sub_I, SUB, INT32, rows_i32)
+BINOP(mul_I, MUL, INT32, rows_i32)
+BINOP(div_I, DIV_I, INT32, rows_i32)
+BINOP(mod_I, MOD_I, INT32, rows_i32)
+BINOP(pow_I, POW_I, INT32, rows_i32)
+BINOP(diff_I, DIFF_I, INT32, rows_i32)
 
-UNOP(invert_I, INVERT, INT32)
-BINOP(and_I, AND, INT32)
-BINOP(or_I, OR, INT32)
-BINOP(xor_I, XOR, INT32)
-BINOP(lshift_I, LSHIFT, INT32)
-BINOP(rshift_I, RSHIFT, INT32)
+UNOP(invert_I, INVERT, INT32, rows_i32)
+BINOP(and_I, AND, INT32, rows_i32)
+BINOP(or_I, OR, INT32, rows_i32)
+BINOP(xor_I, XOR, INT32, rows_i32)
+BINOP(lshift_I, LSHIFT, INT32, rows_i32)
+BINOP(rshift_I, RSHIFT, INT32, rows_i32)
 
-BINOP(min_I, MINOP, INT32)
-BINOP(max_I, MAXOP, INT32)
+BINOP(min_I, MINOP, INT32, rows_i32)
+BINOP(max_I, MAXOP, INT32, rows_i32)
 
-BINOP(eq_I, EQ, INT32)
-BINOP(ne_I, NE, INT32)
-BINOP(lt_I, LT, INT32)
-BINOP(le_I, LE, INT32)
-BINOP(gt_I, GT, INT32)
-BINOP(ge_I, GE, INT32)
+BINOP(eq_I, EQ, INT32, rows_i32)
+BINOP(ne_I, NE, INT32, rows_i32)
+BINOP(lt_I, LT, INT32, rows_i32)
+BINOP(le_I, LE, INT32, rows_i32)
+BINOP(gt_I, GT, INT32, rows_i32)
+BINOP(ge_I, GE, INT32, rows_i32)
 
-UNOP(abs_F, ABS_F, FLOAT32)
-UNOP(neg_F, NEG, FLOAT32)
+UNOP(abs_F, ABS_F, FLOAT32, rows_f32)
+UNOP(neg_F, NEG, FLOAT32, rows_f32)
 
-BINOP(add_F, ADD, FLOAT32)
-BINOP(sub_F, SUB, FLOAT32)
-BINOP(mul_F, MUL, FLOAT32)
-BINOP(div_F, DIV_F, FLOAT32)
-BINOP(mod_F, MOD_F, FLOAT32)
-BINOP(pow_F, POW_F, FLOAT32)
-BINOP(diff_F, DIFF_F, FLOAT32)
+BINOP(add_F, ADD, FLOAT32, rows_f32)
+BINOP(sub_F, SUB, FLOAT32, rows_f32)
+BINOP(mul_F, MUL, FLOAT32, rows_f32)
+BINOP(div_F, DIV_F, FLOAT32, rows_f32)
+BINOP(mod_F, MOD_F, FLOAT32, rows_f32)
+BINOP(pow_F, POW_F, FLOAT32, rows_f32)
+BINOP(diff_F, DIFF_F, FLOAT32, rows_f32)
 
-BINOP(min_F, MINOP, FLOAT32)
-BINOP(max_F, MAXOP, FLOAT32)
+BINOP(min_F, MINOP, FLOAT32, rows_f32)
+BINOP(max_F, MAXOP, FLOAT32, rows_f32)
 
-BINOP(eq_F, EQ, FLOAT32)
-BINOP(ne_F, NE, FLOAT32)
-BINOP(lt_F, LT, FLOAT32)
-BINOP(le_F, LE, FLOAT32)
-BINOP(gt_F, GT, FLOAT32)
-BINOP(ge_F, GE, FLOAT32)
+BINOP(eq_F, EQ, FLOAT32, rows_f32)
+BINOP(ne_F, NE, FLOAT32, rows_f32)
+BINOP(lt_F, LT, FLOAT32, rows_f32)
+BINOP(le_F, LE, FLOAT32, rows_f32)
+BINOP(gt_F, GT, FLOAT32, rows_f32)
+BINOP(ge_F, GE, FLOAT32, rows_f32)
 
 /**
  * Apply an unary operation to the input image and store the result in the output image.

@@ -59,7 +59,7 @@ ImagingEffectMandelbrot(int xsize, int ysize, double extent[4], int quality) {
     radius = 100.0;
 
     for (y = 0; y < ysize; y++) {
-        UINT8 *buf = im->image8[y];
+        UINT8 *buf = im->rows_u8[y];
         for (x = 0; x < xsize; x++) {
             x1 = y1 = xi2 = yi2 = 0.0;
             cr = x * dr + extent[0];
@@ -109,7 +109,7 @@ ImagingEffectNoise(int xsize, int ysize, float sigma) {
     nextok = 0;
 
     for (y = 0; y < imOut->ysize; y++) {
-        UINT8 *out = imOut->image8[y];
+        UINT8 *out = imOut->rows_u8[y];
         for (x = 0; x < imOut->xsize; x++) {
             if (nextok) {
                 this = next;
@@ -153,21 +153,21 @@ ImagingEffectSpread(Imaging imIn, int distance) {
         return NULL;
     }
 
-#define SPREAD(type)                                                              \
+#define SPREAD(type, rows)                                                        \
     if (distance == 0) {                                                          \
         for (y = 0; y < imOut->ysize; y++) {                                      \
             memcpy(imOut->image[y], imIn->image[y], imIn->linesize);              \
         }                                                                         \
     } else {                                                                      \
         for (y = 0; y < imOut->ysize; y++) {                                      \
-            type *out = (type *)imOut->image[y];                                  \
-            type *in = (type *)imIn->image[y];                                    \
+            type *out = imOut->rows[y];                                           \
+            type *in = imIn->rows[y];                                             \
             for (x = 0; x < imOut->xsize; x++) {                                  \
                 int xx = x + (rand() % distance) - distance / 2;                  \
                 int yy = y + (rand() % distance) - distance / 2;                  \
                 if (xx >= 0 && xx < imIn->xsize && yy >= 0 && yy < imIn->ysize) { \
-                    ((type *)imOut->image[yy])[xx] = in[x];                       \
-                    out[x] = ((type *)imIn->image[yy])[xx];                       \
+                    imOut->rows[yy][xx] = in[x];                                  \
+                    out[x] = imIn->rows[yy][xx];                                  \
                 } else {                                                          \
                     out[x] = in[x];                                               \
                 }                                                                 \
@@ -176,11 +176,11 @@ ImagingEffectSpread(Imaging imIn, int distance) {
     }
 
     if (imIn->pixelsize == 1) {
-        SPREAD(UINT8);
+        SPREAD(UINT8, rows_u8);
     } else if (imIn->pixelsize == 2) {
-        SPREAD(UINT16);
+        SPREAD(UINT16, rows_u16);
     } else {
-        SPREAD(INT32);
+        SPREAD(INT32, rows_i32);
     }
 
     ImagingCopyPalette(imOut, imIn);

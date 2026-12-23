@@ -283,7 +283,7 @@ ImagingSgiRleDecode(Imaging im, ImagingCodecState state, UINT8 *buf, Py_ssize_t 
         }
 
         /* store decompressed data in image */
-        state->shuffle((UINT8 *)im->image[state->y], state->buffer, im->xsize);
+        state->shuffle(im->rows_u8[state->y], state->buffer, im->xsize);
     }
 
 sgi_finish_decode:;

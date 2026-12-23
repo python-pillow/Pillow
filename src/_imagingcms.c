@@ -226,9 +226,9 @@ findLCMStype(const char *const mode_name) {
             return TYPE_CMYK_8;
         case IMAGING_MODE_I_16:
         case IMAGING_MODE_I_16L:
-            return TYPE_GRAY_16;
         case IMAGING_MODE_I_16B:
-            return TYPE_GRAY_16_SE;
+        case IMAGING_MODE_I_16N:
+            return TYPE_GRAY_16;
         case IMAGING_MODE_YCbCr:
             return TYPE_YCbCr_8;
         case IMAGING_MODE_LAB:

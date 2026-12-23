@@ -639,8 +639,7 @@ ImagingLibTiffEncode(Imaging im, ImagingCodecState state, UINT8 *buffer, int byt
         while (state->y < state->ysize) {
             state->shuffle(
                 state->buffer,
-                (UINT8 *)im->image[state->y + state->yoff] +
-                    state->xoff * im->pixelsize,
+                im->rows_u8[state->y + state->yoff] + state->xoff * im->pixelsize,
                 state->xsize
             );
 

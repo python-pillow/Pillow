@@ -89,43 +89,43 @@ ImagingExpand(Imaging imIn, int margin) {
         return NULL;
     }
 
-#define EXPAND_LINE(type, yin, yout)                     \
-    {                                                    \
-        const type *in = (const type *)imIn->image[yin]; \
-        type *out = (type *)imOut->image[yout];          \
-        for (x = 0; x < margin; x++) {                   \
-            out[x] = in[0];                              \
-        }                                                \
-        for (x = 0; x < xsize; x++) {                    \
-            out[x + margin] = in[x];                     \
-        }                                                \
-        for (x = 0; x < margin; x++) {                   \
-            out[margin + xsize + x] = in[xsize - 1];     \
-        }                                                \
+#define EXPAND_LINE(type, rows, yin, yout)           \
+    {                                                \
+        const type *in = imIn->rows[yin];            \
+        type *out = imOut->rows[yout];               \
+        for (x = 0; x < margin; x++) {               \
+            out[x] = in[0];                          \
+        }                                            \
+        for (x = 0; x < xsize; x++) {                \
+            out[x + margin] = in[x];                 \
+        }                                            \
+        for (x = 0; x < margin; x++) {               \
+            out[margin + xsize + x] = in[xsize - 1]; \
+        }                                            \
     }
 
-#define EXPAND(type)                                          \
-    {                                                         \
-        for (y = 0; y < margin; y++) {                        \
-            EXPAND_LINE(type, 0, y);                          \
-        }                                                     \
-        for (y = 0; y < ysize; y++) {                         \
-            EXPAND_LINE(type, y, y + margin);                 \
-        }                                                     \
-        for (y = 0; y < margin; y++) {                        \
-            EXPAND_LINE(type, ysize - 1, margin + ysize + y); \
-        }                                                     \
+#define EXPAND(type, rows)                                          \
+    {                                                               \
+        for (y = 0; y < margin; y++) {                              \
+            EXPAND_LINE(type, rows, 0, y);                          \
+        }                                                           \
+        for (y = 0; y < ysize; y++) {                               \
+            EXPAND_LINE(type, rows, y, y + margin);                 \
+        }                                                           \
+        for (y = 0; y < margin; y++) {                              \
+            EXPAND_LINE(type, rows, ysize - 1, margin + ysize + y); \
+        }                                                           \
     }
 
     ImagingSectionEnter(&cookie);
     MUTEX_LOCK(&imIn->mutex);
 
-    if (imIn->type == IMAGING_TYPE_I16) {
-        EXPAND(UINT16);
-    } else if (imIn->image8) {
-        EXPAND(UINT8);
-    } else {
-        EXPAND(INT32);
+    if (imIn->pixelsize == 1) {
+        EXPAND(UINT8, rows_u8);
+    } else if (imIn->pixelsize == 2) {
+        EXPAND(UINT16, rows_u16);
+    } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
+        EXPAND(INT32, rows_i32);
     }
     MUTEX_UNLOCK(&imIn->mutex);
     ImagingSectionLeave(&cookie);
@@ -136,15 +136,10 @@ ImagingExpand(Imaging imIn, int margin) {
 }
 
 float
-kernel_i16(int size, UINT8 *in0, int x, const float *kernel, int bigendian) {
-    int i;
+kernel_i16(int size, UINT16 *in0, int x, const float *kernel) {
     float result = 0;
-    int half_size = (size - 1) / 2;
-    for (i = 0; i < size; i++) {
-        int x1 = x + i - half_size;
-        result += (float)(in0[x1 * 2 + (bigendian ? 1 : 0)] +
-                          (in0[x1 * 2 + (bigendian ? 0 : 1)] << 8)) *
-                  kernel[i];
+    for (int i = 0; i < size; i++) {
+        result += in0[x + i - (size - 1) / 2] * kernel[i];
     }
     return result;
 }
@@ -171,10 +166,10 @@ ImagingFilter3x3(Imaging imOut, Imaging im, const float *kernel, float offset) {
     if (im->bands == 1) {
         if (im->type == IMAGING_TYPE_INT32) {
             for (y = 1; y < ysize - 1; y++) {
-                INT32 *restrict in_1 = (INT32 *)im->image[y - 1];
-                INT32 *restrict in0 = (INT32 *)im->image[y];
-                INT32 *restrict in1 = (INT32 *)im->image[y + 1];
-                INT32 *restrict out = (INT32 *)imOut->image[y];
+                INT32 *restrict in_1 = im->rows_i32[y - 1];
+                INT32 *restrict in0 = im->rows_i32[y];
+                INT32 *restrict in1 = im->rows_i32[y + 1];
+                INT32 *restrict out = imOut->rows_i32[y];
 
                 out[0] = in0[0];
                 for (x = 1; x < xsize - 1; x++) {
@@ -189,36 +184,31 @@ ImagingFilter3x3(Imaging imOut, Imaging im, const float *kernel, float offset) {
         } else if (im->type == IMAGING_TYPE_I16) {
             // Add one time for rounding
             offset += 0.5;
-            int bigendian = isImageI16BigEndian(im);
             for (y = 1; y < ysize - 1; y++) {
-                UINT8 *restrict in_1 = (UINT8 *)im->image[y - 1];
-                UINT8 *restrict in0 = (UINT8 *)im->image[y];
-                UINT8 *restrict in1 = (UINT8 *)im->image[y + 1];
-                UINT8 *restrict out = (UINT8 *)imOut->image[y];
+                UINT16 *restrict in_1 = im->rows_u16[y - 1];
+                UINT16 *restrict in0 = im->rows_u16[y];
+                UINT16 *restrict in1 = im->rows_u16[y + 1];
+                UINT16 *restrict out = imOut->rows_u16[y];
 
                 out[0] = in0[0];
-                out[1] = in0[1];
                 for (x = 1; x < xsize - 1; x++) {
                     float ss = offset;
-                    ss += kernel_i16(3, in1, x, &kernel[0], bigendian);
-                    ss += kernel_i16(3, in0, x, &kernel[3], bigendian);
-                    ss += kernel_i16(3, in_1, x, &kernel[6], bigendian);
+                    ss += kernel_i16(3, in1, x, &kernel[0]);
+                    ss += kernel_i16(3, in0, x, &kernel[3]);
+                    ss += kernel_i16(3, in_1, x, &kernel[6]);
                     // NOT rounding here because `offset` already has a +0.5 bias.
-                    int ss_int = clip16(ss);
-                    out[x * 2 + (bigendian ? 1 : 0)] = (UINT8)(ss_int & 0xff);
-                    out[x * 2 + (bigendian ? 0 : 1)] = (UINT8)(ss_int >> 8);
+                    out[x] = clip16(ss);
                 }
-                out[x * 2] = in0[x * 2];
-                out[x * 2 + 1] = in0[x * 2 + 1];
+                out[x] = in0[x];
             }
         } else {
             // Add one time for rounding
             offset += 0.5;
             for (y = 1; y < ysize - 1; y++) {
-                UINT8 *restrict in_1 = (UINT8 *)im->image[y - 1];
-                UINT8 *restrict in0 = (UINT8 *)im->image[y];
-                UINT8 *restrict in1 = (UINT8 *)im->image[y + 1];
-                UINT8 *restrict out = (UINT8 *)imOut->image[y];
+                UINT8 *restrict in_1 = im->rows_u8[y - 1];
+                UINT8 *restrict in0 = im->rows_u8[y];
+                UINT8 *restrict in1 = im->rows_u8[y + 1];
+                UINT8 *restrict out = imOut->rows_u8[y];
 
                 out[0] = in0[0];
                 for (x = 1; x < xsize - 1; x++) {
@@ -231,14 +221,14 @@ ImagingFilter3x3(Imaging imOut, Imaging im, const float *kernel, float offset) {
                 out[x] = in0[x];
             }
         }
-    } else {
+    } else if (im->pixelsize == 4) { /* LCOV_EXCL_LINE */
         // Add one time for rounding
         offset += 0.5;
         for (y = 1; y < ysize - 1; y++) {
-            UINT8 *restrict in_1 = (UINT8 *)im->image[y - 1];
-            UINT8 *restrict in0 = (UINT8 *)im->image[y];
-            UINT8 *restrict in1 = (UINT8 *)im->image[y + 1];
-            UINT8 *restrict out = (UINT8 *)imOut->image[y];
+            UINT8 *restrict in_1 = im->rows_u8[y - 1];
+            UINT8 *restrict in0 = im->rows_u8[y];
+            UINT8 *restrict in1 = im->rows_u8[y + 1];
+            UINT8 *restrict out = imOut->rows_u8[y];
 
             memcpy(out, in0, sizeof(UINT32));
             if (im->bands == 2) {
@@ -327,12 +317,12 @@ ImagingFilter5x5(Imaging imOut, Imaging im, const float *kernel, float offset) {
     if (im->bands == 1) {
         if (im->type == IMAGING_TYPE_INT32) {
             for (y = 2; y < ysize - 2; y++) {
-                INT32 *restrict in_2 = (INT32 *)im->image[y - 2];
-                INT32 *restrict in_1 = (INT32 *)im->image[y - 1];
-                INT32 *restrict in0 = (INT32 *)im->image[y];
-                INT32 *restrict in1 = (INT32 *)im->image[y + 1];
-                INT32 *restrict in2 = (INT32 *)im->image[y + 2];
-                INT32 *restrict out = (INT32 *)imOut->image[y];
+                INT32 *restrict in_2 = im->rows_i32[y - 2];
+                INT32 *restrict in_1 = im->rows_i32[y - 1];
+                INT32 *restrict in0 = im->rows_i32[y];
+                INT32 *restrict in1 = im->rows_i32[y + 1];
+                INT32 *restrict in2 = im->rows_i32[y + 2];
+                INT32 *restrict out = imOut->rows_i32[y];
 
                 out[0] = in0[0];
                 out[1] = in0[1];
@@ -351,46 +341,39 @@ ImagingFilter5x5(Imaging imOut, Imaging im, const float *kernel, float offset) {
         } else if (im->type == IMAGING_TYPE_I16) {
             // Add one time for rounding
             offset += 0.5;
-            int bigendian = isImageI16BigEndian(im);
             for (y = 2; y < ysize - 2; y++) {
-                UINT8 *restrict in_2 = (UINT8 *)im->image[y - 2];
-                UINT8 *restrict in_1 = (UINT8 *)im->image[y - 1];
-                UINT8 *restrict in0 = (UINT8 *)im->image[y];
-                UINT8 *restrict in1 = (UINT8 *)im->image[y + 1];
-                UINT8 *restrict in2 = (UINT8 *)im->image[y + 2];
-                UINT8 *restrict out = (UINT8 *)imOut->image[y];
+                UINT16 *restrict in_2 = im->rows_u16[y - 2];
+                UINT16 *restrict in_1 = im->rows_u16[y - 1];
+                UINT16 *restrict in0 = im->rows_u16[y];
+                UINT16 *restrict in1 = im->rows_u16[y + 1];
+                UINT16 *restrict in2 = im->rows_u16[y + 2];
+                UINT16 *restrict out = imOut->rows_u16[y];
 
                 out[0] = in0[0];
                 out[1] = in0[1];
-                out[2] = in0[2];
-                out[3] = in0[3];
                 for (x = 2; x < xsize - 2; x++) {
                     float ss = offset;
-                    ss += kernel_i16(5, in2, x, &kernel[0], bigendian);
-                    ss += kernel_i16(5, in1, x, &kernel[5], bigendian);
-                    ss += kernel_i16(5, in0, x, &kernel[10], bigendian);
-                    ss += kernel_i16(5, in_1, x, &kernel[15], bigendian);
-                    ss += kernel_i16(5, in_2, x, &kernel[20], bigendian);
+                    ss += kernel_i16(5, in2, x, &kernel[0]);
+                    ss += kernel_i16(5, in1, x, &kernel[5]);
+                    ss += kernel_i16(5, in0, x, &kernel[10]);
+                    ss += kernel_i16(5, in_1, x, &kernel[15]);
+                    ss += kernel_i16(5, in_2, x, &kernel[20]);
                     // NOT rounding here because `offset` already has a +0.5 bias.
-                    int ss_int = clip16(ss);
-                    out[x * 2 + (bigendian ? 1 : 0)] = (UINT8)(ss_int & 0xff);
-                    out[x * 2 + (bigendian ? 0 : 1)] = (UINT8)(ss_int >> 8);
+                    out[x] = clip16(ss);
                 }
-                out[x * 2 + 0] = in0[x * 2 + 0];
-                out[x * 2 + 1] = in0[x * 2 + 1];
-                out[x * 2 + 2] = in0[x * 2 + 2];
-                out[x * 2 + 3] = in0[x * 2 + 3];
+                out[x] = in0[x];
+                out[x + 1] = in0[x + 1];
             }
         } else {
             // Add one time for rounding
             offset += 0.5;
             for (y = 2; y < ysize - 2; y++) {
-                UINT8 *restrict in_2 = (UINT8 *)im->image[y - 2];
-                UINT8 *restrict in_1 = (UINT8 *)im->image[y - 1];
-                UINT8 *restrict in0 = (UINT8 *)im->image[y];
-                UINT8 *restrict in1 = (UINT8 *)im->image[y + 1];
-                UINT8 *restrict in2 = (UINT8 *)im->image[y + 2];
-                UINT8 *restrict out = (UINT8 *)imOut->image[y];
+                UINT8 *restrict in_2 = im->rows_u8[y - 2];
+                UINT8 *restrict in_1 = im->rows_u8[y - 1];
+                UINT8 *restrict in0 = im->rows_u8[y];
+                UINT8 *restrict in1 = im->rows_u8[y + 1];
+                UINT8 *restrict in2 = im->rows_u8[y + 2];
+                UINT8 *restrict out = imOut->rows_u8[y];
 
                 out[0] = in0[0];
                 out[1] = in0[1];
@@ -407,16 +390,16 @@ ImagingFilter5x5(Imaging imOut, Imaging im, const float *kernel, float offset) {
                 out[x + 1] = in0[x + 1];
             }
         }
-    } else {
+    } else if (im->pixelsize == 4) { /* LCOV_EXCL_LINE */
         // Add one time for rounding
         offset += 0.5;
         for (y = 2; y < ysize - 2; y++) {
-            UINT8 *restrict in_2 = (UINT8 *)im->image[y - 2];
-            UINT8 *restrict in_1 = (UINT8 *)im->image[y - 1];
-            UINT8 *restrict in0 = (UINT8 *)im->image[y];
-            UINT8 *restrict in1 = (UINT8 *)im->image[y + 1];
-            UINT8 *restrict in2 = (UINT8 *)im->image[y + 2];
-            UINT8 *restrict out = (UINT8 *)imOut->image[y];
+            UINT8 *restrict in_2 = im->rows_u8[y - 2];
+            UINT8 *restrict in_1 = im->rows_u8[y - 1];
+            UINT8 *restrict in0 = im->rows_u8[y];
+            UINT8 *restrict in1 = im->rows_u8[y + 1];
+            UINT8 *restrict in2 = im->rows_u8[y + 2];
+            UINT8 *restrict out = imOut->rows_u8[y];
 
             memcpy(out, in0, sizeof(UINT32) * 2);
             if (im->bands == 2) {

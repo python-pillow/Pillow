@@ -2099,9 +2099,6 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
         logger.debug("Converted items: %s", sorted(atts.items()))
 
         # libtiff always expects the bytes in native order.
-        # we're storing image byte order. So, if the rawmode
-        # contains I;16, we need to convert from native to image
-        # byte order.
         if im.mode in ("I;16", "I;16B", "I;16L"):
             rawmode = "I;16N"
 

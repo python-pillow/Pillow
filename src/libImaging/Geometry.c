@@ -24,8 +24,8 @@ ImagingFlipLeftRight(Imaging imOut, Imaging imIn) {
 
 #define FLIP_LEFT_RIGHT(INT, image)         \
     for (y = 0; y < ysize; y++) {           \
-        INT *in = (INT *)imIn->image[y];    \
-        INT *out = (INT *)imOut->image[y];  \
+        INT *in = imIn->image[y];           \
+        INT *out = imOut->image[y];         \
         xr = xsize - 1;                     \
         for (x = 0; x < xsize; x++, xr--) { \
             out[xr] = in[x];                \
@@ -35,14 +35,12 @@ ImagingFlipLeftRight(Imaging imOut, Imaging imIn) {
     ImagingSectionEnter(&cookie);
     MUTEX_LOCK(&imIn->mutex);
 
-    if (imIn->image8) {
-        if (imIn->type == IMAGING_TYPE_I16) {
-            FLIP_LEFT_RIGHT(UINT16, image8)
-        } else {
-            FLIP_LEFT_RIGHT(UINT8, image8)
-        }
-    } else {
-        FLIP_LEFT_RIGHT(INT32, image32)
+    if (imIn->pixelsize == 1) {
+        FLIP_LEFT_RIGHT(UINT8, rows_u8)
+    } else if (imIn->pixelsize == 2) {
+        FLIP_LEFT_RIGHT(UINT16, rows_u16)
+    } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
+        FLIP_LEFT_RIGHT(INT32, rows_i32)
     }
 
     MUTEX_UNLOCK(&imIn->mutex);
@@ -94,10 +92,10 @@ ImagingRotate90(Imaging imOut, Imaging imIn) {
                                   ? xx + ROTATE_SMALL_CHUNK               \
                                   : xsize;                                \
                     for (yyy = yy; yyy < yyysize; yyy++) {                \
-                        INT *in = (INT *)imIn->image[yyy];                \
+                        INT *in = imIn->image[yyy];                       \
                         xr = xsize - 1 - xx;                              \
                         for (xxx = xx; xxx < xxxsize; xxx++, xr--) {      \
-                            INT *out = (INT *)imOut->image[xr];           \
+                            INT *out = imOut->image[xr];                  \
                             out[yyy] = in[xxx];                           \
                         }                                                 \
                     }                                                     \
@@ -109,14 +107,12 @@ ImagingRotate90(Imaging imOut, Imaging imIn) {
     ImagingSectionEnter(&cookie);
     MUTEX_LOCK(&imIn->mutex);
 
-    if (imIn->image8) {
-        if (imIn->type == IMAGING_TYPE_I16) {
-            ROTATE_90(UINT16, image8);
-        } else {
-            ROTATE_90(UINT8, image8);
-        }
-    } else {
-        ROTATE_90(INT32, image32);
+    if (imIn->pixelsize == 1) {
+        ROTATE_90(UINT8, rows_u8);
+    } else if (imIn->pixelsize == 2) {
+        ROTATE_90(UINT16, rows_u16);
+    } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
+        ROTATE_90(INT32, rows_i32);
     }
 
     MUTEX_UNLOCK(&imIn->mutex);
@@ -148,9 +144,9 @@ ImagingTranspose(Imaging imOut, Imaging imIn) {
                                   ? xx + ROTATE_SMALL_CHUNK               \
                                   : xsize;                                \
                     for (yyy = yy; yyy < yyysize; yyy++) {                \
-                        INT *in = (INT *)imIn->image[yyy];                \
+                        INT *in = imIn->image[yyy];                       \
                         for (xxx = xx; xxx < xxxsize; xxx++) {            \
-                            INT *out = (INT *)imOut->image[xxx];          \
+                            INT *out = imOut->image[xxx];                 \
                             out[yyy] = in[xxx];                           \
                         }                                                 \
                     }                                                     \
@@ -162,14 +158,12 @@ ImagingTranspose(Imaging imOut, Imaging imIn) {
     ImagingSectionEnter(&cookie);
     MUTEX_LOCK(&imIn->mutex);
 
-    if (imIn->image8) {
-        if (imIn->type == IMAGING_TYPE_I16) {
-            TRANSPOSE(UINT16, image8);
-        } else {
-            TRANSPOSE(UINT8, image8);
-        }
-    } else {
-        TRANSPOSE(INT32, image32);
+    if (imIn->pixelsize == 1) {
+        TRANSPOSE(UINT8, rows_u8);
+    } else if (imIn->pixelsize == 2) {
+        TRANSPOSE(UINT16, rows_u16);
+    } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
+        TRANSPOSE(INT32, rows_i32);
     }
 
     MUTEX_UNLOCK(&imIn->mutex);
@@ -202,10 +196,10 @@ ImagingTransverse(Imaging imOut, Imaging imIn) {
                                   : xsize;                                \
                     yr = ysize - 1 - yy;                                  \
                     for (yyy = yy; yyy < yyysize; yyy++, yr--) {          \
-                        INT *in = (INT *)imIn->image[yyy];                \
+                        INT *in = imIn->image[yyy];                       \
                         xr = xsize - 1 - xx;                              \
                         for (xxx = xx; xxx < xxxsize; xxx++, xr--) {      \
-                            INT *out = (INT *)imOut->image[xr];           \
+                            INT *out = imOut->image[xr];                  \
                             out[yr] = in[xxx];                            \
                         }                                                 \
                     }                                                     \
@@ -217,14 +211,12 @@ ImagingTransverse(Imaging imOut, Imaging imIn) {
     ImagingSectionEnter(&cookie);
     MUTEX_LOCK(&imIn->mutex);
 
-    if (imIn->image8) {
-        if (imIn->type == IMAGING_TYPE_I16) {
-            TRANSVERSE(UINT16, image8);
-        } else {
-            TRANSVERSE(UINT8, image8);
-        }
-    } else {
-        TRANSVERSE(INT32, image32);
+    if (imIn->pixelsize == 1) {
+        TRANSVERSE(UINT8, rows_u8);
+    } else if (imIn->pixelsize == 2) {
+        TRANSVERSE(UINT16, rows_u16);
+    } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
+        TRANSVERSE(INT32, rows_i32);
     }
 
     MUTEX_UNLOCK(&imIn->mutex);
@@ -243,8 +235,8 @@ ImagingRotate180(Imaging imOut, Imaging imIn) {
 
 #define ROTATE_180(INT, image)              \
     for (y = 0; y < ysize; y++, yr--) {     \
-        INT *in = (INT *)imIn->image[y];    \
-        INT *out = (INT *)imOut->image[yr]; \
+        INT *in = imIn->image[y];           \
+        INT *out = imOut->image[yr];        \
         xr = xsize - 1;                     \
         for (x = 0; x < xsize; x++, xr--) { \
             out[xr] = in[x];                \
@@ -255,14 +247,12 @@ ImagingRotate180(Imaging imOut, Imaging imIn) {
     MUTEX_LOCK(&imIn->mutex);
 
     yr = ysize - 1;
-    if (imIn->image8) {
-        if (imIn->type == IMAGING_TYPE_I16) {
-            ROTATE_180(UINT16, image8)
-        } else {
-            ROTATE_180(UINT8, image8)
-        }
-    } else {
-        ROTATE_180(INT32, image32)
+    if (imIn->pixelsize == 1) {
+        ROTATE_180(UINT8, rows_u8)
+    } else if (imIn->pixelsize == 2) {
+        ROTATE_180(UINT16, rows_u16)
+    } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
+        ROTATE_180(INT32, rows_i32)
     }
 
     MUTEX_UNLOCK(&imIn->mutex);
@@ -295,9 +285,9 @@ ImagingRotate270(Imaging imOut, Imaging imIn) {
                                   : xsize;                                \
                     yr = ysize - 1 - yy;                                  \
                     for (yyy = yy; yyy < yyysize; yyy++, yr--) {          \
-                        INT *in = (INT *)imIn->image[yyy];                \
+                        INT *in = imIn->image[yyy];                       \
                         for (xxx = xx; xxx < xxxsize; xxx++) {            \
-                            INT *out = (INT *)imOut->image[xxx];          \
+                            INT *out = imOut->image[xxx];                 \
                             out[yr] = in[xxx];                            \
                         }                                                 \
                     }                                                     \
@@ -309,14 +299,12 @@ ImagingRotate270(Imaging imOut, Imaging imIn) {
     ImagingSectionEnter(&cookie);
     MUTEX_LOCK(&imIn->mutex);
 
-    if (imIn->image8) {
-        if (imIn->type == IMAGING_TYPE_I16) {
-            ROTATE_270(UINT16, image8);
-        } else {
-            ROTATE_270(UINT8, image8);
-        }
-    } else {
-        ROTATE_270(INT32, image32);
+    if (imIn->pixelsize == 1) {
+        ROTATE_270(UINT8, rows_u8);
+    } else if (imIn->pixelsize == 2) {
+        ROTATE_270(UINT16, rows_u16);
+    } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
+        ROTATE_270(INT32, rows_i32);
     }
 
     MUTEX_UNLOCK(&imIn->mutex);
@@ -414,7 +402,7 @@ nearest_filter8(void *out, Imaging im, double xin, double yin) {
     if (x < 0 || x >= im->xsize || y < 0 || y >= im->ysize) {
         return 0;
     }
-    ((UINT8 *)out)[0] = im->image8[y][x];
+    ((UINT8 *)out)[0] = im->rows_u8[y][x];
     return 1;
 }
 
@@ -425,7 +413,7 @@ nearest_filter16(void *out, Imaging im, double xin, double yin) {
     if (x < 0 || x >= im->xsize || y < 0 || y >= im->ysize) {
         return 0;
     }
-    memcpy(out, im->image8[y] + x * sizeof(INT16), sizeof(INT16));
+    memcpy(out, im->rows_u8[y] + x * sizeof(INT16), sizeof(INT16));
     return 1;
 }
 
@@ -436,7 +424,7 @@ nearest_filter32(void *out, Imaging im, double xin, double yin) {
     if (x < 0 || x >= im->xsize || y < 0 || y >= im->ysize) {
         return 0;
     }
-    memcpy(out, &im->image32[y][x], sizeof(INT32));
+    memcpy(out, &im->rows_i32[y][x], sizeof(INT32));
     return 1;
 }
 
@@ -462,25 +450,25 @@ nearest_filter32(void *out, Imaging im, double xin, double yin) {
     dx = xin - x;                                                 \
     dy = yin - y;
 
-#define BILINEAR_BODY(type, image, step, offset)    \
-    {                                               \
-        in = (type *)((image)[YCLIP(y)] + offset);  \
-        x0 = XCLIP(x + 0) * step;                   \
-        x1 = XCLIP(x + 1) * step;                   \
-        BILINEAR(v1, in[x0], in[x1], dx);           \
-        if (y + 1 >= 0 && y + 1 < ysize) {          \
-            in = (type *)((image)[y + 1] + offset); \
-            BILINEAR(v2, in[x0], in[x1], dx);       \
-        } else {                                    \
-            v2 = v1;                                \
-        }                                           \
-        BILINEAR(v1, v1, v2, dy);                   \
+#define BILINEAR_BODY(image, step, offset)    \
+    {                                         \
+        in = (image)[YCLIP(y)] + offset;      \
+        x0 = XCLIP(x + 0) * step;             \
+        x1 = XCLIP(x + 1) * step;             \
+        BILINEAR(v1, in[x0], in[x1], dx);     \
+        if (y + 1 >= 0 && y + 1 < ysize) {    \
+            in = (image)[y + 1] + offset;     \
+            BILINEAR(v2, in[x0], in[x1], dx); \
+        } else {                              \
+            v2 = v1;                          \
+        }                                     \
+        BILINEAR(v1, v1, v2, dy);             \
     }
 
 static int
 bilinear_filter8(void *out, Imaging im, double xin, double yin) {
     BILINEAR_HEAD(UINT8);
-    BILINEAR_BODY(UINT8, im->image8, 1, 0);
+    BILINEAR_BODY(im->rows_u8, 1, 0);
     ((UINT8 *)out)[0] = (UINT8)v1;
     return 1;
 }
@@ -489,7 +477,7 @@ static int
 bilinear_filter32I(void *out, Imaging im, double xin, double yin) {
     INT32 k;
     BILINEAR_HEAD(INT32);
-    BILINEAR_BODY(INT32, im->image32, 1, 0);
+    BILINEAR_BODY(im->rows_i32, 1, 0);
     k = v1;
     memcpy(out, &k, sizeof(k));
     return 1;
@@ -499,7 +487,7 @@ static int
 bilinear_filter32F(void *out, Imaging im, double xin, double yin) {
     FLOAT32 k;
     BILINEAR_HEAD(FLOAT32);
-    BILINEAR_BODY(FLOAT32, im->image32, 1, 0);
+    BILINEAR_BODY(im->rows_f32, 1, 0);
     k = v1;
     memcpy(out, &k, sizeof(k));
     return 1;
@@ -508,11 +496,11 @@ bilinear_filter32F(void *out, Imaging im, double xin, double yin) {
 static int
 bilinear_filter32LA(void *out, Imaging im, double xin, double yin) {
     BILINEAR_HEAD(UINT8);
-    BILINEAR_BODY(UINT8, im->image, 4, 0);
+    BILINEAR_BODY(im->rows_u8, 4, 0);
     ((UINT8 *)out)[0] = (UINT8)v1;
     ((UINT8 *)out)[1] = (UINT8)v1;
     ((UINT8 *)out)[2] = (UINT8)v1;
-    BILINEAR_BODY(UINT8, im->image, 4, 3);
+    BILINEAR_BODY(im->rows_u8, 4, 3);
     ((UINT8 *)out)[3] = (UINT8)v1;
     return 1;
 }
@@ -522,7 +510,7 @@ bilinear_filter32RGB(void *out, Imaging im, double xin, double yin) {
     int b;
     BILINEAR_HEAD(UINT8);
     for (b = 0; b < im->bands; b++) {
-        BILINEAR_BODY(UINT8, im->image, 4, b);
+        BILINEAR_BODY(im->rows_u8, 4, b);
         ((UINT8 *)out)[b] = (UINT8)v1;
     }
     return 1;
@@ -561,28 +549,28 @@ bilinear_filter32RGB(void *out, Imaging im, double xin, double yin) {
     x--;                                                          \
     y--;
 
-#define BICUBIC_BODY(type, image, step, offset)              \
+#define BICUBIC_BODY(image, step, offset)                    \
     {                                                        \
-        in = (type *)((image)[YCLIP(y)] + offset);           \
+        in = (image)[YCLIP(y)] + offset;                     \
         x0 = XCLIP(x + 0) * step;                            \
         x1 = XCLIP(x + 1) * step;                            \
         x2 = XCLIP(x + 2) * step;                            \
         x3 = XCLIP(x + 3) * step;                            \
         BICUBIC(v1, in[x0], in[x1], in[x2], in[x3], dx);     \
         if (y + 1 >= 0 && y + 1 < ysize) {                   \
-            in = (type *)((image)[y + 1] + offset);          \
+            in = (image)[y + 1] + offset;                    \
             BICUBIC(v2, in[x0], in[x1], in[x2], in[x3], dx); \
         } else {                                             \
             v2 = v1;                                         \
         }                                                    \
         if (y + 2 >= 0 && y + 2 < ysize) {                   \
-            in = (type *)((image)[y + 2] + offset);          \
+            in = (image)[y + 2] + offset;                    \
             BICUBIC(v3, in[x0], in[x1], in[x2], in[x3], dx); \
         } else {                                             \
             v3 = v2;                                         \
         }                                                    \
         if (y + 3 >= 0 && y + 3 < ysize) {                   \
-            in = (type *)((image)[y + 3] + offset);          \
+            in = (image)[y + 3] + offset;                    \
             BICUBIC(v4, in[x0], in[x1], in[x2], in[x3], dx); \
         } else {                                             \
             v4 = v3;                                         \
@@ -593,7 +581,7 @@ bilinear_filter32RGB(void *out, Imaging im, double xin, double yin) {
 static int
 bicubic_filter8(void *out, Imaging im, double xin, double yin) {
     BICUBIC_HEAD(UINT8);
-    BICUBIC_BODY(UINT8, im->image8, 1, 0);
+    BICUBIC_BODY(im->rows_u8, 1, 0);
     if (v1 <= 0.0) {
         ((UINT8 *)out)[0] = 0;
     } else if (v1 >= 255.0) {
@@ -608,7 +596,7 @@ static int
 bicubic_filter32I(void *out, Imaging im, double xin, double yin) {
     INT32 k;
     BICUBIC_HEAD(INT32);
-    BICUBIC_BODY(INT32, im->image32, 1, 0);
+    BICUBIC_BODY(im->rows_i32, 1, 0);
     k = v1;
     memcpy(out, &k, sizeof(k));
     return 1;
@@ -618,7 +606,7 @@ static int
 bicubic_filter32F(void *out, Imaging im, double xin, double yin) {
     FLOAT32 k;
     BICUBIC_HEAD(FLOAT32);
-    BICUBIC_BODY(FLOAT32, im->image32, 1, 0);
+    BICUBIC_BODY(im->rows_f32, 1, 0);
     k = v1;
     memcpy(out, &k, sizeof(k));
     return 1;
@@ -627,7 +615,7 @@ bicubic_filter32F(void *out, Imaging im, double xin, double yin) {
 static int
 bicubic_filter32LA(void *out, Imaging im, double xin, double yin) {
     BICUBIC_HEAD(UINT8);
-    BICUBIC_BODY(UINT8, im->image, 4, 0);
+    BICUBIC_BODY(im->rows_u8, 4, 0);
     if (v1 <= 0.0) {
         ((UINT8 *)out)[0] = 0;
         ((UINT8 *)out)[1] = 0;
@@ -641,7 +629,7 @@ bicubic_filter32LA(void *out, Imaging im, double xin, double yin) {
         ((UINT8 *)out)[1] = (UINT8)v1;
         ((UINT8 *)out)[2] = (UINT8)v1;
     }
-    BICUBIC_BODY(UINT8, im->image, 4, 3);
+    BICUBIC_BODY(im->rows_u8, 4, 3);
     if (v1 <= 0.0) {
         ((UINT8 *)out)[3] = 0;
     } else if (v1 >= 255.0) {
@@ -657,7 +645,7 @@ bicubic_filter32RGB(void *out, Imaging im, double xin, double yin) {
     int b;
     BICUBIC_HEAD(UINT8);
     for (b = 0; b < im->bands; b++) {
-        BICUBIC_BODY(UINT8, im->image, 4, b);
+        BICUBIC_BODY(im->rows_u8, 4, b);
         if (v1 <= 0.0) {
             ((UINT8 *)out)[b] = 0;
         } else if (v1 >= 255.0) {
@@ -677,57 +665,52 @@ static ImagingTransformFilter
 getfilter(Imaging im, ImagingResamplingType filterid) {
     switch (filterid) {
         case IMAGING_TRANSFORM_NEAREST:
-            if (im->image8) {
-                switch (im->type) {
-                    case IMAGING_TYPE_UINT8:
-                        return nearest_filter8;
-                    case IMAGING_TYPE_I16:
-                        return nearest_filter16;
-                }
-            } else {
-                return nearest_filter32;
+            switch (im->pixelsize) {
+                case 1:
+                    return nearest_filter8;
+                case 2:
+                    return nearest_filter16;
+                case 4:
+                    return nearest_filter32;
             }
             break;
         case IMAGING_TRANSFORM_BILINEAR:
-            if (im->image8) {
-                return bilinear_filter8;
-            } else if (im->image32) {
-                switch (im->type) {
-                    case IMAGING_TYPE_UINT8:
-                        if (im->bands == 2) {
-                            return bilinear_filter32LA;
-                        } else {
-                            return bilinear_filter32RGB;
-                        }
-                    case IMAGING_TYPE_INT32:
-                        return bilinear_filter32I;
-                    case IMAGING_TYPE_FLOAT32:
-                        return bilinear_filter32F;
-                }
+            switch (im->type) {
+                case IMAGING_TYPE_UINT8:
+                    if (im->pixelsize == 1) {
+                        return bilinear_filter8;
+                    } else if (im->pixelsize == 4) { /* LCOV_EXCL_LINE */
+                        return im->bands == 2 ? bilinear_filter32LA
+                                              : bilinear_filter32RGB;
+                    }
+                    break; /* LCOV_EXCL_LINE */
+                case IMAGING_TYPE_INT32:
+                    return bilinear_filter32I;
+                case IMAGING_TYPE_FLOAT32:
+                    return bilinear_filter32F;
             }
             break;
         case IMAGING_TRANSFORM_BICUBIC:
-            if (im->image8) {
-                return bicubic_filter8;
-            } else if (im->image32) {
-                switch (im->type) {
-                    case IMAGING_TYPE_UINT8:
-                        if (im->bands == 2) {
-                            return bicubic_filter32LA;
-                        } else {
-                            return bicubic_filter32RGB;
-                        }
-                    case IMAGING_TYPE_INT32:
-                        return bicubic_filter32I;
-                    case IMAGING_TYPE_FLOAT32:
-                        return bicubic_filter32F;
-                }
+            switch (im->type) {
+                case IMAGING_TYPE_UINT8:
+                    if (im->pixelsize == 1) {
+                        return bicubic_filter8;
+                    } else if (im->pixelsize == 4) { /* LCOV_EXCL_LINE */
+                        return im->bands == 2 ? bicubic_filter32LA
+                                              : bicubic_filter32RGB;
+                    }
+                    break; /* LCOV_EXCL_LINE */
+                case IMAGING_TYPE_INT32:
+                    return bicubic_filter32I;
+                case IMAGING_TYPE_FLOAT32:
+                    return bicubic_filter32F;
             }
             break;
         default:
-            break;
+            ImagingError_ValueError("bad filter number");
+            return NULL;
     }
-    /* no such filter */
+    ImagingError_ModeError("resampling filter not supported for this image mode");
     return NULL;
 }
 
@@ -766,7 +749,6 @@ ImagingGenericTransform(
 
     ImagingTransformFilter filter = getfilter(imIn, filterid);
     if (!filter) {
-        ImagingError_ValueError("bad filter number");
         return -1;
     }
 
@@ -894,10 +876,10 @@ ImagingScaleAffine(
     ImagingSectionEnter(&cookie);
     MUTEX_LOCK(&imIn->mutex);
 
-    if (imIn->image8) {
-        AFFINE_SCALE(UINT8, image8);
-    } else {
-        AFFINE_SCALE(INT32, image32);
+    if (imIn->pixelsize == 1) {
+        AFFINE_SCALE(UINT8, rows_u8);
+    } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
+        AFFINE_SCALE(INT32, rows_i32);
     }
 
     MUTEX_UNLOCK(&imIn->mutex);
@@ -984,10 +966,10 @@ affine_fixed(
     ImagingSectionEnter(&cookie);
     MUTEX_LOCK(&imIn->mutex);
 
-    if (imIn->image8) {
-        AFFINE_TRANSFORM_FIXED(UINT8, image8)
-    } else {
-        AFFINE_TRANSFORM_FIXED(INT32, image32)
+    if (imIn->pixelsize == 1) {
+        AFFINE_TRANSFORM_FIXED(UINT8, rows_u8)
+    } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
+        AFFINE_TRANSFORM_FIXED(INT32, rows_i32)
     }
 
     MUTEX_UNLOCK(&imIn->mutex);
@@ -1030,7 +1012,8 @@ ImagingTransformAffine(
         return -1;
     }
 
-    if (filterid != IMAGING_TRANSFORM_NEAREST || imIn->type == IMAGING_TYPE_I16) {
+    if (filterid != IMAGING_TRANSFORM_NEAREST ||
+        (imIn->pixelsize != 1 && imIn->pixelsize != 4)) {
         return ImagingGenericTransform(
             imOut, imIn, x0, y0, x1, y1, affine_transform, a, filterid, fill
         );
@@ -1101,10 +1084,10 @@ ImagingTransformAffine(
     ImagingSectionEnter(&cookie);
     MUTEX_LOCK(&imIn->mutex);
 
-    if (imIn->image8) {
-        AFFINE_TRANSFORM(UINT8, image8)
-    } else {
-        AFFINE_TRANSFORM(INT32, image32)
+    if (imIn->pixelsize == 1) {
+        AFFINE_TRANSFORM(UINT8, rows_u8)
+    } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
+        AFFINE_TRANSFORM(INT32, rows_i32)
     }
 
     MUTEX_UNLOCK(&imIn->mutex);

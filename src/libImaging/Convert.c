@@ -234,20 +234,9 @@ rgb2i(UINT8 *out_, const UINT8 *in, int xsize) {
 }
 
 static void
-rgb2i16l(UINT8 *out_, const UINT8 *in, int xsize) {
-    int x;
-    for (x = 0; x < xsize; x++, in += 4) {
-        *out_++ = L24(in) >> 16;
-        *out_++ = 0;
-    }
-}
-
-static void
-rgb2i16b(UINT8 *out_, const UINT8 *in, int xsize) {
-    int x;
-    for (x = 0; x < xsize; x++, in += 4) {
-        *out_++ = 0;
-        *out_++ = L24(in) >> 16;
+rgb2i16(UINT8 *out, const UINT8 *in, int xsize) {
+    for (int x = 0; x < xsize; x++, in += 4) {
+        ((UINT16 *)out)[x] = L24(in) >> 16;
     }
 }
 
@@ -733,71 +722,34 @@ ycbcr2la(UINT8 *out, const UINT8 *in, int xsize) {
 /* ------------------------- */
 
 static void
-I_I16L(UINT8 *out, const UINT8 *in_, int xsize) {
-    int x, v;
-    for (x = 0; x < xsize; x++, in_ += 4) {
+I_I16(UINT8 *out, const UINT8 *in, int xsize) {
+    for (int x = 0; x < xsize; x++) {
         INT32 i;
-        memcpy(&i, in_, sizeof(i));
-        v = CLIP16(i);
-        *out++ = (UINT8)v;
-        *out++ = (UINT8)(v >> 8);
+        memcpy(&i, in + x * sizeof(i), sizeof(i));
+        ((UINT16 *)out)[x] = CLIP16(i);
     }
 }
 
 static void
-I_I16B(UINT8 *out, const UINT8 *in_, int xsize) {
-    int x, v;
-    for (x = 0; x < xsize; x++, in_ += 4) {
-        INT32 i;
-        memcpy(&i, in_, sizeof(i));
-        v = CLIP16(i);
-        *out++ = (UINT8)(v >> 8);
-        *out++ = (UINT8)v;
+I16_I(UINT8 *out, const UINT8 *in, int xsize) {
+    for (int x = 0; x < xsize; x++) {
+        ((INT32 *)out)[x] = ((const UINT16 *)in)[x];
     }
 }
 
 static void
-I16L_I(UINT8 *out_, const UINT8 *in, int xsize) {
-    int x;
-    for (x = 0; x < xsize; x++, in += 2, out_ += 4) {
-        INT32 v = in[0] + ((int)in[1] << 8);
-        memcpy(out_, &v, sizeof(v));
+I16_F(UINT8 *out, const UINT8 *in, int xsize) {
+    for (int x = 0; x < xsize; x++) {
+        ((FLOAT32 *)out)[x] = ((const UINT16 *)in)[x];
     }
 }
 
 static void
-I16B_I(UINT8 *out_, const UINT8 *in, int xsize) {
-    int x;
-    for (x = 0; x < xsize; x++, in += 2, out_ += 4) {
-        INT32 v = in[1] + ((int)in[0] << 8);
-        memcpy(out_, &v, sizeof(v));
-    }
-}
-
-static void
-I16L_F(UINT8 *out_, const UINT8 *in, int xsize) {
-    int x;
-    for (x = 0; x < xsize; x++, in += 2, out_ += 4) {
-        FLOAT32 v = in[0] + ((int)in[1] << 8);
-        memcpy(out_, &v, sizeof(v));
-    }
-}
-
-static void
-I16B_F(UINT8 *out_, const UINT8 *in, int xsize) {
-    int x;
-    for (x = 0; x < xsize; x++, in += 2, out_ += 4) {
-        FLOAT32 v = in[1] + ((int)in[0] << 8);
-        memcpy(out_, &v, sizeof(v));
-    }
-}
-
-static void
-F_I16L(UINT8 *out, const UINT8 *in, int xsize) {
-    int x, v;
-    for (x = 0; x < xsize; x++, in += 4) {
+F_I16(UINT8 *out, const UINT8 *in, int xsize) {
+    for (int x = 0; x < xsize; x++) {
         FLOAT32 f;
-        memcpy(&f, in, sizeof(f));
+        memcpy(&f, in + x * sizeof(f), sizeof(f));
+        int v;
         if (f <= 0.0) {
             v = 0;
         } else if (f >= 65535.0) {
@@ -805,84 +757,26 @@ F_I16L(UINT8 *out, const UINT8 *in, int xsize) {
         } else {
             v = (int)f;
         }
-        *out++ = (UINT8)v;
-        *out++ = (UINT8)(v >> 8);
-    }
-}
-
-static void
-F_I16B(UINT8 *out, const UINT8 *in, int xsize) {
-    int x, v;
-    for (x = 0; x < xsize; x++, in += 4) {
-        FLOAT32 f;
-        memcpy(&f, in, sizeof(f));
-        if (f <= 0.0) {
-            v = 0;
-        } else if (f >= 65535.0) {
-            v = 65535;
-        } else {
-            v = (int)f;
-        }
-        *out++ = (UINT8)(v >> 8);
-        *out++ = (UINT8)v;
+        ((UINT16 *)out)[x] = v;
     }
 }
 
 static void
 I16_I16(UINT8 *out, const UINT8 *in, int xsize) {
-    /* same byte order */
-    memcpy(out, in, xsize * 2);
+    memcpy(out, in, xsize * sizeof(UINT16));
 }
 
 static void
-I16_I16_swap(UINT8 *out, const UINT8 *in, int xsize) {
-    /* opposite byte order */
-    int x;
-    for (x = 0; x < xsize; x++, in += 2) {
-        *out++ = in[1];
-        *out++ = in[0];
+L_I16(UINT8 *out, const UINT8 *in, int xsize) {
+    for (int x = 0; x < xsize; x++) {
+        ((UINT16 *)out)[x] = in[x];
     }
 }
 
 static void
-L_I16L(UINT8 *out, const UINT8 *in, int xsize) {
-    int x;
-    for (x = 0; x < xsize; x++, in++) {
-        *out++ = *in;
-        *out++ = 0;
-    }
-}
-
-static void
-L_I16B(UINT8 *out, const UINT8 *in, int xsize) {
-    int x;
-    for (x = 0; x < xsize; x++, in++) {
-        *out++ = 0;
-        *out++ = *in;
-    }
-}
-
-static void
-I16L_L(UINT8 *out, const UINT8 *in, int xsize) {
-    int x;
-    for (x = 0; x < xsize; x++, in += 2) {
-        if (in[1] != 0) {
-            *out++ = 255;
-        } else {
-            *out++ = in[0];
-        }
-    }
-}
-
-static void
-I16B_L(UINT8 *out, const UINT8 *in, int xsize) {
-    int x;
-    for (x = 0; x < xsize; x++, in += 2) {
-        if (in[0] != 0) {
-            *out++ = 255;
-        } else {
-            *out++ = in[1];
-        }
+I16_L(UINT8 *out, const UINT8 *in, int xsize) {
+    for (int x = 0; x < xsize; x++) {
+        out[x] = CLIP8(((const UINT16 *)in)[x]);
     }
 }
 
@@ -890,7 +784,7 @@ static void
 I16_RGB(UINT8 *out, const UINT8 *in, int xsize) {
     int x;
     for (x = 0; x < xsize; x++, in += 2) {
-        UINT8 v = in[1] == 0 ? in[0] : 255;
+        UINT8 v = CLIP8(*(const UINT16 *)in);
         *out++ = v;
         *out++ = v;
         *out++ = v;
@@ -1166,12 +1060,7 @@ frompalette(Imaging imIn, const ModeID mode, ImagingAllocator new_image) {
 
     ImagingSectionEnter(&cookie);
     for (y = 0; y < imIn->ysize; y++) {
-        (*convert)(
-            (UINT8 *)imOut->image[y],
-            (UINT8 *)imIn->image[y],
-            imIn->xsize,
-            imIn->palette
-        );
+        (*convert)(imOut->rows_u8[y], imIn->rows_u8[y], imIn->xsize, imIn->palette);
     }
     ImagingSectionLeave(&cookie);
 
@@ -1246,19 +1135,13 @@ topalette(
         for (y = 0; y < imIn->ysize; y++) {
             if (alpha) {
                 if (imIn->mode == IMAGING_MODE_LA) {
-                    la2rgb(
-                        (UINT8 *)imOut->image[y], (UINT8 *)imIn->image[y], imIn->xsize
-                    );
+                    la2rgb(imOut->rows_u8[y], imIn->rows_u8[y], imIn->xsize);
                 } else {
-                    l2rgb(
-                        (UINT8 *)imOut->image[y], (UINT8 *)imIn->image[y], imIn->xsize
-                    );
+                    l2rgb(imOut->rows_u8[y], imIn->rows_u8[y], imIn->xsize);
                 }
             } else {
                 if (imIn->mode == IMAGING_MODE_LA) {
-                    la2l(
-                        (UINT8 *)imOut->image[y], (UINT8 *)imIn->image[y], imIn->xsize
-                    );
+                    la2l(imOut->rows_u8[y], imIn->rows_u8[y], imIn->xsize);
                 } else {
                     memcpy(imOut->image[y], imIn->image[y], imIn->linesize);
                 }
@@ -1294,8 +1177,8 @@ topalette(
                 int r, r0, r1, r2;
                 int g, g0, g1, g2;
                 int b, b0, b1, b2;
-                UINT8 *in = (UINT8 *)imIn->image[y];
-                UINT8 *out = alpha ? (UINT8 *)imOut->image32[y] : imOut->image8[y];
+                UINT8 *in = imIn->rows_u8[y];
+                UINT8 *out = imOut->rows_u8[y];
                 int *e = errors;
 
                 r = r0 = r1 = 0;
@@ -1367,8 +1250,8 @@ topalette(
             ImagingSectionEnter(&cookie);
             for (y = 0; y < imIn->ysize; y++) {
                 int r, g, b;
-                UINT8 *in = (UINT8 *)imIn->image[y];
-                UINT8 *out = alpha ? (UINT8 *)imOut->image32[y] : imOut->image8[y];
+                UINT8 *in = imIn->rows_u8[y];
+                UINT8 *out = imOut->rows_u8[y];
 
                 for (x = 0; x < imIn->xsize; x++, in += 4) {
                     INT16 *cache;
@@ -1433,8 +1316,8 @@ tobilevel(Imaging imIn, ImagingAllocator new_image) {
         ImagingSectionEnter(&cookie);
         for (y = 0; y < imIn->ysize; y++) {
             int l, l0, l1, l2, d2;
-            UINT8 *in = (UINT8 *)imIn->image[y];
-            UINT8 *out = imOut->image8[y];
+            UINT8 *in = imIn->rows_u8[y];
+            UINT8 *out = imOut->rows_u8[y];
 
             l = l0 = l1 = 0;
 
@@ -1464,8 +1347,8 @@ tobilevel(Imaging imIn, ImagingAllocator new_image) {
         ImagingSectionEnter(&cookie);
         for (y = 0; y < imIn->ysize; y++) {
             int l, l0, l1, l2, d2;
-            UINT8 *in = (UINT8 *)imIn->image[y];
-            UINT8 *out = imOut->image8[y];
+            UINT8 *in = imIn->rows_u8[y];
+            UINT8 *out = imOut->rows_u8[y];
 
             l = l0 = l1 = 0;
 
@@ -1556,14 +1439,7 @@ static struct {
     {IMAGING_MODE_RGB, IMAGING_MODE_LA, rgb2la},
     {IMAGING_MODE_RGB, IMAGING_MODE_La, rgb2la},
     {IMAGING_MODE_RGB, IMAGING_MODE_I, rgb2i},
-    {IMAGING_MODE_RGB, IMAGING_MODE_I_16, rgb2i16l},
-    {IMAGING_MODE_RGB, IMAGING_MODE_I_16L, rgb2i16l},
-    {IMAGING_MODE_RGB, IMAGING_MODE_I_16B, rgb2i16b},
-#ifdef WORDS_BIGENDIAN
-    {IMAGING_MODE_RGB, IMAGING_MODE_I_16N, rgb2i16b},
-#else
-    {IMAGING_MODE_RGB, IMAGING_MODE_I_16N, rgb2i16l},
-#endif
+    {IMAGING_MODE_RGB, IMAGING_MODE_I_16, rgb2i16},
     {IMAGING_MODE_RGB, IMAGING_MODE_F, rgb2f},
     {IMAGING_MODE_RGB, IMAGING_MODE_RGBA, rgb2rgba},
     {IMAGING_MODE_RGB, IMAGING_MODE_RGBa, rgb2rgba},
@@ -1608,75 +1484,14 @@ static struct {
 
     {IMAGING_MODE_HSV, IMAGING_MODE_RGB, hsv2rgb},
 
-    {IMAGING_MODE_I_16, IMAGING_MODE_I_16L, I16_I16},
-    {IMAGING_MODE_I_16L, IMAGING_MODE_I_16, I16_I16},
-    {IMAGING_MODE_I_16, IMAGING_MODE_I_16B, I16_I16_swap},
-    {IMAGING_MODE_I_16B, IMAGING_MODE_I_16, I16_I16_swap},
-    {IMAGING_MODE_I_16L, IMAGING_MODE_I_16B, I16_I16_swap},
-    {IMAGING_MODE_I_16B, IMAGING_MODE_I_16L, I16_I16_swap},
-#ifdef WORDS_BIGENDIAN
-    {IMAGING_MODE_I_16, IMAGING_MODE_I_16N, I16_I16_swap},
-    {IMAGING_MODE_I_16N, IMAGING_MODE_I_16, I16_I16_swap},
-    {IMAGING_MODE_I_16L, IMAGING_MODE_I_16N, I16_I16_swap},
-    {IMAGING_MODE_I_16N, IMAGING_MODE_I_16L, I16_I16_swap},
-    {IMAGING_MODE_I_16B, IMAGING_MODE_I_16N, I16_I16},
-    {IMAGING_MODE_I_16N, IMAGING_MODE_I_16B, I16_I16},
-#else
-    {IMAGING_MODE_I_16, IMAGING_MODE_I_16N, I16_I16},
-    {IMAGING_MODE_I_16N, IMAGING_MODE_I_16, I16_I16},
-    {IMAGING_MODE_I_16L, IMAGING_MODE_I_16N, I16_I16},
-    {IMAGING_MODE_I_16N, IMAGING_MODE_I_16L, I16_I16},
-    {IMAGING_MODE_I_16B, IMAGING_MODE_I_16N, I16_I16_swap},
-    {IMAGING_MODE_I_16N, IMAGING_MODE_I_16B, I16_I16_swap},
-#endif
-
-    {IMAGING_MODE_I, IMAGING_MODE_I_16, I_I16L},
-    {IMAGING_MODE_I_16, IMAGING_MODE_I, I16L_I},
+    {IMAGING_MODE_I_16, IMAGING_MODE_I_16, I16_I16},
+    {IMAGING_MODE_I, IMAGING_MODE_I_16, I_I16},
+    {IMAGING_MODE_I_16, IMAGING_MODE_I, I16_I},
     {IMAGING_MODE_I_16, IMAGING_MODE_RGB, I16_RGB},
-    {IMAGING_MODE_L, IMAGING_MODE_I_16, L_I16L},
-    {IMAGING_MODE_I_16, IMAGING_MODE_L, I16L_L},
-
-    {IMAGING_MODE_I, IMAGING_MODE_I_16L, I_I16L},
-    {IMAGING_MODE_I_16L, IMAGING_MODE_I, I16L_I},
-    {IMAGING_MODE_I, IMAGING_MODE_I_16B, I_I16B},
-    {IMAGING_MODE_I_16B, IMAGING_MODE_I, I16B_I},
-#ifdef WORDS_BIGENDIAN
-    {IMAGING_MODE_I, IMAGING_MODE_I_16N, I_I16B},
-    {IMAGING_MODE_I_16N, IMAGING_MODE_I, I16B_I},
-#else
-    {IMAGING_MODE_I, IMAGING_MODE_I_16N, I_I16L},
-    {IMAGING_MODE_I_16N, IMAGING_MODE_I, I16L_I},
-#endif
-
-    {IMAGING_MODE_L, IMAGING_MODE_I_16L, L_I16L},
-    {IMAGING_MODE_I_16L, IMAGING_MODE_L, I16L_L},
-    {IMAGING_MODE_L, IMAGING_MODE_I_16B, L_I16B},
-    {IMAGING_MODE_I_16B, IMAGING_MODE_L, I16B_L},
-#ifdef WORDS_BIGENDIAN
-    {IMAGING_MODE_L, IMAGING_MODE_I_16N, L_I16B},
-    {IMAGING_MODE_I_16N, IMAGING_MODE_L, I16B_L},
-#else
-    {IMAGING_MODE_L, IMAGING_MODE_I_16N, L_I16L},
-    {IMAGING_MODE_I_16N, IMAGING_MODE_L, I16L_L},
-#endif
-
-    {IMAGING_MODE_I_16, IMAGING_MODE_F, I16L_F},
-    {IMAGING_MODE_I_16L, IMAGING_MODE_F, I16L_F},
-    {IMAGING_MODE_I_16B, IMAGING_MODE_F, I16B_F},
-#ifdef WORDS_BIGENDIAN
-    {IMAGING_MODE_I_16N, IMAGING_MODE_F, I16B_F},
-#else
-    {IMAGING_MODE_I_16N, IMAGING_MODE_F, I16L_F},
-#endif
-
-    {IMAGING_MODE_F, IMAGING_MODE_I_16, F_I16L},
-    {IMAGING_MODE_F, IMAGING_MODE_I_16L, F_I16L},
-    {IMAGING_MODE_F, IMAGING_MODE_I_16B, F_I16B},
-#ifdef WORDS_BIGENDIAN
-    {IMAGING_MODE_F, IMAGING_MODE_I_16N, F_I16B}
-#else
-    {IMAGING_MODE_F, IMAGING_MODE_I_16N, F_I16L}
-#endif
+    {IMAGING_MODE_L, IMAGING_MODE_I_16, L_I16},
+    {IMAGING_MODE_I_16, IMAGING_MODE_L, I16_L},
+    {IMAGING_MODE_I_16, IMAGING_MODE_F, I16_F},
+    {IMAGING_MODE_F, IMAGING_MODE_I_16, F_I16},
 };
 
 /**
@@ -1737,9 +1552,11 @@ ImagingConvertUsingAllocator(
 
     /* standard conversion machinery */
 
+    ModeID from = isModeI16(imIn->mode) ? IMAGING_MODE_I_16 : imIn->mode;
+    ModeID to = isModeI16(mode) ? IMAGING_MODE_I_16 : mode;
     convert = NULL;
     for (size_t i = 0; i < sizeof(converters) / sizeof(*converters); i++) {
-        if (imIn->mode == converters[i].from && mode == converters[i].to) {
+        if (from == converters[i].from && to == converters[i].to) {
             convert = converters[i].convert;
             break;
         }
@@ -1762,7 +1579,7 @@ ImagingConvertUsingAllocator(
     ImagingSectionEnter(&cookie);
     MUTEX_LOCK(&imIn->mutex);
     for (int y = 0; y < imIn->ysize; y++) {
-        (*convert)((UINT8 *)imOut->image[y], (UINT8 *)imIn->image[y], imIn->xsize);
+        (*convert)(imOut->rows_u8[y], imIn->rows_u8[y], imIn->xsize);
     }
     MUTEX_UNLOCK(&imIn->mutex);
     ImagingSectionLeave(&cookie);
@@ -1832,21 +1649,21 @@ ImagingConvertTransparent(Imaging imIn, const ModeID mode, int r, int g, int b) 
     ImagingSectionEnter(&cookie);
     MUTEX_LOCK(&imIn->mutex);
     for (y = 0; y < imIn->ysize; y++) {
-        UINT8 *out = (UINT8 *)imOut->image[y];
-        (*convert)(out, (UINT8 *)imIn->image[y], imIn->xsize);
+        UINT8 *out = imOut->rows_u8[y];
+        (*convert)(out, imIn->rows_u8[y], imIn->xsize);
 
         if (imIn->mode == IMAGING_MODE_I) {
-            INT32 *in = (INT32 *)imIn->image32[y];
+            INT32 *in = imIn->rows_i32[y];
             for (int x = 0; x < imIn->xsize; x++, in++, out += 4) {
                 if (in[0] == r) {
                     out[3] = 0;
                 }
             }
         } else {
-            UINT8 *in = (UINT8 *)imIn->image[y];
+            UINT8 *in = imIn->rows_u8[y];
             if (imIn->mode == IMAGING_MODE_I_16) {
-                for (int x = 0; x < imIn->xsize; x++, in += 2, out += 4) {
-                    if ((in[0] | (in[1] << 8)) == r) {
+                for (int x = 0; x < imIn->xsize; x++, out += 4) {
+                    if (imIn->rows_u16[y][x] == r) {
                         out[3] = 0;
                     }
                 }

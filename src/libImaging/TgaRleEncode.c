@@ -61,8 +61,7 @@ ImagingTgaRleEncode(Imaging im, ImagingCodecState state, UINT8 *buf, int bytes) 
             if (state->x == 0) {
                 state->shuffle(
                     state->buffer,
-                    (UINT8 *)im->image[state->y + state->yoff] +
-                        state->xoff * im->pixelsize,
+                    im->rows_u8[state->y + state->yoff] + state->xoff * im->pixelsize,
                     state->xsize
                 );
             }

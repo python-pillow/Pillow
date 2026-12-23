@@ -65,9 +65,9 @@ ImagingBlend(Imaging imIn1, Imaging imIn2, float alpha) {
             for (y = 0; y < ysize; y++) {
                 // restrict safe: imIn1 and imIn2 are read-only; imOut is a new
                 // allocation
-                UINT8 *restrict in1 = (UINT8 *)imIn1->image[y];
-                UINT8 *restrict in2 = (UINT8 *)imIn2->image[y];
-                UINT8 *restrict out = (UINT8 *)imOut->image[y];
+                UINT8 *restrict in1 = imIn1->rows_u8[y];
+                UINT8 *restrict in2 = imIn2->rows_u8[y];
+                UINT8 *restrict out = imOut->rows_u8[y];
                 for (x = 0; x < linesize; x++) {
                     out[x] = (UINT8)ROUND_UP(
                         (int)in1[x] + alpha * ((int)in2[x] - (int)in1[x])
@@ -79,9 +79,9 @@ ImagingBlend(Imaging imIn1, Imaging imIn2, float alpha) {
             for (y = 0; y < ysize; y++) {
                 // restrict safe: imIn1 and imIn2 are read-only; imOut is a new
                 // allocation
-                UINT8 *restrict in1 = (UINT8 *)imIn1->image[y];
-                UINT8 *restrict in2 = (UINT8 *)imIn2->image[y];
-                UINT8 *restrict out = (UINT8 *)imOut->image[y];
+                UINT8 *restrict in1 = imIn1->rows_u8[y];
+                UINT8 *restrict in2 = imIn2->rows_u8[y];
+                UINT8 *restrict out = imOut->rows_u8[y];
                 for (x = 0; x < linesize; x++) {
                     out[x] = (UINT8)CLIP8(
                         ROUND_UP((int)in1[x] + alpha * ((int)in2[x] - (int)in1[x]))
@@ -91,37 +91,28 @@ ImagingBlend(Imaging imIn1, Imaging imIn2, float alpha) {
         }
     } else if (imIn1->type == IMAGING_TYPE_I16) {
         int xsize = imIn1->xsize;
-        int bigendian = isImageI16BigEndian(imIn1);
 
         if (alpha >= 0 && alpha <= 1.0) {
             for (y = 0; y < ysize; y++) {
-                UINT8 *restrict in1 = (UINT8 *)imIn1->image[y];
-                UINT8 *restrict in2 = (UINT8 *)imIn2->image[y];
-                UINT8 *restrict out = (UINT8 *)imOut->image[y];
+                UINT16 *restrict in1 = imIn1->rows_u16[y];
+                UINT16 *restrict in2 = imIn2->rows_u16[y];
+                UINT16 *restrict out = imOut->rows_u16[y];
                 for (x = 0; x < xsize; x++) {
-                    float v1 = (int)in1[x * 2 + (bigendian ? 1 : 0)] +
-                               ((int)in1[x * 2 + (bigendian ? 0 : 1)] << 8);
-                    float v2 = (int)in2[x * 2 + (bigendian ? 1 : 0)] +
-                               ((int)in2[x * 2 + (bigendian ? 0 : 1)] << 8);
-                    UINT16 v = ROUND_UP(v1 + alpha * (v2 - v1));
-                    out[x * 2 + (bigendian ? 1 : 0)] = (UINT8)(v & 0xff);
-                    out[x * 2 + (bigendian ? 0 : 1)] = (UINT8)(v >> 8);
+                    float v1 = in1[x];
+                    float v2 = in2[x];
+                    out[x] = ROUND_UP(v1 + alpha * (v2 - v1));
                 }
             }
         } else {
             /* Extrapolation; must make sure to clip resulting values */
             for (y = 0; y < ysize; y++) {
-                UINT8 *restrict in1 = (UINT8 *)imIn1->image[y];
-                UINT8 *restrict in2 = (UINT8 *)imIn2->image[y];
-                UINT8 *restrict out = (UINT8 *)imOut->image[y];
+                UINT16 *restrict in1 = imIn1->rows_u16[y];
+                UINT16 *restrict in2 = imIn2->rows_u16[y];
+                UINT16 *restrict out = imOut->rows_u16[y];
                 for (x = 0; x < xsize; x++) {
-                    float v1 = (int)in1[x * 2 + (bigendian ? 1 : 0)] +
-                               ((int)in1[x * 2 + (bigendian ? 0 : 1)] << 8);
-                    float v2 = (int)in2[x * 2 + (bigendian ? 1 : 0)] +
-                               ((int)in2[x * 2 + (bigendian ? 0 : 1)] << 8);
-                    UINT16 v = CLIP16(ROUND_UP(v1 + alpha * (v2 - v1)));
-                    out[x * 2 + (bigendian ? 1 : 0)] = (UINT8)(v & 0xff);
-                    out[x * 2 + (bigendian ? 0 : 1)] = (UINT8)(v >> 8);
+                    float v1 = in1[x];
+                    float v2 = in2[x];
+                    out[x] = CLIP16(ROUND_UP(v1 + alpha * (v2 - v1)));
                 }
             }
         }

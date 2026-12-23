@@ -78,41 +78,37 @@ paste_mask_1(
     int x;
 
     PREPARE_PASTE_LOOP();
-    if (imOut->image8) {
-        int in_i16 = imIn->type == IMAGING_TYPE_I16;
-        int out_i16 = imOut->type == IMAGING_TYPE_I16;
+    if (pixelsize == 1) {
         for (; y != y_end; y += offset) {
-            UINT8 *out = imOut->image8[y + dy] + dx;
-            if (out_i16) {
-                out += dx;
-            }
-            UINT8 *in = imIn->image8[y + sy] + sx;
-            if (in_i16) {
-                in += sx;
-            }
-            UINT8 *mask = imMask->image8[y + sy] + sx;
+            UINT8 *out = imOut->rows_u8[y + dy] + dx;
+            UINT8 *in = imIn->rows_u8[y + sy] + sx;
+            UINT8 *mask = imMask->rows_u8[y + sy] + sx;
             for (x = 0; x < xsize; x++) {
-                if (*mask) {
+                if (*mask++) {
                     *out = *in;
                 }
-                if (in_i16) {
-                    in++;
-                }
-                if (out_i16) {
-                    out++;
-                    if (*mask) {
-                        *out = *in;
-                    }
-                }
-                out++, in++, mask++;
+                out++, in++;
             }
         }
-
-    } else {
+    } else if (pixelsize == 2) {
         for (; y != y_end; y += offset) {
-            INT32 *out = imOut->image32[y + dy] + dx;
-            INT32 *in = imIn->image32[y + sy] + sx;
-            UINT8 *mask = imMask->image8[y + sy] + sx;
+            UINT8 *out = imOut->rows_u8[y + dy] + dx * 2;
+            UINT8 *in = imIn->rows_u8[y + sy] + sx * 2;
+            UINT8 *mask = imMask->rows_u8[y + sy] + sx;
+            for (x = 0; x < xsize; x++) {
+                if (*mask++) {
+                    out[0] = in[0];
+                    out[1] = in[1];
+                }
+                out += 2;
+                in += 2;
+            }
+        }
+    } else if (pixelsize == 4) { /* LCOV_EXCL_LINE */
+        for (; y != y_end; y += offset) {
+            INT32 *out = imOut->rows_i32[y + dy] + dx;
+            INT32 *in = imIn->rows_i32[y + sy] + sx;
+            UINT8 *mask = imMask->rows_u8[y + sy] + sx;
             for (x = 0; x < xsize; x++) {
                 if (*mask++) {
                     *out = *in;
@@ -121,6 +117,12 @@ paste_mask_1(
             }
         }
     }
+}
+
+static inline UINT16
+blend16(UINT16 dst, UINT16 src, int alpha) {
+    /* The DIV255 shortcut is only accurate for 8-bit samples. */
+    return (dst * (255 - alpha) + src * alpha + 127) / 255;
 }
 
 static inline void
@@ -142,48 +144,30 @@ paste_mask_L(
     unsigned int tmp1;
 
     PREPARE_PASTE_LOOP();
-    if (imOut->image8) {
-        int in_i16 = imIn->type == IMAGING_TYPE_I16;
-        int out_i16 = imOut->type == IMAGING_TYPE_I16;
-        if (!in_i16 && !out_i16) {
-            for (; y != y_end; y += offset) {
-                UINT8 *out = imOut->image8[y + dy] + dx;
-                UINT8 *in = imIn->image8[y + sy] + sx;
-                UINT8 *mask = imMask->image8[y + sy] + sx;
-                for (x = 0; x < xsize; x++) {
-                    *out = BLEND(*mask, *out, *in, tmp1);
-                    out++, in++, mask++;
-                }
-            }
-        } else {
-            for (; y != y_end; y += offset) {
-                UINT8 *out = imOut->image8[y + dy] + dx;
-                if (out_i16) {
-                    out += dx;
-                }
-                UINT8 *in = imIn->image8[y + sy] + sx;
-                if (in_i16) {
-                    in += sx;
-                }
-                UINT8 *mask = imMask->image8[y + sy] + sx;
-                for (x = 0; x < xsize; x++) {
-                    *out = BLEND(*mask, *out, *in, tmp1);
-                    if (in_i16) {
-                        in++;
-                    }
-                    if (out_i16) {
-                        out++;
-                        *out = BLEND(*mask, *out, *in, tmp1);
-                    }
-                    out++, in++, mask++;
-                }
+    if (pixelsize == 1) {
+        for (; y != y_end; y += offset) {
+            UINT8 *out = imOut->rows_u8[y + dy] + dx;
+            UINT8 *in = imIn->rows_u8[y + sy] + sx;
+            UINT8 *mask = imMask->rows_u8[y + sy] + sx;
+            for (x = 0; x < xsize; x++) {
+                *out = BLEND(*mask, *out, *in, tmp1);
+                out++, in++, mask++;
             }
         }
-    } else {
+    } else if (imOut->type == IMAGING_TYPE_I16) {
         for (; y != y_end; y += offset) {
-            UINT8 *out = (UINT8 *)(imOut->image32[y + dy] + dx);
-            UINT8 *in = (UINT8 *)(imIn->image32[y + sy] + sx);
-            UINT8 *mask = (UINT8 *)(imMask->image8[y + sy] + sx);
+            UINT16 *out = imOut->rows_u16[y + dy] + dx;
+            UINT16 *in = imIn->rows_u16[y + sy] + sx;
+            UINT8 *mask = imMask->rows_u8[y + sy] + sx;
+            for (x = 0; x < xsize; x++) {
+                out[x] = blend16(out[x], in[x], mask[x]);
+            }
+        }
+    } else if (pixelsize == 4) { /* LCOV_EXCL_LINE */
+        for (; y != y_end; y += offset) {
+            UINT8 *out = imOut->rows_u8[y + dy] + dx * 4;
+            UINT8 *in = imIn->rows_u8[y + sy] + sx * 4;
+            UINT8 *mask = imMask->rows_u8[y + sy] + sx;
             for (x = 0; x < xsize; x++) {
                 UINT8 a = mask[0];
                 out[0] = BLEND(a, out[0], in[0], tmp1);
@@ -217,22 +201,22 @@ paste_mask_RGBA(
     unsigned int tmp1;
 
     PREPARE_PASTE_LOOP();
-    if (imOut->image8) {
+    if (pixelsize == 1) {
         for (; y != y_end; y += offset) {
-            UINT8 *out = imOut->image8[y + dy] + dx;
-            UINT8 *in = imIn->image8[y + sy] + sx;
-            UINT8 *mask = (UINT8 *)imMask->image[y + sy] + sx * 4 + 3;
+            UINT8 *out = imOut->rows_u8[y + dy] + dx;
+            UINT8 *in = imIn->rows_u8[y + sy] + sx;
+            UINT8 *mask = imMask->rows_u8[y + sy] + sx * 4 + 3;
             for (x = 0; x < xsize; x++) {
                 *out = BLEND(*mask, *out, *in, tmp1);
                 out++, in++, mask += 4;
             }
         }
 
-    } else {
+    } else if (pixelsize == 4) { /* LCOV_EXCL_LINE */
         for (; y != y_end; y += offset) {
-            UINT8 *out = (UINT8 *)(imOut->image32[y + dy] + dx);
-            UINT8 *in = (UINT8 *)(imIn->image32[y + sy] + sx);
-            UINT8 *mask = (UINT8 *)(imMask->image32[y + sy] + sx);
+            UINT8 *out = imOut->rows_u8[y + dy] + dx * 4;
+            UINT8 *in = imIn->rows_u8[y + sy] + sx * 4;
+            UINT8 *mask = imMask->rows_u8[y + sy] + sx * 4;
             for (x = 0; x < xsize; x++) {
                 UINT8 a = mask[3];
                 out[0] = BLEND(a, out[0], in[0], tmp1);
@@ -266,22 +250,22 @@ paste_mask_RGBa(
     unsigned int tmp1;
 
     PREPARE_PASTE_LOOP();
-    if (imOut->image8) {
+    if (pixelsize == 1) {
         for (; y != y_end; y += offset) {
-            UINT8 *out = imOut->image8[y + dy] + dx;
-            UINT8 *in = imIn->image8[y + sy] + sx;
-            UINT8 *mask = (UINT8 *)imMask->image[y + sy] + sx * 4 + 3;
+            UINT8 *out = imOut->rows_u8[y + dy] + dx;
+            UINT8 *in = imIn->rows_u8[y + sy] + sx;
+            UINT8 *mask = imMask->rows_u8[y + sy] + sx * 4 + 3;
             for (x = 0; x < xsize; x++) {
                 *out = PREBLEND(*mask, *out, *in, tmp1);
                 out++, in++, mask += 4;
             }
         }
 
-    } else {
+    } else if (pixelsize == 4) { /* LCOV_EXCL_LINE */
         for (; y != y_end; y += offset) {
-            UINT8 *out = (UINT8 *)(imOut->image32[y + dy] + dx);
-            UINT8 *in = (UINT8 *)(imIn->image32[y + sy] + sx);
-            UINT8 *mask = (UINT8 *)(imMask->image32[y + sy] + sx);
+            UINT8 *out = imOut->rows_u8[y + dy] + dx * 4;
+            UINT8 *in = imIn->rows_u8[y + sy] + sx * 4;
+            UINT8 *mask = imMask->rows_u8[y + sy] + sx * 4;
             for (x = 0; x < xsize; x++) {
                 UINT8 a = mask[3];
                 out[0] = PREBLEND(a, out[0], in[0], tmp1);
@@ -361,6 +345,9 @@ ImagingPaste(
         ImagingSectionEnter(&cookie);
         paste_mask_L(imOut, imIn, imMask, dx0, dy0, sx0, sy0, xsize, ysize, pixelsize);
         ImagingSectionLeave(&cookie);
+    } else if (imOut->type == IMAGING_TYPE_I16) {
+        (void)ImagingError_ValueError("bad transparency mask");
+        return -1;
     } else if (imMask->mode == IMAGING_MODE_LA || imMask->mode == IMAGING_MODE_RGBA) {
         ImagingSectionEnter(&cookie);
         paste_mask_RGBA(
@@ -392,36 +379,27 @@ fill(
 
     memcpy(&ink32, ink, pixelsize);
 
-    if (imOut->image8 || ink32 == 0L) {
-        int i16 = imOut->type == IMAGING_TYPE_I16;
-        if (i16 && ink32 != 0L) {
-            for (y = 0; y < ysize; y++) {
-                UINT16 *out = (UINT16 *)imOut->image[y + dy] + dx;
-                for (x = 0; x < xsize; x++) {
-                    *out++ =
-#ifdef WORDS_BIGENDIAN
-                        (ink[0] << 8) | ink[1];
-#else
-                        ink[0] | (ink[1] << 8);
-#endif
-                }
-            }
-        } else {
-            UINT8 ink8 = 0;
-            memcpy(&ink8, ink, sizeof(ink8));
-
-            dx *= pixelsize;
-            xsize *= pixelsize;
-            for (y = 0; y < ysize; y++) {
-                memset(imOut->image[y + dy] + dx, ink8, xsize);
+    if (pixelsize == 1 || ink32 == 0L) {
+        dx *= pixelsize;
+        xsize *= pixelsize;
+        for (y = 0; y < ysize; y++) {
+            memset(imOut->image[y + dy] + dx, ink[0], xsize);
+        }
+    } else if (pixelsize == 2) {
+        UINT16 ink16;
+        memcpy(&ink16, ink, sizeof(ink16));
+        for (y = 0; y < ysize; y++) {
+            UINT16 *out = imOut->rows_u16[y + dy] + dx;
+            for (x = 0; x < xsize; x++) {
+                *out++ = ink16;
             }
         }
-    } else {
+    } else if (pixelsize == 4) { /* LCOV_EXCL_LINE */
 #if defined _WIN32 && !defined _WIN64
         int i;
         dx *= pixelsize;
         for (y = 0; y < ysize; y++) {
-            UINT8 *out = (UINT8 *)imOut->image[y + dy] + dx;
+            UINT8 *out = imOut->rows_u8[y + dy] + dx;
             for (x = 0; x < xsize; x++) {
                 for (i = 0; i < pixelsize; i++) {
                     *out++ = ink[i];
@@ -430,7 +408,7 @@ fill(
         }
 #else
         for (y = 0; y < ysize; y++) {
-            INT32 *out = imOut->image32[y + dy] + dx;
+            INT32 *out = imOut->rows_i32[y + dy] + dx;
             for (x = 0; x < xsize; x++) {
                 out[x] = ink32;
             }
@@ -457,25 +435,29 @@ fill_mask_1(
 
     int x, y;
 
-    if (imOut->image8) {
-        int i16 = imOut->type == IMAGING_TYPE_I16;
+    if (pixelsize == 1) {
         for (y = 0; y < ysize; y++) {
-            UINT8 *out = imOut->image8[y + dy] + dx;
-            if (i16) {
-                out += dx;
-            }
-            UINT8 *mask = imMask->image8[y + sy] + sx;
+            UINT8 *out = imOut->rows_u8[y + dy] + dx;
+            UINT8 *mask = imMask->rows_u8[y + sy] + sx;
             for (x = 0; x < xsize; x++) {
                 if (*mask++) {
-                    out[0] = ink[0];
-                    if (i16) {
-                        out[1] = ink[1];
-                    }
+                    *out = ink[0];
                 }
-                out += pixelsize;
+                out++;
             }
         }
-    } else {
+    } else if (pixelsize == 2) {
+        for (y = 0; y < ysize; y++) {
+            UINT8 *out = imOut->rows_u8[y + dy] + dx * 2;
+            UINT8 *mask = imMask->rows_u8[y + sy] + sx;
+            for (x = 0; x < xsize; x++) {
+                if (*mask++) {
+                    memcpy(out, ink, 2);
+                }
+                out += 2;
+            }
+        }
+    } else if (pixelsize == 4) { /* LCOV_EXCL_LINE */
         INT32 ink32;
         if (blend) {
             if (ink[3] < 128) {
@@ -489,8 +471,8 @@ fill_mask_1(
             memcpy(&ink32, ink, pixelsize);
         }
         for (y = 0; y < ysize; y++) {
-            INT32 *out = imOut->image32[y + dy] + dx;
-            UINT8 *mask = imMask->image8[y + sy] + sx;
+            INT32 *out = imOut->rows_i32[y + dy] + dx;
+            UINT8 *mask = imMask->rows_u8[y + sy] + sx;
             for (x = 0; x < xsize; x++) {
                 if (*mask++) {
                     *out = ink32;
@@ -520,33 +502,34 @@ fill_mask_L(
     int x, y, i;
     unsigned int tmp1;
 
-    if (imOut->image8) {
-        int i16 = imOut->type == IMAGING_TYPE_I16;
+    if (pixelsize == 1) {
         for (y = 0; y < ysize; y++) {
-            UINT8 *out = imOut->image8[y + dy] + dx;
-            if (i16) {
-                out += dx;
-            }
-            UINT8 *mask = imMask->image8[y + sy] + sx;
+            UINT8 *out = imOut->rows_u8[y + dy] + dx;
+            UINT8 *mask = imMask->rows_u8[y + sy] + sx;
             for (x = 0; x < xsize; x++) {
                 *out = BLEND(*mask, *out, ink[0], tmp1);
-                if (i16) {
-                    out++;
-                    *out = BLEND(*mask, *out, ink[1], tmp1);
-                }
                 out++, mask++;
             }
         }
-
-    } else {
+    } else if (imOut->type == IMAGING_TYPE_I16) {
+        UINT16 ink16;
+        memcpy(&ink16, ink, sizeof(ink16));
+        for (y = 0; y < ysize; y++) {
+            UINT16 *out = imOut->rows_u16[y + dy] + dx;
+            UINT8 *mask = imMask->rows_u8[y + sy] + sx;
+            for (x = 0; x < xsize; x++) {
+                out[x] = blend16(out[x], ink16, mask[x]);
+            }
+        }
+    } else if (pixelsize == 4) { /* LCOV_EXCL_LINE */
         int alpha_channel =
             imOut->mode == IMAGING_MODE_RGBa || imOut->mode == IMAGING_MODE_RGBA ||
             imOut->mode == IMAGING_MODE_La || imOut->mode == IMAGING_MODE_LA ||
             imOut->mode == IMAGING_MODE_PA;
         float alpha = blend ? (float)ink[3] / 255 : 1;
         for (y = 0; y < ysize; y++) {
-            UINT8 *out = (UINT8 *)imOut->image[y + dy] + dx * pixelsize;
-            UINT8 *mask = (UINT8 *)imMask->image[y + sy] + sx;
+            UINT8 *out = imOut->rows_u8[y + dy] + dx * pixelsize;
+            UINT8 *mask = imMask->rows_u8[y + sy] + sx;
             for (x = 0; x < xsize; x++) {
                 for (i = 0; i < pixelsize; i++) {
                     UINT8 channel_mask = *mask;
@@ -581,23 +564,23 @@ fill_mask_RGBA(
     int x, y, i;
     unsigned int tmp1;
 
-    if (imOut->image8) {
+    if (pixelsize == 1) {
         sx = sx * 4 + 3;
         for (y = 0; y < ysize; y++) {
-            UINT8 *out = imOut->image8[y + dy] + dx;
-            UINT8 *mask = (UINT8 *)imMask->image[y + sy] + sx;
+            UINT8 *out = imOut->rows_u8[y + dy] + dx;
+            UINT8 *mask = imMask->rows_u8[y + sy] + sx;
             for (x = 0; x < xsize; x++) {
                 *out = BLEND(*mask, *out, ink[0], tmp1);
                 out++, mask += 4;
             }
         }
 
-    } else {
+    } else if (pixelsize == 4) { /* LCOV_EXCL_LINE */
         dx *= pixelsize;
         sx = sx * 4 + 3;
         for (y = 0; y < ysize; y++) {
-            UINT8 *out = (UINT8 *)imOut->image[y + dy] + dx;
-            UINT8 *mask = (UINT8 *)imMask->image[y + sy] + sx;
+            UINT8 *out = imOut->rows_u8[y + dy] + dx;
+            UINT8 *mask = imMask->rows_u8[y + sy] + sx;
             for (x = 0; x < xsize; x++) {
                 for (i = 0; i < pixelsize; i++) {
                     *out = BLEND(*mask, *out, ink[i], tmp1);
@@ -627,23 +610,23 @@ fill_mask_RGBa(
     int x, y, i;
     unsigned int tmp1;
 
-    if (imOut->image8) {
+    if (pixelsize == 1) {
         sx = sx * 4 + 3;
         for (y = 0; y < ysize; y++) {
-            UINT8 *out = imOut->image8[y + dy] + dx;
-            UINT8 *mask = (UINT8 *)imMask->image[y + sy] + sx;
+            UINT8 *out = imOut->rows_u8[y + dy] + dx;
+            UINT8 *mask = imMask->rows_u8[y + sy] + sx;
             for (x = 0; x < xsize; x++) {
                 *out = PREBLEND(*mask, *out, ink[0], tmp1);
                 out++, mask += 4;
             }
         }
 
-    } else {
+    } else if (pixelsize == 4) { /* LCOV_EXCL_LINE */
         dx *= pixelsize;
         sx = sx * 4 + 3;
         for (y = 0; y < ysize; y++) {
-            UINT8 *out = (UINT8 *)imOut->image[y + dy] + dx;
-            UINT8 *mask = (UINT8 *)imMask->image[y + sy] + sx;
+            UINT8 *out = imOut->rows_u8[y + dy] + dx;
+            UINT8 *mask = imMask->rows_u8[y + sy] + sx;
             for (x = 0; x < xsize; x++) {
                 for (i = 0; i < pixelsize; i++) {
                     *out = PREBLEND(*mask, *out, ink[i], tmp1);
@@ -729,6 +712,9 @@ ImagingFill2(
             imOut, ink, imMask, dx0, dy0, sx0, sy0, xsize, ysize, pixelsize, blend
         );
         ImagingSectionLeave(&cookie);
+    } else if (imOut->type == IMAGING_TYPE_I16) {
+        (void)ImagingError_ValueError("bad transparency mask");
+        return -1;
     } else if (imMask->mode == IMAGING_MODE_RGBA) {
         ImagingSectionEnter(&cookie);
         fill_mask_RGBA(imOut, ink, imMask, dx0, dy0, sx0, sy0, xsize, ysize, pixelsize);

@@ -54,7 +54,9 @@ IMAGES_PATH = Path(__file__).parent / "images"
 # These are derived from the other configuration, above.
 RGB_MODES = [mode for mode in MODES if mode.startswith("RGB")]
 ALPHA_MODES = [mode for mode in MODES if mode.endswith("A")]
-SCALE_MODES = [*MODES, "I", "F"]
+MODES_WITH_I16 = [*MODES, "I;16"]
+SCALE_MODES = [*MODES_WITH_I16, "I", "F"]
+RAW_MODES = [*MODES_WITH_I16, "I;16B"]
 
 
 def _format_size(size: tuple[int, int]) -> str:
@@ -145,6 +147,12 @@ def make_pillow_image(
     im.paste(tuple(noise_bytes[:3]), centered_box(1 / 6))  # Solid center
     if seed:
         im = ImageChops.offset(im, seed * 383, seed * 271)
+    if mode.startswith("I;16"):
+        # Use the luminance as the high byte and noise as the low byte.
+        data = bytearray(width * height * 2)
+        data[1::2] = im.convert("L").tobytes()
+        data[::2] = noise_bytes[: width * height]
+        return Image.frombytes("I;16", size, data).convert(mode)
     return im.convert(mode)
 
 
@@ -178,7 +186,7 @@ def make_bbox_image(
 
 
 @pytest.mark.benchmark(group="composition")
-@pytest.mark.parametrize("mode", MODES)
+@pytest.mark.parametrize("mode", MODES_WITH_I16)
 @pytest.mark.parametrize("size", SIZES, ids=_format_size)
 def test_blend(
     bench: BenchmarkFixture,
@@ -189,6 +197,31 @@ def test_blend(
     im2 = make_pillow_image(mode, size, seed=1)
     result = bench(Image.blend, im1, im2, 0.5)
     assert result.size == im1.size
+
+
+@pytest.mark.benchmark(group="composition")
+@pytest.mark.parametrize("mode", ["I;16"])
+@pytest.mark.parametrize("size", SIZES, ids=_format_size)
+def test_blend_extrapolate(
+    bench: BenchmarkFixture, mode: str, size: tuple[int, int]
+) -> None:
+    im1 = make_pillow_image(mode, size)
+    im2 = make_pillow_image(mode, size, seed=1)
+    bench(Image.blend, im1, im2, 2.0)
+
+
+@pytest.mark.benchmark(group="composition")
+@pytest.mark.parametrize("mode", ["I;16"])
+@pytest.mark.parametrize("source", ["image", "color"])
+@pytest.mark.parametrize("size", SIZES, ids=_format_size)
+def test_paste_masked(
+    bench: BenchmarkFixture, mode: str, source: str, size: tuple[int, int]
+) -> None:
+    im = Image.new(mode, size)
+    mask = make_pillow_image("L", size)
+    value = make_pillow_image(mode, size) if source == "image" else 0xABCD
+    bench.extra_info["label"] = [source]
+    bench(im.paste, value, (0, 0, *size), mask)
 
 
 @pytest.mark.benchmark(group="scale")
@@ -245,7 +278,7 @@ def test_reduce(
 
 @pytest.mark.benchmark(group="blur")
 @pytest.mark.parametrize("radius", [1, 10, 30])
-@pytest.mark.parametrize("mode", MODES)
+@pytest.mark.parametrize("mode", MODES_WITH_I16)
 @pytest.mark.parametrize("size", SIZES, ids=_format_size)
 def test_box_blur(
     bench: BenchmarkFixture,
@@ -319,6 +352,14 @@ def test_alpha_composite(
         ("L", "F"),
         ("F", "L"),
         ("RGB", "I;16"),
+        ("I;16", "RGB"),
+        ("L", "I;16"),
+        ("I;16", "L"),
+        ("I", "I;16"),
+        ("I;16", "I"),
+        ("F", "I;16"),
+        ("I;16", "F"),
+        ("I;16", "I;16B"),
     ],
 )
 @pytest.mark.parametrize("size", SIZES, ids=_format_size)
@@ -331,6 +372,32 @@ def test_convert(
     im = make_pillow_image(mode_from, size)
     bench.extra_info["label"] = [f"{mode_from} to {mode_to}"]
     bench(im.convert, mode_to)
+
+
+@pytest.mark.benchmark(group="convert")
+@pytest.mark.parametrize("mode", ["I;16"])
+@pytest.mark.parametrize("size", SIZES, ids=_format_size)
+def test_convert_transparent(
+    bench: BenchmarkFixture, mode: str, size: tuple[int, int]
+) -> None:
+    im = make_pillow_image(mode, size)
+    im.info["transparency"] = 0x1234
+    bench(im.convert, "RGBA")
+
+
+@pytest.mark.benchmark(group="convert")
+@pytest.mark.parametrize("mode", ["I;16B"])
+@pytest.mark.parametrize("size", SIZES, ids=_format_size)
+def test_grayscale_cms(
+    bench: BenchmarkFixture, mode: str, size: tuple[int, int]
+) -> None:
+    pytest.importorskip("PIL._imagingcms")
+    from PIL import ImageCms
+
+    profile = str(IMAGES_PATH.parent / "icc" / "sGrey-v2-nano.icc")
+    transform = ImageCms.buildTransform(profile, profile, mode, "I;16")
+    im = make_pillow_image(mode, size)
+    bench(transform.apply, im)
 
 
 @pytest.mark.benchmark(group="crop")
@@ -370,7 +437,7 @@ def test_crop(
     ],
     ids=lambda f: f.name,
 )
-@pytest.mark.parametrize("mode", [*MODES, "I;16"])
+@pytest.mark.parametrize("mode", MODES_WITH_I16)
 @pytest.mark.parametrize("size", SIZES, ids=_format_size)
 def test_filter(
     bench: BenchmarkFixture,
@@ -393,7 +460,7 @@ def test_filter(
     ],
     ids=lambda f: f"{f.name}{f.size}",
 )
-@pytest.mark.parametrize("mode", ["L", "I", "F"])
+@pytest.mark.parametrize("mode", ["L", "I", "I;16", "F"])
 @pytest.mark.parametrize("size", SIZES, ids=_format_size)
 def test_rank_filter(
     bench: BenchmarkFixture,
@@ -487,7 +554,7 @@ def test_rotate_right(
 
 
 @pytest.mark.benchmark(group="draw")
-@pytest.mark.parametrize("mode", MODES)
+@pytest.mark.parametrize("mode", MODES_WITH_I16)
 @pytest.mark.parametrize("size", SIZES, ids=_format_size)
 def test_draw_rectangle(
     bench: BenchmarkFixture,
@@ -514,7 +581,7 @@ def test_draw_rectangle_blend(bench: BenchmarkFixture, size: tuple[int, int]) ->
 
 
 @pytest.mark.benchmark(group="draw")
-@pytest.mark.parametrize("mode", MODES)
+@pytest.mark.parametrize("mode", MODES_WITH_I16)
 @pytest.mark.parametrize("size", SIZES, ids=_format_size)
 def test_draw_polygon(
     bench: BenchmarkFixture,
@@ -540,7 +607,7 @@ def _zigzag(size: tuple[int, int], segments: int = 16) -> list[tuple[int, int]]:
 
 
 @pytest.mark.benchmark(group="draw")
-@pytest.mark.parametrize("mode", MODES)
+@pytest.mark.parametrize("mode", MODES_WITH_I16)
 @pytest.mark.parametrize("size", SIZES, ids=_format_size)
 def test_draw_lines(bench: BenchmarkFixture, mode: str, size: tuple[int, int]) -> None:
     # Exercise point-by-point line drawing (a polyline is a single C call).
@@ -583,6 +650,9 @@ def test_draw_lines_blend(
         IMAGES_PATH / "hopper.png",  # PNG, RGB mode
         IMAGES_PATH / "pil123rgba.png",  # PNG, RGBA mode
         IMAGES_PATH / "hopper.tif",  # TIFF, RGB mode. raw codec
+        IMAGES_PATH / "12bit.cropped.tif",  # Packed 12-bit samples
+        IMAGES_PATH / "16bit.r.tif",  # Reversed bit order
+        IMAGES_PATH / "16bit.cropped.jp2",
         IMAGES_PATH / "hopper_lzw.tif",  # TIFF, RGB mode. tiff_lzw compression
         IMAGES_PATH
         / "tiff_adobe_deflate.tif",  # TIFF, RGB mode. tiff_adobe_deflate compression
@@ -622,6 +692,8 @@ def _save_format(
         _save_format("GIF", "P"),
         _save_format("JPEG", "RGB"),
         _save_format("JPEG", "L"),
+        _save_format("JPEG2000", "I;16"),
+        _save_format("PNG", "I;16"),
         _save_format("PNG", "L"),
         _save_format("PNG", "P"),
         _save_format("PNG", "RGB"),
@@ -663,7 +735,7 @@ def test_allocate(bench: BenchmarkFixture, mode: str, size: tuple[int, int]) -> 
 
 
 @pytest.mark.benchmark(group="allocate")
-@pytest.mark.parametrize("mode", MODES)
+@pytest.mark.parametrize("mode", RAW_MODES)
 @pytest.mark.parametrize("size", SIZES, ids=_format_size)
 def test_unpack(bench: BenchmarkFixture, mode: str, size: tuple[int, int]) -> None:
     im = make_pillow_image(mode, size)
@@ -673,12 +745,20 @@ def test_unpack(bench: BenchmarkFixture, mode: str, size: tuple[int, int]) -> No
 
 
 @pytest.mark.benchmark(group="allocate")
-@pytest.mark.parametrize("mode", MODES)
+@pytest.mark.parametrize("mode", RAW_MODES)
 @pytest.mark.parametrize("size", SIZES, ids=_format_size)
 def test_pack(bench: BenchmarkFixture, mode: str, size: tuple[int, int]) -> None:
     im = make_pillow_image(mode, size)
     bench.extra_info["label"] = [f"Pack to {mode}"]
     bench(im.tobytes)
+
+
+@pytest.mark.benchmark(group="allocate")
+@pytest.mark.parametrize("mode", ["I;16", "I;16B"])
+@pytest.mark.parametrize("size", SIZES, ids=_format_size)
+def test_frombuffer(bench: BenchmarkFixture, mode: str, size: tuple[int, int]) -> None:
+    data = make_pillow_image(mode, size).tobytes()
+    bench(Image.frombuffer, mode, size, data)
 
 
 @pytest.mark.benchmark(group="allocate")
@@ -711,7 +791,7 @@ def test_merge(bench: BenchmarkFixture, mode: str, size: tuple[int, int]) -> Non
 
 
 @pytest.mark.benchmark(group="allocate")
-@pytest.mark.parametrize("mode", [*MODES, "I;16", "I;16B"])
+@pytest.mark.parametrize("mode", RAW_MODES)
 @pytest.mark.parametrize("size", SIZES, ids=_format_size)
 def test_fill(bench: BenchmarkFixture, mode: str, size: tuple[int, int]) -> None:
     nbands = len(Image.new(mode, (1, 1)).getbands())
@@ -737,7 +817,7 @@ def test_radial_gradient(bench: BenchmarkFixture, mode: str) -> None:
 
 
 @pytest.mark.benchmark(group="allocate")
-@pytest.mark.parametrize("mode", MODES)
+@pytest.mark.parametrize("mode", MODES_WITH_I16)
 @pytest.mark.parametrize("size", SIZES, ids=_format_size)
 def test_get_flattened_data(
     bench: BenchmarkFixture,
@@ -746,6 +826,29 @@ def test_get_flattened_data(
 ) -> None:
     im = make_pillow_image(mode, size)
     bench(im.get_flattened_data)
+
+
+@pytest.mark.benchmark(group="allocate")
+@pytest.mark.parametrize("mode", ["I;16"])
+@pytest.mark.parametrize("size", SIZES, ids=_format_size)
+def test_putdata(bench: BenchmarkFixture, mode: str, size: tuple[int, int]) -> None:
+    im = make_pillow_image(mode, size)
+    data = im.get_flattened_data()
+    bench(im.putdata, data)
+
+
+@pytest.mark.benchmark(group="access")
+@pytest.mark.parametrize("mode", ["I;16"])
+def test_getpixel(bench: BenchmarkFixture, mode: str) -> None:
+    im = Image.new(mode, (1, 1), 0xABCD)
+    bench(im.getpixel, (0, 0))
+
+
+@pytest.mark.benchmark(group="access")
+@pytest.mark.parametrize("mode", ["I;16"])
+def test_putpixel(bench: BenchmarkFixture, mode: str) -> None:
+    im = Image.new(mode, (1, 1))
+    bench(im.putpixel, (0, 0), 0xABCD)
 
 
 CHOPS_OPS = [
@@ -860,7 +963,7 @@ def test_imagemath_scalar(
 
 @pytest.mark.benchmark(group="compare")
 @pytest.mark.parametrize("scenario", ["equal", "one-pixel", "inverted"])
-@pytest.mark.parametrize("mode", [*MODES, "I;16"])
+@pytest.mark.parametrize("mode", MODES_WITH_I16)
 @pytest.mark.parametrize("size", SIZES, ids=_format_size)
 def test_equality(
     bench: BenchmarkFixture,
@@ -890,7 +993,7 @@ def test_equality(
 
 
 @pytest.mark.benchmark(group="extrema")
-@pytest.mark.parametrize("mode", ["L", "LA", "I", "F", "RGB", "RGBA", "CMYK"])
+@pytest.mark.parametrize("mode", ["L", "LA", "I", "I;16", "F", "RGB", "RGBA", "CMYK"])
 @pytest.mark.parametrize("size", SIZES, ids=_format_size)
 def test_getextrema(bench: BenchmarkFixture, mode: str, size: tuple[int, int]) -> None:
     im = make_pillow_image(mode, size)
@@ -914,7 +1017,7 @@ def test_getbbox(
 
 
 @pytest.mark.benchmark(group="histogram")
-@pytest.mark.parametrize("mode", MODES)
+@pytest.mark.parametrize("mode", MODES_WITH_I16)
 @pytest.mark.parametrize("size", SIZES, ids=_format_size)
 def test_histogram(bench: BenchmarkFixture, mode: str, size: tuple[int, int]) -> None:
     im = make_pillow_image(mode, size)
@@ -970,14 +1073,15 @@ def test_point_lut(bench: BenchmarkFixture, mode: str, size: tuple[int, int]) ->
 
 
 @pytest.mark.benchmark(group="point")
-@pytest.mark.parametrize("mode", ["I", "F", "LA", "RGBA"])
+@pytest.mark.parametrize("mode", ["I", "I;16", "F", "LA", "RGBA"])
 @pytest.mark.parametrize("size", SIZES, ids=_format_size)
 def test_point_transform(
     bench: BenchmarkFixture, mode: str, size: tuple[int, int]
 ) -> None:
     im = make_pillow_image(mode, size)
     bench.extra_info["label"] = [f"transform {mode}"]
-    bench(im.point, lambda v: v * 1.5 + 3.0)
+    scale = 0.5 if mode == "I;16" else 1.5
+    bench(im.point, lambda v: v * scale + 3.0)
 
 
 @pytest.mark.benchmark(group="font")

@@ -69,34 +69,27 @@ void static inline ImagingLineBoxBlur8(
 }
 
 void static inline ImagingLineBoxBlur16(
-    UINT8 *lineOut,
-    UINT8 *lineIn,
+    UINT16 *lineOut,
+    UINT16 *lineIn,
     int lastx,
     int radius,
     int edgeA,
     int edgeB,
     UINT32 ww,
-    UINT32 fw,
-    int bigendian
+    UINT32 fw
 ) {
     int x;
     uint64_t acc;
     uint64_t bulk;
-    UINT16 value;
 
-#define GET(x)                                         \
-    ((uint64_t)lineIn[(x) * 2 + (bigendian ? 1 : 0)] + \
-     ((uint64_t)lineIn[(x) * 2 + (bigendian ? 0 : 1)] << 8))
+#define GET(x) ((uint64_t)lineIn[x])
 
 #define MOVE_ACC(acc, subtract, add) acc += GET(add) - GET(subtract);
 
 #define ADD_FAR(bulk, acc, left, right) \
     bulk = (acc * ww) + (GET(left) + GET(right)) * fw;
 
-#define SAVE(x, bulk)                                    \
-    value = (UINT16)((bulk + (1 << 23)) >> 24);          \
-    lineOut[x * 2 + (bigendian ? 1 : 0)] = (UINT8)value; \
-    lineOut[x * 2 + (bigendian ? 0 : 1)] = (UINT8)(value >> 8);
+#define SAVE(x, bulk) lineOut[x] = (UINT16)((bulk + (1 << 23)) >> 24);
 
     acc = GET(0) * (radius + 1);
     for (x = 0; x < edgeA - 1; x++) {
@@ -262,29 +255,27 @@ ImagingHorizontalBoxBlur(Imaging imOut, Imaging imIn, float floatRadius) {
     ImagingSectionEnter(&cookie);
 
     if (imIn->type == IMAGING_TYPE_I16) {
-        int bigendian = isImageI16BigEndian(imIn);
         for (y = 0; y < imIn->ysize; y++) {
             ImagingLineBoxBlur16(
-                (imIn == imOut ? (UINT8 *)lineOut : imOut->image8[y]),
-                imIn->image8[y],
+                (imIn == imOut ? (UINT16 *)lineOut : imOut->rows_u16[y]),
+                imIn->rows_u16[y],
                 imIn->xsize - 1,
                 radius,
                 edgeA,
                 edgeB,
                 ww,
-                fw,
-                bigendian
+                fw
             );
             if (imIn == imOut) {
                 // Commit.
-                memcpy(imOut->image8[y], lineOut, imIn->linesize);
+                memcpy(imOut->rows_u8[y], lineOut, imIn->linesize);
             }
         }
-    } else if (imIn->image8) {
+    } else if (imIn->pixelsize == 1) {
         for (y = 0; y < imIn->ysize; y++) {
             ImagingLineBoxBlur8(
-                (imIn == imOut ? (UINT8 *)lineOut : imOut->image8[y]),
-                imIn->image8[y],
+                (imIn == imOut ? (UINT8 *)lineOut : imOut->rows_u8[y]),
+                imIn->rows_u8[y],
                 imIn->xsize - 1,
                 radius,
                 edgeA,
@@ -294,14 +285,14 @@ ImagingHorizontalBoxBlur(Imaging imOut, Imaging imIn, float floatRadius) {
             );
             if (imIn == imOut) {
                 // Commit.
-                memcpy(imOut->image8[y], lineOut, imIn->linesize);
+                memcpy(imOut->rows_u8[y], lineOut, imIn->linesize);
             }
         }
-    } else {
+    } else if (imIn->pixelsize == 4) { /* LCOV_EXCL_LINE */
         for (y = 0; y < imIn->ysize; y++) {
             ImagingLineBoxBlur32(
-                imIn == imOut ? (pixel *)lineOut : (pixel *)imOut->image32[y],
-                (pixel *)imIn->image32[y],
+                imIn == imOut ? (pixel *)lineOut : (pixel *)imOut->rows_i32[y],
+                (pixel *)imIn->rows_i32[y],
                 imIn->xsize - 1,
                 radius,
                 edgeA,
@@ -311,7 +302,7 @@ ImagingHorizontalBoxBlur(Imaging imOut, Imaging imIn, float floatRadius) {
             );
             if (imIn == imOut) {
                 // Commit.
-                memcpy(imOut->image32[y], lineOut, imIn->linesize);
+                memcpy(imOut->rows_i32[y], lineOut, imIn->linesize);
             }
         }
     }
