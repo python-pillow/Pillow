@@ -897,6 +897,34 @@ def test_seek_after_close() -> None:
         im.seek(0)
 
 
+def test_rewind_private_chunks() -> None:
+    info = PngImagePlugin.PngInfo()
+    info.add(b"prIV", b"before")
+    # Identical chunks at distinct positions must both be retained.
+    info.add(b"prIV", b"after", after_idat=True)
+    info.add(b"prIV", b"after", after_idat=True)
+    data = BytesIO()
+    Image.new("RGB", (1, 1)).save(
+        data,
+        "PNG",
+        save_all=True,
+        append_images=[Image.new("RGB", (1, 1), "red")],
+        pnginfo=info,
+    )
+
+    with Image.open(data) as im:
+        assert isinstance(im, PngImagePlugin.PngImageFile)
+        for _ in range(2):
+            im.seek(1)
+            im.load()
+            assert im.private_chunks == [
+                (b"prIV", b"before"),
+                (b"prIV", b"after", True),
+                (b"prIV", b"after", True),
+            ]
+            im.seek(0)
+
+
 def test_rewind() -> None:
     with Image.open("Tests/images/apng/delay.png") as im:
         im.seek(1)

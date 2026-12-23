@@ -832,6 +832,7 @@ class PngImageFile(ImageFile.SeekableImageFile):
         # Parse headers up to the first IDAT or fDAT chunk
 
         self.private_chunks: list[tuple[bytes, bytes] | tuple[bytes, bytes, bool]] = []
+        self._last_private_chunk_pos = 0
         self.png: PngStream | None = PngStream(self.fp)
 
         while True:
@@ -1108,8 +1109,10 @@ class PngImageFile(ImageFile.SeekableImageFile):
                 except AttributeError:
                     logger.debug("%r %s %s (unknown)", cid, pos, length)
                     s = ImageFile._safe_read(self.fp, length)
-                    if cid[1:2].islower():
+                    # Rewinding an APNG can revisit chunks already collected.
+                    if cid[1:2].islower() and pos > self._last_private_chunk_pos:
                         self.private_chunks.append((cid, s, True))
+                        self._last_private_chunk_pos = pos
             except OSError:
                 if ImageFile.LOAD_TRUNCATED_IMAGES:
                     break
