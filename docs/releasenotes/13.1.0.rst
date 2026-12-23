@@ -364,3 +364,10 @@ ICC profiles without a model
 
 When an ICC profile has a manufacturer but no model,
 :py:func:`~PIL.ImageCms.getProfileName` now returns the manufacturer name alone.
+
+Stroked text without anti-aliasing
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Text is not anti-aliased when drawn on P, I and F images, but text with a
+``stroke_width`` was. For P images, this meant that the edges used unrelated colors
+from the palette. The stroke is now drawn without anti-aliasing as well.
