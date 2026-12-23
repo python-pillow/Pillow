@@ -1199,6 +1199,8 @@ The :py:meth:`~PIL.Image.Image.save` method can take the following keyword argum
 SGI
 ^^^
 
+.. deprecated:: 13.1.0
+
 Pillow reads uncompressed and RLE compressed ``L``, ``RGB``, and ``RGBA`` files,
 with either 8-bit or 16-bit channels. It writes uncompressed files.
 

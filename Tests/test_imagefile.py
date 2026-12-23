@@ -128,7 +128,12 @@ class TestImageFile:
         (
             # Test decoders with pulls_fd
             "Tests/images/hopper.qoi",
-            "Tests/images/hopper.sgi",
+            pytest.param(
+                "Tests/images/hopper.sgi",
+                marks=pytest.mark.filterwarnings(
+                    "ignore:SGI image format:DeprecationWarning"
+                ),
+            ),
             # Test format that has load()
             pytest.param(
                 "Tests/images/g4_orientation_6.tif",

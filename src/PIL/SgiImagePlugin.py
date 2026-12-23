@@ -30,6 +30,7 @@ import struct
 from . import Image, ImageFile
 from ._binary import i16be as i16
 from ._binary import o8
+from ._deprecate import deprecate
 
 TYPE_CHECKING = False
 if TYPE_CHECKING:
@@ -122,6 +123,9 @@ class SgiImageFile(ImageFile.ImageFile):
                 ImageFile._Tile("sgi_rle", None, headlen, (rawmode, orientation, bpc))
             ]
 
+        if self.tile and min(self.size) > 0:
+            deprecate("SGI image format", 15)
+
 
 def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
     if im.mode not in {"RGB", "RGBA", "L"}:
@@ -137,6 +141,8 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
     if bpc not in (1, 2):
         msg = "Unsupported number of bytes per pixel"
         raise ValueError(msg)
+
+    deprecate("SGI image format", 15)
 
     # Flip the image, since the origin of SGI file is the bottom-left corner
     orientation = -1

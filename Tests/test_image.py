@@ -1335,6 +1335,7 @@ class TestImage:
             "01r_00.pcx",
         ],
     )
+    @pytest.mark.filterwarnings("ignore:SGI image format:DeprecationWarning")
     def test_overrun(self, path: str) -> None:
         """For overrun completeness, test as:
         valgrind pytest -qq Tests/test_image.py::TestImage::test_overrun | grep decode.c
