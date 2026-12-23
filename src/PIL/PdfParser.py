@@ -953,7 +953,11 @@ class PdfParser:
             m = cls.re_stream_start.match(data, current_offset)
             if m:
                 stream_len = result.get(b"Length")
-                if stream_len is None or not isinstance(stream_len, int):
+                if (
+                    stream_len is None
+                    or not isinstance(stream_len, int)
+                    or stream_len < 0
+                ):
                     msg = f"bad or missing Length in stream dict ({stream_len})"
                     raise PdfFormatError(msg)
                 stream_data = bytes(data[m.end() : m.end() + stream_len])
