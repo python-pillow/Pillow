@@ -882,6 +882,7 @@ class PngImageFile(ImageFile.SeekableImageFile):
             self._close_exclusive_fp_after_loading = False
             self.png.save_rewind()
             self.__rewind_idat = self.__prepare_idat
+            self.__rewind_private_chunks_length = len(self.private_chunks)
             self.__rewind = self._fp.tell()
             if self.default_image:
                 # IDAT chunk contains default image and not first animation frame
@@ -939,6 +940,7 @@ class PngImageFile(ImageFile.SeekableImageFile):
                 self._fp.seek(self.__rewind)
                 self.png.rewind()
                 self.__prepare_idat = self.__rewind_idat
+                del self.private_chunks[self.__rewind_private_chunks_length :]
                 self._im = None
                 if self.palette:
                     self.palette.dirty = 1
@@ -1034,7 +1036,7 @@ class PngImageFile(ImageFile.SeekableImageFile):
         """internal: prepare to read PNG file"""
 
         if self.info.get("interlace"):
-            self.decoderconfig = self.decoderconfig + (1,)
+            self.decoderconfig += (1,)
 
         self.__idat = self.__prepare_idat  # used by load_read()
         ImageFile.ImageFile.load_prepare(self)
@@ -1070,7 +1072,7 @@ class PngImageFile(ImageFile.SeekableImageFile):
         else:
             read_bytes = min(read_bytes, self.__idat)
 
-        self.__idat = self.__idat - read_bytes
+        self.__idat -= read_bytes
 
         return self.fp.read(read_bytes)
 
