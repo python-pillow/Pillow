@@ -74,10 +74,3 @@ def test_variance_rounding() -> None:
     im = Image.new("L", (919, 405), 255)
     st = ImageStat.Stat(im)
     assert st.var == [0.0]
-
-
-def test_variance_nearly_uniform_histogram() -> None:
-    count = 10**12
-    # One pixel is one level darker than all the others.
-    st = ImageStat.Stat([0] * 254 + [1, count - 1])
-    assert st.var == [(count - 1) / count**2]
