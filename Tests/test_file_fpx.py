@@ -12,10 +12,13 @@ from .helper import assert_image_equal_tofile
 FpxImagePlugin = pytest.importorskip(
     "PIL.FpxImagePlugin", reason="olefile not installed"
 )
+pytestmark = pytest.mark.filterwarnings("ignore:FPX image format:DeprecationWarning")
 
 
 def test_sanity() -> None:
-    with Image.open("Tests/images/input_bw_one_band.fpx") as im:
+    with pytest.warns(DeprecationWarning, match="FPX image format"):
+        im = Image.open("Tests/images/input_bw_one_band.fpx")
+    with im:
         assert im.mode == "L"
         assert im.size == (70, 46)
         assert im.format == "FPX"

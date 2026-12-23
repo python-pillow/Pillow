@@ -15,12 +15,17 @@ if TYPE_CHECKING:
 MicImagePlugin = pytest.importorskip(
     "PIL.MicImagePlugin", reason="olefile not installed"
 )
-pytestmark = skip_unless_feature("libtiff")
+pytestmark = [
+    skip_unless_feature("libtiff"),
+    pytest.mark.filterwarnings("ignore:MIC image format:DeprecationWarning"),
+]
 TEST_FILE = "Tests/images/hopper.mic"
 
 
 def test_sanity() -> None:
-    with Image.open(TEST_FILE) as im:
+    with pytest.warns(DeprecationWarning, match="MIC image format"):
+        im = Image.open(TEST_FILE)
+    with im:
         im.load()
         assert im.mode == "RGBA"
         assert im.size == (128, 128)

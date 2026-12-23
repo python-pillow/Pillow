@@ -1656,6 +1656,8 @@ The :py:meth:`~PIL.Image.open` method sets the following
 FPX
 ^^^
 
+.. deprecated:: 13.1.0
+
 Pillow reads Kodak FlashPix files. Only the highest resolution image is read from the
 file, and the viewing transform is not taken into account.
 
@@ -1730,6 +1732,8 @@ Pillow identifies and reads 8-bit, 16-bit and 32-bit McIdas area files.
 
 MIC
 ^^^
+
+.. deprecated:: 13.1.0
 
 Pillow identifies and reads Microsoft Image Composer (MIC) files. When opened,
 the first sprite in the file is loaded. You can use :py:meth:`~PIL.Image.Image.seek` and

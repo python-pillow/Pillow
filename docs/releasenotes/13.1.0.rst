@@ -32,6 +32,14 @@ Image.putpixel 'value' lists
 for assigning RGB and RGBA values to ``P`` and ``PA`` images. This has been deprecated,
 and will be removed in Pillow 15 (2028-10-15). Use tuples instead.
 
+FPX and MIC image formats
+^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Support for Kodak FlashPix (FPX) and Microsoft Image Composer (MIC) files is
+deprecated and will be removed in Pillow 15 (2028-10-15). To preserve the raster
+content Pillow reads, export the FPX image or the MIC sprites to a supported format
+such as PNG.
+
 API changes
 ===========
 
