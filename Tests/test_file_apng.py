@@ -906,6 +906,41 @@ def test_rewind() -> None:
         im.seek(1)
         assert_image_equal(im, expected)
 
+    with Image.open("Tests/images/apng/mode_palette.png") as im:
+        expected = im.convert("RGB")
+
+        im.seek(1)
+        im.seek(0)
+        assert_image_equal(im.convert("RGB"), expected)
+
+
+def test_rewind_private_chunks(tmp_path: Path) -> None:
+    test_file = tmp_path / "temp.png"
+
+    info = PngImagePlugin.PngInfo()
+    info.add(b"prIV", b"open")
+    info.add(b"prIV", b"load_end", after_idat=True)
+    Image.new("RGB", (1, 1)).save(
+        test_file,
+        save_all=True,
+        append_images=[Image.new("RGB", (1, 1), "red")],
+        pnginfo=info,
+    )
+
+    with Image.open(test_file) as im:
+        assert isinstance(im, PngImagePlugin.PngImageFile)
+        im.seek(1)
+        assert im.private_chunks == [(b"prIV", b"open")]
+
+        im.load()
+        assert im.private_chunks == [
+            (b"prIV", b"open"),
+            (b"prIV", b"load_end", True),
+        ]
+
+        im.seek(0)
+        assert im.private_chunks == [(b"prIV", b"open")]
+
 
 @pytest.mark.parametrize("mode", ("RGBA", "RGB", "P", "LA", "L"))
 @pytest.mark.parametrize("default_image", (True, False))

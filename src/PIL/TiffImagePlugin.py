@@ -186,8 +186,6 @@ OPEN_INFO = {
     (MM, 1, (1,), 2, (4,), ()): ("L", "L;4R"),
     (II, 0, (1,), 1, (8,), ()): ("L", "L;I"),
     (MM, 0, (1,), 1, (8,), ()): ("L", "L;I"),
-    (II, 0, (1,), 2, (8,), ()): ("L", "L;IR"),
-    (MM, 0, (1,), 2, (8,), ()): ("L", "L;IR"),
     (II, 1, (1,), 1, (8,), ()): ("L", "L"),
     (MM, 1, (1,), 1, (8,), ()): ("L", "L"),
     (II, 1, (2,), 1, (8,), ()): ("L", "L"),
@@ -253,16 +251,10 @@ OPEN_INFO = {
     (MM, 2, (1,), 1, (16, 16, 16, 16), (2,)): ("RGBA", "RGBA;16B"),
     (II, 3, (1,), 1, (1,), ()): ("P", "P;1"),
     (MM, 3, (1,), 1, (1,), ()): ("P", "P;1"),
-    (II, 3, (1,), 2, (1,), ()): ("P", "P;1R"),
-    (MM, 3, (1,), 2, (1,), ()): ("P", "P;1R"),
     (II, 3, (1,), 1, (2,), ()): ("P", "P;2"),
     (MM, 3, (1,), 1, (2,), ()): ("P", "P;2"),
-    (II, 3, (1,), 2, (2,), ()): ("P", "P;2R"),
-    (MM, 3, (1,), 2, (2,), ()): ("P", "P;2R"),
     (II, 3, (1,), 1, (4,), ()): ("P", "P;4"),
     (MM, 3, (1,), 1, (4,), ()): ("P", "P;4"),
-    (II, 3, (1,), 2, (4,), ()): ("P", "P;4R"),
-    (MM, 3, (1,), 2, (4,), ()): ("P", "P;4R"),
     (II, 3, (1,), 1, (8,), ()): ("P", "P"),
     (MM, 3, (1,), 1, (8,), ()): ("P", "P"),
     (II, 3, (1,), 1, (8, 8), (0,)): ("P", "PX"),
@@ -694,13 +686,15 @@ class ImageFileDirectory_v2(_IFDv2Base):
             if offset + size > fp_length:
                 warnings.warn(f"Tag data larger than file. Skipping tag {tag}")
                 return b""
-            for frame, tag_offsets in self._frame_tag_offsets.items():
-                for next_tag, next_offset in tag_offsets.items():
-                    if frame == self._frame and next_tag == tag:
-                        continue
-                    if next_offset >= offset and next_offset - offset < size:
-                        warnings.warn(f"Overlapping tag data. Skipping tag {tag}")
-                        return b""
+            # Data no larger than the IFD entry pointing to it can safely be shared
+            if size > (20 if self._bigtiff else 12):
+                for frame, tag_offsets in self._frame_tag_offsets.items():
+                    for next_tag, next_offset in tag_offsets.items():
+                        if frame == self._frame and next_tag == tag:
+                            continue
+                        if next_offset >= offset and next_offset - offset < size:
+                            warnings.warn(f"Overlapping tag data. Skipping tag {tag}")
+                            return b""
             fp.seek(offset)
             data = ImageFile._safe_read(fp, size)
             if len(data) != size:
