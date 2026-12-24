@@ -364,3 +364,10 @@ ICC profiles without a model
 
 When an ICC profile has a manufacturer but no model,
 :py:func:`~PIL.ImageCms.getProfileName` now returns the manufacturer name alone.
+
+GBR version 2 header size
+^^^^^^^^^^^^^^^^^^^^^^^^^
+
+GBR version 2 images with a header size smaller than the fixed 28-byte
+version 2 header are now rejected, rather than being opened with the image
+data read from a different offset than the header declares.

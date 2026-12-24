@@ -65,6 +65,9 @@ class GbrImageFile(ImageFile.ImageFile):
         if version == 1:
             comment_length = header_size - 20
         else:
+            if header_size < 28:
+                msg = "not a GIMP brush"
+                raise SyntaxError(msg)
             comment_length = header_size - 28
             if self.fp.read(4) != b"GIMP":
                 msg = "not a GIMP brush, bad magic number"

@@ -66,6 +66,15 @@ def test_invalid_file() -> None:
         GbrImagePlugin.GbrImageFile(invalid_file)
 
 
+def test_invalid_v2_header_size() -> None:
+    for header_size in [20, 24, 27]:
+        f = create_gbr_image(
+            {"header_size": header_size, "version": 2}, magic_number=b"GIMP"
+        )
+        with pytest.raises(SyntaxError, match="not a GIMP brush"):
+            GbrImagePlugin.GbrImageFile(f)
+
+
 def test_unsupported_gimp_brush() -> None:
     f = create_gbr_image({"color_depth": 2})
     with pytest.raises(SyntaxError, match="Unsupported GIMP brush color depth: 2"):
