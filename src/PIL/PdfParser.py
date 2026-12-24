@@ -928,18 +928,17 @@ class PdfParser:
         )
         m = cls.re_indirect_reference.match(data, offset)
         if m:
+            object_id = _parse_int(m.group(1))
             check_format_condition(
-                _parse_int(m.group(1)) > 0,
+                object_id > 0,
                 "indirect object reference: object ID must be greater than 0",
             )
+            generation = _parse_int(m.group(2))
             check_format_condition(
-                _parse_int(m.group(2)) >= 0,
+                generation >= 0,
                 "indirect object reference: generation must be non-negative",
             )
-            return (
-                IndirectReference(_parse_int(m.group(1)), _parse_int(m.group(2))),
-                m.end(),
-            )
+            return IndirectReference(object_id, generation), m.end()
         m = cls.re_dict_start.match(data, offset)
         if m:
             offset = m.end()
