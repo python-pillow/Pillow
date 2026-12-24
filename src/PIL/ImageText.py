@@ -21,7 +21,8 @@ class _Line(NamedTuple):
 
 
 class _Wrap(Generic[AnyStr]):
-    lines: list[AnyStr] = []
+    y: float = 0
+    line_spacing: float | None = None
     position = 0
     offset = 0
 
@@ -32,6 +33,7 @@ class _Wrap(Generic[AnyStr]):
         height: int | None = None,
         font: ImageFont.BaseImageFont | None = None,
     ) -> None:
+        self.lines: list[AnyStr] = []
         self.text: Text[AnyStr] = text
         self.width = width
         self.height = height
@@ -98,14 +100,16 @@ class _Wrap(Generic[AnyStr]):
         self.remaining_text: AnyStr = input_text[self.position :]
 
     def add_line(self, line: AnyStr) -> bool:
-        lines = self.lines + [line]
         if self.height is not None:
-            last_line_y = self.text._split(lines=lines, font=self.font)[-1].y
+            if self.lines:
+                if self.line_spacing is None:
+                    self.line_spacing = self.text._get_line_spacing(self.font)
+                self.y += self.line_spacing
             last_line_height = self.text._get_bbox(line, self.font)[3]
-            if last_line_y + last_line_height > self.height:
+            if self.y + last_line_height > self.height:
                 return False
 
-        self.lines = lines
+        self.lines.append(line)
         self.position += len(line) + self.offset
         self.offset = 0
         return True
@@ -351,39 +355,11 @@ class Text(Generic[AnyStr]):
             self.language,
         )
 
-    def _split(
-        self,
-        xy: tuple[float, float] = (0, 0),
-        anchor: str | None = None,
-        align: str = "left",
-        lines: list[str] | list[bytes] | None = None,
-        font: ImageFont.BaseImageFont | None = None,
-    ) -> list[_Line]:
-        if anchor is None:
-            anchor = "lt" if self.direction == "ttb" else "la"
-        elif len(anchor) != 2:
-            msg = "anchor must be a 2 character string"
-            raise ValueError(msg)
-
-        if lines is None:
-            pattern = "|".join(ImageFont._separators)
-            lines = re.split(
-                pattern if isinstance(self.text, str) else pattern.encode(), self.text
-            )
-        if len(lines) == 1:
-            return [_Line(xy[0], xy[1], anchor, lines[0])]
-
-        if anchor[1] in "tb" and self.direction != "ttb":
-            msg = "anchor not supported for multiline text"
-            raise ValueError(msg)
-
-        if font is None:
-            font = self.font
-        fontmode = self._get_fontmode()
-        line_spacing = (
-            font.getbbox(
+    def _get_line_spacing(self, font: ImageFont.BaseImageFont | None = None) -> float:
+        return (
+            (font or self.font).getbbox(
                 "A",
-                fontmode,
+                self._get_fontmode(),
                 None,
                 self.features,
                 self.language,
@@ -392,6 +368,33 @@ class Text(Generic[AnyStr]):
             + self.stroke_width
             + self.spacing
         )
+
+    def _split(
+        self,
+        xy: tuple[float, float] = (0, 0),
+        anchor: str | None = None,
+        align: str = "left",
+    ) -> list[_Line]:
+        if anchor is None:
+            anchor = "lt" if self.direction == "ttb" else "la"
+        elif len(anchor) != 2:
+            msg = "anchor must be a 2 character string"
+            raise ValueError(msg)
+
+        pattern = "|".join(ImageFont._separators)
+        lines = re.split(
+            pattern if isinstance(self.text, str) else pattern.encode(), self.text
+        )
+        if len(lines) == 1:
+            return [_Line(xy[0], xy[1], anchor, lines[0])]
+
+        if anchor[1] in "tb" and self.direction != "ttb":
+            msg = "anchor not supported for multiline text"
+            raise ValueError(msg)
+
+        font = self.font
+        fontmode = self._get_fontmode()
+        line_spacing = self._get_line_spacing()
 
         top = xy[1]
         parts = []

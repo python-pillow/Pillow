@@ -141,11 +141,14 @@ iOS
 
 iOS wheels no longer include XCB, because there's no X server on iOS devices.
 
-Scaling empty text
-^^^^^^^^^^^^^^^^^^
+Wrapping text
+^^^^^^^^^^^^^
 
 :py:meth:`~PIL.ImageText.Text.wrap` now raises :py:exc:`ValueError` for empty or
 whitespace-only text with ``scaling``, before adjusting the font size.
+
+Wrapping many lines of text with a ``height`` limit is faster. Pillow now tracks
+the position of each new line without measuring all the preceding lines again.
 
 Writing to read-only images
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
