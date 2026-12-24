@@ -188,6 +188,9 @@ class PsdImageFile(ImageFile.SeekableImageFile):
             raise EOFError(msg)
         else:
             _, self._mode, _, self.tile = self.layers[layer - 1]
+        # A layer may not cover the whole image,
+        # so do not draw it over the pixels of the previous frame
+        self._im = None
         self.frame = layer
         self.fp = self._fp
 

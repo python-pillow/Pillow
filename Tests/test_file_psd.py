@@ -130,6 +130,21 @@ def test_composite() -> None:
             assert im != im_composite
 
 
+def test_seek_smaller_layer() -> None:
+    with Image.open("Tests/images/composite.psd") as im:
+        assert isinstance(im, PsdImagePlugin.PsdImageFile)
+
+        # The second layer only covers the first pixel
+        assert im.layers[1][1:3] == ("RGB", (0, 0, 1, 1))
+        im.seek(2)
+        expected = im.copy()
+
+    with Image.open("Tests/images/composite.psd") as im:
+        im.load()
+        im.seek(2)
+        assert_image_equal(im, expected)
+
+
 def test_seek_mode_change() -> None:
     with Image.open(test_file) as im:
         im.load()
