@@ -654,6 +654,13 @@ def test_apng_save_duration_loop(tmp_path: Path) -> None:
         assert im.n_frames == 2
         assert im.info["duration"] == 600
 
+    # test missing info duration on an earlier identical frame
+    first_frame = frame.copy()
+    del first_frame.info["duration"]
+    first_frame.save(test_file, save_all=True, append_images=[frame, different_frame])
+    with Image.open(test_file) as im:
+        assert im.info["duration"] == 300
+
 
 def test_apng_save_duration_float(tmp_path: Path) -> None:
     test_file = tmp_path / "temp.png"
@@ -925,8 +932,43 @@ def test_rewind() -> None:
         im.seek(1)
         assert_image_equal(im, expected)
 
+    with Image.open("Tests/images/apng/mode_palette.png") as im:
+        expected = im.convert("RGB")
 
-@pytest.mark.parametrize("mode", ("RGBA", "RGB", "P", "LA"))
+        im.seek(1)
+        im.seek(0)
+        assert_image_equal(im.convert("RGB"), expected)
+
+
+def test_rewind_private_chunks(tmp_path: Path) -> None:
+    test_file = tmp_path / "temp.png"
+
+    info = PngImagePlugin.PngInfo()
+    info.add(b"prIV", b"open")
+    info.add(b"prIV", b"load_end", after_idat=True)
+    Image.new("RGB", (1, 1)).save(
+        test_file,
+        save_all=True,
+        append_images=[Image.new("RGB", (1, 1), "red")],
+        pnginfo=info,
+    )
+
+    with Image.open(test_file) as im:
+        assert isinstance(im, PngImagePlugin.PngImageFile)
+        im.seek(1)
+        assert im.private_chunks == [(b"prIV", b"open")]
+
+        im.load()
+        assert im.private_chunks == [
+            (b"prIV", b"open"),
+            (b"prIV", b"load_end", True),
+        ]
+
+        im.seek(0)
+        assert im.private_chunks == [(b"prIV", b"open")]
+
+
+@pytest.mark.parametrize("mode", ("RGBA", "RGB", "P", "LA", "L"))
 @pytest.mark.parametrize("default_image", (True, False))
 @pytest.mark.parametrize("duplicate", (True, False))
 def test_different_modes_in_later_frames(
@@ -934,14 +976,14 @@ def test_different_modes_in_later_frames(
 ) -> None:
     test_file = tmp_path / "temp.png"
 
-    im = Image.new("L", (1, 1))
-    im.save(
-        test_file,
-        save_all=True,
-        default_image=default_image,
-        append_images=[im.convert(mode) if duplicate else Image.new(mode, (1, 1), 1)],
-    )
+    im = Image.new("1", (1, 1))
+    im1 = im.convert(mode) if duplicate else Image.new(mode, (1, 1), 1)
+    if mode == "P" and not duplicate:
+        im1.putpalette((1, 1, 1))
+    im.save(test_file, save_all=True, default_image=default_image, append_images=[im1])
     with Image.open(test_file) as reloaded:
+        if mode == "P":
+            mode = "L" if duplicate else "RGB"
         assert reloaded.mode == mode
 
 

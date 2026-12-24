@@ -569,9 +569,11 @@ def test_transform() -> None:
     expected = im.copy()
     draw = ImageDraw.Draw(im)
 
-    # Act
     s = ImageDraw.Outline()
     s.line(0, 0)
+    ImageDraw.Draw(expected).shape(s, fill=1)
+
+    # Act
     s.transform((0, 0, 0, 0, 0, 0))
 
     draw.shape(s, fill=1)

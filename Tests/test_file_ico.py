@@ -42,6 +42,13 @@ def test_mask() -> None:
         assert_image_equal_tofile(im, "Tests/images/hopper_mask.png")
 
 
+def test_incorrect_directory_bit_count() -> None:
+    # 24-bit bitmap with a 32-bit directory entry, made on macOS
+    # sips -s format ico hopper.png --out hopper_sips.ico
+    with Image.open("Tests/images/hopper_sips.ico") as im:
+        assert_image_similar(im, hopper("RGBA"), 5)
+
+
 def test_black_and_white() -> None:
     with Image.open("Tests/images/black_and_white.ico") as im:
         assert im.mode == "RGBA"
@@ -356,3 +363,12 @@ def test_truncated_mask(monkeypatch: pytest.MonkeyPatch) -> None:
 
     with Image.open(io.BytesIO(data)) as im:
         assert im.mode == "RGB"
+
+    # Mask that isn't truncated
+    expected = Image.new("RGBA", (16, 16), (255, 0, 0, 128))
+    output = io.BytesIO()
+    expected.save(output, "ico", bitmap_format="bmp")
+
+    monkeypatch.setattr(ImageFile, "LOAD_TRUNCATED_IMAGES", True)
+    with Image.open(output) as im:
+        assert_image_equal(im, expected)

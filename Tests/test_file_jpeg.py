@@ -342,6 +342,25 @@ class TestFileJpeg:
         # this requires more bytes than pixels in the image
         im.save(f, format="JPEG", progressive=True, quality=100)
 
+    @pytest.mark.parametrize("scans", (1000, 1001))
+    def test_progressive_scan_limit(self, scans: int) -> None:
+        b = BytesIO()
+        hopper("L").save(b, "JPEG", progressive=True)
+        data = b.getvalue()
+
+        # Repeat the last of the six scans
+        # 0xFFDA is SOS, Start of scan. 0xFFD9 is EOI, End of image
+        assert data.count(b"\xff\xda") == 6
+        last_scan = data[data.rindex(b"\xff\xda") : -2]
+        data = data[:-2] + last_scan * (scans - 6) + b"\xff\xd9"
+
+        with Image.open(BytesIO(data)) as im:
+            if scans == 1000:
+                im.load()
+            else:
+                with pytest.raises(OSError, match="broken data stream"):
+                    im.load()
+
     def test_progressive_cmyk_buffer(self) -> None:
         # Issue 2272, quality 90 cmyk image is tripping the large buffer bug.
         f = BytesIO()
@@ -554,6 +573,17 @@ class TestFileJpeg:
         assert len(ims) == 1
         assert_image_similar_tofile(ims[0], "Tests/images/flower_thumbnail.png", 2.1)
 
+    def test_get_child_images_unexpected_format(self) -> None:
+        with open("Tests/images/flower.jpg", "rb") as fp:
+            start = fp.read(2066)
+            fp.seek(5448, os.SEEK_CUR)
+            end = fp.read()
+        with open("Tests/images/hopper.png", "rb") as fp:
+            middle = fp.read(5448)
+        with Image.open(BytesIO(start + middle + end)) as im:
+            with pytest.raises(Image.UnidentifiedImageError):
+                im.get_child_images()
+
     def test_mp(self) -> None:
         with Image.open("Tests/images/pil_sample_rgb.jpg") as im:
             assert isinstance(im, JpegImagePlugin.JpegImageFile)
@@ -598,6 +628,7 @@ class TestFileJpeg:
         with Image.open(filename) as im:
             with pytest.raises(OSError):
                 im.load()
+            assert im._im is None
 
             # Test that the error is raised if loaded a second time
             with pytest.raises(OSError):

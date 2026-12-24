@@ -320,6 +320,20 @@ def test_image_mode_not_supported(tmp_path: Path) -> None:
 
 
 @pytest.mark.skipif(not HAS_GHOSTSCRIPT, reason="Ghostscript not available")
+def test_filename(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # A file-like object whose name is not its own path
+    # must not cause Ghostscript to render some other file
+    monkeypatch.chdir("Tests/images/eps")
+
+    fp = io.BytesIO(b"%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 1 1\n")
+    fp.name = "zero_bb.eps"
+
+    with Image.open(fp) as im:
+        im.load()
+        assert im.mode == "1"
+
+
+@pytest.mark.skipif(not HAS_GHOSTSCRIPT, reason="Ghostscript not available")
 def test_filename_not_parsed_as_ghostscript_argument(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
