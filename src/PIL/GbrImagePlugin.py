@@ -71,10 +71,10 @@ class GbrImageFile(ImageFile.ImageFile):
             self.info["spacing"] = i32(self.fp.read(4))
 
         self.info["comment"] = ImageFile._safe_read(
-            self.fp, header_size - minimum_header_size
-        )[:-1]
+            self.fp, header_size - minimum_header_size - 1
+        )
 
-        self.tile = [ImageFile._Tile("raw", None, self.fp.tell(), self.mode)]
+        self.tile = [ImageFile._Tile("raw", None, self.fp.tell() + 1, self.mode)]
 
 
 #
