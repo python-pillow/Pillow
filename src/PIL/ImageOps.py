@@ -127,6 +127,10 @@ def autocontrast(
         )
         raise ValueError(msg)
 
+    cutoff_values = cutoff if isinstance(cutoff, tuple) else (cutoff,)
+    if not all(0 <= value <= 100 for value in cutoff_values):
+        msg = "cutoff must be between or equal to 0 and 100"
+        raise ValueError(msg)
     if ignore is not None:
         if isinstance(ignore, int):
             ignore = (ignore,)
