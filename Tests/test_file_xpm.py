@@ -136,7 +136,7 @@ static char *x[] = {
 ""};
 """
     with pytest.raises(SyntaxError, match="broken XPM file"):
-        with Image.open(BytesIO(data)):
+        with XpmImagePlugin.XpmImageFile(BytesIO(data)):
             pass
 
 
@@ -147,7 +147,7 @@ def test_oversized_header_value() -> None:
         + b' 1 1 1",\n"a\\tc #000000",\n"a"};\n'
     )
     with pytest.raises(SyntaxError, match="broken XPM file"):
-        with Image.open(BytesIO(data)):
+        with XpmImagePlugin.XpmImageFile(BytesIO(data)):
             pass
 
 
