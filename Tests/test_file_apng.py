@@ -961,6 +961,21 @@ def test_different_modes_in_later_frames(
         assert reloaded.mode == mode
 
 
+def test_apng_save_append_images_generator(tmp_path: Path) -> None:
+    test_file = tmp_path / "temp.png"
+    red = Image.new("RGB", (1, 1), "red")
+    colors = ["lime", "blue"]
+
+    frames = (Image.new("RGB", (1, 1), color) for color in colors)
+    red.save(test_file, save_all=True, append_images=frames)
+
+    with Image.open(test_file) as im:
+        assert isinstance(im, PngImagePlugin.PngImageFile)
+        assert im.n_frames == 3
+        im.seek(2)
+        assert im.getpixel((0, 0)) == (0, 0, 255)
+
+
 def test_different_durations(tmp_path: Path) -> None:
     test_file = tmp_path / "temp.png"
 
