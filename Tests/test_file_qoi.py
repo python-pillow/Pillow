@@ -93,8 +93,46 @@ def test_save(tmp_path: Path) -> None:
         with Image.open(path) as im:
             im.save(f)
 
+
+@pytest.mark.parametrize("colorspace,expected_byte", (("sRGB", 0), (None, 1)))
+def test_colorspace_roundtrip(colorspace: str | None, expected_byte: int) -> None:
+    im = Image.new("RGB", (2, 1), (10, 20, 30))
+    out = BytesIO()
+    if colorspace is None:
+        im.save(out, "QOI")
+    else:
+        im.save(out, "QOI", colorspace=colorspace)
+    assert out.getvalue()[13] == expected_byte
+    with Image.open(BytesIO(out.getvalue())) as reopened:
+        if colorspace is None:
+            assert "colorspace" not in reopened.info
+        else:
+            assert reopened.info["colorspace"] == colorspace
+        resaved = BytesIO()
+        reopened.save(resaved, "QOI")
+        assert resaved.getvalue()[13] == expected_byte
+
             assert_image_equal_tofile(im, f)
 
     im = hopper("P")
     with pytest.raises(ValueError, match="Unsupported QOI image mode"):
         im.save(f)
+
+
+@pytest.mark.parametrize("colorspace,expected_byte", (("sRGB", 0), (None, 1)))
+def test_colorspace_roundtrip(colorspace: str | None, expected_byte: int) -> None:
+    im = Image.new("RGB", (2, 1), (10, 20, 30))
+    out = BytesIO()
+    if colorspace is None:
+        im.save(out, "QOI")
+    else:
+        im.save(out, "QOI", colorspace=colorspace)
+    assert out.getvalue()[13] == expected_byte
+    with Image.open(BytesIO(out.getvalue())) as reopened:
+        if colorspace is None:
+            assert "colorspace" not in reopened.info
+        else:
+            assert reopened.info["colorspace"] == colorspace
+        resaved = BytesIO()
+        reopened.save(resaved, "QOI")
+        assert resaved.getvalue()[13] == expected_byte
