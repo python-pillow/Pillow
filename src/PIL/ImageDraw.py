@@ -561,6 +561,11 @@ class ImageDraw:
                 else:
                     self.draw.draw_arc(*(part + (ink, width)))
 
+        def draw_rectangle(xy: list[int], ink: int) -> None:
+            # If the two corners on a side meet, there is nothing to draw between them
+            if xy[2] >= xy[0] and xy[3] >= xy[1]:
+                self.draw.draw_rectangle(xy, ink, 1)
+
         if fill_ink is not None:
             draw_corners(True)
 
@@ -574,14 +579,14 @@ class ImageDraw:
                     left[1] += r + 1
                 if corners[3]:
                     left[3] -= r + 1
-                self.draw.draw_rectangle(left, fill_ink, 1)
+                draw_rectangle(left, fill_ink)
 
                 right = [x1 - r, y0, x1, y1]
                 if corners[1]:
                     right[1] += r + 1
                 if corners[2]:
                     right[3] -= r + 1
-                self.draw.draw_rectangle(right, fill_ink, 1)
+                draw_rectangle(right, fill_ink)
         if ink is not None and ink != fill_ink and width != 0:
             draw_corners(False)
 
@@ -591,28 +596,28 @@ class ImageDraw:
                     top[0] += r + 1
                 if corners[1]:
                     top[2] -= r + 1
-                self.draw.draw_rectangle(top, ink, 1)
+                draw_rectangle(top, ink)
 
                 bottom = [x0, y1 - width + 1, x1, y1]
                 if corners[3]:
                     bottom[0] += r + 1
                 if corners[2]:
                     bottom[2] -= r + 1
-                self.draw.draw_rectangle(bottom, ink, 1)
+                draw_rectangle(bottom, ink)
             if not full_y:
                 left = [x0, y0, x0 + width - 1, y1]
                 if corners[0]:
                     left[1] += r + 1
                 if corners[3]:
                     left[3] -= r + 1
-                self.draw.draw_rectangle(left, ink, 1)
+                draw_rectangle(left, ink)
 
                 right = [x1 - width + 1, y0, x1, y1]
                 if corners[1]:
                     right[1] += r + 1
                 if corners[2]:
                     right[3] -= r + 1
-                self.draw.draw_rectangle(right, ink, 1)
+                draw_rectangle(right, ink)
 
     def text(
         self,
