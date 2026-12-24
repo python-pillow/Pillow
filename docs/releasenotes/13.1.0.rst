@@ -380,3 +380,10 @@ pasting a solid color without a mask or with a mode ``1`` mask.
 With a mode ``L`` mask, :py:meth:`.Image.paste` now blends whole 16-bit samples
 instead of individual bytes. Masks in modes ``LA``, ``RGBA`` and ``RGBa`` now raise
 :py:exc:`ValueError` for 16-bit destinations.
+
+Saving LA images as GIF
+^^^^^^^^^^^^^^^^^^^^^^^
+
+When saving an ``LA`` image as GIF, the alpha channel was ignored, and fully
+transparent pixels became opaque. They are now saved as transparent, as already
+happens for ``RGBA`` images.
