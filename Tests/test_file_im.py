@@ -154,3 +154,25 @@ def test_invalid_file() -> None:
 def test_number() -> None:
     with pytest.warns(DeprecationWarning, match="IM image format"):
         assert ImImagePlugin.number("1.2") == 1.2
+
+
+@pytest.mark.parametrize(
+    "header",
+    (
+        "Image size (x*y): abc*10\nImage type: Greyscale image\n",
+        "Image size (x*y): 10.5*10\nImage type: Greyscale image\n",
+        "Image size (x*y): 10*10*10\nImage type: Greyscale image\n",
+        "Image size (x*y): 10*10\nImage type: Foo image\n",
+        (
+            "Image size (x*y): 10*10\nImage type: Greyscale image\n"
+            "File size (no of images): 1.5\n"
+        ),
+    ),
+)
+def test_invalid_header(header: str) -> None:
+    from io import BytesIO
+
+    with pytest.raises(SyntaxError):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            ImImagePlugin.ImImageFile(BytesIO(header.encode() + b"\x1a" + b"\x00" * 100))
