@@ -342,6 +342,25 @@ class TestFileJpeg:
         # this requires more bytes than pixels in the image
         im.save(f, format="JPEG", progressive=True, quality=100)
 
+    @pytest.mark.parametrize("scans", (1000, 1001))
+    def test_progressive_scan_limit(self, scans: int) -> None:
+        b = BytesIO()
+        hopper("L").save(b, "JPEG", progressive=True)
+        data = b.getvalue()
+
+        # Repeat the last of the six scans
+        # 0xFFDA is SOS, Start of scan. 0xFFD9 is EOI, End of image
+        assert data.count(b"\xff\xda") == 6
+        last_scan = data[data.rindex(b"\xff\xda") : -2]
+        data = data[:-2] + last_scan * (scans - 6) + b"\xff\xd9"
+
+        with Image.open(BytesIO(data)) as im:
+            if scans == 1000:
+                im.load()
+            else:
+                with pytest.raises(OSError, match="broken data stream"):
+                    im.load()
+
     def test_progressive_cmyk_buffer(self) -> None:
         # Issue 2272, quality 90 cmyk image is tripping the large buffer bug.
         f = BytesIO()
@@ -609,6 +628,7 @@ class TestFileJpeg:
         with Image.open(filename) as im:
             with pytest.raises(OSError):
                 im.load()
+            assert im._im is None
 
             # Test that the error is raised if loaded a second time
             with pytest.raises(OSError):

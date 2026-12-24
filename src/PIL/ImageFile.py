@@ -402,6 +402,7 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
                 except (AttributeError, OSError, ImportError):
                     self.map = None
 
+        empty_initial_im = self._im is None
         self.load_prepare()
         err_code = -3  # initialize to unknown error
         if not self.map:
@@ -455,6 +456,8 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
                                 if LOAD_TRUNCATED_IMAGES:
                                     break
                                 else:
+                                    if empty_initial_im:
+                                        self._im = None
                                     msg = "image file is truncated"
                                     raise OSError(msg) from e
 
@@ -462,6 +465,8 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
                                 if LOAD_TRUNCATED_IMAGES:
                                     break
                                 else:
+                                    if empty_initial_im:
+                                        self._im = None
                                     msg = (
                                         "image file is truncated "
                                         f"({len(b)} bytes not processed)"

@@ -5025,11 +5025,11 @@ PyImaging_GrabScreenX11(PyObject *self, PyObject *args);
 
 /* Experimental path stuff (in path.c) */
 extern PyObject *
-PyPath_Create(ImagingObject *self, PyObject *args);
+PyPath_Create(PyObject *self, PyObject *args);
 
 /* Experimental outline stuff (in outline.c) */
 extern PyObject *
-PyOutline_Create(ImagingObject *self, PyObject *args);
+PyOutline_Create(PyObject *self, PyObject *args);
 
 extern PyObject *
 PyImaging_MapBuffer(PyObject *self, PyObject *args);

@@ -505,13 +505,15 @@ class PngStream(ChunkStream):
 
     def chunk_IDAT(self, pos: int, length: int) -> NoReturn:
         # image data
+        extents = None
         if "bbox" in self.im_info:
-            tile = [ImageFile._Tile("zip", self.im_info["bbox"], pos, self.im_rawmode)]
-        else:
-            if self.im_n_frames is not None:
-                self.im_info["default_image"] = True
-            tile = [ImageFile._Tile("zip", None, pos, self.im_rawmode)]
-        self.im_tile = tile
+            extents = self.im_info["bbox"]
+        elif self.im_n_frames is not None:
+            self.im_info["default_image"] = True
+        args = (
+            (self.im_rawmode, 1) if self.im_info.get("interlace") else self.im_rawmode
+        )
+        self.im_tile = [ImageFile._Tile("zip", extents, pos, args)]
         self.im_idat = length
         msg = "image data found"
         raise EOFError(msg)
@@ -666,6 +668,8 @@ class PngStream(ChunkStream):
         if comp_method != 0:
             msg = f"Unknown compression method {comp_method} in zTXt chunk"
             raise SyntaxError(msg)
+        if not k:
+            return s
         try:
             v = _safe_zlib_decompress(v[1:])
         except ValueError:
@@ -676,12 +680,11 @@ class PngStream(ChunkStream):
         except zlib.error:
             v = b""
 
-        if k:
-            self.check_text_memory(len(v))
-            k_str = k.decode("latin-1", "strict")
-            v_str = v.decode("latin-1", "replace")
+        self.check_text_memory(len(v))
+        k_str = k.decode("latin-1", "strict")
+        v_str = v.decode("latin-1", "replace")
 
-            self.im_info[k_str] = self.im_text[k_str] = v_str
+        self.im_info[k_str] = self.im_text[k_str] = v_str
 
         return s
 
@@ -882,6 +885,7 @@ class PngImageFile(ImageFile.SeekableImageFile):
             self._close_exclusive_fp_after_loading = False
             self.png.save_rewind()
             self.__rewind_idat = self.__prepare_idat
+            self.__rewind_private_chunks_length = len(self.private_chunks)
             self.__rewind = self._fp.tell()
             if self.default_image:
                 # IDAT chunk contains default image and not first animation frame
@@ -939,7 +943,10 @@ class PngImageFile(ImageFile.SeekableImageFile):
                 self._fp.seek(self.__rewind)
                 self.png.rewind()
                 self.__prepare_idat = self.__rewind_idat
+                del self.private_chunks[self.__rewind_private_chunks_length :]
                 self._im = None
+                if self.palette:
+                    self.palette.dirty = 1
                 self.info = self.png.im_info
                 self.tile = self.png.im_tile
                 self.fp = self._fp
@@ -1031,9 +1038,6 @@ class PngImageFile(ImageFile.SeekableImageFile):
     def load_prepare(self) -> None:
         """internal: prepare to read PNG file"""
 
-        if self.info.get("interlace"):
-            self.decoderconfig = self.decoderconfig + (1,)
-
         self.__idat = self.__prepare_idat  # used by load_read()
         ImageFile.ImageFile.load_prepare(self)
 
@@ -1068,7 +1072,7 @@ class PngImageFile(ImageFile.SeekableImageFile):
         else:
             read_bytes = min(read_bytes, self.__idat)
 
-        self.__idat = self.__idat - read_bytes
+        self.__idat -= read_bytes
 
         return self.fp.read(read_bytes)
 
