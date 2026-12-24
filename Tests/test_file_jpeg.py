@@ -342,43 +342,23 @@ class TestFileJpeg:
         # this requires more bytes than pixels in the image
         im.save(f, format="JPEG", progressive=True, quality=100)
 
-    @pytest.mark.parametrize("scans, valid", ((1000, True), (1001, False)))
-    def test_progressive_scan_limit(self, scans: int, valid: bool) -> None:
-        out = BytesIO()
-        Image.new("L", (64, 64), 128).save(out, "JPEG", progressive=True)
-        data = out.getvalue()
+    @pytest.mark.parametrize("scans", (1000, 1001))
+    def test_progressive_scan_limit(self, scans: int) -> None:
+        b = BytesIO()
+        hopper("L").save(b, "JPEG", progressive=True)
+        data = b.getvalue()
 
-        # Split the data after the frame header into scans
-        pos = 2
-        while data[pos + 1] != 0xDA:
-            pos += 2 + struct.unpack(">H", data[pos + 2 : pos + 4])[0]
-        segments = []
-        start = pos
-        while data[pos : pos + 2] != b"\xff\xd9":
-            length = struct.unpack(">H", data[pos + 2 : pos + 4])[0]
-            marker = data[pos + 1]
-            header = data[pos + 4 : pos + 2 + length]
-            pos += 2 + length
-            if marker != 0xDA:
-                continue
-            while data[pos] != 0xFF or data[pos + 1] in (0, *range(0xD0, 0xD8)):
-                pos += 1
-            segments.append((header, data[start:pos]))
-            start = pos
-
-        # Repeat the first AC scan that is not a refinement
-        ac_scan = next(
-            segment
-            for header, segment in segments
-            if header[-3] > 0 and header[-1] >> 4 == 0
-        )
-        data = data[:-2] + ac_scan * (scans - len(segments)) + b"\xff\xd9"
+        # Repeat the last of the six scans
+        # 0xFFDA is SOS, Start of scan. 0xFFD9 is EOI, End of image
+        assert data.count(b"\xff\xda") == 6
+        last_scan = data[data.rindex(b"\xff\xda") : -2]
+        data = data[:-2] + last_scan * (scans - 6) + b"\xff\xd9"
 
         with Image.open(BytesIO(data)) as im:
-            if valid:
+            if scans == 1000:
                 im.load()
             else:
-                with pytest.raises(OSError):
+                with pytest.raises(OSError, match="broken data stream"):
                     im.load()
 
     def test_progressive_cmyk_buffer(self) -> None:

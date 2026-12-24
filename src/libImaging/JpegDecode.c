@@ -128,9 +128,9 @@ output(j_common_ptr cinfo) { /* nothing */ }
 /* Progress monitor                                                     */
 /* -------------------------------------------------------------------- */
 
-/* libjpeg decodes every scan of a progressive image, even when a file
-   repeats the same scan, so limit the number of scans. Real images use
-   far fewer. */
+/* libjpeg decodes every scan of a progressive image,
+   even when a file repeats the same scan, so limit the number of scans.
+   Real images use far fewer. */
 #define MAX_SCANS 1000
 
 METHODDEF(void)
