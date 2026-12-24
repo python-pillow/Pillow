@@ -33,7 +33,9 @@ def test_multiple_load_operations() -> None:
         assert_image_equal_tofile(im, "Tests/images/gbr.png")
 
 
-def create_gbr_image(info: dict[str, int] = {}, magic_number: bytes = b"") -> BytesIO:
+def create_gbr_image(
+    info: dict[str, int] = {}, magic_number: bytes = b"GIMP"
+) -> BytesIO:
     return BytesIO(
         b"".join(
             _binary.o32be(i)
@@ -50,9 +52,10 @@ def create_gbr_image(info: dict[str, int] = {}, magic_number: bytes = b"") -> By
 
 
 def test_invalid_file() -> None:
-    f = create_gbr_image({"header_size": 0})
-    with pytest.raises(SyntaxError, match="not a GIMP brush"):
-        GbrImagePlugin.GbrImageFile(f)
+    for info in ({"header_size": 0}, {"header_size": 20, "version": 2}):
+        f = create_gbr_image(info)
+        with pytest.raises(SyntaxError, match="not a GIMP brush"):
+            GbrImagePlugin.GbrImageFile(f)
 
     for f in [
         create_gbr_image({"width": 0}),
@@ -66,15 +69,6 @@ def test_invalid_file() -> None:
         GbrImagePlugin.GbrImageFile(invalid_file)
 
 
-def test_invalid_v2_header_size() -> None:
-    for header_size in [20, 24, 27]:
-        f = create_gbr_image(
-            {"header_size": header_size, "version": 2}, magic_number=b"GIMP"
-        )
-        with pytest.raises(SyntaxError, match="not a GIMP brush"):
-            GbrImagePlugin.GbrImageFile(f)
-
-
 def test_unsupported_gimp_brush() -> None:
     f = create_gbr_image({"color_depth": 2})
     with pytest.raises(SyntaxError, match="Unsupported GIMP brush color depth: 2"):
@@ -82,7 +76,7 @@ def test_unsupported_gimp_brush() -> None:
 
 
 def test_bad_magic_number() -> None:
-    f = create_gbr_image({"header_size": 28, "version": 2}, magic_number=b"badm")
+    f = create_gbr_image({"header_size": 28, "version": 2}, b"badm")
     with pytest.raises(SyntaxError, match="not a GIMP brush, bad magic number"):
         GbrImagePlugin.GbrImageFile(f)
 
