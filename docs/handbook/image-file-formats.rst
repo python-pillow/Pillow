@@ -530,6 +530,8 @@ their original size while loading them.
 By default Pillow doesn't allow loading of truncated JPEG files, set
 :data:`.ImageFile.LOAD_TRUNCATED_IMAGES` to override this.
 
+Progressive JPEG files with more than 1000 scans are not loaded.
+
 .. _jpeg-opening:
 
 Opening
