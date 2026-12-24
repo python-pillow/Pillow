@@ -175,4 +175,6 @@ def test_invalid_header(header: str) -> None:
     with pytest.raises(SyntaxError):
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            ImImagePlugin.ImImageFile(BytesIO(header.encode() + b"\x1a" + b"\x00" * 100))
+            ImImagePlugin.ImImageFile(
+                BytesIO(header.encode() + b"\x1a" + b"\x00" * 100)
+            )
