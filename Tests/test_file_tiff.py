@@ -13,6 +13,7 @@ from PIL import (
     TiffTags,
     UnidentifiedImageError,
     _binary,
+    features,
 )
 from PIL.TiffImagePlugin import RESOLUTION_UNIT, X_RESOLUTION, Y_RESOLUTION
 
@@ -1179,6 +1180,50 @@ class TestFileTiff:
                     fp.write(chunk.tobytes())
 
         assert_image_equal_tofile(im, tmpfile)
+
+    @pytest.mark.parametrize("as_bytes", (True, False))
+    def test_exif_size(self, as_bytes: bool, tmp_path: Path) -> None:
+        # The size of the image is used, not the size from the Exif data
+        exif = Image.Exif()
+        exif[TiffImagePlugin.IMAGEWIDTH] = 128
+        exif[TiffImagePlugin.IMAGELENGTH] = 128
+        exif[TiffImagePlugin.SOFTWARE] = "test"
+
+        out = tmp_path / "temp.tif"
+        im = hopper().crop((0, 0, 50, 70))
+        im.save(out, exif=exif.tobytes() if as_bytes else exif)
+
+        with Image.open(out) as reloaded:
+            assert_image_equal(reloaded, im)
+            assert reloaded.getexif()[TiffImagePlugin.SOFTWARE] == "test"
+
+    @pytest.mark.parametrize("compression", ("raw", "tiff_lzw"))
+    @pytest.mark.parametrize(
+        "original_mode, mode",
+        (
+            ("RGB", "L"),
+            ("RGB", "1"),
+            ("RGBA", "RGB"),
+            ("P", "RGB"),
+            ("L", "RGB"),
+            ("F", "L"),
+        ),
+    )
+    def test_exif_mode(
+        self, original_mode: str, mode: str, compression: str, tmp_path: Path
+    ) -> None:
+        if compression != "raw" and not features.check_codec("libtiff"):
+            pytest.skip("libtiff not available")
+
+        # The mode of the image is used, not the tags from the original image
+        out = tmp_path / "temp.tif"
+        hopper(original_mode).save(out)
+
+        im = hopper(mode)
+        with Image.open(out) as original:
+            im.save(out, exif=original.getexif().tobytes(), compression=compression)
+
+        assert_image_equal_tofile(im, out)
 
     def test_close_on_load_nonexclusive(self, tmp_path: Path) -> None:
         tmpfile = tmp_path / "temp.tif"

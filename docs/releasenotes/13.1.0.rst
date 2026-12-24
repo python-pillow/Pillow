@@ -380,3 +380,12 @@ pasting a solid color without a mask or with a mode ``1`` mask.
 With a mode ``L`` mask, :py:meth:`.Image.paste` now blends whole 16-bit samples
 instead of individual bytes. Masks in modes ``LA``, ``RGBA`` and ``RGBa`` now raise
 :py:exc:`ValueError` for 16-bit destinations.
+
+Saving TIFF images with Exif data from another image
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When saving a TIFF image, tags in the ``exif`` argument that describe the pixels, such
+as ImageWidth and PhotometricInterpretation, could replace the values for the image. If
+the Exif data was from an image with a different size or mode, for example before
+resizing or converting it, this produced an invalid file. These tags are now always
+taken from the image. They can still be set through ``tiffinfo``.
