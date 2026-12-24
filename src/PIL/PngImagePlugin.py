@@ -505,13 +505,15 @@ class PngStream(ChunkStream):
 
     def chunk_IDAT(self, pos: int, length: int) -> NoReturn:
         # image data
+        extents = None
         if "bbox" in self.im_info:
-            tile = [ImageFile._Tile("zip", self.im_info["bbox"], pos, self.im_rawmode)]
-        else:
-            if self.im_n_frames is not None:
-                self.im_info["default_image"] = True
-            tile = [ImageFile._Tile("zip", None, pos, self.im_rawmode)]
-        self.im_tile = tile
+            extents = self.im_info["bbox"]
+        elif self.im_n_frames is not None:
+            self.im_info["default_image"] = True
+        args = (
+            (self.im_rawmode, 1) if self.im_info.get("interlace") else self.im_rawmode
+        )
+        self.im_tile = [ImageFile._Tile("zip", extents, pos, args)]
         self.im_idat = length
         msg = "image data found"
         raise EOFError(msg)
@@ -1035,9 +1037,6 @@ class PngImageFile(ImageFile.SeekableImageFile):
 
     def load_prepare(self) -> None:
         """internal: prepare to read PNG file"""
-
-        if self.info.get("interlace"):
-            self.decoderconfig += (1,)
 
         self.__idat = self.__prepare_idat  # used by load_read()
         ImageFile.ImageFile.load_prepare(self)
