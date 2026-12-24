@@ -26,6 +26,20 @@ def test_histogram() -> None:
     assert histogram("YCbCr") == (768, 0, 1908)
 
 
+def test_histogram_i_full_range() -> None:
+    # The difference between the extrema does not fit in a signed 32-bit integer
+    im = Image.new("I", (4, 1))
+    im.putdata((-(2**31), -(2**30), 2**30, 2**31 - 1))
+
+    histogram = im.histogram()
+    assert {i: count for i, count in enumerate(histogram) if count} == {
+        0: 1,
+        63: 1,
+        191: 1,
+        255: 1,
+    }
+
+
 def test_histogram_zero_size() -> None:
     assert Image.new("I", (0, 0)).histogram() == [0] * 256
 
