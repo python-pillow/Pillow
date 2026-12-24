@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import filecmp
 import warnings
+from io import BytesIO
 
 import pytest
 
@@ -170,8 +171,6 @@ def test_number() -> None:
     ),
 )
 def test_invalid_header(header: str) -> None:
-    from io import BytesIO
-
     with pytest.raises(SyntaxError):
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
