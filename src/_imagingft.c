@@ -1072,7 +1072,12 @@ font_render_impl(FontObject *self, PyObject *args) {
             }
             if (!error) {
                 FT_Vector origin = {0, 0};
-                error = FT_Glyph_To_Bitmap(&glyph, FT_RENDER_MODE_NORMAL, &origin, 1);
+                error = FT_Glyph_To_Bitmap(
+                    &glyph,
+                    mask ? FT_RENDER_MODE_MONO : FT_RENDER_MODE_NORMAL,
+                    &origin,
+                    1
+                );
             }
             if (error) {
                 geterror(error);
