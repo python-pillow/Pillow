@@ -721,9 +721,10 @@ getfilter(Imaging im, ImagingResamplingType filterid) {
             }
             break;
         default:
-            break;
+            ImagingError_ValueError("bad filter number");
+            return NULL;
     }
-    /* no such filter */
+    ImagingError_ModeError("resampling filter not supported for this image mode");
     return NULL;
 }
 
@@ -762,7 +763,6 @@ ImagingGenericTransform(
 
     ImagingTransformFilter filter = getfilter(imIn, filterid);
     if (!filter) {
-        ImagingError_ValueError("bad filter number");
         return -1;
     }
 
