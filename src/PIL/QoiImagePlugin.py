@@ -9,7 +9,6 @@ from __future__ import annotations
 
 __lazy_modules__ = {"PIL._binary", "typing"}
 
-import os
 from typing import IO
 
 from . import Image, ImageFile
@@ -32,12 +31,24 @@ class QoiImageFile(ImageFile.ImageFile):
             msg = "not a QOI file"
             raise SyntaxError(msg)
 
-        self._size = i32(self.fp.read(4)), i32(self.fp.read(4))
+        header = self.fp.read(10)
+        if len(header) != 10:
+            msg = "not a QOI file"
+            raise SyntaxError(msg)
 
-        channels = self.fp.read(1)[0]
+        self._size = i32(header), i32(header, 4)
+
+        channels = header[8]
+        if channels not in (3, 4):
+            msg = "Invalid number of channels"
+            raise SyntaxError(msg)
         self._mode = "RGB" if channels == 3 else "RGBA"
 
-        self.fp.seek(1, os.SEEK_CUR)  # colorspace
+        colorspace = header[9]
+        if colorspace not in (0, 1):
+            msg = "Invalid colorspace"
+            raise SyntaxError(msg)
+
         self.tile = [ImageFile._Tile("qoi", None, self.fp.tell())]
 
 

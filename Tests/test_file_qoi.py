@@ -98,3 +98,24 @@ def test_save(tmp_path: Path) -> None:
     im = hopper("P")
     with pytest.raises(ValueError, match="Unsupported QOI image mode"):
         im.save(f)
+
+
+@pytest.mark.parametrize("channels", (0, 1, 2, 5, 255))
+def test_invalid_channels(channels: int) -> None:
+    data = b"qoif" + struct.pack(">IIBB", 1, 1, channels, 0)
+    with pytest.raises(SyntaxError, match="Invalid number of channels"):
+        QoiImagePlugin.QoiImageFile(BytesIO(data))
+
+
+@pytest.mark.parametrize("colorspace", (2, 255))
+def test_invalid_colorspace(colorspace: int) -> None:
+    data = b"qoif" + struct.pack(">IIBB", 1, 1, 3, colorspace)
+    with pytest.raises(SyntaxError, match="Invalid colorspace"):
+        QoiImagePlugin.QoiImageFile(BytesIO(data))
+
+
+def test_truncated_header() -> None:
+    # A header without the colorspace byte is incomplete
+    data = b"qoif" + struct.pack(">IIB", 1, 1, 3)
+    with pytest.raises(SyntaxError, match="not a QOI file"):
+        QoiImagePlugin.QoiImageFile(BytesIO(data))

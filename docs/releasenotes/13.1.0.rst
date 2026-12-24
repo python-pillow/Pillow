@@ -93,6 +93,14 @@ Two new image processing operations are available in ImageOps.
 Other changes
 =============
 
+Invalid QOI headers
+^^^^^^^^^^^^^^^^^^^
+
+QOI images with a number of channels other than 3 or 4 were opened as
+RGBA images, and an invalid colorspace byte was ignored. A file with a
+header truncated before the colorspace byte was also opened, only to fail
+when loading. These invalid headers are now rejected when opening.
+
 Repeated PNG transparency chunks
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
