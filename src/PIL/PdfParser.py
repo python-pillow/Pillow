@@ -96,6 +96,14 @@ def check_format_condition(condition: bool, error_message: str) -> None:
         raise PdfFormatError(error_message)
 
 
+def _parse_int(value: bytes) -> int:
+    try:
+        return int(value)
+    except ValueError:
+        msg = "integer value is too large"
+        raise PdfFormatError(msg) from None
+
+
 class IndirectReferenceTuple(NamedTuple):
     object_id: int
     generation: int
@@ -731,7 +739,7 @@ class PdfParser:
             m = last_match
         assert m is not None
         trailer_data = m.group(1)
-        self.last_xref_section_offset = int(m.group(2))
+        self.last_xref_section_offset = _parse_int(m.group(2))
         self.trailer_dict = self.interpret_trailer(trailer_data)
         self.xref_table = XrefTable()
         self.read_xref_table(xref_section_offset=self.last_xref_section_offset)
@@ -758,7 +766,7 @@ class PdfParser:
             assert m is not None
             trailer_data = m.group(1)
             check_format_condition(
-                int(m.group(2)) == xref_section_offset,
+                _parse_int(m.group(2)) == xref_section_offset,
                 "xref section offset in previous trailer "
                 "doesn't match what was expected",
             )
@@ -891,17 +899,17 @@ class PdfParser:
         m = cls.re_indirect_def_start.match(data, offset)
         if m:
             check_format_condition(
-                int(m.group(1)) > 0,
+                _parse_int(m.group(1)) > 0,
                 "indirect object definition: object ID must be greater than 0",
             )
             check_format_condition(
-                int(m.group(2)) >= 0,
+                _parse_int(m.group(2)) >= 0,
                 "indirect object definition: generation must be non-negative",
             )
             check_format_condition(
                 expect_indirect is None
                 or expect_indirect
-                == IndirectReference(int(m.group(1)), int(m.group(2))),
+                == IndirectReference(_parse_int(m.group(1)), _parse_int(m.group(2))),
                 "indirect object definition different than expected",
             )
             object, object_offset = cls.get_value(
@@ -921,14 +929,14 @@ class PdfParser:
         m = cls.re_indirect_reference.match(data, offset)
         if m:
             check_format_condition(
-                int(m.group(1)) > 0,
+                _parse_int(m.group(1)) > 0,
                 "indirect object reference: object ID must be greater than 0",
             )
             check_format_condition(
-                int(m.group(2)) >= 0,
+                _parse_int(m.group(2)) >= 0,
                 "indirect object reference: generation must be non-negative",
             )
-            return IndirectReference(int(m.group(1)), int(m.group(2))), m.end()
+            return IndirectReference(_parse_int(m.group(1)), _parse_int(m.group(2))), m.end()
         m = cls.re_dict_start.match(data, offset)
         if m:
             offset = m.end()
@@ -957,6 +965,7 @@ class PdfParser:
                     stream_len is None
                     or not isinstance(stream_len, int)
                     or stream_len < 0
+                    or stream_len > len(data) - m.end()
                 ):
                     msg = f"bad or missing Length in stream dict ({stream_len})"
                     raise PdfFormatError(msg)
@@ -997,7 +1006,7 @@ class PdfParser:
             return PdfName(cls.interpret_name(m.group(1))), m.end()
         m = cls.re_int.match(data, offset)
         if m:
-            return int(m.group(1)), m.end()
+            return _parse_int(m.group(1)), m.end()
         m = cls.re_real.match(data, offset)
         if m:
             # XXX Decimal instead of float???
@@ -1098,8 +1107,8 @@ class PdfParser:
                 break
             subsection_found = True
             offset = m.end()
-            first_object = int(m.group(1))
-            num_objects = int(m.group(2))
+            first_object = _parse_int(m.group(1))
+            num_objects = _parse_int(m.group(2))
             for i in range(first_object, first_object + num_objects):
                 m = self.re_xref_entry.match(self.buf, offset)
                 check_format_condition(m is not None, "xref entry not found")
@@ -1107,8 +1116,8 @@ class PdfParser:
                 offset = m.end()
                 is_free = m.group(3) == b"f"
                 if not is_free:
-                    generation = int(m.group(2))
-                    new_entry = (int(m.group(1)), generation)
+                    generation = _parse_int(m.group(2))
+                    new_entry = (_parse_int(m.group(1)), generation)
                     if i not in self.xref_table:
                         self.xref_table[i] = new_entry
         return offset

@@ -108,6 +108,14 @@ def test_parsing() -> None:
     )[0]
     with pytest.raises(PdfFormatError, match="bad or missing Length in stream dict"):
         PdfParser.get_value(b"<</Name (value) /Length -1>>\nstream\n", 0)
+    with pytest.raises(PdfFormatError, match="bad or missing Length in stream dict"):
+        PdfParser.get_value(
+            b"<</Length 99999999999999999999>>\nstream\nabc\nendstream", 0
+        )
+    with pytest.raises(PdfFormatError, match="integer value is too large"):
+        PdfParser.get_value(b"9" * 5000 + b" ", 0)
+    with pytest.raises(PdfFormatError, match="integer value is too large"):
+        PdfParser.get_value(b"9" * 5000 + b" 0 R", 0)
     assert isinstance(s, PdfStream)
     assert s.dictionary.Name == "value"
     assert s.decode() == b"abcde"
