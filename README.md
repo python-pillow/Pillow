@@ -7,7 +7,7 @@
 ## Python Imaging Library (Fork)
 
 Pillow is the friendly PIL fork by [Jeffrey 'Alex' Clark and
-contributors](https://github.com/python-pillow/Pillow/graphs/contributors).
+contributors](https://github.com/python-pillow/pillow/graphs/contributors).
 PIL is the Python Imaging Library by Fredrik Lundh and contributors.
 Development is supported by:
 - [Thanks.dev](https://thanks.dev) (since 2023)
@@ -25,27 +25,27 @@ Development is supported by:
     <tr>
         <th>tests</th>
         <td>
-            <a href="https://github.com/python-pillow/Pillow/actions/workflows/lint.yml"><img
+            <a href="https://github.com/python-pillow/pillow/actions/workflows/lint.yml"><img
                 alt="GitHub Actions build status (Lint)"
-                src="https://github.com/python-pillow/Pillow/workflows/Lint/badge.svg"></a>
-            <a href="https://github.com/python-pillow/Pillow/actions/workflows/test.yml"><img
+                src="https://github.com/python-pillow/pillow/workflows/Lint/badge.svg"></a>
+            <a href="https://github.com/python-pillow/pillow/actions/workflows/test.yml"><img
                 alt="GitHub Actions build status (Test Linux and macOS)"
-                src="https://github.com/python-pillow/Pillow/workflows/Test/badge.svg"></a>
-            <a href="https://github.com/python-pillow/Pillow/actions/workflows/test-windows.yml"><img
+                src="https://github.com/python-pillow/pillow/workflows/Test/badge.svg"></a>
+            <a href="https://github.com/python-pillow/pillow/actions/workflows/test-windows.yml"><img
                 alt="GitHub Actions build status (Test Windows)"
-                src="https://github.com/python-pillow/Pillow/workflows/Test%20Windows/badge.svg"></a>
-            <a href="https://github.com/python-pillow/Pillow/actions/workflows/test-msys2.yml"><img
+                src="https://github.com/python-pillow/pillow/workflows/Test%20Windows/badge.svg"></a>
+            <a href="https://github.com/python-pillow/pillow/actions/workflows/test-msys2.yml"><img
                 alt="GitHub Actions build status (Test MSYS2)"
-                src="https://github.com/python-pillow/Pillow/workflows/Test%20MSYS2/badge.svg"></a>
-            <a href="https://github.com/python-pillow/Pillow/actions/workflows/test-docker.yml"><img
+                src="https://github.com/python-pillow/pillow/workflows/Test%20MSYS2/badge.svg"></a>
+            <a href="https://github.com/python-pillow/pillow/actions/workflows/test-docker.yml"><img
                 alt="GitHub Actions build status (Test Docker)"
-                src="https://github.com/python-pillow/Pillow/workflows/Test%20Docker/badge.svg"></a>
-            <a href="https://github.com/python-pillow/Pillow/actions/workflows/wheels.yml"><img
+                src="https://github.com/python-pillow/pillow/workflows/Test%20Docker/badge.svg"></a>
+            <a href="https://github.com/python-pillow/pillow/actions/workflows/wheels.yml"><img
                 alt="GitHub Actions build status (Wheels)"
-                src="https://github.com/python-pillow/Pillow/workflows/Wheels/badge.svg"></a>
-            <a href="https://app.codecov.io/gh/python-pillow/Pillow"><img
+                src="https://github.com/python-pillow/pillow/workflows/Wheels/badge.svg"></a>
+            <a href="https://app.codecov.io/gh/python-pillow/pillow"><img
                 alt="Code coverage"
-                src="https://codecov.io/gh/python-pillow/Pillow/branch/main/graph/badge.svg"></a>
+                src="https://codecov.io/gh/python-pillow/pillow/branch/main/graph/badge.svg"></a>
             <a href="https://issues.oss-fuzz.com/issues?q=title:pillow"><img
                 alt="Fuzzing Status"
                 src="https://oss-fuzz-build-logs.storage.googleapis.com/badges/pillow.svg"></a>
@@ -54,9 +54,9 @@ Development is supported by:
     <tr>
         <th>package</th>
         <td>
-            <a href="https://zenodo.org/badge/latestdoi/17549/python-pillow/Pillow"><img
+            <a href="https://zenodo.org/badge/latestdoi/17549/python-pillow/pillow"><img
                 alt="Zenodo"
-                src="https://zenodo.org/badge/17549/python-pillow/Pillow.svg"></a>
+                src="https://zenodo.org/badge/17549/python-pillow/pillow.svg"></a>
             <a href="https://pypi.org/project/pillow/"><img
                 alt="Newest PyPI version"
                 src="https://img.shields.io/pypi/v/pillow.svg"></a>
@@ -92,15 +92,15 @@ The core image library is designed for fast access to data stored in a few basic
 - [Documentation](https://pillow.readthedocs.io/)
   - [Installation](https://pillow.readthedocs.io/en/latest/installation/basic-installation.html)
   - [Handbook](https://pillow.readthedocs.io/en/latest/handbook/index.html)
-- [Contribute](https://github.com/python-pillow/Pillow/blob/main/.github/CONTRIBUTING.md)
-  - [Issues](https://github.com/python-pillow/Pillow/issues)
-  - [Pull requests](https://github.com/python-pillow/Pillow/pulls)
+- [Contribute](https://github.com/python-pillow/pillow/blob/main/.github/CONTRIBUTING.md)
+  - [Issues](https://github.com/python-pillow/pillow/issues)
+  - [Pull requests](https://github.com/python-pillow/pillow/pulls)
 - [Release notes](https://pillow.readthedocs.io/en/stable/releasenotes/index.html)
-- [Changelog](https://github.com/python-pillow/Pillow/releases)
-  - [Pre-fork](https://github.com/python-pillow/Pillow/blob/main/CHANGES.rst#pre-fork)
+- [Changelog](https://github.com/python-pillow/pillow/releases)
+  - [Pre-fork](https://github.com/python-pillow/pillow/blob/main/CHANGES.rst#pre-fork)
 
 ## Report a vulnerability
 
-To report sensitive vulnerability information, report it [privately on GitHub](https://github.com/python-pillow/Pillow/security/advisories/new).
+To report sensitive vulnerability information, report it [privately on GitHub](https://github.com/python-pillow/pillow/security/advisories/new).
 
 DO NOT report sensitive vulnerability information in public.

@@ -890,7 +890,7 @@ class TestImage:
         assert_image_equal(im.convert("RGBA"), Image.new("RGBA", (100, 100), expected))
 
     def test_no_resource_warning_on_save(self, tmp_path: Path) -> None:
-        # https://github.com/python-pillow/Pillow/issues/835
+        # https://github.com/python-pillow/pillow/issues/835
         # Arrange
         test_file = "Tests/images/hopper.png"
         temp_file = tmp_path / "temp.jpg"

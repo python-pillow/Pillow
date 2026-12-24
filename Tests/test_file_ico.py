@@ -246,7 +246,7 @@ def test_save_1x2(tmp_path: Path) -> None:
 
 
 def test_save_256x256(tmp_path: Path) -> None:
-    """Issue #2264 https://github.com/python-pillow/Pillow/issues/2264"""
+    """Issue #2264 https://github.com/python-pillow/pillow/issues/2264"""
     # Arrange
     with Image.open("Tests/images/hopper_256x256.ico") as im:
         outfile = tmp_path / "temp_saved_hopper_256x256.ico"
@@ -259,7 +259,7 @@ def test_save_256x256(tmp_path: Path) -> None:
 
 
 def test_only_save_relevant_sizes(tmp_path: Path) -> None:
-    """Issue #2266 https://github.com/python-pillow/Pillow/issues/2266
+    """Issue #2266 https://github.com/python-pillow/pillow/issues/2266
     Should save in 16x16, 24x24, 32x32, 48x48 sizes
     and not in 16x16, 24x24, 32x32, 48x48, 48x48, 48x48, 48x48 sizes
     """

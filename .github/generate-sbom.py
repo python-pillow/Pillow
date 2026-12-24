@@ -81,11 +81,11 @@ def generate(pillow_version: str, dep_versions: dict[str, str]) -> dict:
         "purl": purl,
         "externalReferences": [
             {"type": "website", "url": "https://python-pillow.org"},
-            {"type": "vcs", "url": "https://github.com/python-pillow/Pillow"},
+            {"type": "vcs", "url": "https://github.com/python-pillow/pillow"},
             {"type": "documentation", "url": "https://pillow.readthedocs.io"},
             {
                 "type": "security-contact",
-                "url": "https://github.com/python-pillow/Pillow/security/policy",
+                "url": "https://github.com/python-pillow/pillow/security/policy",
             },
         ],
     }
@@ -249,7 +249,7 @@ def generate(pillow_version: str, dep_versions: dict[str, str]) -> dict:
             "externalReferences": [
                 {
                     "type": "vcs",
-                    "url": "https://github.com/python-pillow/Pillow/tree/main/src/thirdparty/raqm",
+                    "url": "https://github.com/python-pillow/pillow/tree/main/src/thirdparty/raqm",
                 },
             ],
         },

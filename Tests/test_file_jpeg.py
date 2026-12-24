@@ -277,7 +277,7 @@ class TestFileJpeg:
             assert im.info["comment"] == comment
 
     def test_large_icc_meta(self, tmp_path: Path) -> None:
-        # https://github.com/python-pillow/Pillow/issues/148
+        # https://github.com/python-pillow/pillow/issues/148
         # Sometimes the meta data on the icc_profile block is bigger than
         # Image.MAXBLOCK or the image size.
         with Image.open("Tests/images/icc_profile_big.jpg") as im:
@@ -310,7 +310,7 @@ class TestFileJpeg:
         assert im1_bytes >= im3_bytes
 
     def test_optimize_large_buffer(self, tmp_path: Path) -> None:
-        # https://github.com/python-pillow/Pillow/issues/148
+        # https://github.com/python-pillow/pillow/issues/148
         f = tmp_path / "temp.jpg"
         # this requires ~ 1.5x Image.MAXBLOCK
         im = Image.new("RGB", (4096, 4096), 0xFF3333)
@@ -368,7 +368,7 @@ class TestFileJpeg:
         im.save(f, format="JPEG", progressive=True, quality=94)
 
     def test_large_exif(self, tmp_path: Path) -> None:
-        # https://github.com/python-pillow/Pillow/issues/148
+        # https://github.com/python-pillow/pillow/issues/148
         f = tmp_path / "temp.jpg"
         im = hopper()
         im.save(f, "JPEG", quality=90, exif=b"1" * 65533)
@@ -604,7 +604,7 @@ class TestFileJpeg:
             im.save(f, quality="keep")
 
     def test_junk_jpeg_header(self) -> None:
-        # https://github.com/python-pillow/Pillow/issues/630
+        # https://github.com/python-pillow/pillow/issues/630
         filename = "Tests/images/junk_jpeg_header.jpg"
         with Image.open(filename):
             pass
@@ -875,7 +875,7 @@ class TestFileJpeg:
 
     @pytest.mark.parametrize("mode", ("LA", "La", "RGBA", "RGBa", "P"))
     def test_save_wrong_modes(self, mode: str) -> None:
-        # ref https://github.com/python-pillow/Pillow/issues/2005
+        # ref https://github.com/python-pillow/pillow/issues/2005
         out = BytesIO()
         img = Image.new(mode, (20, 20))
         with pytest.raises(OSError):

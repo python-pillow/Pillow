@@ -1,7 +1,7 @@
 """Pillow (Fork of the Python Imaging Library)
 
 Pillow is the friendly PIL fork by Jeffrey 'Alex' Clark and contributors.
-    https://github.com/python-pillow/Pillow/
+    https://github.com/python-pillow/pillow/
 
 Pillow is forked from PIL 1.1.7.
 

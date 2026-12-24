@@ -224,7 +224,7 @@ class TestImageTransform:
 
     def test_blank_fill(self) -> None:
         # attempting to hit
-        # https://github.com/python-pillow/Pillow/issues/254 reported
+        # https://github.com/python-pillow/pillow/issues/254 reported
         #
         # issue is that transforms with transparent overflow area
         # contained junk from previous images, especially on systems with
