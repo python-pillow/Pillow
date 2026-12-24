@@ -128,6 +128,29 @@ def test_truncated_header() -> None:
             pass
 
 
+def test_bpp_zero() -> None:
+    data = b"""/* XPM */
+static char *x[] = {
+"1 1 1 0",
+" c #000000",
+""};
+"""
+    with pytest.raises(SyntaxError, match="broken XPM file"):
+        with Image.open(BytesIO(data)):
+            pass
+
+
+def test_oversized_header_value() -> None:
+    data = (
+        b'/* XPM */\nstatic char *x[] = {\n"'
+        + b"9" * 5000
+        + b' 1 1 1",\n"a\\tc #000000",\n"a"};\n'
+    )
+    with pytest.raises(SyntaxError, match="broken XPM file"):
+        with Image.open(BytesIO(data)):
+            pass
+
+
 def test_cannot_read_color() -> None:
     with open(TEST_FILE, "rb") as fp:
         data = fp.read().split(b"#")[0]

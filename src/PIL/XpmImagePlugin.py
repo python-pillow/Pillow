@@ -53,10 +53,16 @@ class XpmImageFile(ImageFile.ImageFile):
             if m := xpm_head.match(line.lstrip()):
                 break
 
-        self._size = int(m.group(1)), int(m.group(2))
+        try:
+            width, height, palette_length, bpp = (int(value) for value in m.groups())
+        except ValueError:
+            msg = "broken XPM file"
+            raise SyntaxError(msg) from None
+        if bpp == 0:
+            msg = "broken XPM file"
+            raise SyntaxError(msg)
 
-        palette_length = int(m.group(3))
-        bpp = int(m.group(4))
+        self._size = width, height
 
         #
         # load palette description

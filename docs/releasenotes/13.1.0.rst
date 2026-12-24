@@ -364,3 +364,12 @@ ICC profiles without a model
 
 When an ICC profile has a manufacturer but no model,
 :py:func:`~PIL.ImageCms.getProfileName` now returns the manufacturer name alone.
+
+XPM header validation
+^^^^^^^^^^^^^^^^^^^^^
+
+:py:class:`~PIL.XpmImagePlugin.XpmImageFile` now raises :py:exc:`SyntaxError`
+for an XPM header with an oversized integer value or a chars-per-pixel value
+of zero. Previously, an oversized value raised :py:exc:`ValueError` from
+integer conversion, and a zero chars-per-pixel value was only rejected when
+loading the image data.
