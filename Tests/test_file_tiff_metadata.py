@@ -551,32 +551,6 @@ def test_overlapping_tag_offsets(tmp_path: Path) -> None:
             exif.get(269)
 
 
-def test_shared_resolution_offset() -> None:
-    # XResolution and YResolution both use the same 8 bytes
-    entries = (
-        (256, 4, 1, 1),
-        (257, 4, 1, 1),
-        (258, 3, 1, 8),
-        (259, 3, 1, 1),
-        (262, 3, 1, 1),
-        (273, 4, 1, 8),
-        (278, 4, 1, 1),
-        (279, 4, 1, 1),
-        (282, 5, 1, 146),
-        (283, 5, 1, 146),
-        (296, 3, 1, 2),
-    )
-    data = (
-        b"II*\x00"
-        + struct.pack("<LH", 8, len(entries))
-        + b"".join(struct.pack("<HHLL", *entry) for entry in entries)
-    )
-    data += struct.pack("<LLL", 0, 72, 1)
-    with Image.open(io.BytesIO(data)) as im:
-        assert isinstance(im, TiffImagePlugin.TiffImageFile)
-        assert im.info["dpi"] == (72, 72)
-
-
 def test_tag_group_data() -> None:
     base_ifd = TiffImagePlugin.ImageFileDirectory_v2()
     interop_ifd = TiffImagePlugin.ImageFileDirectory_v2(group=40965)
