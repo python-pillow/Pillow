@@ -188,7 +188,11 @@ class ImImageFile(ImageFile.SeekableImageFile):
                 # Convert value as appropriate
                 if k in [FRAMES, SCALE, SIZE]:
                     v = v.replace("*", ",")
-                    v = tuple(map(number, v.split(",")))
+                    try:
+                        v = tuple(map(number, v.split(",")))
+                    except ValueError as e:
+                        msg = "not an IM file"
+                        raise SyntaxError(msg) from e
                     if len(v) == 1:
                         v = v[0]
                 elif k == MODE and v in OPEN:
@@ -217,8 +221,26 @@ class ImImageFile(ImageFile.SeekableImageFile):
 
         deprecate("IM image format", 15)
 
+        size = self.info[SIZE]
+        if (
+            not isinstance(size, tuple)
+            or len(size) != 2
+            or not all(
+                isinstance(dimension, int) and dimension > 0 for dimension in size
+            )
+        ):
+            msg = "not an IM file"
+            raise SyntaxError(msg)
+        frames = self.info[FRAMES]
+        if not isinstance(frames, int) or frames < 1:
+            msg = "not an IM file"
+            raise SyntaxError(msg)
+        if self.info[MODE] not in {mode for mode, _ in OPEN.values()} | {"L"}:
+            msg = "not an IM file"
+            raise SyntaxError(msg)
+
         # Basic attributes
-        self._size = self.info[SIZE]
+        self._size = size
         self._mode = self.info[MODE]
 
         # Skip forward to start of image data

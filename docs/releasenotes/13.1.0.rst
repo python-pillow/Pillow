@@ -380,3 +380,11 @@ pasting a solid color without a mask or with a mode ``1`` mask.
 With a mode ``L`` mask, :py:meth:`.Image.paste` now blends whole 16-bit samples
 instead of individual bytes. Masks in modes ``LA``, ``RGBA`` and ``RGBa`` now raise
 :py:exc:`ValueError` for 16-bit destinations.
+
+Invalid IM headers
+^^^^^^^^^^^^^^^^^^
+
+IM images with a non-numeric or non-integer size, an unknown image type, or a
+non-integer or negative number of frames are now rejected when opened, instead
+of raising :py:exc:`TypeError` or :py:exc:`ValueError` when loaded, or being
+accepted with an invalid mode or frame count.
