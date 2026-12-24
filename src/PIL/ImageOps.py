@@ -121,16 +121,19 @@ def autocontrast(
 
     :return: An image.
     """
-    if isinstance(cutoff, tuple) and len(cutoff) != 2:
-        msg = (  # type: ignore[unreachable]
-            "cutoff must be either a tuple of (low, high), or a single number for both"
-        )
-        raise ValueError(msg)
-
-    cutoff_values = cutoff if isinstance(cutoff, tuple) else (cutoff,)
-    if not all(0 <= value <= 100 for value in cutoff_values):
+    if isinstance(cutoff, tuple):
+        if len(cutoff) != 2:
+            msg = (  # type: ignore[unreachable]
+                "cutoff must be either a tuple of (low, high), "
+                "or a single number for both"
+            )
+            raise ValueError(msg)
+    else:
+        cutoff = (cutoff, cutoff)
+    if not all(0 <= value <= 100 for value in cutoff):
         msg = "cutoff must be between or equal to 0 and 100"
         raise ValueError(msg)
+
     if ignore is not None:
         if isinstance(ignore, int):
             ignore = (ignore,)
@@ -151,9 +154,6 @@ def autocontrast(
             for ix in ignore:
                 h[ix] = 0
         if cutoff:
-            # cut off pixels from both ends of the histogram
-            if not isinstance(cutoff, tuple):
-                cutoff = (cutoff, cutoff)
             # get number of pixels
             n = sum(h)
             # remove cutoff% pixels from the low end
