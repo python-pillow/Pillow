@@ -92,9 +92,9 @@ def test_save(tmp_path: Path) -> None:
     for path in ("Tests/images/default_font.png", "Tests/images/pil123rgba.png"):
         with Image.open(path) as im:
             im.save(f)
+
             assert_image_equal_tofile(im, f)
 
-    
     im = hopper("P")
     with pytest.raises(ValueError, match="Unsupported QOI image mode"):
         im.save(f)
