@@ -595,9 +595,12 @@ def _write_single_frame(
 ) -> None:
     im_out = _normalize_mode(im)
     for k, v in im_out.info.items():
-        if isinstance(k, str):
+        if isinstance(k, str) and k != "transparency":
             im.encoderinfo.setdefault(k, v)
+    explicit_transparency = "transparency" in im.encoderinfo
     im_out = _normalize_palette(im_out, palette, im.encoderinfo)
+    if "transparency" in im_out.info and not explicit_transparency:
+        im.encoderinfo["transparency"] = im_out.info["transparency"]
 
     for s in _get_global_header(im_out, im.encoderinfo, []):
         fp.write(s)
@@ -655,9 +658,9 @@ def _write_multiple_frames(
                         im.encoderinfo.setdefault(k, v)
 
             encoderinfo = im.encoderinfo.copy()
-            if "transparency" in im_frame.info:
-                encoderinfo.setdefault("transparency", im_frame.info["transparency"])
             im_frame = _normalize_palette(im_frame, palette, encoderinfo)
+            if "transparency" in im_frame.info and "transparency" not in im.encoderinfo:
+                encoderinfo["transparency"] = im_frame.info["transparency"]
             if isinstance(duration, (list, tuple)):
                 encoderinfo["duration"] = duration[frame_count]
             elif duration is None and "duration" in im_frame.info:
@@ -685,6 +688,9 @@ def _write_multiple_frames(
                     color = im.encoderinfo.get(
                         "transparency", im.info.get("transparency")
                     )
+                    if palette and color is not None:
+                        # The index may have changed when the palette was remapped
+                        color = im_frames[0].encoderinfo.get("transparency")
                     if color is not None:
                         if background_im is None:
                             background = _get_background(im_frame, color)

@@ -1427,6 +1427,36 @@ def test_palette_save_duplicate_entries(tmp_path: Path) -> None:
         assert reloaded.convert("RGB").getpixel((0, 1)) == (0, 0, 0)
 
 
+def test_palette_save_transparency(tmp_path: Path) -> None:
+    im = Image.new("P", (2, 1))
+    im.putpalette((255, 0, 0, 0, 255, 0))
+    im.putpixel((1, 0), 1)
+    im.info["transparency"] = 0
+    palette = [0, 255, 0, 255, 0, 0]
+
+    out = tmp_path / "temp.gif"
+
+    # Single frame
+    im.save(out, palette=palette)
+
+    with Image.open(out) as reloaded:
+        assert reloaded.info["transparency"] == 1
+        assert_image_equal(reloaded.convert("RGBA"), im.convert("RGBA"))
+
+    # Multiple frames
+    im2 = im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    im.save(out, save_all=True, append_images=[im2], palette=palette, disposal=2)
+
+    with Image.open(out) as reloaded:
+        assert isinstance(reloaded, GifImagePlugin.GifImageFile)
+        assert reloaded.n_frames == 2
+        assert reloaded.info["transparency"] == 1
+        assert_image_equal(reloaded.convert("RGBA"), im.convert("RGBA"))
+
+        reloaded.seek(1)
+        assert_image_equal(reloaded.convert("RGBA"), im2.convert("RGBA"))
+
+
 def test_palette_save_all_P(tmp_path: Path) -> None:
     frames = []
     colors = ((255, 0, 0), (0, 255, 0))
