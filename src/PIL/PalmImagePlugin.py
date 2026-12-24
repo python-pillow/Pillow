@@ -125,20 +125,19 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
 
     elif im.mode == "L":
         if im.encoderinfo.get("bpp") in (1, 2, 4):
-            # this is 8-bit grayscale, so we shift it to get the high-order bits,
-            # and invert it because
+            # this is 8-bit grayscale, and the L;1, L;2 and L;4 rawmodes keep the
+            # high-order bits. Invert it because
             # Palm does grayscale from white (0) to black (1)
             bpp = im.encoderinfo["bpp"]
-            maxval = (1 << bpp) - 1
-            shift = 8 - bpp
-            im = im.point(lambda x: maxval - (x >> shift))
+            im = im.point(lambda x: 255 - x)
         elif im.info.get("bpp") in (1, 2, 4):
             # here we assume that even though the inherent mode is 8-bit grayscale,
             # only the lower bpp bits are significant.
-            # We invert them to match the Palm.
+            # We invert them to match the Palm, and move them to the high-order bits
             bpp = im.info["bpp"]
             maxval = (1 << bpp) - 1
-            im = im.point(lambda x: maxval - (x & maxval))
+            shift = 8 - bpp
+            im = im.point(lambda x: (maxval - (x & maxval)) << shift)
         else:
             msg = f"cannot write mode {im.mode} as Palm"
             raise OSError(msg)
