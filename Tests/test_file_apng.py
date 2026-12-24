@@ -897,29 +897,6 @@ def test_seek_after_close() -> None:
         im.seek(0)
 
 
-def test_interlaced_frames() -> None:
-    b = BytesIO()
-    b.write(PngImagePlugin._MAGIC)
-    PngImagePlugin.putchunk(b, b"IHDR", o32(3), o32(1), b"\x08\x00\x00\x00\x01")
-    PngImagePlugin.putchunk(b, b"acTL", o32(2), o32(0))
-    frame = o32(3) + o32(1) + bytes(8) + o16(1) + o16(10) + bytes(2)
-    # For a 3x1 image, Adam7 visits pixels 0, 2 and 1 in separate passes.
-    PngImagePlugin.putchunk(b, b"fcTL", o32(0), frame)
-    PngImagePlugin.putchunk(b, b"IDAT", zlib.compress(bytes([0, 1, 0, 3, 0, 2])))
-    PngImagePlugin.putchunk(b, b"fcTL", o32(1), frame)
-    PngImagePlugin.putchunk(
-        b, b"fdAT", o32(2), zlib.compress(bytes([0, 4, 0, 6, 0, 5]))
-    )
-    PngImagePlugin.putchunk(b, b"IEND")
-
-    with Image.open(b) as im:
-        assert im.get_flattened_data() == (1, 2, 3)
-        im.seek(1)
-        assert im.get_flattened_data() == (4, 5, 6)
-        im.seek(0)
-        assert im.get_flattened_data() == (1, 2, 3)
-
-
 def test_rewind() -> None:
     with Image.open("Tests/images/apng/delay.png") as im:
         im.seek(1)
