@@ -82,7 +82,7 @@ def test_unsupported_gimp_brush() -> None:
 
 
 def test_bad_magic_number() -> None:
-    f = create_gbr_image({"version": 2}, magic_number=b"badm")
+    f = create_gbr_image({"header_size": 28, "version": 2}, magic_number=b"badm")
     with pytest.raises(SyntaxError, match="not a GIMP brush, bad magic number"):
         GbrImagePlugin.GbrImageFile(f)
 
