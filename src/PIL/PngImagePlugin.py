@@ -1451,7 +1451,7 @@ def _save(
                     for i in range(0, len(palette), 3)
                 ):
                     # Palette is not grayscale, so cannot represent other modes
-                    mode = "RGBA" if palette_frame_with_alpha else "RGB"
+                    mode = "RGBA" if has_transparency else "RGB"
                 else:
                     # Palette is grayscale, so can be simplified to L
                     mode = "L"
