@@ -1116,7 +1116,8 @@ class PngImageFile(ImageFile.SeekableImageFile):
                 if ImageFile.LOAD_TRUNCATED_IMAGES:
                     break
                 raise
-        self._text = self.png.im_text
+        if self.__frame == self.n_frames - 1:
+            self._text = self.png.im_text
         if not self.is_animated:
             self.png.close()
             self.png = None
@@ -1392,7 +1393,7 @@ def _save(
         palette = None
         palette_frame_with_alpha = None
         different_palette = None
-        append_images = im.encoderinfo.get("append_images", [])
+        append_images = list(im.encoderinfo.get("append_images", []))
         for im_seq in itertools.chain([im], append_images):
             im_frames = (
                 ImageSequence.Iterator(im_seq)

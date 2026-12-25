@@ -1187,6 +1187,15 @@ Pillow reads and writes images in Quite OK Image format using a Python codec. If
 wish to write code specifically for this format, :pypi:`qoi` is an alternative library
 that uses C to decode the image and interfaces with NumPy.
 
+Opening
+~~~~~~~
+
+The :py:func:`~PIL.Image.open` function sets the following
+:py:attr:`~PIL.Image.Image.info` properties:
+
+**colorspace**
+    Set to ``"sRGB"`` if the colorspace is sRGB with linear alpha.
+
 .. _qoi-saving:
 
 Saving
@@ -1196,7 +1205,8 @@ The :py:meth:`~PIL.Image.Image.save` method can take the following keyword argum
 
 **colorspace**
     If set to "sRGB", the colorspace will be written as sRGB with linear alpha, instead
-    of all channels being linear.
+    of all channels being linear. If not set, the colorspace of the original
+    QOI image will be preserved.
 
 SGI
 ^^^
