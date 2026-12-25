@@ -667,6 +667,22 @@ def test_save_dispose(tmp_path: Path) -> None:
             assert img.disposal_method == i + 1
 
 
+def test_seek_unspecified_disposal_after_dispose2(tmp_path: Path) -> None:
+    out = tmp_path / "temp.gif"
+
+    ims = [Image.new("RGB", (2, 1), color) for color in ("#0f0", "#00f", "#00f")]
+    ims[1].putpixel((1, 0), (255, 0, 0))
+    ims[2].putpixel((1, 0), (0, 255, 0))
+    ims[0].save(out, save_all=True, append_images=ims[1:], disposal=[2, 0, 0])
+
+    with Image.open(out) as im:
+        assert isinstance(im, GifImagePlugin.GifImageFile)
+        for i, expected in enumerate(ims):
+            im.seek(i)
+            assert_image_equal(im.convert("RGB"), expected)
+            assert im.disposal_method == (2 if i == 0 else 0)
+
+
 def test_dispose2_palette(tmp_path: Path) -> None:
     out = tmp_path / "temp.gif"
 
