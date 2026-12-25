@@ -978,6 +978,43 @@ class TestFileLibTiff(LibTiffTestCase):
             assert reloaded.tag_v2[530] == (1, 1)
             assert reloaded.tag_v2[532] == (0, 255, 128, 255, 128, 255)
 
+    @pytest.mark.parametrize("compression", ("tiff_lzw", "tiff_adobe_deflate"))
+    def test_big_tiff(self, compression: str, tmp_path: Path) -> None:
+        im = hopper("L")
+        ifd = TiffImagePlugin.ImageFileDirectory_v2()
+        ifd[65000] = 2**40
+        ifd.tagtype[65000] = TiffTags.LONG8
+
+        # Save to a file descriptor, and to memory
+        for out in (tmp_path / "temp.tif", io.BytesIO()):
+            im.save(out, "TIFF", compression=compression, big_tiff=True, tiffinfo=ifd)
+            with Image.open(out) as reloaded:
+                assert isinstance(reloaded, TiffImagePlugin.TiffImageFile)
+                assert reloaded.tag_v2._bigtiff is True
+                assert reloaded.info["compression"] == compression
+                assert reloaded.tag_v2[65000] == 2**40
+                assert_image_equal(reloaded, im)
+
+    def test_big_tiff_save_all(self) -> None:
+        ims = [hopper("L"), hopper("RGB").resize((200, 300)), hopper("1")]
+        out = io.BytesIO()
+        ims[0].save(
+            out,
+            "TIFF",
+            compression="tiff_lzw",
+            big_tiff=True,
+            save_all=True,
+            append_images=ims[1:],
+            strip_size=4096,
+        )
+        with Image.open(out) as reloaded:
+            assert isinstance(reloaded, TiffImagePlugin.TiffImageFile)
+            assert reloaded.n_frames == 3
+            for i, im in enumerate(ims):
+                reloaded.seek(i)
+                assert reloaded.tag_v2._bigtiff is True
+                assert_image_equal(reloaded, im)
+
     def test_exif_ifd(self) -> None:
         out = io.BytesIO()
         with Image.open("Tests/images/tiff_adobe_deflate.tif") as im:

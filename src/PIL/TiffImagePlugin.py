@@ -2111,7 +2111,7 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
         if exif_tags:
             exif_tags = list(exif_tags.items())
             exif_tags.sort()
-        a = (rawmode, _fp, filename, tags, types, exif_tags)
+        a = (rawmode, _fp, filename, ifd._bigtiff, tags, types, exif_tags)
         encoder = Image._getencoder(im.mode, "libtiff", a, encoderconfig)
         try:
             encoder.setimage(im.im)

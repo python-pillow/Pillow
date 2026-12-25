@@ -93,6 +93,13 @@ Two new image processing operations are available in ImageOps.
 Other changes
 =============
 
+Saving compressed BigTIFF images
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When saving a TIFF image using libtiff, such as with ``compression="tiff_lzw"``, the
+``big_tiff`` argument was ignored and a classic TIFF was written. A BigTIFF is now
+saved.
+
 Repeated PNG transparency chunks
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
