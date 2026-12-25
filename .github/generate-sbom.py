@@ -371,11 +371,12 @@ def generate(pillow_version: str, dep_versions: dict[str, str]) -> dict:
                         "diff": {
                             "text": {
                                 # partially apply https://github.com/AOMediaCodec/libavif/pull/3460/changes/c81f7ecfa0f13786b15336961686300781144beb
+                                # and https://github.com/AOMediaCodec/libavif/pull/3452/changes/3eca638d16a3c333fa6234460bfd0d667a2d1360
                                 "content": base64.b64encode(
                                     (
                                         Path(__file__).parent.parent
                                         / "patches"
-                                        / "libavif.patch"
+                                        / "libavif-1.4.2.tar.gz.patch"
                                     ).read_bytes()
                                 ).decode(),
                                 "encoding": "base64",
@@ -385,7 +386,8 @@ def generate(pillow_version: str, dep_versions: dict[str, str]) -> dict:
                 ],
                 "notes": (
                     "Vendored from upstream libavif 1.4.2, "
-                    "patched to use dav1d 1.5.5 on Windows."
+                    "patched to use dav1d 1.5.5 on Windows "
+                    "and to apply src changes from AOMediaCodec/libavif#3452."
                 ),
             },
             "externalReferences": [
