@@ -686,6 +686,28 @@ def test_preserve_auxiliary_channels_rgbx_in_place() -> None:
     )
 
 
+@pytest.mark.parametrize("mode", ("RGBA", "RGBX"))
+def test_auxiliary_channel_from_padding(mode: str) -> None:
+    # RGB and LAB images do not have a fourth band,
+    # so the output alpha channel should be opaque
+    srgb = ImageCms.createProfile("sRGB")
+    lab = ImageCms.createProfile("LAB")
+
+    # merge() leaves the padding empty
+    rgb_im = Image.merge("RGB", [Image.new("L", (1, 1), 128)] * 3)
+    lab_im = Image.merge("LAB", [Image.new("L", (1, 1), 128)] * 3)
+
+    out = ImageCms.profileToProfile(rgb_im, srgb, srgb, outputMode=mode)
+    assert out is not None
+    assert out.getpixel((0, 0)) == (128, 128, 128, 255)
+
+    out = ImageCms.profileToProfile(lab_im, lab, srgb, outputMode=mode)
+    assert out is not None
+    assert out.getchannel(3).getpixel((0, 0)) == 255
+
+    assert lab_im.convert(mode).getchannel(3).getpixel((0, 0)) == 255
+
+
 def test_auxiliary_channels_isolated() -> None:
     # test data in aux channels does not affect non-aux channels
     aux_channel_formats = [
