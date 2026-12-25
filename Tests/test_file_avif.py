@@ -644,6 +644,20 @@ class TestAvifAnimation:
             assert im.n_frames == 5
             assert im.is_animated
 
+    @pytest.mark.parametrize("save_all", [False, True])
+    def test_save_restores_position(self, save_all: bool) -> None:
+        with Image.open("Tests/images/avif/star.avifs") as im:
+            im.seek(2)
+            im.save(BytesIO(), "AVIF", save_all=save_all)
+            assert im.tell() == 2
+
+    def test_save_error_restores_position(self) -> None:
+        with Image.open("Tests/images/avif/star.avifs") as im:
+            im.seek(2)
+            with pytest.raises(ValueError, match="Invalid quality"):
+                im.save(BytesIO(), "AVIF", quality=101)
+            assert im.tell() == 2
+
     def test_write_animation_P(self, tmp_path: Path) -> None:
         """
         Convert an animated GIF to animated AVIF, then compare the frame

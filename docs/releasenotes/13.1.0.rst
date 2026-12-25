@@ -388,3 +388,10 @@ When opening a QOI image with an sRGB colorspace, ``colorspace`` is now set to
 ``"sRGB"`` in :py:attr:`~PIL.Image.Image.info`. When saving a QOI image without
 specifying a colorspace, the colorspace of the original QOI image will now be
 preserved, instead of always being written as all channels being linear.
+
+AVIF frame position
+^^^^^^^^^^^^^^^^^^^
+
+Saving a multiframe image as AVIF now restores the original frame position,
+including when saving fails. Previously, checking the frame modes before encoding
+could leave the source image on a different frame.
