@@ -384,6 +384,26 @@ def test_premultiplied_alpha(mode: str, convert_mode: str) -> None:
     assert converted_im.getpixel((0, 0)) == (255,) * (len(convert_mode) - 1) + alpha
 
 
+@pytest.mark.parametrize(
+    "mode, convert_mode",
+    (
+        ("RGBA", "La"),
+        ("PA", "La"),
+        ("PA", "RGBa"),
+        ("LA", "RGBa"),
+    ),
+)
+def test_to_premultiplied_alpha(mode: str, convert_mode: str) -> None:
+    if mode == "PA":
+        im = Image.new(mode, (1, 1), (0, 100))
+        im.putpalette((255, 255, 255))
+    else:
+        im = Image.new(mode, (1, 1), (255,) * (len(mode) - 1) + (100,))
+
+    converted_im = im.convert(convert_mode)
+    assert converted_im.getpixel((0, 0)) == (100,) * len(convert_mode)
+
+
 rgb2xyz_matrix = (
     0.412453, 0.357580, 0.180423, 0,
     0.212671, 0.715160, 0.072169, 0,

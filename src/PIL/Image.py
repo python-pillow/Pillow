@@ -1254,6 +1254,9 @@ class Image:
                 # normalize source image and try again
                 if self.mode in {"La", "RGBa"}:
                     modebase = self.mode.replace("a", "A")
+                elif mode in {"La", "RGBa"} and self.mode in {"LA", "PA", "RGBA"}:
+                    # keep the alpha channel to premultiply by
+                    modebase = mode.replace("a", "A")
                 else:
                     modebase = getmodebase(self.mode)
                     if modebase == self.mode:
