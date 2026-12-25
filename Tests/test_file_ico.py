@@ -294,6 +294,25 @@ def test_save_append_images(tmp_path: Path) -> None:
         assert_image_equal(reread, provided_im)
 
 
+def test_save_append_images_iterator() -> None:
+    im = Image.new("RGB", (64, 64))
+    small = Image.new("RGB", (16, 16), "red")
+    large = Image.new("RGB", (32, 32), "blue")
+    out = io.BytesIO()
+    im.save(
+        out,
+        "ICO",
+        sizes=[small.size, large.size],
+        append_images=iter([large, small]),
+    )
+
+    with Image.open(out) as reread:
+        assert isinstance(reread, IcoImagePlugin.IcoImageFile)
+        assert_image_equal(reread, large)
+        reread.size = small.size
+        assert_image_equal(reread, small)
+
+
 def test_save_append_images_source(tmp_path: Path) -> None:
     # If no image is exactly matches a size,
     # then scale down from the smallest provided image that still covers it
