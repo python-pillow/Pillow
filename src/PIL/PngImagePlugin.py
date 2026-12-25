@@ -1393,7 +1393,7 @@ def _save(
         palette_alpha = None
         has_transparency = False
         different_palette = None
-        append_images = im.encoderinfo.get("append_images", [])
+        append_images = list(im.encoderinfo.get("append_images", []))
         for im_seq in itertools.chain([im], append_images):
             im_frames = (
                 ImageSequence.Iterator(im_seq)
