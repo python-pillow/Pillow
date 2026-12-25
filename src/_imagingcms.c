@@ -957,6 +957,10 @@ _is_intent_supported(CmsProfileObject *self, int clut) {
         }
 
         id = PyLong_FromLong((long)intent);
+        if (id == NULL) {
+            Py_DECREF(result);
+            return NULL;
+        }
         entry = Py_BuildValue(
             "(OOO)",
             _check_intent(clut, self->profile, intent, LCMS_USED_AS_INPUT) ? Py_True
@@ -966,13 +970,17 @@ _is_intent_supported(CmsProfileObject *self, int clut) {
             _check_intent(clut, self->profile, intent, LCMS_USED_AS_PROOF) ? Py_True
                                                                            : Py_False
         );
-        if (id == NULL || entry == NULL) {
-            Py_XDECREF(id);
-            Py_XDECREF(entry);
-            Py_XDECREF(result);
+        if (entry == NULL) {
+            Py_DECREF(id);
+            Py_DECREF(result);
             return NULL;
         }
-        PyDict_SetItem(result, id, entry);
+        if (PyDict_SetItem(result, id, entry) < 0) {
+            Py_DECREF(id);
+            Py_DECREF(entry);
+            Py_DECREF(result);
+            return NULL;
+        }
         Py_DECREF(id);
         Py_DECREF(entry);
     }
