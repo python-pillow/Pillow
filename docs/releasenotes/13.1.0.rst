@@ -388,3 +388,11 @@ When opening a QOI image with an sRGB colorspace, ``colorspace`` is now set to
 ``"sRGB"`` in :py:attr:`~PIL.Image.Image.info`. When saving a QOI image without
 specifying a colorspace, the colorspace of the original QOI image will now be
 preserved, instead of always being written as all channels being linear.
+
+Color3DLUT callback lengths
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+:py:meth:`.Color3DLUT.generate` and :py:meth:`.Color3DLUT.transform` now raise
+:py:exc:`ValueError` if any callback result has the wrong number of channels.
+Previously, results that were too long and too short could cancel each other out,
+creating a corrupted table.

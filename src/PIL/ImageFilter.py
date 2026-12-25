@@ -510,15 +510,20 @@ class Color3DLUT(MultibandFilter):
             msg = "Only 3 or 4 output channels are supported"
             raise ValueError(msg)
 
-        table: list[float] = [0] * (size_1d * size_2d * size_3d * channels)
+        table: list[float] = []
         idx_out = 0
         for b in range(size_3d):
             for g in range(size_2d):
                 for r in range(size_1d):
-                    table[idx_out : idx_out + channels] = callback(
-                        r / (size_1d - 1), g / (size_2d - 1), b / (size_3d - 1)
+                    table.extend(
+                        callback(
+                            r / (size_1d - 1), g / (size_2d - 1), b / (size_3d - 1)
+                        )
                     )
                     idx_out += channels
+                    if len(table) != idx_out:
+                        msg = f"The callback should return {channels} values."
+                        raise ValueError(msg)
 
         return cls(
             (size_1d, size_2d, size_3d),
@@ -560,7 +565,7 @@ class Color3DLUT(MultibandFilter):
         ch_out = channels or ch_in
         size_1d, size_2d, size_3d = self.size
 
-        table: list[float] = [0] * (size_1d * size_2d * size_3d * ch_out)
+        table: list[float] = []
         idx_in = 0
         idx_out = 0
         for b in range(size_3d):
@@ -576,9 +581,12 @@ class Color3DLUT(MultibandFilter):
                         )
                     else:
                         values = callback(*values)
-                    table[idx_out : idx_out + ch_out] = values
+                    table.extend(values)
                     idx_in += ch_in
                     idx_out += ch_out
+                    if len(table) != idx_out:
+                        msg = f"The callback should return {ch_out} values."
+                        raise ValueError(msg)
 
         return type(self)(
             self.size,
