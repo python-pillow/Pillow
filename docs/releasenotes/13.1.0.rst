@@ -93,6 +93,13 @@ Two new image processing operations are available in ImageOps.
 Other changes
 =============
 
+Saving Exif data with only IFDs
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+An :py:class:`~PIL.Image.Exif` instance with data only in its Exif or GPS IFD was
+considered empty, so the data was silently left out when saving PNG and AVIF images. It
+is now saved, as it already was for JPEG and WebP images.
+
 Repeated PNG transparency chunks
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
