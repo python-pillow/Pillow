@@ -897,6 +897,27 @@ def test_seek_after_close() -> None:
         im.seek(0)
 
 
+def test_text() -> None:
+    b = BytesIO()
+    Image.new("L", (1, 1)).save(
+        b, "PNG", save_all=True, append_images=[Image.new("L", (1, 1), 255)]
+    )
+
+    # Insert a text chunk before IEND
+    b.seek(b.getvalue().index(b"IEND") - 4)
+    info = PngImagePlugin.PngInfo()
+    info.add_text("TXT", "VALUE")
+    for chunk in info.chunks:
+        PngImagePlugin.putchunk(b, *chunk[:2])
+    PngImagePlugin.putchunk(b, b"IEND")
+
+    with Image.open(b) as im:
+        assert isinstance(im, PngImagePlugin.PngImageFile)
+        im.load()
+        assert im.text == {"TXT": "VALUE"}
+        assert im.tell() == 0
+
+
 def test_rewind() -> None:
     with Image.open("Tests/images/apng/delay.png") as im:
         im.seek(1)
