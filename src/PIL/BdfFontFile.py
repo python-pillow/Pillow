@@ -105,7 +105,8 @@ class BdfFontFile(FontFile.FontFile):
 
         while True:
             s = fp.readline()
-            if not s or s.startswith(b"ENDPROPERTIES"):
+            # properties are optional, so also stop when the characters start
+            if not s or s.startswith((b"ENDPROPERTIES", b"CHARS ")):
                 break
             i = s.find(b" ")
             props[s[:i].decode("ascii")] = s[i + 1 : -1].decode("ascii")
