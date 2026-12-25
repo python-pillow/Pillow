@@ -388,3 +388,11 @@ When opening a QOI image with an sRGB colorspace, ``colorspace`` is now set to
 ``"sRGB"`` in :py:attr:`~PIL.Image.Image.info`. When saving a QOI image without
 specifying a colorspace, the colorspace of the original QOI image will now be
 preserved, instead of always being written as all channels being linear.
+
+Converting to La and RGBa
+^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When converting an ``RGBA`` or ``PA`` image to ``La``, or a ``PA`` image to ``RGBa``,
+:py:meth:`~PIL.Image.Image.convert` set the alpha to 255. Converting an ``LA`` image to
+``RGBa`` raised a :py:exc:`ValueError`. These now give the same result as converting
+to ``LA`` or ``RGBA`` first.
