@@ -4478,6 +4478,12 @@ class Exif(_ExifBase):
             keys.update(self._info)
         return len(keys)
 
+    def __bool__(self) -> bool:
+        # tobytes() also writes these IFDs when they are not listed as tags
+        return len(self) > 0 or any(
+            self._ifds.get(tag) for tag in (ExifTags.IFD.Exif, ExifTags.IFD.GPSInfo)
+        )
+
     def __getitem__(self, tag: int) -> Any:
         if self._info is not None and tag not in self._data and tag in self._info:
             self._data[tag] = self._fixup(self._info[tag])
