@@ -386,5 +386,5 @@ QOI colorspace
 
 When opening a QOI image with an sRGB colorspace, ``colorspace`` is now set to
 ``"sRGB"`` in :py:attr:`~PIL.Image.Image.info`. When saving a QOI image without
-specifying a colorspace, the colorspace of the original image will now be
+specifying a colorspace, the colorspace of the original QOI image will now be
 preserved, instead of always being written as all channels being linear.

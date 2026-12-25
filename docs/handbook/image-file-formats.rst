@@ -1206,7 +1206,7 @@ The :py:meth:`~PIL.Image.Image.save` method can take the following keyword argum
 **colorspace**
     If set to "sRGB", the colorspace will be written as sRGB with linear alpha, instead
     of all channels being linear. If not set, the colorspace of the original
-    image will be preserved.
+    QOI image will be preserved.
 
 SGI
 ^^^
