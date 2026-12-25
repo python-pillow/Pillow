@@ -293,6 +293,36 @@ def test_layers_type(card: ImageFile.ImageFile, tmp_path: Path) -> None:
             card.save(outfile, quality_layers=quality_layers_str)
 
 
+def test_layers_errors(card: ImageFile.ImageFile) -> None:
+    class BadLength(list[int]):
+        def __len__(self) -> int:
+            msg = "bad quality_layers length"
+            raise RuntimeError(msg)
+
+    class BadItem(list[int]):
+        def __iter__(self) -> Any:
+            return iter([20.0])
+
+        def __getitem__(self, index: int) -> Any:
+            msg = "bad quality_layers item"
+            raise ValueError(msg)
+
+    class BadNumber(list[int]):
+        def __iter__(self) -> Any:
+            return iter([20.0])
+
+        def __getitem__(self, index: int) -> Any:
+            return "not a number"
+
+    for layers, exc_type, message in [
+        (BadLength([20]), RuntimeError, "bad quality_layers length"),
+        (BadItem([20]), ValueError, "bad quality_layers item"),
+        (BadNumber([20]), TypeError, "must be real number"),
+    ]:
+        with pytest.raises(exc_type, match=message):
+            card.save(BytesIO(), "JPEG2000", quality_layers=layers)
+
+
 def test_layers(card: ImageFile.ImageFile) -> None:
     out = BytesIO()
     card.save(out, "JPEG2000", quality_layers=[100, 50, 10], progression="LRCP")

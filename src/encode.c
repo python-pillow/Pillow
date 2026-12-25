@@ -163,6 +163,10 @@ _encode(ImagingEncoderObject *encoder, PyObject *args) {
 
     bytes_consumed =
         encoder->encode(encoder->im, state, PyBytesWriter_GetData(writer), bufsize);
+    if (PyErr_Occurred()) {
+        PyBytesWriter_Discard(writer);
+        return NULL;
+    }
     /* adjust string length to avoid slicing in encoder */
     buf =
         PyBytesWriter_FinishWithSize(writer, (bytes_consumed > 0) ? bytes_consumed : 0);
@@ -195,6 +199,9 @@ _encode_to_pyfd(ImagingEncoderObject *encoder, PyObject *args) {
     }
 
     bytes_consumed = encoder->encode(encoder->im, &encoder->state, (UINT8 *)NULL, 0);
+    if (PyErr_Occurred()) {
+        return NULL;
+    }
 
     result = Py_BuildValue("ii", bytes_consumed, encoder->state.errcode);
 
@@ -239,6 +246,11 @@ _encode_to_file(ImagingEncoderObject *encoder, PyObject *args) {
            function. */
 
         bytes_consumed = encoder->encode(encoder->im, &encoder->state, buf, bufsize);
+        if (PyErr_Occurred()) {
+            ImagingSectionLeave(&cookie);
+            free(buf);
+            return NULL;
+        }
 
         if (bytes_consumed > 0) {
             if (write(fh, buf, bytes_consumed) < 0) {

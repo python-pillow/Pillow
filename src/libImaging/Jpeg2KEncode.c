@@ -416,6 +416,11 @@ j2k_encode_entry(Imaging im, ImagingCodecState state) {
         Py_ssize_t n;
         float *pq;
 
+        if (len < 0) {
+            state->errcode = IMAGING_CODEC_BROKEN;
+            state->state = J2K_STATE_FAILED;
+            goto quick_exit;
+        }
         if (len > 0) {
             if ((size_t)len > sizeof(params.tcp_rates) / sizeof(params.tcp_rates[0])) {
                 len = sizeof(params.tcp_rates) / sizeof(params.tcp_rates[0]);
@@ -435,7 +440,20 @@ j2k_encode_entry(Imaging im, ImagingCodecState state) {
 
             for (n = 0; n < len; ++n) {
                 PyObject *obj = PySequence_ITEM(context->quality_layers, n);
-                pq[n] = PyFloat_AsDouble(obj);
+                double value;
+                if (!obj) {
+                    state->errcode = IMAGING_CODEC_BROKEN;
+                    state->state = J2K_STATE_FAILED;
+                    goto quick_exit;
+                }
+                value = PyFloat_AsDouble(obj);
+                Py_DECREF(obj);
+                if (value == -1.0 && PyErr_Occurred()) {
+                    state->errcode = IMAGING_CODEC_BROKEN;
+                    state->state = J2K_STATE_FAILED;
+                    goto quick_exit;
+                }
+                pq[n] = (float)value;
             }
         }
     } else {
