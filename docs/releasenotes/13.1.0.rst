@@ -93,6 +93,13 @@ Two new image processing operations are available in ImageOps.
 Other changes
 =============
 
+Exif data in multi-page TIFF images
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When saving multiple pages as TIFF, the Exif and GPS IFDs of the pages after the first
+were read back from the wrong part of the file, so their values could be missing or
+incorrect. The offsets to these IFDs, and within them, are now correct.
+
 Repeated PNG transparency chunks
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

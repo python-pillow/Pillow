@@ -1006,6 +1006,27 @@ class TestFileLibTiff(LibTiffTestCase):
             assert isinstance(reloaded, TiffImagePlugin.TiffImageFile)
             assert reloaded.getexif().get_ifd(34665) == exif_ifd_dict
 
+    def test_exif_ifd_dict_save_all(self) -> None:
+        ims = [hopper(mode) for mode in ("RGB", "L", "1", "RGB")]
+        for i, im in enumerate(ims):
+            im.encoderinfo = {"tiffinfo": {34665: {34855: (400, i)}}}
+
+        out = io.BytesIO()
+        ims[0].save(
+            out,
+            "TIFF",
+            save_all=True,
+            append_images=ims[1:],
+            tiffinfo=ims[0].encoderinfo["tiffinfo"],
+            compression="tiff_lzw",
+        )
+        with Image.open(out) as reloaded:
+            assert isinstance(reloaded, TiffImagePlugin.TiffImageFile)
+            for i, im in enumerate(ims):
+                reloaded.seek(i)
+                assert_image_equal(reloaded, im)
+                assert reloaded.getexif().get_ifd(34665) == {34855: (400, i)}
+
     def test_crashing_metadata(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
