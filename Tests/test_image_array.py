@@ -6,7 +6,7 @@ import pytest
 
 from PIL import Image
 
-from .helper import hopper
+from .helper import assert_image_equal, hopper
 
 numpy = pytest.importorskip("numpy", reason="NumPy not installed")
 
@@ -112,3 +112,18 @@ def test_fromarray_palette() -> None:
     # Assert that the Python and C palettes match
     assert out.palette is not None
     assert len(out.palette.colors) == len(out.im.getpalette()) / 3
+
+
+@pytest.mark.parametrize("mode, dtype", (("1", "bool"), ("I", "<i2"), ("F", "<f8")))
+def test_fromarray_matching_mode(mode: str, dtype: str) -> None:
+    a = numpy.array([[0, 1], [1, 0]], dtype=dtype)
+
+    out = Image.fromarray(a, mode)
+    assert_image_equal(out, Image.fromarray(a))
+
+
+def test_fromarray_color_mode() -> None:
+    expected = im.convert("YCbCr")
+
+    out = Image.fromarray(numpy.array(expected), "YCbCr")
+    assert_image_equal(out, expected)

@@ -388,3 +388,10 @@ When opening a QOI image with an sRGB colorspace, ``colorspace`` is now set to
 ``"sRGB"`` in :py:attr:`~PIL.Image.Image.info`. When saving a QOI image without
 specifying a colorspace, the colorspace of the original QOI image will now be
 preserved, instead of always being written as all channels being linear.
+
+Image.fromarray with a matching mode
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When the ``mode`` given to :py:func:`~PIL.Image.fromarray` was already the mode for the
+data type of the array, such as ``"1"`` for a boolean array, the data could be misread,
+or a :py:exc:`ValueError` raised. The result is now the same as without ``mode``.
