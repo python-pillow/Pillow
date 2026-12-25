@@ -90,12 +90,6 @@ Two new image processing operations are available in ImageOps.
 * :py:func:`~PIL.ImageOps.neon`: apply a neon glow effect, with arguments for color and
   alpha
 
-Iterables for ICO images
-^^^^^^^^^^^^^^^^^^^^^^^^
-
-When :ref:`saving an ICO image <ico-saving>`, ``append_images`` now accepts any
-iterable of images, including tuples and generators.
-
 Other changes
 =============
 

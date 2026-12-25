@@ -494,14 +494,11 @@ The :py:meth:`~PIL.Image.Image.save` method supports the following options:
 The :py:meth:`~PIL.Image.Image.save` method can take the following keyword arguments:
 
 **append_images**
-    An iterable of images to replace the scaled down versions of the image.
+    A list of images to replace the scaled down versions of the image.
     The order of the images does not matter, as their use is determined by
     the size of each image.
 
     .. versionadded:: 8.1.0
-
-    .. versionchanged:: 13.1.0
-        Previously, only lists were accepted.
 
 **bitmap_format**
     By default, the image data will be saved in PNG format. With a bitmap format of
