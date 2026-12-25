@@ -65,6 +65,25 @@ def test_write_exif_metadata() -> None:
     assert webp_exif == expected_exif[6:], "WebP EXIF didn't match"
 
 
+def test_write_animated_exif_metadata() -> None:
+    test_buffer = BytesIO()
+    with Image.open("Tests/images/flower.jpg") as image:
+        expected_exif = image.info["exif"]
+
+        image.save(
+            test_buffer,
+            "webp",
+            save_all=True,
+            append_images=[image.transpose(Image.Transpose.ROTATE_180)],
+            exif=expected_exif,
+        )
+
+    with Image.open(test_buffer) as webp_image:
+        assert isinstance(webp_image, WebPImagePlugin.WebPImageFile)
+        assert webp_image.n_frames == 2
+        assert webp_image.info["exif"] == expected_exif[6:]
+
+
 def test_read_icc_profile() -> None:
     file_path = "Tests/images/flower2.webp"
     with Image.open(file_path) as image:

@@ -235,6 +235,8 @@ def _save_all(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
     exif = im.encoderinfo.get("exif", "")
     if isinstance(exif, Image.Exif):
         exif = exif.tobytes()
+    if isinstance(exif, bytes) and exif.startswith(b"Exif\x00\x00"):
+        exif = exif[6:]
     xmp = im.encoderinfo.get("xmp", "")
     if allow_mixed:
         lossless = False
