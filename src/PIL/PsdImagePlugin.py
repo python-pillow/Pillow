@@ -280,7 +280,7 @@ def _layerinfo(fp: IO[bytes], ct_bytes: int) -> list[_Layer]:
         tile = []
         if mode:
             for b in channels:
-                t = _maketile(fp, b, bbox, 1)
+                t = _maketile(fp, "L" if mode == "L" else b, bbox, 1)
                 if t:
                     tile.extend(t)
         layerinfo.append(_Layer(name, mode, bbox, tile))
