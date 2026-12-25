@@ -381,6 +381,14 @@ With a mode ``L`` mask, :py:meth:`.Image.paste` now blends whole 16-bit samples
 instead of individual bytes. Masks in modes ``LA``, ``RGBA`` and ``RGBa`` now raise
 :py:exc:`ValueError` for 16-bit destinations.
 
+QOI colorspace
+^^^^^^^^^^^^^^
+
+When opening a QOI image with an sRGB colorspace, ``colorspace`` is now set to
+``"sRGB"`` in :py:attr:`~PIL.Image.Image.info`. When saving a QOI image without
+specifying a colorspace, the colorspace of the original QOI image will now be
+preserved, instead of always being written as all channels being linear.
+
 Saving TIFF images with Exif data from another image
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

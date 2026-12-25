@@ -9,7 +9,6 @@ from __future__ import annotations
 
 __lazy_modules__ = {"PIL._binary", "typing"}
 
-import os
 from typing import IO
 
 from . import Image, ImageFile
@@ -37,7 +36,8 @@ class QoiImageFile(ImageFile.ImageFile):
         channels = self.fp.read(1)[0]
         self._mode = "RGB" if channels == 3 else "RGBA"
 
-        self.fp.seek(1, os.SEEK_CUR)  # colorspace
+        if self.fp.read(1) == b"\x00":
+            self.info["colorspace"] = "sRGB"
         self.tile = [ImageFile._Tile("qoi", None, self.fp.tell())]
 
 
@@ -134,7 +134,11 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
         msg = "Unsupported QOI image mode"
         raise ValueError(msg)
 
-    colorspace = 0 if im.encoderinfo.get("colorspace") == "sRGB" else 1
+    colorspace = (
+        0
+        if im.encoderinfo.get("colorspace", im.info.get("colorspace")) == "sRGB"
+        else 1
+    )
 
     fp.write(b"qoif")
     fp.write(o32(im.size[0]))
