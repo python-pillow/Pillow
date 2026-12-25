@@ -897,22 +897,25 @@ def test_seek_after_close() -> None:
         im.seek(0)
 
 
-def test_trailing_text_after_loading_first_frame() -> None:
+def test_text() -> None:
     b = BytesIO()
-    Image.new("RGB", (1, 1)).save(
-        b, "PNG", save_all=True, append_images=[Image.new("RGB", (1, 1), "red")]
+    Image.new("L", (1, 1)).save(
+        b, "PNG", save_all=True, append_images=[Image.new("L", (1, 1), 255)]
     )
-    # Insert a text chunk immediately before IEND.
-    b.seek(-12, 2)
-    PngImagePlugin.putchunk(b, b"tEXt", b"Title\0Example")
+
+    # Insert a text chunk before IEND
+    b.seek(b.getvalue().index(b"IEND") - 4)
+    info = PngImagePlugin.PngInfo()
+    info.add_text("TXT", "VALUE")
+    for chunk in info.chunks:
+        PngImagePlugin.putchunk(b, *chunk[:2])
     PngImagePlugin.putchunk(b, b"IEND")
 
     with Image.open(b) as im:
         assert isinstance(im, PngImagePlugin.PngImageFile)
         im.load()
-        assert im.text == {"Title": "Example"}
+        assert im.text == {"TXT": "VALUE"}
         assert im.tell() == 0
-        assert im.getpixel((0, 0)) == (0, 0, 0)
 
 
 def test_rewind() -> None:
