@@ -72,7 +72,7 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
             else [(d, d) for d in (16, 24, 32, 48, 64, 128, 256)]
         )
     frames = []
-    provided_ims = [im] + im.encoderinfo.get("append_images", [])
+    provided_ims = [im, *im.encoderinfo.get("append_images", [])]
     for size in sizes:
         if size[0] > min(256, im.width) or size[1] > min(256, im.height):
             continue
