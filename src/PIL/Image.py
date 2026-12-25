@@ -3721,6 +3721,8 @@ def open(
     :exception FileNotFoundError: If the file cannot be found.
     :exception PIL.UnidentifiedImageError: If the image cannot be opened and
        identified.
+    :exception OSError: If an image plugin encounters an error while opening
+       an identified file, such as an unsupported BMP pixel depth.
     :exception ValueError: If the ``mode`` is not "r", or if a ``StringIO``
        instance is used for ``fp``.
     :exception TypeError: If ``formats`` is not ``None``, a list or a tuple.
