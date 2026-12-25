@@ -1116,7 +1116,8 @@ class PngImageFile(ImageFile.SeekableImageFile):
                 if ImageFile.LOAD_TRUNCATED_IMAGES:
                     break
                 raise
-        self._text = self.png.im_text
+        if self.__frame == self.n_frames - 1:
+            self._text = self.png.im_text
         if not self.is_animated:
             self.png.close()
             self.png = None
