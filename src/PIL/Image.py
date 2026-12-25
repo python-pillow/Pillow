@@ -3540,13 +3540,13 @@ def fromarray(obj: SupportsArrayInterface, mode: str | None = None) -> Image:
             typekey_shape, typestr = typekey
             msg = f"Cannot handle this data type: {typekey_shape}, {typestr}"
             raise TypeError(msg) from e
-    if mode is not None:
-        if mode != typemode and mode not in color_modes:
+    if mode is None:
+        mode = typemode
+    elif mode != typemode:
+        if mode not in color_modes:
             msg = "Invalid mode for data type"
             raise ValueError(msg)
         rawmode = mode
-    else:
-        mode = typemode
     if mode in ["1", "L", "I", "P", "F"]:
         ndmax = 2
     elif mode == "RGB":
