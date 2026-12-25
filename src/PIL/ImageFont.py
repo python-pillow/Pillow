@@ -302,6 +302,7 @@ class FreeTypeFont(BaseImageFont):
             layout_engine = Layout.BASIC
 
         self.layout_engine = layout_engine
+        self._variation: bytes | list[float] | None = None
 
         def load_from_bytes(f: IO[bytes]) -> None:
             self.font_bytes = f.read()
@@ -719,12 +720,13 @@ class FreeTypeFont(BaseImageFont):
 
         :return: A FreeTypeFont object.
         """
+        same_face = font is None and index in (None, self.index)
         if font is None:
             try:
                 font = BytesIO(self.font_bytes)
             except AttributeError:
                 font = self.path
-        return FreeTypeFont(
+        variant = FreeTypeFont(
             font=font,
             size=self.size if size is None else size,
             index=self.index if index is None else index,
@@ -733,6 +735,12 @@ class FreeTypeFont(BaseImageFont):
                 layout_engine if layout_engine is not None else self.layout_engine
             ),
         )
+        if same_face:
+            if isinstance(self._variation, bytes):
+                variant.set_variation_by_name(self._variation)
+            elif self._variation is not None:
+                variant.set_variation_by_axes(self._variation)
+        return variant
 
     def get_variation_names(self) -> list[bytes]:
         """
@@ -764,6 +772,7 @@ class FreeTypeFont(BaseImageFont):
         self._last_variation_index = index
 
         self.font.setvarname(index)
+        self._variation = name
 
     def get_variation_axes(self) -> list[Axis]:
         """
@@ -782,6 +791,7 @@ class FreeTypeFont(BaseImageFont):
         :exception OSError: If the font is not a variation font.
         """
         self.font.setvaraxes(axes)
+        self._variation = list(axes)
 
 
 class TransposedFont(BaseImageFont):
