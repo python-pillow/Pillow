@@ -230,12 +230,13 @@ Serializing a deeply nested value with ``PIL.PdfParser`` could exhaust the call
 stack and raise ``RecursionError``. It is now limited by ``PdfParser.MAX_NESTING``
 and raises ``PdfFormatError`` instead.
 
-PSD layers smaller than the image
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+PSD layers are drawn over the previous layers
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 When loading a PSD layer that does not cover the whole image, the area outside of the
-layer could contain pixels from the frame that was loaded before it. This area is now
-always empty.
+layer could contain pixels from the composite image, or be empty, depending on which
+frame was loaded before it. Layers are now always drawn over the previous layers, and
+never over the composite image.
 
 APNG frames with previous disposal
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

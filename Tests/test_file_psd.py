@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+import struct
 import warnings
 
 import pytest
@@ -130,19 +131,47 @@ def test_composite() -> None:
             assert im != im_composite
 
 
-def test_seek_smaller_layer() -> None:
+def test_layers_drawn_over_previous() -> None:
     with Image.open("Tests/images/composite.psd") as im:
         assert isinstance(im, PsdImagePlugin.PsdImageFile)
+        composite = im.copy()
 
-        # The second layer only covers the first pixel
+        # The first layer is not drawn over the composite image
+        im.seek(1)
+        assert im.mode == "RGBA"
+        first_layer = im.copy()
+
+        # The second layer only covers the first pixel. The rest is the first layer
         assert im.layers[1][1:3] == ("RGB", (0, 0, 1, 1))
         im.seek(2)
-        expected = im.copy()
+        assert_image_equal(im, composite)
 
+        # Seeking backwards does not keep the second layer
+        im.seek(1)
+        assert_image_equal(im, first_layer)
+
+    # Seeking directly to the second layer
     with Image.open("Tests/images/composite.psd") as im:
-        im.load()
         im.seek(2)
-        assert_image_equal(im, expected)
+        assert_image_equal(im, composite)
+
+
+def test_seek_past_layer_outside_image() -> None:
+    with open("Tests/images/composite.psd", "rb") as fp:
+        data = fp.read()
+
+    # Move the first layer one pixel to the right, so that it can't be loaded
+    bbox = struct.pack(">4i", 0, 0, 1, 2)
+    assert data.count(bbox) == 1
+    data = data.replace(bbox, struct.pack(">4i", 0, 1, 1, 3))
+
+    with Image.open(io.BytesIO(data)) as im:
+        im.seek(1)
+        with pytest.raises(ValueError):
+            im.load()
+
+        im.seek(2)
+        assert im.get_flattened_data() == ((0, 255, 0), (0, 0, 0))
 
 
 def test_seek_mode_change() -> None:
@@ -151,10 +180,10 @@ def test_seek_mode_change() -> None:
         assert im.mode == "RGB"
         expected = im.convert("RGBA")
 
-        # Assert that C image is cleared after mode change
+        # Assert that C image is converted after mode change
         im.seek(2)
         assert im.mode == "RGBA"
-        assert im._im is None
+        assert im.im.mode == "RGBA"
         assert_image_equal(im, expected)
 
 
