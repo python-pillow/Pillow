@@ -24,13 +24,13 @@ def test_sanity() -> None:
         enhancer(im).enhance(0.5)
 
     black = ImageEnhance.Brightness(im).enhance(0)
-    assert_image_equal(black, Image.new(im.mode, im.size, (0, 0, 0)))
+    assert_image_equal(black, Image.new(im.mode, im.size))
 
     grey = ImageEnhance.Color(im).enhance(0)
-    assert all(r == g == b for r, g, b in grey.getdata())
+    assert_image_equal(grey, im.convert("L").convert("RGB"))
 
     flat = ImageEnhance.Contrast(im).enhance(0)
-    assert len(set(flat.getdata())) == 1
+    assert set(flat.get_flattened_data()) == {(85, 85, 85)}
 
 
 def test_crash() -> None:
