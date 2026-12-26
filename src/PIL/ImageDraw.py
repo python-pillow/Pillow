@@ -291,7 +291,11 @@ class ImageDraw:
         return lines
 
     def _validate_dash(self, dash: tuple[int, ...]) -> None:
-        if len(dash) == 0 or not all(isinstance(v, int) and v > 0 for v in dash):
+        if (
+            not isinstance(dash, tuple)
+            or len(dash) == 0
+            or not all(isinstance(v, int) and v > 0 for v in dash)
+        ):
             msg = "dash must be a non-empty tuple of positive ints"
             raise ValueError(msg)
 
