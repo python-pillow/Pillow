@@ -57,6 +57,7 @@ class Color(_Enhance):
 
             if self.intermediate_mode != image.mode:
                 image = image.convert(self.intermediate_mode).convert(image.mode)
+                image.info = self.image.info.copy()
         self.degenerate = image
 
 
