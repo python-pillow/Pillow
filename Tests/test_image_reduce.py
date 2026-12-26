@@ -153,6 +153,8 @@ def test_unsupported_modes(mode: str) -> None:
 
 
 def get_image(mode: str) -> Image.Image:
+    if mode.endswith("a"):
+        return get_image(mode.upper()).convert(mode)
     bands = ImageMode.getmode(mode).bands
     if len(bands) == 1:
         im = gradients_image.convert(mode)
