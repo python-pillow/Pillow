@@ -127,6 +127,14 @@ collapsed incorrectly, and the row-size arithmetic could overflow for very wide
 images. The ZIP decoder no longer accepts planar raw modes when interlacing is
 requested, since it cannot decode them correctly.
 
+FASTOCTREE color resolution
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When using :py:meth:`~PIL.Image.Image.quantize` with ``FASTOCTREE``, the number of
+colors in the resulting palette could be much lower than requested if the pixels
+differed mainly in their alpha values. The quantizer now preserves more levels of
+alpha and distinguishes between similar RGB colors.
+
 Empty JPEG APP and COM segments
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
