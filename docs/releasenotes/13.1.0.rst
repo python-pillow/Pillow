@@ -249,6 +249,13 @@ WebP encoding errors now include a description
 When libwebp fails to encode an image, the raised :py:exc:`ValueError` now
 consistently describes the error rather than only reporting a numeric code.
 
+GIF background color when saving as WebP
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When saving an animated GIF as WebP, Pillow now looks up the background color
+in the GIF's global color table. Previously, seeking to another frame before
+saving could change the background color.
+
 ImageCms.isIntentSupported intent range
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
