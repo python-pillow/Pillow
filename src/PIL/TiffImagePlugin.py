@@ -1925,6 +1925,18 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
     for key in {*info, *subifds}:
         if libtiff and key in {IMAGEWIDTH, IMAGELENGTH}:
             continue
+        if isinstance(info, Image.Exif) and key in {
+            IMAGEWIDTH,
+            IMAGELENGTH,
+            BITSPERSAMPLE,
+            PHOTOMETRIC_INTERPRETATION,
+            FILLORDER,
+            EXTRASAMPLES,
+            COLORMAP,
+        }:
+            # These describe the pixels of the image that the Exif data came from,
+            # which may have had a different size or mode
+            continue
         if isinstance(info, Image.Exif) and key in TiffTags.TAGS_V2_GROUPS:
             ifd[key] = info.get_ifd(key)
         else:
@@ -1963,7 +1975,7 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
     ifd[SAMPLESPERPIXEL] = len(bits)
     if extra is not None:
         ifd[EXTRASAMPLES] = extra
-    if format != 1:
+    if format != 1 or (isinstance(info, Image.Exif) and SAMPLEFORMAT in ifd):
         ifd[SAMPLEFORMAT] = format
 
     if PHOTOMETRIC_INTERPRETATION not in ifd:
