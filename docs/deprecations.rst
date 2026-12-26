@@ -60,6 +60,16 @@ Image.putpixel 'value' lists
 for assigning RGB and RGBA values to ``P`` and ``PA`` images. This has been deprecated,
 and will be removed in Pillow 15 (2028-10-15). Use tuples instead.
 
+BLP image format
+^^^^^^^^^^^^^^^^
+
+.. deprecated:: 13.1.0
+
+Support for reading and writing Blizzard BLP textures is deprecated and will
+be removed in Pillow 15 (2028-10-15). If only the raster image is needed, convert
+existing BLP textures to PNG. Applications that need to keep reading or writing
+BLP files can register an :ref:`external image plugin <image-plugins>`.
+
 Removed features
 ----------------
 

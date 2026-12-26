@@ -40,6 +40,7 @@ from enum import IntEnum
 from io import BytesIO
 
 from . import Image, ImageFile
+from ._deprecate import deprecate
 
 TYPE_CHECKING = False
 if TYPE_CHECKING:
@@ -298,6 +299,9 @@ class BlpImageFile(ImageFile.ImageFile):
         self._mode = "RGBA" if alpha else "RGB"
         self.tile = [ImageFile._Tile(decoder, None, offset, args)]
 
+        if min(self.size) > 0:
+            deprecate("BLP image format", 15)
+
 
 class _BLPBaseDecoder(abc.ABC, ImageFile.PyDecoder):
     _pulls_fd = True
@@ -445,6 +449,8 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
     if im.mode != "P":
         msg = "Unsupported BLP image mode"
         raise ValueError(msg)
+
+    deprecate("BLP image format", 15)
 
     magic = b"BLP1" if im.encoderinfo.get("blp_version") == "BLP1" else b"BLP2"
     fp.write(magic)
