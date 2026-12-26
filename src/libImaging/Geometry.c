@@ -689,45 +689,42 @@ getfilter(Imaging im, ImagingResamplingType filterid) {
             }
             break;
         case IMAGING_TRANSFORM_BILINEAR:
-            if (im->image8) {
-                return bilinear_filter8;
-            } else if (im->image32) {
-                switch (im->type) {
-                    case IMAGING_TYPE_UINT8:
-                        if (im->bands == 2) {
-                            return bilinear_filter32LA;
-                        } else {
-                            return bilinear_filter32RGB;
-                        }
-                    case IMAGING_TYPE_INT32:
-                        return bilinear_filter32I;
-                    case IMAGING_TYPE_FLOAT32:
-                        return bilinear_filter32F;
-                }
+            switch (im->type) {
+                case IMAGING_TYPE_UINT8:
+                    if (im->pixelsize == 1) {
+                        return bilinear_filter8;
+                    } else if (im->pixelsize == 4) {
+                        return im->bands == 2 ? bilinear_filter32LA
+                                              : bilinear_filter32RGB;
+                    }
+                    break;
+                case IMAGING_TYPE_INT32:
+                    return bilinear_filter32I;
+                case IMAGING_TYPE_FLOAT32:
+                    return bilinear_filter32F;
             }
             break;
         case IMAGING_TRANSFORM_BICUBIC:
-            if (im->image8) {
-                return bicubic_filter8;
-            } else if (im->image32) {
-                switch (im->type) {
-                    case IMAGING_TYPE_UINT8:
-                        if (im->bands == 2) {
-                            return bicubic_filter32LA;
-                        } else {
-                            return bicubic_filter32RGB;
-                        }
-                    case IMAGING_TYPE_INT32:
-                        return bicubic_filter32I;
-                    case IMAGING_TYPE_FLOAT32:
-                        return bicubic_filter32F;
-                }
+            switch (im->type) {
+                case IMAGING_TYPE_UINT8:
+                    if (im->pixelsize == 1) {
+                        return bicubic_filter8;
+                    } else if (im->pixelsize == 4) {
+                        return im->bands == 2 ? bicubic_filter32LA
+                                              : bicubic_filter32RGB;
+                    }
+                    break;
+                case IMAGING_TYPE_INT32:
+                    return bicubic_filter32I;
+                case IMAGING_TYPE_FLOAT32:
+                    return bicubic_filter32F;
             }
             break;
         default:
-            break;
+            ImagingError_ValueError("bad filter number");
+            return NULL;
     }
-    /* no such filter */
+    ImagingError_ModeError("resampling filter not supported for this image mode");
     return NULL;
 }
 
@@ -766,7 +763,6 @@ ImagingGenericTransform(
 
     ImagingTransformFilter filter = getfilter(imIn, filterid);
     if (!filter) {
-        ImagingError_ValueError("bad filter number");
         return -1;
     }
 

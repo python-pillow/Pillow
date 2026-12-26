@@ -186,8 +186,6 @@ OPEN_INFO = {
     (MM, 1, (1,), 2, (4,), ()): ("L", "L;4R"),
     (II, 0, (1,), 1, (8,), ()): ("L", "L;I"),
     (MM, 0, (1,), 1, (8,), ()): ("L", "L;I"),
-    (II, 0, (1,), 2, (8,), ()): ("L", "L;IR"),
-    (MM, 0, (1,), 2, (8,), ()): ("L", "L;IR"),
     (II, 1, (1,), 1, (8,), ()): ("L", "L"),
     (MM, 1, (1,), 1, (8,), ()): ("L", "L"),
     (II, 1, (2,), 1, (8,), ()): ("L", "L"),
@@ -253,16 +251,10 @@ OPEN_INFO = {
     (MM, 2, (1,), 1, (16, 16, 16, 16), (2,)): ("RGBA", "RGBA;16B"),
     (II, 3, (1,), 1, (1,), ()): ("P", "P;1"),
     (MM, 3, (1,), 1, (1,), ()): ("P", "P;1"),
-    (II, 3, (1,), 2, (1,), ()): ("P", "P;1R"),
-    (MM, 3, (1,), 2, (1,), ()): ("P", "P;1R"),
     (II, 3, (1,), 1, (2,), ()): ("P", "P;2"),
     (MM, 3, (1,), 1, (2,), ()): ("P", "P;2"),
-    (II, 3, (1,), 2, (2,), ()): ("P", "P;2R"),
-    (MM, 3, (1,), 2, (2,), ()): ("P", "P;2R"),
     (II, 3, (1,), 1, (4,), ()): ("P", "P;4"),
     (MM, 3, (1,), 1, (4,), ()): ("P", "P;4"),
-    (II, 3, (1,), 2, (4,), ()): ("P", "P;4R"),
-    (MM, 3, (1,), 2, (4,), ()): ("P", "P;4R"),
     (II, 3, (1,), 1, (8,), ()): ("P", "P"),
     (MM, 3, (1,), 1, (8,), ()): ("P", "P"),
     (II, 3, (1,), 1, (8, 8), (0,)): ("P", "PX"),
@@ -526,8 +518,8 @@ def _register_basic(idx_fmt_name: tuple[int, str, str]) -> None:
         return self._unpack(f"{len(data) // size}{fmt}", data)
 
     _load_dispatch[idx] = size, basic_handler  # noqa: F821
-    _write_dispatch[idx] = lambda self, *values: (  # noqa: F821
-        b"".join(self._pack(fmt, value) for value in values)
+    _write_dispatch[idx] = lambda self, *values: self._pack(  # noqa: F821
+        f"{len(values)}{fmt}", *values
     )
 
 
@@ -667,16 +659,17 @@ class ImageFileDirectory_v2(_IFDv2Base):
     def __str__(self) -> str:
         return str(dict(self))
 
-    def named(self) -> dict[str, Any]:
+    def named(self) -> dict[str | int, Any]:
         """
         :returns: dict of name|key: value
 
         Returns the complete tag dictionary, with named tags where possible.
         """
-        return {
-            TiffTags.lookup(code, self.group).name: value
-            for code, value in self.items()
-        }
+        named = {}
+        for code, value in self.items():
+            name = TiffTags.lookup(code, self.group).name
+            named[code if name == "unknown" else name] = value
+        return named
 
     def __len__(self) -> int:
         return len(set(self._tagdata) | set(self._tag_offsets) | set(self._tags_v2))
@@ -700,13 +693,15 @@ class ImageFileDirectory_v2(_IFDv2Base):
             if offset + size > fp_length:
                 warnings.warn(f"Tag data larger than file. Skipping tag {tag}")
                 return b""
-            for frame, tag_offsets in self._frame_tag_offsets.items():
-                for next_tag, next_offset in tag_offsets.items():
-                    if frame == self._frame and next_tag == tag:
-                        continue
-                    if next_offset >= offset and next_offset - offset < size:
-                        warnings.warn(f"Overlapping tag data. Skipping tag {tag}")
-                        return b""
+            # Data no larger than the IFD entry pointing to it can safely be shared
+            if size > (20 if self._bigtiff else 12):
+                for frame, tag_offsets in self._frame_tag_offsets.items():
+                    for next_tag, next_offset in tag_offsets.items():
+                        if frame == self._frame and next_tag == tag:
+                            continue
+                        if next_offset >= offset and next_offset - offset < size:
+                            warnings.warn(f"Overlapping tag data. Skipping tag {tag}")
+                            return b""
             fp.seek(offset)
             data = ImageFile._safe_read(fp, size)
             if len(data) != size:
@@ -1427,6 +1422,8 @@ class TiffImageFile(ImageFile.SeekableImageFile):
         ImageOps.exif_transpose(self, in_place=True)
         if ExifTags.Base.Orientation in self.tag_v2:
             del self.tag_v2[ExifTags.Base.Orientation]
+        if XMP in self.tag_v2:
+            self.tag_v2[XMP] = self.getexif()[XMP] = self.info["xmp"]
 
     def _load_libtiff(self) -> None:
         """Overload method triggered when we detect a compressed tiff
@@ -1748,7 +1745,8 @@ class TiffImageFile(ImageFile.SeekableImageFile):
                 tile_rawmode = rawmode
                 if self._planar_configuration == 2:
                     # each band on it's own layer
-                    tile_rawmode = rawmode[layer]
+                    bands, sep, bits = rawmode.partition(";")
+                    tile_rawmode = bands[layer] + sep + bits
                     # adjust stride width accordingly
                     stride /= bps_count
 
@@ -1861,40 +1859,6 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
     ifd[IMAGEWIDTH] = im.size[0]
     ifd[IMAGELENGTH] = im.size[1]
 
-    # write any arbitrary tags passed in as an ImageFileDirectory
-    subifds: list[int] = []
-    if "tiffinfo" in encoderinfo:
-        info = encoderinfo["tiffinfo"]
-    elif "exif" in encoderinfo:
-        info = encoderinfo["exif"]
-        if isinstance(info, bytes):
-            exif = Image.Exif()
-            exif.load(info)
-            info = exif
-        elif isinstance(info, Image.Exif) and not libtiff:
-            subifds.extend(
-                key for key in TiffTags.TAGS_V2_GROUPS if info._ifds.get(key, {}) != {}
-            )
-    else:
-        info = {}
-    logger.debug("Tiffinfo Keys: %s", list(info))
-    if isinstance(info, ImageFileDirectory_v1):
-        info = info.to_v2()
-    for key in {*info, *subifds}:
-        if libtiff and key in {IMAGEWIDTH, IMAGELENGTH}:
-            continue
-        if isinstance(info, Image.Exif) and key in TiffTags.TAGS_V2_GROUPS:
-            ifd[key] = info.get_ifd(key)
-        else:
-            ifd[key] = info.get(key)
-        try:
-            ifd.tagtype[key] = info.tagtype[key]
-        except Exception:
-            pass  # might not be an IFD. Might not have populated type
-
-    # required for color libtiff images
-    ifd[PLANAR_CONFIGURATION] = 1
-
     legacy_ifd = {}
     if hasattr(im, "tag"):
         legacy_ifd = im.tag.to_v2()
@@ -1942,6 +1906,40 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
     icc = encoderinfo.get("icc_profile", im.info.get("icc_profile"))
     if icc:
         ifd[ICCPROFILE] = icc
+
+    # write any arbitrary tags passed in as an ImageFileDirectory
+    subifds: list[int] = []
+    if "tiffinfo" in encoderinfo:
+        info = encoderinfo["tiffinfo"]
+    elif "exif" in encoderinfo:
+        info = encoderinfo["exif"]
+        if isinstance(info, bytes):
+            exif = Image.Exif()
+            exif.load(info)
+            info = exif
+        elif isinstance(info, Image.Exif) and not libtiff:
+            subifds.extend(
+                key for key in TiffTags.TAGS_V2_GROUPS if info._ifds.get(key, {}) != {}
+            )
+    else:
+        info = {}
+    logger.debug("Tiffinfo Keys: %s", list(info))
+    if isinstance(info, ImageFileDirectory_v1):
+        info = info.to_v2()
+    for key in {*info, *subifds}:
+        if libtiff and key in {IMAGEWIDTH, IMAGELENGTH}:
+            continue
+        if isinstance(info, Image.Exif) and key in TiffTags.TAGS_V2_GROUPS:
+            ifd[key] = info.get_ifd(key)
+        else:
+            ifd[key] = info.get(key)
+        try:
+            ifd.tagtype[key] = info.tagtype[key]
+        except Exception:
+            pass  # might not be an IFD. Might not have populated type
+
+    # required for color libtiff images
+    ifd[PLANAR_CONFIGURATION] = 1
 
     for key, name in [
         (IMAGEDESCRIPTION, "description"),

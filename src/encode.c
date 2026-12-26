@@ -591,13 +591,20 @@ PyImaging_TgaRleEncoderNew(PyObject *self, PyObject *args) {
         return NULL;
     }
 
+    const ModeID mode = findModeID(mode_name);
+    const RawModeID rawmode = findRawModeID(rawmode_name);
+
+    if (mode == IMAGING_MODE_1) {
+        PyErr_SetString(
+            PyExc_OSError, "cannot write mode 1 as TGA with run-length encoding"
+        );
+        return NULL;
+    }
+
     encoder = PyImaging_EncoderNew(0);
     if (encoder == NULL) {
         return NULL;
     }
-
-    const ModeID mode = findModeID(mode_name);
-    const RawModeID rawmode = findRawModeID(rawmode_name);
 
     if (get_packer(encoder, mode, rawmode) < 0) {
         return NULL;

@@ -4,9 +4,9 @@ from io import BytesIO
 
 import pytest
 
-from PIL import Image, XpmImagePlugin
+from PIL import Image, ImageFile, XpmImagePlugin
 
-from .helper import assert_image_similar, hopper
+from .helper import assert_image_equal, assert_image_similar, hopper
 
 TEST_FILE = "Tests/images/hopper.xpm"
 
@@ -109,6 +109,18 @@ static char *gromacs_xpm[] = {
         assert im.size == (4, 4)
 
 
+def test_indented_strings() -> None:
+    data = b"""/* XPM */
+static char *test[] = {
+    "1 1 1 1",
+    "a\tc #f00",
+    "a"
+};
+"""
+    with Image.open(BytesIO(data)) as im:
+        assert im.convert("RGB").get_flattened_data() == ((240, 0, 0),)
+
+
 def test_truncated_header() -> None:
     data = b"/* XPM */"
     with pytest.raises(SyntaxError, match="broken XPM file"):
@@ -120,12 +132,29 @@ def test_cannot_read_color() -> None:
     with open(TEST_FILE, "rb") as fp:
         data = fp.read().split(b"#")[0]
     with pytest.raises(ValueError, match="cannot read this XPM file"):
-        with Image.open(BytesIO(data)):
+        with Image.open(BytesIO(data + b"\n")):
             pass
 
     with pytest.raises(ValueError, match="cannot read this XPM file"):
-        with Image.open(BytesIO(data + b"invalid")):
+        with Image.open(BytesIO(data + b"invalid\n")):
             pass
+
+
+def test_parser_feed() -> None:
+    data = b"""/* XPM */
+static char *x[] = {"
+"1 1 1 1"
+"a\tc #000000",
+"a"};
+"""
+    b = BytesIO(data)
+    with ImageFile.Parser() as p:
+        for _ in range(len(data)):
+            p.feed(b.read(1))
+
+    assert p.image is not None
+    with Image.open(b) as expected:
+        assert_image_equal(p.image, expected)
 
 
 def test_not_enough_image_data() -> None:

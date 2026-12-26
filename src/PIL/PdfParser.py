@@ -149,6 +149,8 @@ class XrefTable:
             del self.deleted_entries[key]
 
     def __getitem__(self, key: int) -> tuple[int, int]:
+        if key in self.deleted_entries:
+            raise KeyError(key)
         try:
             return self.new_entries[key]
         except KeyError:
@@ -169,13 +171,14 @@ class XrefTable:
             raise IndexError(msg)
 
     def __contains__(self, key: int) -> bool:
-        return key in self.existing_entries or key in self.new_entries
+        return (
+            key in self.existing_entries or key in self.new_entries
+        ) and key not in self.deleted_entries
 
     def __len__(self) -> int:
         return len(
-            set(self.existing_entries.keys())
+            (set(self.existing_entries.keys()) - set(self.deleted_entries.keys()))
             | set(self.new_entries.keys())
-            | set(self.deleted_entries.keys())
         )
 
     def keys(self) -> set[int]:
@@ -950,7 +953,11 @@ class PdfParser:
             m = cls.re_stream_start.match(data, current_offset)
             if m:
                 stream_len = result.get(b"Length")
-                if stream_len is None or not isinstance(stream_len, int):
+                if (
+                    stream_len is None
+                    or not isinstance(stream_len, int)
+                    or stream_len < 0
+                ):
                     msg = f"bad or missing Length in stream dict ({stream_len})"
                     raise PdfFormatError(msg)
                 stream_data = bytes(data[m.end() : m.end() + stream_len])

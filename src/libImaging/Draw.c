@@ -1946,9 +1946,8 @@ ImagingOutlineClose(ImagingOutline outline) {
 
 int
 ImagingOutlineTransform(ImagingOutline outline, double a[6]) {
-    Edge *eIn;
-    Edge *eOut;
-    int i, n;
+    Edge *e;
+    int i;
     int x0, y0, x1, y1;
     int X0, Y0, X1, Y1;
 
@@ -1959,51 +1958,31 @@ ImagingOutlineTransform(ImagingOutline outline, double a[6]) {
     double a4 = a[4];
     double a5 = a[5];
 
-    eIn = outline->edges;
-    n = outline->count;
+    /* Transform each edge in place */
+    for (i = 0; i < outline->count; i++) {
+        e = &outline->edges[i];
 
-    eOut = allocate(outline, n);
-    if (!eOut) {
-        ImagingError_MemoryError();
-        return -1;
-    }
+        x0 = e->x0;
+        y0 = e->y0;
 
-    for (i = 0; i < n; i++) {
-        x0 = eIn->x0;
-        y0 = eIn->y0;
-
-        /* FIXME: ouch! */
-        if (eIn->x0 == eIn->xmin) {
-            x1 = eIn->xmax;
+        if (e->x0 == e->xmin) {
+            x1 = e->xmax;
         } else {
-            x1 = eIn->xmin;
+            x1 = e->xmin;
         }
-        if (eIn->y0 == eIn->ymin) {
-            y1 = eIn->ymax;
+        if (e->y0 == e->ymin) {
+            y1 = e->ymax;
         } else {
-            y1 = eIn->ymin;
+            y1 = e->ymin;
         }
-
-        /* full moon tonight!  if this doesn't work, you may need to
-           upgrade your compiler (make sure you have the right service
-           pack) */
 
         X0 = (int)(a0 * x0 + a1 * y0 + a2);
         Y0 = (int)(a3 * x0 + a4 * y0 + a5);
         X1 = (int)(a0 * x1 + a1 * y1 + a2);
         Y1 = (int)(a3 * x1 + a4 * y1 + a5);
 
-        add_edge(eOut, X0, Y0, X1, Y1);
-
-        eIn++;
-        eOut++;
+        add_edge(e, X0, Y0, X1, Y1);
     }
-
-    free(outline->edges);
-
-    /* FIXME: ugly! */
-    outline->edges = NULL;
-    outline->count = outline->size = 0;
 
     return 0;
 }

@@ -229,11 +229,12 @@ ImagingGetHistogram(Imaging im, Imaging imMask, void *minmax) {
                     }
                     ImagingSectionEnter(&cookie);
                     MUTEX_LOCK(&im->mutex);
-                    scale = 255.0F / (imax - imin);
+                    // Use 64-bit integers, as the differences may not fit in 32 bits
+                    scale = 255.0F / ((int64_t)imax - imin);
                     for (int y = 0; y < ysize; y++) {
                         INT32 *restrict in = im->image32[y];
                         for (int x = 0; x < xsize; x++) {
-                            int i = (int)(((*in++) - imin) * scale);
+                            int i = (int)(((int64_t)(*in++) - imin) * scale);
                             if (i >= 0 && i < 256) {
                                 histogram[i]++;
                             }

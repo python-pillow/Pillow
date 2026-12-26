@@ -317,6 +317,12 @@ BLP2 images using DXT1, DXT3 or DXT5 compression with a width of 1 or 2 pixels w
 decoded incorrectly, and used up to four times more memory than needed while loading.
 This has been fixed.
 
+ImageDraw.Outline transform
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Since Pillow 9.0.0, ``ImageDraw.Outline.transform()`` discarded the outline, so a
+shape drawn from it afterwards was empty. The transformed outline is now kept.
+
 Rectangle outline width
 ^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -352,6 +358,36 @@ Semi-transparent text on RGB images
 When drawing text on an RGB image in ``RGBA`` mode, the alpha of the ``fill``
 color was ignored and the text was drawn fully opaque. The text is now blended
 according to the alpha.
+
+ICC profiles without a model
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When an ICC profile has a manufacturer but no model,
+:py:func:`~PIL.ImageCms.getProfileName` now returns the manufacturer name alone.
+
+16-bit images
+^^^^^^^^^^^^^
+
+:py:meth:`.Image.point` now raises :py:exc:`ValueError` for unsupported
+``I;16`` output modes that could previously cause a crash.
+
+:py:meth:`.Image.transform` now raises :py:exc:`ValueError` for bilinear and
+bicubic interpolation on 16-bit images. Nearest-neighbor sampling remains available.
+
+:py:meth:`.Image.paste` now respects the byte order of 16-bit images when
+pasting a solid color without a mask or with a mode ``1`` mask.
+
+With a mode ``L`` mask, :py:meth:`.Image.paste` now blends whole 16-bit samples
+instead of individual bytes. Masks in modes ``LA``, ``RGBA`` and ``RGBa`` now raise
+:py:exc:`ValueError` for 16-bit destinations.
+
+QOI colorspace
+^^^^^^^^^^^^^^
+
+When opening a QOI image with an sRGB colorspace, ``colorspace`` is now set to
+``"sRGB"`` in :py:attr:`~PIL.Image.Image.info`. When saving a QOI image without
+specifying a colorspace, the colorspace of the original QOI image will now be
+preserved, instead of always being written as all channels being linear.
 
 BigTIFF Exif offsets
 ^^^^^^^^^^^^^^^^^^^^

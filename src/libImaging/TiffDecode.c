@@ -18,10 +18,6 @@
 #include <unistd.h> /* lseek */
 #endif
 
-#ifndef uint
-#define uint uint32
-#endif
-
 #include "TiffCodecs.h"
 
 /*
@@ -197,17 +193,19 @@ _pickUnpackers(
             bits_per_sample == 16 ? IMAGING_RAWMODE_R_16N : IMAGING_RAWMODE_R,
             NULL
         );
-        unpackers[1] = ImagingFindUnpacker(
-            IMAGING_MODE_RGBA,
-            bits_per_sample == 16 ? IMAGING_RAWMODE_G_16N : IMAGING_RAWMODE_G,
-            NULL
-        );
-        unpackers[2] = ImagingFindUnpacker(
-            IMAGING_MODE_RGBA,
-            bits_per_sample == 16 ? IMAGING_RAWMODE_B_16N : IMAGING_RAWMODE_B,
-            NULL
-        );
-        unpackers[3] = ImagingFindUnpacker(
+        if (im->bands != 2) {
+            unpackers[1] = ImagingFindUnpacker(
+                IMAGING_MODE_RGBA,
+                bits_per_sample == 16 ? IMAGING_RAWMODE_G_16N : IMAGING_RAWMODE_G,
+                NULL
+            );
+            unpackers[2] = ImagingFindUnpacker(
+                IMAGING_MODE_RGBA,
+                bits_per_sample == 16 ? IMAGING_RAWMODE_B_16N : IMAGING_RAWMODE_B,
+                NULL
+            );
+        }
+        unpackers[im->bands == 2 ? 1 : 3] = ImagingFindUnpacker(
             IMAGING_MODE_RGBA,
             bits_per_sample == 16 ? IMAGING_RAWMODE_A_16N : IMAGING_RAWMODE_A,
             NULL

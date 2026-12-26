@@ -2791,6 +2791,7 @@ class Image:
             raise
         finally:
             self.encoderinfo = encoderinfo
+            self._default_encoderinfo = {}
         if open_fp:
             fp.close()
 
@@ -4086,7 +4087,7 @@ def linear_gradient(mode: str) -> Image:
     """
     Generate 256x256 linear gradient from black to white, top to bottom.
 
-    :param mode: Input mode.
+    :param mode: The output mode. Must be "1", "L", "P", "I" or "F".
     """
     return Image()._new(core.linear_gradient(mode))
 
@@ -4095,7 +4096,7 @@ def radial_gradient(mode: str) -> Image:
     """
     Generate 256x256 radial gradient from black to white, centre to edge.
 
-    :param mode: Input mode.
+    :param mode: The output mode. Must be "1", "L", "P", "I" or "F".
     """
     return Image()._new(core.radial_gradient(mode))
 

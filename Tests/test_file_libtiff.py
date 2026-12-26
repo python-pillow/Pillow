@@ -192,7 +192,7 @@ class TestFileLibTiff(LibTiffTestCase):
         for tag, value in itertools.chain(reloaded.items(), original.items()):
             if tag not in ignored:
                 val = original[tag]
-                if tag.endswith("Resolution"):
+                if tag in {"XResolution", "YResolution"}:
                     if legacy_api:
                         assert val[0][0] / val[0][1] == (
                             4294967295 / 113653537
@@ -1349,12 +1349,9 @@ class TestFileLibTiff(LibTiffTestCase):
         ) as im:
             assert_image_equal_tofile(im, "Tests/images/old-style-jpeg-compression.png")
 
-    def test_wrong_bits_per_sample(self) -> None:
-        with pytest.warns(UserWarning, match="Overlapping tag data. Skipping tag 258"):
-            with pytest.raises(Image.UnidentifiedImageError):
-                Image.open("Tests/images/tiff_wrong_bits_per_sample_2.tiff")
-
-        for file_name, mode, size, tile in (
+    @pytest.mark.parametrize(
+        "file_name, mode, size, tile",
+        [
             (
                 "tiff_wrong_bits_per_sample.tiff",
                 "RGBA",
@@ -1362,17 +1359,31 @@ class TestFileLibTiff(LibTiffTestCase):
                 [("raw", (0, 0, 52, 53), 160, ("RGBA", 0, 1))],
             ),
             (
+                "tiff_wrong_bits_per_sample_2.tiff",
+                "RGB",
+                (16, 16),
+                [("raw", (0, 0, 16, 16), 8, ("RGB", 0, 1))],
+            ),
+            (
                 "tiff_wrong_bits_per_sample_3.tiff",
                 "RGBA",
                 (512, 256),
                 [("libtiff", (0, 0, 512, 256), 0, ("RGBA", False, 48782, 0, 0))],
             ),
-        ):
-            with Image.open("Tests/images/" + file_name) as im:
-                assert im.mode == mode
-                assert im.size == size
-                assert im.tile == tile
-                im.load()
+        ],
+    )
+    def test_wrong_bits_per_sample(
+        self,
+        file_name: str,
+        mode: str,
+        size: tuple[int, int],
+        tile: list[tuple[str, tuple[int, int, int, int], int, tuple[Any, ...]]],
+    ) -> None:
+        with Image.open("Tests/images/" + file_name) as im:
+            assert im.mode == mode
+            assert im.size == size
+            assert im.tile == tile
+            im.load()
 
     def test_no_rows_per_strip(self) -> None:
         # This image does not have a RowsPerStrip TIFF tag

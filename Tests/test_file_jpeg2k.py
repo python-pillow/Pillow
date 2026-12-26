@@ -459,6 +459,19 @@ def test_issue_6194() -> None:
         assert im.getpixel((5, 5)) == 31
 
 
+def test_precision_above_16_bits(tmp_path: Path) -> None:
+    out = BytesIO()
+    Image.new("RGBA", (16, 16)).save(out, "JPEG2000", no_jp2=True)
+    data = bytearray(out.getvalue())
+
+    # Set first component in the SIZ marker to 24-bit precision
+    data[42] = 24 - 1
+
+    with Image.open(BytesIO(data)) as im:
+        with pytest.raises(OSError, match="broken data stream"):
+            im.load()
+
+
 def test_unknown_j2k_mode() -> None:
     with pytest.raises(UnidentifiedImageError):
         with Image.open("Tests/images/unknown_mode.j2k"):
@@ -478,8 +491,8 @@ def test_parser_feed() -> None:
         data = f.read()
 
     # Act
-    p = ImageFile.Parser()
-    p.feed(data)
+    with ImageFile.Parser() as p:
+        p.feed(data)
 
     # Assert
     assert p.image is not None
