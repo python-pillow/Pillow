@@ -13,6 +13,7 @@ from PIL import (
     TiffTags,
     UnidentifiedImageError,
     _binary,
+    features,
 )
 from PIL.TiffImagePlugin import RESOLUTION_UNIT, X_RESOLUTION, Y_RESOLUTION
 
@@ -126,6 +127,63 @@ class TestFileTiff:
         with Image.open(outfile) as reloaded:
             assert isinstance(reloaded, TiffImagePlugin.TiffImageFile)
             assert reloaded.tag_v2._bigtiff is True
+
+    def test_bigtiff_ifd8(self) -> None:
+        im = hopper()
+        info = TiffImagePlugin.ImageFileDirectory_v2()
+        info[65000] = 2**40
+        info.tagtype[65000] = TiffTags.IFD8
+
+        out = BytesIO()
+        im.save(
+            out,
+            "TIFF",
+            big_tiff=True,
+            save_all=True,
+            append_images=[im],
+            tiffinfo=info,
+        )
+        with Image.open(out) as reloaded:
+            assert isinstance(reloaded, TiffImagePlugin.TiffImageFile)
+            assert reloaded.n_frames == 2
+            for i in range(2):
+                reloaded.seek(i)
+                assert reloaded.tag_v2.tagtype[65000] == TiffTags.IFD8
+                assert reloaded.tag_v2[65000] == 2**40
+
+    @pytest.mark.parametrize("compression", (None, "tiff_lzw"))
+    @pytest.mark.parametrize(
+        "tagtype", (TiffTags.LONG, TiffTags.IFD, TiffTags.LONG8, TiffTags.IFD8)
+    )
+    def test_replace_ifd_offset(self, tagtype: int, compression: str | None) -> None:
+        if compression and not features.check("libtiff"):
+            pytest.skip("libtiff not available")
+
+        ifd = TiffImagePlugin.ImageFileDirectory_v2()
+        ifd[34665] = 8
+        ifd.tagtype[34665] = tagtype
+        with_offset = BytesIO()
+        hopper().save(with_offset, "TIFF", big_tiff=True, tiffinfo=ifd)
+
+        exif_ifd_dict = {34855: (400, 0)}
+        out = BytesIO()
+        with Image.open(with_offset) as im:
+            assert isinstance(im, TiffImagePlugin.TiffImageFile)
+            assert im.tag_v2.tagtype[34665] == tagtype
+            im.tag_v2[34665] = exif_ifd_dict
+            im.save(out, "TIFF", compression=compression, tiffinfo=im.tag_v2)
+        with Image.open(out) as reloaded:
+            assert reloaded.getexif().get_ifd(34665) == exif_ifd_dict
+
+    def test_ifd_offset_too_large(self) -> None:
+        ifd = TiffImagePlugin.ImageFileDirectory_v2()
+        ifd[34665] = 2**63
+        ifd.tagtype[34665] = TiffTags.LONG8
+
+        out = BytesIO()
+        hopper().save(out, "TIFF", big_tiff=True, tiffinfo=ifd)
+        with Image.open(out) as reloaded:
+            assert reloaded.getexif().get_ifd(34665) == {}
 
     def test_bigtiff_save_big_endian_ifd(self, tmp_path: Path) -> None:
         outfile = tmp_path / "temp.tif"

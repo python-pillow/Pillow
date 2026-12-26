@@ -99,6 +99,7 @@ FLOAT = 11
 DOUBLE = 12
 IFD = 13
 LONG8 = 16
+IFD8 = 18
 
 _tags_v2: dict[int, tuple[str, int, int] | tuple[str, int, int, dict[str, int]]] = {
     254: ("NewSubfileType", LONG, 1),
