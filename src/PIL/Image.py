@@ -81,6 +81,11 @@ class DecompressionBombError(Exception):
 
 WARN_POSSIBLE_FORMATS: bool = False
 
+_PALETTE_BYTES_WARNING = (
+    "Palette images with Transparency expressed in bytes should be "
+    "converted to RGBA images"
+)
+
 # Limit to around a quarter gigabyte for a 24-bit (3 bpp) image
 MAX_IMAGE_PIXELS: int | None = int(1024 * 1024 * 1024 // 4 // 3)
 
@@ -1161,10 +1166,7 @@ class Image:
                 t = self.info["transparency"]
                 if isinstance(t, bytes):
                     # Dragons. This can't be represented by a single color
-                    warnings.warn(
-                        "Palette images with Transparency expressed in bytes should be "
-                        "converted to RGBA images"
-                    )
+                    warnings.warn(_PALETTE_BYTES_WARNING)
                     delete_trns = True
                 else:
                     # get the new transparency color.
@@ -2288,8 +2290,6 @@ class Image:
         :returns:  An :py:class:`~PIL.Image.Image` object.
 
         """
-        from . import ImagePalette
-
         if self.mode not in ("L", "P"):
             msg = "illegal image mode"
             raise ValueError(msg)
@@ -2323,43 +2323,14 @@ class Image:
             ]
             new_positions[oldPosition] = i
 
-        # replace the palette color id of all pixel with the new id
-
-        # Palette images are [0..255], mapped through a 1 or 3
-        # byte/color map.  We need to remap the whole image
-        # from palette 1 to palette 2. New_positions is
-        # an array of indexes into palette 1.  Palette 2 is
-        # palette 1 with any holes removed.
-
-        # We're going to leverage the convert mechanism to use the
-        # C code to remap the image from palette 1 to palette 2,
-        # by forcing the source image into 'L' mode and adding a
-        # mapping 'L' mode palette, then converting back to 'L'
-        # sans palette thus converting the image bytes, then
-        # assigning the optimized RGB palette.
-
-        # perf reference, 9500x4000 gif, w/~135 colors
-        # 14 sec prepatch, 1 sec postpatch with optimization forced.
-
-        mapping_palette = bytearray(new_positions)
-
-        m_im = self.copy()
-        m_im._mode = "P"
-
-        m_im.palette = ImagePalette.ImagePalette(
-            palette_mode, palette=mapping_palette * bands
-        )
-        # possibly set palette dirty, then
-        # m_im.putpalette(mapping_palette, 'L')  # converts to 'P'
-        # or just force it.
-        # UNDONE -- this is part of the general issue with palettes
-        m_im.im.putpalette(palette_mode, palette_mode + ";L", m_im.palette.tobytes())
-
-        m_im = m_im.convert("L")
-
+        # The indices are already integers, so the core can use the table directly.
+        self.load()
+        m_im = self._new(self.im.point(new_positions, "L"))
         m_im.putpalette(palette_bytes, palette_mode)
 
         if "transparency" in self.info:
+            if isinstance(self.info["transparency"], bytes):
+                warnings.warn(_PALETTE_BYTES_WARNING)
             try:
                 m_im.info["transparency"] = dest_map.index(self.info["transparency"])
             except ValueError:

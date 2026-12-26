@@ -794,6 +794,27 @@ class TestImage:
             with pytest.raises(ValueError):
                 im_hopper.remap_palette([])
 
+    @pytest.mark.parametrize("mode", ("L", "P"))
+    def test_remap_palette_indices(self, mode: str) -> None:
+        im = Image.frombytes(mode, (4, 1), b"\x03\x01\x02\x00")
+        palette = bytes(range(12))
+
+        remapped = im.remap_palette([3, 0, 1], palette)
+
+        assert remapped.mode == "P"
+        assert remapped.tobytes() == b"\x00\x02\x00\x01"
+        assert remapped.getpalette() == [9, 10, 11, 0, 1, 2, 3, 4, 5]
+        assert im.tobytes() == b"\x03\x01\x02\x00"
+
+    def test_remap_palette_bytes_warning(self) -> None:
+        im = Image.new("P", (1, 1))
+        im.putpalette(bytes(range(6)))
+        im.info["transparency"] = b"\x00\xff"
+
+        with pytest.warns(UserWarning, match="Transparency expressed in bytes"):
+            remapped = im.remap_palette([1, 0])
+        assert "transparency" not in remapped.info
+
     def test_remap_palette_too_many_entries(self) -> None:
         im = Image.new("P", (1, 1))
         with pytest.raises(ValueError, match="more than 256 entries"):
