@@ -2,6 +2,12 @@
 
 typedef UINT8 pixel[4];
 
+// Leave 16 bits for the largest sample. Even at the largest radius the
+// accumulated sum of the samples fits in 64 bits.
+#define PRECISION_BITS 48
+#define ROUND_WEIGHTED_SUM(x) \
+    (((x) + ((uint64_t)1 << (PRECISION_BITS - 1))) >> PRECISION_BITS)
+
 void static inline ImagingLineBoxBlur8(
     UINT8 *lineOut,
     UINT8 *lineIn,
@@ -9,25 +15,25 @@ void static inline ImagingLineBoxBlur8(
     int radius,
     int edgeA,
     int edgeB,
-    UINT32 ww,
-    UINT32 fw
+    uint64_t ww,
+    uint64_t fw
 ) {
     int x;
-    UINT32 acc;
-    UINT32 bulk;
+    uint64_t acc;
+    uint64_t bulk;
 
 #define MOVE_ACC(acc, subtract, add) acc += lineIn[add] - lineIn[subtract];
 
 #define ADD_FAR(bulk, acc, left, right) \
     bulk = (acc * ww) + (lineIn[left] + lineIn[right]) * fw;
 
-#define SAVE(x, bulk) lineOut[x] = (UINT8)((bulk + (1 << 23)) >> 24)
+#define SAVE(x, bulk) lineOut[x] = (UINT8)ROUND_WEIGHTED_SUM(bulk)
 
-    acc = lineIn[0] * (radius + 1);
+    acc = lineIn[0] * (uint64_t)(radius + 1);
     for (x = 0; x < edgeA - 1; x++) {
         acc += lineIn[x];
     }
-    acc += lineIn[lastx] * (radius - edgeA + 1);
+    acc += lineIn[lastx] * (uint64_t)(radius - edgeA + 1);
 
     if (edgeA <= edgeB) {
         for (x = 0; x < edgeA; x++) {
@@ -75,8 +81,8 @@ void static inline ImagingLineBoxBlur16(
     int radius,
     int edgeA,
     int edgeB,
-    UINT32 ww,
-    UINT32 fw,
+    uint64_t ww,
+    uint64_t fw,
     int bigendian
 ) {
     int x;
@@ -94,7 +100,7 @@ void static inline ImagingLineBoxBlur16(
     bulk = (acc * ww) + (GET(left) + GET(right)) * fw;
 
 #define SAVE(x, bulk)                                    \
-    value = (UINT16)((bulk + (1 << 23)) >> 24);          \
+    value = (UINT16)ROUND_WEIGHTED_SUM(bulk);            \
     lineOut[x * 2 + (bigendian ? 1 : 0)] = (UINT8)value; \
     lineOut[x * 2 + (bigendian ? 0 : 1)] = (UINT8)(value >> 8);
 
@@ -151,12 +157,12 @@ void static inline ImagingLineBoxBlur32(
     int radius,
     int edgeA,
     int edgeB,
-    UINT32 ww,
-    UINT32 fw
+    uint64_t ww,
+    uint64_t fw
 ) {
     int x;
-    UINT32 acc[4];
-    UINT32 bulk[4];
+    uint64_t acc[4];
+    uint64_t bulk[4];
 
 #define MOVE_ACC(acc, subtract, add)                \
     acc[0] += lineIn[add][0] - lineIn[subtract][0]; \
@@ -170,19 +176,19 @@ void static inline ImagingLineBoxBlur32(
     bulk[2] = (acc[2] * ww) + (lineIn[left][2] + lineIn[right][2]) * fw; \
     bulk[3] = (acc[3] * ww) + (lineIn[left][3] + lineIn[right][3]) * fw;
 
-#define SAVE(x, bulk)                                     \
-    lineOut[x][0] = (UINT8)((bulk[0] + (1 << 23)) >> 24); \
-    lineOut[x][1] = (UINT8)((bulk[1] + (1 << 23)) >> 24); \
-    lineOut[x][2] = (UINT8)((bulk[2] + (1 << 23)) >> 24); \
-    lineOut[x][3] = (UINT8)((bulk[3] + (1 << 23)) >> 24);
+#define SAVE(x, bulk)                                   \
+    lineOut[x][0] = (UINT8)ROUND_WEIGHTED_SUM(bulk[0]); \
+    lineOut[x][1] = (UINT8)ROUND_WEIGHTED_SUM(bulk[1]); \
+    lineOut[x][2] = (UINT8)ROUND_WEIGHTED_SUM(bulk[2]); \
+    lineOut[x][3] = (UINT8)ROUND_WEIGHTED_SUM(bulk[3]);
 
     /* Compute acc for -1 pixel (outside of image):
        From "-radius-1" to "-1" get first pixel,
        then from "0" to "radius-1". */
-    acc[0] = lineIn[0][0] * (radius + 1);
-    acc[1] = lineIn[0][1] * (radius + 1);
-    acc[2] = lineIn[0][2] * (radius + 1);
-    acc[3] = lineIn[0][3] * (radius + 1);
+    acc[0] = lineIn[0][0] * (uint64_t)(radius + 1);
+    acc[1] = lineIn[0][1] * (uint64_t)(radius + 1);
+    acc[2] = lineIn[0][2] * (uint64_t)(radius + 1);
+    acc[3] = lineIn[0][3] * (uint64_t)(radius + 1);
     /* As radius can be bigger than xsize, iterate to edgeA -1. */
     for (x = 0; x < edgeA - 1; x++) {
         acc[0] += lineIn[x][0];
@@ -191,10 +197,10 @@ void static inline ImagingLineBoxBlur32(
         acc[3] += lineIn[x][3];
     }
     /* Then multiply remainder to last x. */
-    acc[0] += lineIn[lastx][0] * (radius - edgeA + 1);
-    acc[1] += lineIn[lastx][1] * (radius - edgeA + 1);
-    acc[2] += lineIn[lastx][2] * (radius - edgeA + 1);
-    acc[3] += lineIn[lastx][3] * (radius - edgeA + 1);
+    acc[0] += lineIn[lastx][0] * (uint64_t)(radius - edgeA + 1);
+    acc[1] += lineIn[lastx][1] * (uint64_t)(radius - edgeA + 1);
+    acc[2] += lineIn[lastx][2] * (uint64_t)(radius - edgeA + 1);
+    acc[3] += lineIn[lastx][3] * (uint64_t)(radius - edgeA + 1);
 
     if (edgeA <= edgeB) {
         /* Subtract pixel from left ("0").
@@ -248,8 +254,10 @@ ImagingHorizontalBoxBlur(Imaging imOut, Imaging imIn, float floatRadius) {
     int y;
 
     int radius = (int)floatRadius;
-    UINT32 ww = (UINT32)(1 << 24) / (floatRadius * 2 + 1);
-    UINT32 fw = ((1 << 24) - (radius * 2 + 1) * ww) / 2;
+    // Only the fractional part of the radius contributes outside the window.
+    double weight = ((uint64_t)1 << PRECISION_BITS) / (2.0 * floatRadius + 1.0);
+    uint64_t ww = (uint64_t)(weight + 0.5);
+    uint64_t fw = (uint64_t)((floatRadius - radius) * weight + 0.5);
 
     int edgeA = MIN(radius + 1, imIn->xsize);
     int edgeB = MAX(imIn->xsize - radius - 1, 0);
