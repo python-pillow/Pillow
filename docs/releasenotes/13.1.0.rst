@@ -388,3 +388,10 @@ When opening a QOI image with an sRGB colorspace, ``colorspace`` is now set to
 ``"sRGB"`` in :py:attr:`~PIL.Image.Image.info`. When saving a QOI image without
 specifying a colorspace, the colorspace of the original QOI image will now be
 preserved, instead of always being written as all channels being linear.
+
+Transparent colors in ImageChops.invert
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+:py:func:`~PIL.ImageChops.invert` now inverts the transparent color of
+images in modes ``1``, ``L`` and ``RGB`` along with the pixel values. This keeps
+the same pixels transparent when the result is saved as a PNG.
