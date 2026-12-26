@@ -34,7 +34,7 @@ Author: Even Rouault <even.rouault@spatialys.com>
 Date:   Sun Apr 5 13:25:27 2026 +0200
 
     opj_pi_initialise_encode() (write code path): avoid potential integer overflow leading to insufficient memory allocation
-    
+
     Fixes #1619
 
 diff --git a/src/lib/openjp2/pi.c b/src/lib/openjp2/pi.c
@@ -43,7 +43,7 @@ index 15ac3314..4abb87af 100644
 +++ src/lib/openjp2/pi.c
 @@ -1694,9 +1694,12 @@ opj_pi_iterator_t *opj_pi_initialise_encode(const opj_image_t *p_image,
      l_current_pi = l_pi;
- 
+
      /* memory allocation for include*/
 -    l_current_pi->include_size = l_tcp->numlayers * l_step_l;
 -    l_current_pi->include = (OPJ_INT16*) opj_calloc(l_current_pi->include_size,
@@ -57,3 +57,41 @@ index 15ac3314..4abb87af 100644
      if (!l_current_pi->include) {
          opj_free(l_tmp_data);
          opj_free(l_tmp_ptr);
+
+commit 9542cc8f8b82750b2fa8d8c10427da27336e910c
+Author: xcawolfe@ <xcawolfe@amazon.com>
+Date:   Tue Nov 25 16:52:57 2025 -0800
+
+    Fix CVE-2023-39327, stop excessive loop errors
+
+diff --git a/src/lib/openjp2/t2.c b/src/lib/openjp2/t2.c
+index 4e8cf601..ad39cd74 100644
+--- src/lib/openjp2/t2.c
++++ src/lib/openjp2/t2.c
+@@ -441,6 +441,8 @@ OPJ_BOOL opj_t2_decode_packets(opj_tcd_t* tcd,
+          * and no l_img_comp->resno_decoded are computed
+          */
+         OPJ_BOOL* first_pass_failed = NULL;
++        OPJ_UINT32 l_packet_count = 0;
++        OPJ_UINT32 l_max_packets = 100000;
+
+         if (l_current_pi->poc.prg == OPJ_PROG_UNKNOWN) {
+             /* TODO ADE : add an error */
+@@ -457,6 +459,17 @@ OPJ_BOOL opj_t2_decode_packets(opj_tcd_t* tcd,
+
+         while (opj_pi_next(l_current_pi)) {
+             OPJ_BOOL skip_packet = OPJ_FALSE;
++
++            /* CVE-2023-39327: Check for excessive packet iterations */
++            if (++l_packet_count > l_max_packets) {
++                opj_event_msg(p_manager, EVT_ERROR,
++                              "Excessive packet iterations detected (>%u). Possible malformed stream.\n",
++                              l_max_packets);
++                opj_pi_destroy(l_pi, l_nb_pocs);
++                opj_free(first_pass_failed);
++                return OPJ_FALSE;
++            }
++
+             JAS_FPRINTF(stderr,
+                         "packet offset=00000166 prg=%d cmptno=%02d rlvlno=%02d prcno=%03d lyrno=%02d\n\n",
+                         l_current_pi->poc.prg1, l_current_pi->compno, l_current_pi->resno,

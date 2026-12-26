@@ -375,6 +375,9 @@ DEPS: dict[str, dict[str, Any]] = {
             r"src\lib\openjp2\pi.c": {
                 "    l_current_pi->include_size = l_tcp->numlayers * l_step_l;\n    l_current_pi->include = (OPJ_INT16*) opj_calloc(l_current_pi->include_size,\n                            sizeof(OPJ_INT16));": "    l_current_pi->include = NULL;\n    if (l_step_l <= UINT_MAX / l_tcp->numlayers) {{\n        l_current_pi->include_size = l_tcp->numlayers * l_step_l;\n        l_current_pi->include = (OPJ_INT16*) opj_calloc(l_current_pi->include_size,\n                                sizeof(OPJ_INT16));\n    }}",  # noqa: E501
             },
+            r"src\lib\openjp2\t2.c": {
+                "while (opj_pi_next(l_current_pi)) {{\n            OPJ_BOOL skip_packet = OPJ_FALSE;": 'OPJ_UINT32 l_packet_count = 0;OPJ_UINT32 l_max_packets = 100000;while (opj_pi_next(l_current_pi)) {{OPJ_BOOL skip_packet = OPJ_FALSE;if (++l_packet_count > l_max_packets) {{opj_event_msg(p_manager, EVT_ERROR, "Excessive packet iterations detected (>%u). Possible malformed stream.\\n", l_max_packets);opj_pi_destroy(l_pi, l_nb_pocs);opj_free(first_pass_failed);return OPJ_FALSE;}}',  # noqa: E501
+            },
         },
         "build": [
             *cmds_cmake(
