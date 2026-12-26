@@ -1243,7 +1243,7 @@ def _write_multiple_frames(
     chunk: Callable[..., None],
     mode: str,
     rawmode: str,
-    default_image: Image.Image | None,
+    default_image: bool | None,
     append_images: list[Image.Image],
 ) -> Image.Image | None:
     duration = im.encoderinfo.get("duration")
@@ -1251,7 +1251,9 @@ def _write_multiple_frames(
     disposal = im.encoderinfo.get("disposal")
     blend = im.encoderinfo.get("blend")
 
-    if default_image:
+    default_im = None
+    if default_image and append_images:
+        default_im = im if im.mode == mode else im.convert(mode)
         chain = itertools.chain(append_images)
     else:
         chain = itertools.chain([im], append_images)
@@ -1264,6 +1266,10 @@ def _write_multiple_frames(
                 im_frame = im_frame.copy()
             else:
                 im_frame = im_frame.convert(mode)
+            if default_image and default_im is None:
+                # When resaving an APNG, only frame zero is the default image.
+                default_im = im_frame
+                continue
             encoderinfo = im.encoderinfo.copy()
             if isinstance(duration, (list, tuple)):
                 encoderinfo["duration"] = duration[frame_count]
@@ -1298,6 +1304,8 @@ def _write_multiple_frames(
                 bbox = None
             im_frames.append(_Frame(im_frame, bbox, encoderinfo))
 
+    if not im_frames:
+        return default_im
     if len(im_frames) == 1 and not default_image:
         return im_frames[0].im
 
@@ -1310,8 +1318,7 @@ def _write_multiple_frames(
     )
 
     # default image IDAT (if it exists)
-    if default_image:
-        default_im = im if im.mode == mode else im.convert(mode)
+    if default_im is not None:
         _apply_encoderinfo(default_im, im.encoderinfo)
         ImageFile._save(
             default_im,
