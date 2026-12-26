@@ -388,3 +388,10 @@ When opening a QOI image with an sRGB colorspace, ``colorspace`` is now set to
 ``"sRGB"`` in :py:attr:`~PIL.Image.Image.info`. When saving a QOI image without
 specifying a colorspace, the colorspace of the original QOI image will now be
 preserved, instead of always being written as all channels being linear.
+
+Saving LA images as GIF
+^^^^^^^^^^^^^^^^^^^^^^^
+
+When saving an ``LA`` image as GIF, the alpha channel was ignored, and fully
+transparent pixels became opaque. They are now saved as transparent, as already
+happens for ``RGBA`` images.

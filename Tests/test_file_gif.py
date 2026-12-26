@@ -1321,6 +1321,65 @@ def test_removed_transparency(tmp_path: Path) -> None:
         assert "transparency" not in reloaded.info
 
 
+def test_la_transparency(tmp_path: Path) -> None:
+    out = tmp_path / "temp.gif"
+
+    im = Image.new("LA", (3, 1), (0, 255))
+    im.putpixel((1, 0), (200, 255))
+    im.putpixel((2, 0), (200, 0))
+    im.info["comment"] = b"test"
+    im.save(out)
+
+    with Image.open(out) as reloaded:
+        assert reloaded.info["comment"] == b"test"
+        reloaded_rgba = reloaded.convert("RGBA")
+        assert reloaded_rgba.getpixel((0, 0)) == (0, 0, 0, 255)
+        assert reloaded_rgba.getpixel((1, 0)) == (200, 200, 200, 255)
+        pixel = reloaded_rgba.getpixel((2, 0))
+        assert isinstance(pixel, tuple)
+        assert pixel[3] == 0
+
+    # Without transparent pixels
+    im.putpixel((2, 0), (200, 1))
+    im.save(out)
+
+    with Image.open(out) as reloaded:
+        assert "transparency" not in reloaded.info
+
+
+def test_la_transparency_all_levels(tmp_path: Path) -> None:
+    # No gray level is unused, so one is merged with its neighbor
+    im = Image.new("LA", (256, 2))
+    for x in range(256):
+        im.putpixel((x, 0), (x, 255))
+
+    out = tmp_path / "temp.gif"
+    im.save(out)
+
+    with Image.open(out) as reloaded:
+        reloaded_la = reloaded.convert("LA")
+        level, alpha = reloaded_la.crop((0, 0, 256, 1)).split()
+        assert_image_similar(level, im.getchannel("L").crop((0, 0, 256, 1)), 1)
+        assert alpha.getextrema() == (255, 255)
+        assert reloaded_la.crop((0, 1, 256, 2)).getchannel("A").getextrema() == (0, 0)
+
+
+def test_la_transparency_save_all(tmp_path: Path) -> None:
+    im = Image.new("LA", (2, 1), (100, 255))
+    im.putpixel((0, 0), (0, 0))
+    im2 = im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+
+    out = tmp_path / "temp.gif"
+    im.save(out, save_all=True, append_images=[im2], disposal=2)
+
+    with Image.open(out) as reloaded:
+        for i, frame in enumerate((im, im2)):
+            reloaded.seek(i)
+            assert_image_equal(
+                reloaded.convert("RGBA").getchannel("A"), frame.getchannel("A")
+            )
+
+
 def test_rgb_transparency(tmp_path: Path) -> None:
     out = tmp_path / "temp.gif"
 
