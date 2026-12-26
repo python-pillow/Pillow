@@ -389,3 +389,21 @@ def test_save_all_does_not_change_appended_encoderinfo(
     im.save(io.BytesIO(), "PDF", save_all=True, append_images=[appended, appended])
 
     assert getattr(appended, "encoderinfo", None) == encoderinfo
+
+
+@pytest.mark.parametrize("encoderinfo", (None, {"quality": 90}))
+def test_save_all_restores_encoderinfo_on_error(
+    encoderinfo: dict[str, int] | None,
+) -> None:
+    im = hopper()
+    appended = hopper()
+    if encoderinfo is not None:
+        appended.encoderinfo = encoderinfo
+    unsupported = Image.new("F", (1, 1))
+
+    with pytest.raises(ValueError, match="cannot save mode F"):
+        im.save(
+            io.BytesIO(), "PDF", save_all=True, append_images=[appended, unsupported]
+        )
+
+    assert getattr(appended, "encoderinfo", None) == encoderinfo
