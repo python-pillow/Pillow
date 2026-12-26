@@ -60,6 +60,15 @@ Image.putpixel 'value' lists
 for assigning RGB and RGBA values to ``P`` and ``PA`` images. This has been deprecated,
 and will be removed in Pillow 15 (2028-10-15). Use tuples instead.
 
+PALM image format
+^^^^^^^^^^^^^^^^^
+
+.. deprecated:: 13.1.0
+
+Saving Palm pixmap files is deprecated and will be removed in Pillow 15
+(2028-10-15). Save the image as a PBM, PGM, or PPM file and convert it with
+Netpbm's `pnmtopalm <https://netpbm.sourceforge.net/doc/pnmtopalm.html>`__.
+
 Removed features
 ----------------
 

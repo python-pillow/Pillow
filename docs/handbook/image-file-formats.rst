@@ -1861,6 +1861,8 @@ Write-only formats
 PALM
 ^^^^
 
+.. deprecated:: 13.1.0
+
 Pillow provides write-only support for PALM pixmap files.
 
 The format code is ``PALM``, the extension is ``.palm``.
