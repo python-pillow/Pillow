@@ -157,6 +157,14 @@ def _save_all(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
 def _save(
     im: Image.Image, fp: IO[bytes], filename: str | bytes, save_all: bool = False
 ) -> None:
+    cur_idx = im.tell()
+    try:
+        _save_frames(im, fp, save_all)
+    finally:
+        im.seek(cur_idx)
+
+
+def _save_frames(im: Image.Image, fp: IO[bytes], save_all: bool) -> None:
     info = im.encoderinfo.copy()
     if save_all:
         append_images = list(info.get("append_images", []))
@@ -255,49 +263,44 @@ def _save(
 
     # Add each frame
     frame_idx = 0
-    cur_idx = im.tell()
     is_single_frame = not append_images and not getattr(im, "is_animated", False)
-    try:
-        for ims in [im] + append_images:
-            for frame in ImageSequence.Iterator(ims):
-                # Make sure image mode is supported
-                rawmode = frame.mode
-                if ims.mode not in supported_modes:
-                    if ims.has_transparency_data:
-                        rawmode = "RGBA"
-                    elif ims.mode in grayscale_modes and "L" in supported_modes:
-                        rawmode = "L"
-                    else:
-                        rawmode = "RGB"
-                    frame = frame.convert(rawmode)
-                # Load the frame before reading duration
-                data = frame.tobytes("raw", rawmode)
-
-                # Update frame duration
-                if isinstance(duration, (list, tuple)):
-                    frame_duration = duration[frame_idx]
-                elif duration is not None:
-                    frame_duration = duration
+    for ims in [im] + append_images:
+        for frame in ImageSequence.Iterator(ims):
+            # Make sure image mode is supported
+            rawmode = frame.mode
+            if ims.mode not in supported_modes:
+                if ims.has_transparency_data:
+                    rawmode = "RGBA"
+                elif ims.mode in grayscale_modes and "L" in supported_modes:
+                    rawmode = "L"
                 else:
-                    frame_duration = round(frame.info.get("duration", 0))
+                    rawmode = "RGB"
+                frame = frame.convert(rawmode)
+            # Load the frame before reading duration
+            data = frame.tobytes("raw", rawmode)
 
-                # Append the frame to the animation encoder
-                enc.add(
-                    data,
-                    frame_duration,
-                    frame.size,
-                    rawmode,
-                    is_single_frame,
-                )
+            # Update frame duration
+            if isinstance(duration, (list, tuple)):
+                frame_duration = duration[frame_idx]
+            elif duration is not None:
+                frame_duration = duration
+            else:
+                frame_duration = round(frame.info.get("duration", 0))
 
-                # Update frame index
-                frame_idx += 1
+            # Append the frame to the animation encoder
+            enc.add(
+                data,
+                frame_duration,
+                frame.size,
+                rawmode,
+                is_single_frame,
+            )
 
-                if not save_all:
-                    break
+            # Update frame index
+            frame_idx += 1
 
-    finally:
-        im.seek(cur_idx)
+            if not save_all:
+                break
 
     # Get the final output from the encoder
     data = enc.finish()
