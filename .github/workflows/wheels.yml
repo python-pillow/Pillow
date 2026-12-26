@@ -18,6 +18,7 @@ on:
       - ".github/embed-sbom.py"
       - ".github/generate-sbom.py"
       - ".github/workflows/wheels*"
+      - "patches/**"
       - "pyproject.toml"
       - "setup.py"
       - "wheels/*"
