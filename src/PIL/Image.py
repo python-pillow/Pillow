@@ -4211,7 +4211,7 @@ class Exif(_ExifBase):
             # an offset pointer to the location of the nested embedded IFD.
             # It should be a long, but may be corrupted.
             self.fp.seek(offset)
-        except (KeyError, TypeError):
+        except (KeyError, OverflowError, TypeError):
             return None
         else:
             from . import TiffImagePlugin

@@ -1015,6 +1015,54 @@ class TestFileLibTiff(LibTiffTestCase):
                 assert reloaded.tag_v2._bigtiff is True
                 assert_image_equal(reloaded, im)
 
+    def test_big_tiff_exif_ifd(self) -> None:
+        im = hopper()
+        out = io.BytesIO()
+        exif_ifd_dict = {34855: (400, 0)}
+        im.save(
+            out,
+            "TIFF",
+            compression="tiff_lzw",
+            big_tiff=True,
+            save_all=True,
+            append_images=[im],
+            tiffinfo={34665: exif_ifd_dict},
+        )
+        with Image.open(out) as reloaded:
+            assert isinstance(reloaded, TiffImagePlugin.TiffImageFile)
+            assert reloaded.n_frames == 2
+            for i in range(2):
+                reloaded.seek(i)
+                assert reloaded.getexif().get_ifd(34665) == exif_ifd_dict
+
+    @pytest.mark.parametrize("tagtype", (TiffTags.LONG8, TiffTags.IFD8))
+    @pytest.mark.parametrize("value", (2**40, (2**40, 1, 2**33)))
+    def test_big_tiff_8_byte_types(
+        self, value: int | tuple[int, ...], tagtype: int
+    ) -> None:
+        ifd = TiffImagePlugin.ImageFileDirectory_v2()
+        ifd[65000] = value
+        ifd.tagtype[65000] = tagtype
+
+        out = io.BytesIO()
+        hopper().save(out, "TIFF", compression="tiff_lzw", big_tiff=True, tiffinfo=ifd)
+        with Image.open(out) as reloaded:
+            assert isinstance(reloaded, TiffImagePlugin.TiffImageFile)
+            assert reloaded.tag_v2.tagtype[65000] == tagtype
+            assert reloaded.tag_v2[65000] == value
+
+    @pytest.mark.parametrize("big_tiff", (False, True))
+    def test_invalid_ifd_offset(self, big_tiff: bool) -> None:
+        im = hopper()
+        with pytest.raises(RuntimeError, match="Error setting from dictionary"):
+            im.save(
+                io.BytesIO(),
+                "TIFF",
+                compression="tiff_lzw",
+                big_tiff=big_tiff,
+                tiffinfo={34853: {1: "N"}},
+            )
+
     def test_exif_ifd(self) -> None:
         out = io.BytesIO()
         with Image.open("Tests/images/tiff_adobe_deflate.tif") as im:

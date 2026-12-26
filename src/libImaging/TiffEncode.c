@@ -274,7 +274,8 @@ ImagingLibTiffWriteTags(TIFFSTATE *clientstate, PyObject *tags, PyObject *types)
             }
             if (tag_type) {
                 int type_int = PyLong_AsLong(tag_type);
-                if (type_int >= TIFF_BYTE && type_int <= TIFF_LONG8) {
+                if ((type_int >= TIFF_BYTE && type_int <= TIFF_LONG8) ||
+                    type_int == TIFF_IFD8) {
                     type = (TIFFDataType)type_int;
                 }
                 Py_DECREF(tag_type);
@@ -408,6 +409,18 @@ ImagingLibTiffWriteTags(TIFFSTATE *clientstate, PyObject *tags, PyObject *types)
                         set_tiff_array_field(clientstate, key_int, passcount, len, av);
                     free(av);
                 }
+            } else if (type == TIFF_LONG8 || type == TIFF_IFD8) {
+                uint64_t *av;
+                /* malloc check ok, calloc checks for overflow */
+                av = calloc(len, sizeof(uint64_t));
+                if (av) {
+                    for (i = 0; i < len; i++) {
+                        av[i] = (uint64_t)PyLong_AsLongLong(PyTuple_GetItem(value, i));
+                    }
+                    status =
+                        set_tiff_array_field(clientstate, key_int, passcount, len, av);
+                    free(av);
+                }
             } else if (type == TIFF_SBYTE) {
                 INT8 *av;
                 /* malloc check ok, calloc checks for overflow */
@@ -514,14 +527,14 @@ ImagingLibTiffWriteTags(TIFFSTATE *clientstate, PyObject *tags, PyObject *types)
                 status = ImagingLibTiffSetField(
                     clientstate, (ttag_t)key_int, (FLOAT64)PyFloat_AsDouble(value)
                 );
-            } else if (type == TIFF_LONG8) {
+            } else if (type == TIFF_LONG8 || type == TIFF_IFD8) {
                 status = ImagingLibTiffSetField(
                     clientstate, (ttag_t)key_int, (uint64_t)PyLong_AsLongLong(value)
                 );
             }
         }
         Py_DECREF(item);
-        if (!status) {
+        if (!status || PyErr_Occurred()) {
             PyErr_SetString(PyExc_RuntimeError, "Error setting from dictionary");
             return -1;
         }

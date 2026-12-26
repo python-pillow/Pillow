@@ -325,6 +325,9 @@ def _limit_signed_rational(
 _load_dispatch: dict[int, tuple[int, _LoaderFunc]] = {}
 _write_dispatch: dict[int, Callable[..., Any]] = {}
 
+# The types that a tag with the offset of another IFD may have
+_IFD_OFFSET_TYPES = (TiffTags.LONG, TiffTags.IFD, TiffTags.LONG8, TiffTags.IFD8)
+
 
 def _delegate(op: str) -> Any:
     def delegate(
@@ -785,7 +788,7 @@ class ImageFileDirectory_v2(_IFDv2Base):
         elif self.tagtype[tag] == TiffTags.RATIONAL:
             values = [float(v) if isinstance(v, int) else v for v in values]
 
-        is_ifd = self.tagtype[tag] == TiffTags.LONG and isinstance(values, dict)
+        is_ifd = self.tagtype[tag] in _IFD_OFFSET_TYPES and isinstance(values, dict)
         if not is_ifd:
             values = tuple(
                 info.cvt_enum(value) if isinstance(value, str) else value
@@ -853,6 +856,7 @@ class ImageFileDirectory_v2(_IFDv2Base):
                 (TiffTags.DOUBLE, "d", "double"),
                 (TiffTags.IFD, "L", "long"),
                 (TiffTags.LONG8, "Q", "long8"),
+                (TiffTags.IFD8, "Q", "long8"),
             ],
         )
     )
@@ -1048,8 +1052,9 @@ class ImageFileDirectory_v2(_IFDv2Base):
                 stripoffsets = len(entries)
             typ = self.tagtype[tag]
             logger.debug("Tag %s, Type: %s, Value: %s", tag, typ, repr(value))
-            is_ifd = typ == TiffTags.LONG and isinstance(value, dict)
+            is_ifd = typ in _IFD_OFFSET_TYPES and isinstance(value, dict)
             if is_ifd:
+                typ = TiffTags.LONG
                 if self._bigtiff and offset >= 2**32:
                     # Offset is too large for a LONG
                     # BigTIFF allows an 8-byte offset to the sub-IFD
@@ -2164,6 +2169,8 @@ class AppendingTiffWriter(io.BytesIO):
         2,  # unicode
         4,  # complex
         8,  # long8
+        8,  # slong8
+        8,  # ifd8
     ]
 
     Tags = {
