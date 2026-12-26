@@ -61,7 +61,7 @@ from . import (
     __version__,
     _plugins,
 )
-from ._binary import i32le, o32be, o32le
+from ._binary import i32le
 from ._deprecate import deprecate
 from ._util import DeferredError, is_path
 
@@ -4220,16 +4220,13 @@ class Exif(_ExifBase):
             info.load(self.fp)
             return info
 
-    def _get_head(self) -> bytes:
-        version = b"\x2b" if self.bigtiff else b"\x2a"
-        if self.endian == "<":
-            head = b"II" + version + b"\x00" + o32le(8)
-        else:
-            head = b"MM\x00" + version + o32be(8)
-        if self.bigtiff:
-            head += o32le(8) if self.endian == "<" else o32be(8)
-            head += b"\x00\x00\x00\x00"
-        return head
+    def _new_ifd(self) -> TiffImagePlugin.ImageFileDirectory_v2:
+        from . import TiffImagePlugin
+
+        prefix = TiffImagePlugin.II if self.endian == "<" else TiffImagePlugin.MM
+        ifd = TiffImagePlugin.ImageFileDirectory_v2(prefix=prefix)
+        ifd._bigtiff = self.bigtiff
+        return ifd
 
     def _reset(self) -> None:
         self._data.clear()
@@ -4252,12 +4249,12 @@ class Exif(_ExifBase):
             self._info = None
             return
 
-        self.fp: IO[bytes] = io.BytesIO(data)
-        self.head = self.fp.read(8)
-        # process dictionary
         from . import TiffImagePlugin
 
+        self.fp: IO[bytes] = io.BytesIO(data)
+        self.head = TiffImagePlugin._read_ifh(self.fp)
         self._info = TiffImagePlugin.ImageFileDirectory_v2(self.head)
+        self.bigtiff = self._info._bigtiff
         self.endian = self._info._endian
         self.fp.seek(self._info.next)
         self._info.load(self.fp)
@@ -4271,10 +4268,12 @@ class Exif(_ExifBase):
 
         self.fp = fp
         if offset is not None:
-            self.head = self._get_head()
+            self._info = self._new_ifd()
+            self.head = self._info._get_ifh()
         else:
-            self.head = self.fp.read(8)
-        self._info = TiffImagePlugin.ImageFileDirectory_v2(self.head)
+            self.head = TiffImagePlugin._read_ifh(self.fp)
+            self._info = TiffImagePlugin.ImageFileDirectory_v2(self.head)
+            self.bigtiff = self._info._bigtiff
         if self.endian is None:
             self.endian = self._info._endian
         if offset is None:
@@ -4309,11 +4308,11 @@ class Exif(_ExifBase):
 
         return merged_dict
 
-    def tobytes(self, offset: int = 8) -> bytes:
-        from . import TiffImagePlugin
-
-        head = self._get_head()
-        ifd = TiffImagePlugin.ImageFileDirectory_v2(ifh=head)
+    def tobytes(self, offset: int | None = None) -> bytes:
+        ifd = self._new_ifd()
+        head = ifd._get_ifh()
+        if offset is None:
+            offset = len(head)
         for tag, ifd_dict in self._ifds.items():
             if tag in {ExifTags.IFD.Exif, ExifTags.IFD.GPSInfo} and tag not in self:
                 ifd[tag] = ifd_dict

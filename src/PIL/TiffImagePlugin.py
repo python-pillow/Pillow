@@ -295,6 +295,13 @@ def _accept(prefix: bytes) -> bool:
     return prefix.startswith(tuple(PREFIXES))
 
 
+def _read_ifh(fp: IO[bytes]) -> bytes:
+    ifh = fp.read(8)
+    if 43 in ifh[2:4]:
+        ifh += fp.read(8)
+    return ifh
+
+
 def _limit_rational(
     val: float | Fraction | IFDRational, max_val: int
 ) -> tuple[IntegralLike, IntegralLike]:
@@ -1280,10 +1287,7 @@ class TiffImageFile(ImageFile.SeekableImageFile):
 
         # Header
         assert self.fp is not None
-        ifh = self.fp.read(8)
-        if 43 in ifh[2:4]:
-            ifh += self.fp.read(8)
-
+        ifh = _read_ifh(self.fp)
         self.tag_v2 = ImageFileDirectory_v2(ifh)
 
         # setup frame pointers

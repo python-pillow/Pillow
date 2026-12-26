@@ -388,3 +388,10 @@ When opening a QOI image with an sRGB colorspace, ``colorspace`` is now set to
 ``"sRGB"`` in :py:attr:`~PIL.Image.Image.info`. When saving a QOI image without
 specifying a colorspace, the colorspace of the original QOI image will now be
 preserved, instead of always being written as all channels being linear.
+
+BigTIFF Exif offsets
+^^^^^^^^^^^^^^^^^^^^
+
+:py:meth:`~PIL.Image.Exif.tobytes` now uses the 16-byte BigTIFF header size as the
+default offset for BigTIFF metadata. The default for classic TIFF remains 8 bytes.
+:py:meth:`~PIL.Image.Exif.load` can now read the resulting metadata in either byte order.
