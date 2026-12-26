@@ -127,6 +127,13 @@ collapsed incorrectly, and the row-size arithmetic could overflow for very wide
 images. The ZIP decoder no longer accepts planar raw modes when interlacing is
 requested, since it cannot decode them correctly.
 
+JPEG 2000 images with more than 8 bits per channel
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When reading LA, RGB and RGBA JPEG 2000 images with more than 8 bits per channel, the
+highest values wrapped around to 0. White pixels could turn black, and opaque pixels
+could turn transparent. They are now read as 255.
+
 Empty JPEG APP and COM segments
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

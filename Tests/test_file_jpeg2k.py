@@ -638,6 +638,19 @@ def test_9bit() -> None:
         assert im.size == (128, 128)
 
 
+@pytest.mark.parametrize("name, mode", (("12bit_rgb", "RGB"), ("16bit_la", "LA")))
+def test_high_bit_depth_rounding(name: str, mode: str) -> None:
+    # The highest values must not wrap around to 0 when rounded to 8 bits
+    with Image.open(f"Tests/images/{name}.jp2") as im:
+        assert im.mode == mode
+
+        # The first band goes from the lowest value to the highest,
+        # and the last band is always at the highest value
+        first = list(im.getchannel(0).get_flattened_data())
+        assert first == [0, 0, 1, 254, 255, 255, 255, 255]
+        assert im.getchannel(im.getbands()[-1]).getextrema() == (255, 255)
+
+
 def test_xml_metadata() -> None:
     im = Image.new("L", (1, 1))
     xml_boxes = ["xml metadata1", b"xml metadata2"]
