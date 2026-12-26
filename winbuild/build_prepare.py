@@ -369,6 +369,11 @@ DEPS: dict[str, dict[str, Any]] = {
         "filename": f"openjpeg-{V['openjpeg']}.tar.gz",
         "license": "LICENSE",
         "patch": {
+            r"src\lib\openjp2\dwt.c": {
+                "const OPJ_UINT32 dn = height - sn;": "const OPJ_UINT32 dn = height - sn;\nif (height == 0) {{return;}}",  # noqa: E501
+                "if (width == 1) {{\n            row[0] *= 2;\n        }} else {{": "if (width == 1) {{row[0] *= 2;}} else if (width > 1) {{",  # noqa: E501
+                "if (width == 1) {{\n        return;": "if (width <= 1) {{return;",
+            },
             r"src\lib\openjp2\j2k.c": {
                 "l_cstr_index->tile_index[p_j2k->m_current_tile_number].tp_index[l_current_tile_part].end_header\n            =\n                l_current_pos;\n        l_cstr_index->tile_index[p_j2k->m_current_tile_number].tp_index[l_current_tile_part].end_pos\n            =\n                l_current_pos + p_j2k->m_specific_param.m_decoder.m_sot_length + 2;": "        if (l_cstr_index->tile_index[p_j2k->m_current_tile_number].tp_index &&\n                l_current_tile_part <\n                l_cstr_index->tile_index[p_j2k->m_current_tile_number].nb_tps) {{\n            l_cstr_index->tile_index[p_j2k->m_current_tile_number].tp_index[l_current_tile_part].end_header\n                = l_current_pos;\n            l_cstr_index->tile_index[p_j2k->m_current_tile_number].tp_index[l_current_tile_part].end_pos\n                = l_current_pos + p_j2k->m_specific_param.m_decoder.m_sot_length + 2;\n        }}",  # noqa: E501
             },
