@@ -427,6 +427,9 @@ def test_save_all() -> None:
     jpg = roundtrip(im_rgb, save_all=True)
     assert "mp" not in jpg.info
 
+    jpg = roundtrip(im_rgb, save_all=True, append_images=iter([]))
+    assert "mp" not in jpg.info
+
 
 def test_save_all_cmyk() -> None:
     first = Image.new("CMYK", (1, 1))
