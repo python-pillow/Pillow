@@ -13,12 +13,34 @@ from .helper import (
 
 
 def test_sanity() -> None:
-    # FIXME: assert_image
-    # Implicit asserts no exception:
-    ImageEnhance.Color(hopper()).enhance(0.5)
-    ImageEnhance.Contrast(hopper()).enhance(0.5)
-    ImageEnhance.Brightness(hopper()).enhance(0.5)
-    ImageEnhance.Sharpness(hopper()).enhance(0.5)
+    original = hopper("RGB")
+
+    # A factor of 1.0 gives the original image, for every enhancer
+    for enhancer in (
+        ImageEnhance.Color,
+        ImageEnhance.Contrast,
+        ImageEnhance.Brightness,
+        ImageEnhance.Sharpness,
+    ):
+        assert_image_equal(enhancer(original).enhance(1.0), original, enhancer.__name__)
+
+    # A brightness of 0.0 gives a black image
+    black = ImageEnhance.Brightness(original).enhance(0)
+    assert_image_equal(black, Image.new("RGB", original.size, 0))
+
+    # A color of 0.0 gives the grayscale image
+    assert_image_equal(
+        ImageEnhance.Color(original).enhance(0),
+        original.convert("L").convert("RGB"),
+    )
+
+    # A contrast of 0.0 gives a single flat gray
+    flat = ImageEnhance.Contrast(original).enhance(0)
+    colors = flat.getcolors()
+    assert colors is not None, "contrast 0 should be one color, not many"
+    assert len(colors) == 1, f"contrast 0 gave {len(colors)} colors, expected 1"
+    red, green, blue = colors[0][1]
+    assert red == green == blue, f"contrast 0 gave {colors[0][1]}, expected a gray"
 
 
 def test_crash() -> None:
