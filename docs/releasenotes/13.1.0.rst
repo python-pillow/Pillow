@@ -237,6 +237,13 @@ In Pillow 13.0.0, loading an APNG frame before seeking to the next could cause
 frames using ``Disposal.OP_PREVIOUS`` and ``Blend.OP_OVER`` to be drawn over the
 wrong image. This has been fixed.
 
+Resaving APNGs with a default image
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Saving an opened APNG with a separate default image using ``save_all=True``
+now includes the animation frames. Previously, only the current frame was
+written when no additional images were supplied.
+
 Minimum C version
 ^^^^^^^^^^^^^^^^^
 

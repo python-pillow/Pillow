@@ -529,6 +529,24 @@ def test_apng_save(tmp_path: Path) -> None:
         assert im.getpixel((64, 32)) == (0, 255, 0, 255)
 
 
+def test_save_all_with_default_image(tmp_path: Path) -> None:
+    test_file = tmp_path / "temp.png"
+    with Image.open("Tests/images/apng/delay.png") as im:
+        im.seek(2)
+        im.save(test_file, save_all=True)
+
+    with Image.open(test_file) as reloaded:
+        assert isinstance(reloaded, PngImagePlugin.PngImageFile)
+        assert reloaded.info["default_image"]
+        assert reloaded.n_frames == 5
+        with Image.open("Tests/images/apng/delay.png") as original:
+            for i in range(reloaded.n_frames):
+                original.seek(i)
+                reloaded.seek(i)
+                assert_image_equal(reloaded, original)
+                assert reloaded.info.get("duration") == original.info.get("duration")
+
+
 def test_apng_save_alpha(tmp_path: Path) -> None:
     test_file = tmp_path / "temp.png"
 
