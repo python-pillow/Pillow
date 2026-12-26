@@ -4,7 +4,7 @@ import pytest
 
 from PIL import Image, ImageChops
 
-from .helper import assert_image_equal, hopper
+from .helper import assert_image_equal, fromstring, hopper, tostring
 
 TYPE_CHECKING = False
 if TYPE_CHECKING:
@@ -202,6 +202,29 @@ def test_invert() -> None:
     assert new.getbbox() == (0, 0, 100, 100)
     assert new.getpixel((0, 0)) == WHITE
     assert new.getpixel((50, 50)) == CYAN
+
+
+@pytest.mark.parametrize(
+    "mode, transparent, opaque",
+    (
+        ("1", 0, 255),
+        ("L", 31, 224),
+        ("RGB", (5, 130, 211), (250, 125, 44)),
+    ),
+)
+def test_invert_transparency(
+    mode: str, transparent: int | tuple[int, ...], opaque: int | tuple[int, ...]
+) -> None:
+    im = Image.new(mode, (2, 1), transparent)
+    im.putpixel((1, 0), opaque)
+    im.info["transparency"] = transparent
+
+    result = ImageChops.invert(im)
+
+    assert im.info["transparency"] == transparent
+    assert result.get_flattened_data() == (opaque, transparent)
+    with fromstring(tostring(result, "PNG")) as reloaded:
+        assert reloaded.convert("RGBA").getchannel("A").get_flattened_data() == (0, 255)
 
 
 def test_lighter_image() -> None:
