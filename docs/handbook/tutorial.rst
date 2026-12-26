@@ -95,7 +95,7 @@ Create JPEG thumbnails
 ::
 
     import os, sys
-    from PIL import Image
+    from PIL import Image, ImageOps
 
     size = (128, 128)
 
@@ -105,12 +105,20 @@ Create JPEG thumbnails
             try:
                 with Image.open(infile) as im:
                     im.thumbnail(size)
+                    ImageOps.exif_transpose(im, in_place=True)
                     im.save(outfile, "JPEG")
             except OSError:
                 print("cannot create thumbnail for", infile)
 
 .. image:: thumbnail_hopper.jpg
     :align: center
+
+Some cameras record how to display a photo in its EXIF Orientation tag.
+Saving a JPEG without that tag can leave the thumbnail sideways or mirrored.
+:py:func:`~PIL.ImageOps.exif_transpose` applies the orientation to the pixels.
+Here the bounds are square, so we can resize first and rotate the smaller
+image. For a rectangular bounding box, apply the orientation before calling
+:py:meth:`~PIL.Image.Image.thumbnail` so the result fits the intended bounds.
 
 It is important to note that the library doesn’t decode or load the raster data
 unless it really has to. When you open a file, the file header is read to
