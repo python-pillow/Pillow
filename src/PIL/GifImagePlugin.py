@@ -202,6 +202,7 @@ class GifImageFile(ImageFile.SeekableImageFile):
         comment_blocks: list[bytes] = []
         frame_transparency = None
         interlace = None
+        disposal_method = 0
         frame_dispose_extent = None
         while True:
             if not s:
@@ -225,14 +226,7 @@ class GifImageFile(ImageFile.SeekableImageFile):
                     info["duration"] = i16(block, 1) * 10
 
                     # disposal method - find the value of bits 4 - 6
-                    dispose_bits = 0b00011100 & flags
-                    dispose_bits = dispose_bits >> 2
-                    if dispose_bits:
-                        # only set the dispose if it is not
-                        # unspecified. I'm not sure if this is
-                        # correct, but it seems to prevent the last
-                        # frame from looking odd for some animations
-                        self.disposal_method = dispose_bits
+                    disposal_method = (flags & 0b00011100) >> 2
                 elif s[0] == 254:
                     #
                     # comment extension
@@ -354,6 +348,7 @@ class GifImageFile(ImageFile.SeekableImageFile):
             else:
                 return (color, color, color)
 
+        self.disposal_method = disposal_method
         self.dispose = None
         self.dispose_extent: tuple[int, int, int, int] | None = frame_dispose_extent
         if self.dispose_extent and self.disposal_method >= 2:
