@@ -1728,6 +1728,8 @@ The :py:func:`PIL.GdImageFile.open` function sets the following
 IMT
 ^^^
 
+.. deprecated:: 13.1.0
+
 Pillow reads Image Tools images containing ``L`` data.
 
 IPTC/NAA
