@@ -2101,17 +2101,25 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
 
         exif_tags = None
         if EXIFIFD in atts and isinstance(atts[EXIFIFD], dict):
-            exif_tags = atts.pop(EXIFIFD)
+            exif_tags = {
+                tag: (
+                    value.encode("ascii", "replace") + b"\0"
+                    if isinstance(value, str)
+                    else value
+                )
+                for tag, value in atts.pop(EXIFIFD).items()
+                # The offset of the Interop IFD in the original file is not
+                # valid in the new file
+                if tag != ExifTags.IFD.Interop
+            }
 
         # Pass tags as sorted list so that the tags are set in a fixed order.
         # This is required by libtiff for some tags. For example, the JPEGQUALITY
         # pseudo tag requires that the COMPRESS tag was already set.
         tags = list(atts.items())
         tags.sort()
-        if exif_tags:
-            exif_tags = list(exif_tags.items())
-            exif_tags.sort()
-        a = (rawmode, _fp, filename, tags, types, exif_tags)
+        exif_tags_list = sorted(exif_tags.items()) if exif_tags else None
+        a = (rawmode, _fp, filename, tags, types, exif_tags_list)
         encoder = Image._getencoder(im.mode, "libtiff", a, encoderconfig)
         try:
             encoder.setimage(im.im)

@@ -1006,6 +1006,24 @@ class TestFileLibTiff(LibTiffTestCase):
             assert isinstance(reloaded, TiffImagePlugin.TiffImageFile)
             assert reloaded.getexif().get_ifd(34665) == exif_ifd_dict
 
+    def test_exif_ifd_from_camera(self) -> None:
+        out = io.BytesIO()
+        with Image.open("Tests/images/fujifilm.mpo") as im:
+            exif = im.getexif()
+            exif_ifd = exif.get_ifd(ExifTags.IFD.Exif)
+            im.save(out, "TIFF", exif=exif, compression="tiff_lzw")
+
+        with Image.open(out) as reloaded:
+            reloaded_exif_ifd = reloaded.getexif().get_ifd(ExifTags.IFD.Exif)
+        for tag in (
+            ExifTags.Base.DateTimeOriginal,
+            ExifTags.Base.FileSource,
+            ExifTags.Base.ISOSpeedRatings,
+        ):
+            assert reloaded_exif_ifd[tag] == exif_ifd[tag]
+        assert ExifTags.IFD.Interop in exif_ifd
+        assert ExifTags.IFD.Interop not in reloaded_exif_ifd
+
     def test_crashing_metadata(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:

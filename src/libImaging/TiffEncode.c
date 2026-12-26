@@ -113,6 +113,12 @@ tiff_field_matches(
         // TIFFSetField reads a null-terminated string
         return !is_var_length && type == TIFF_ASCII;
     }
+    if (!passcount && writecount == 1 && len == 1 &&
+        (field_type == TIFF_BYTE || field_type == TIFF_UNDEFINED) &&
+        (type == TIFF_BYTE || type == TIFF_UNDEFINED)) {
+        // TIFFSetField reads a single byte value, e.g. EXIF FileSource
+        return 1;
+    }
     if (!is_var_length) {
         // TIFFSetField reads a single value
         return !passcount && writecount == 1 && tiff_scalar_arg_type(type) &&
@@ -264,6 +270,21 @@ ImagingLibTiffWriteTags(TIFFSTATE *clientstate, PyObject *tags, PyObject *types)
             if (is_known_tag && type == TIFF_NOTYPE) {
                 type = field_type;
             }
+            int scalar_type = tiff_scalar_arg_type(field_type);
+            if (is_known_tag && passcount &&
+                ((PyLong_Check(value) && (scalar_type == 1 || scalar_type == 2)) ||
+                 (PyFloat_Check(value) && scalar_type == 3))) {
+                // libtiff expects an array of values for this tag,
+                // e.g. EXIF ISOSpeedRatings, so pass a single value as one item
+                PyObject *new_item = Py_BuildValue("(O(O))", key, value);
+                Py_DECREF(item);
+                if (new_item == NULL) {
+                    return -1;
+                }
+                item = new_item;
+                key = PyTuple_GET_ITEM(item, 0);
+                value = PyTuple_GET_ITEM(item, 1);
+            }
         }
 
         if (!is_core_tag && types != NULL) {
@@ -352,13 +373,20 @@ ImagingLibTiffWriteTags(TIFFSTATE *clientstate, PyObject *tags, PyObject *types)
                 PyErr_SetString(PyExc_ValueError, "Incorrect tag value type");
                 return -1;
             }
-            status = set_tiff_array_field(
-                clientstate,
-                key_int,
-                passcount,
-                PyBytes_Size(value),
-                PyBytes_AsString(value)
-            );
+            if (is_known_tag && !passcount && writecount == 1) {
+                // A single byte value, passed to TIFFSetField by value
+                status = ImagingLibTiffSetField(
+                    clientstate, (ttag_t)key_int, (int)(UINT8)PyBytes_AsString(value)[0]
+                );
+            } else {
+                status = set_tiff_array_field(
+                    clientstate,
+                    key_int,
+                    passcount,
+                    PyBytes_Size(value),
+                    PyBytes_AsString(value)
+                );
+            }
         } else if (is_var_length) {
             Py_ssize_t len, i;
             len = PyTuple_Size(value);
