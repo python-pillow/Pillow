@@ -781,16 +781,22 @@ class TestLibUnpack:
         self.assert_unpack("I;16B", "I;16B", 2, 0x0102, 0x0304, 0x0506)
         self.assert_unpack("I;16L", "I;16L", 2, 0x0201, 0x0403, 0x0605)
         self.assert_unpack("I;16", "I;12", 2, 0x0010, 0x0203, 0x0040)
+        self.assert_unpack("I;16", "I;16I", 2, 0xFDFE, 0xFBFC, 0xF9FA)
+        self.assert_unpack("I;16B", "I;16BI", 2, 0xFEFD, 0xFCFB, 0xFAF9)
         if sys.byteorder == "little":
             self.assert_unpack("I;16", "I;16N", 2, 0x0201, 0x0403, 0x0605)
             self.assert_unpack("I;16B", "I;16N", 2, 0x0201, 0x0403, 0x0605)
             self.assert_unpack("I;16L", "I;16N", 2, 0x0201, 0x0403, 0x0605)
             self.assert_unpack("I;16N", "I;16N", 2, 0x0201, 0x0403, 0x0605)
+            self.assert_unpack("I;16", "I;16NI", 2, 0xFDFE, 0xFBFC, 0xF9FA)
+            self.assert_unpack("I;16B", "I;16NI", 2, 0xFDFE, 0xFBFC, 0xF9FA)
         else:
             self.assert_unpack("I;16", "I;16N", 2, 0x0102, 0x0304, 0x0506)
             self.assert_unpack("I;16B", "I;16N", 2, 0x0102, 0x0304, 0x0506)
             self.assert_unpack("I;16L", "I;16N", 2, 0x0102, 0x0304, 0x0506)
             self.assert_unpack("I;16N", "I;16N", 2, 0x0102, 0x0304, 0x0506)
+            self.assert_unpack("I;16", "I;16NI", 2, 0xFEFD, 0xFCFB, 0xFAF9)
+            self.assert_unpack("I;16B", "I;16NI", 2, 0xFEFD, 0xFCFB, 0xFAF9)
 
     def test_CMYK16(self) -> None:
         self.assert_unpack("CMYK", "CMYK;16L", 8, (2, 4, 6, 8), (10, 12, 14, 16))

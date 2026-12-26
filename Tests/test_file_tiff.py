@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import struct
 import warnings
 from io import BytesIO
 
@@ -367,6 +368,31 @@ class TestFileTiff:
         assert b[0] == ord(b"\x01")
         assert b[1] == ord(b"\xe0")
 
+    @pytest.mark.parametrize(
+        "filename",
+        (
+            "16bit.cropped.tif",
+            "16bit.MM.cropped.tif",
+            pytest.param("16bit.deflate.tif", marks=skip_unless_feature("libtiff")),
+            pytest.param("16bit.MM.deflate.tif", marks=skip_unless_feature("libtiff")),
+        ),
+    )
+    def test_16bit_white_is_zero(self, filename: str) -> None:
+        with open(f"Tests/images/{filename}", "rb") as fp:
+            data = fp.read()
+
+        # Change PhotometricInterpretation from BlackIsZero to WhiteIsZero
+        fmt = "<HHL2H" if data.startswith(b"II") else ">HHL2H"
+        black_is_zero = struct.pack(fmt, 262, TiffTags.SHORT, 1, 1, 0)
+        white_is_zero = struct.pack(fmt, 262, TiffTags.SHORT, 1, 0, 0)
+        assert data.count(black_is_zero) == 1
+        data = data.replace(black_is_zero, white_is_zero)
+
+        with Image.open(f"Tests/images/{filename}") as expected:
+            with Image.open(BytesIO(data)) as im:
+                assert im.mode == expected.mode
+                assert_image_equal(im, expected.point(lambda i: 65535 - i))
+
     def test_16bit_r(self) -> None:
         with Image.open("Tests/images/16bit.r.tif") as im:
             assert im.getpixel((0, 0)) == 480
@@ -702,7 +728,7 @@ class TestFileTiff:
             assert reloaded.tag_v2[700] == b""
             assert reloaded.getexif()[700] == b""
 
-    @pytest.mark.parametrize("mode", ("1", "L"))
+    @pytest.mark.parametrize("mode", ("1", "L", "I;16", "I;16B"))
     def test_photometric(self, mode: str, tmp_path: Path) -> None:
         filename = tmp_path / "temp.tif"
         im = hopper(mode)
