@@ -339,6 +339,13 @@ GIMP gradients
 blend in HSV, as several of the gradients included with GIMP do, and segments that use
 the step blending function added in GIMP 2.10.8. Previously, these raised errors.
 
+XPM color names
+^^^^^^^^^^^^^^^
+
+XPM images can use X11 color names, such as ``red``, ``light sky blue`` or ``gray50``,
+instead of hexadecimal values. Previously, opening these images raised a
+:py:exc:`ValueError`. Comments before the color definitions are now also skipped.
+
 More descriptive errors
 ^^^^^^^^^^^^^^^^^^^^^^^
 

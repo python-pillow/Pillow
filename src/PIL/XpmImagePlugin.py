@@ -15,15 +15,55 @@
 #
 from __future__ import annotations
 
-__lazy_modules__ = {"PIL._binary"}
+__lazy_modules__ = {"PIL.ImageColor", "PIL._binary"}
 
 import re
 
-from . import Image, ImageFile, ImagePalette
+from . import Image, ImageColor, ImageFile, ImagePalette
 from ._binary import o8
 
 # XPM header
 xpm_head = re.compile(rb'"([0-9]+)\s+([0-9]+)\s+([0-9]+)\s+([0-9]+)')
+
+# Keys in a colour definition: colour, grayscale, 4-level grayscale, mono, symbolic
+xpm_keys = {b"c", b"g", b"g4", b"m", b"s"}
+
+# X11 colour names that are missing from ImageColor, or have a different value there
+x11_colors = {
+    "gray": (190, 190, 190),
+    "green": (0, 255, 0),
+    "grey": (190, 190, 190),
+    "lightgoldenrod": (238, 221, 130),
+    "lightslateblue": (132, 112, 255),
+    "maroon": (176, 48, 96),
+    "navyblue": (0, 0, 128),
+    "purple": (160, 32, 240),
+    "violetred": (208, 32, 144),
+}
+
+
+def _get_color(definition: bytes) -> bytes:
+    values: dict[bytes, bytes] = {}
+    key = None
+    for word in definition.split():
+        if word in xpm_keys and (key is None or values[key]):
+            key = word
+            values[key] = b""
+        elif key is not None:
+            # colour names may contain spaces, which are ignored
+            values[key] += word
+    return values.get(b"c", b"")
+
+
+def _get_named_color(name: str) -> tuple[int, ...] | None:
+    name = name.lower()
+    if m := re.fullmatch("gr[ae]y([0-9]{1,3})", name):
+        # gray0 is black and gray100 is white
+        percent = int(m.group(1))
+        return (int(percent * 2.55 + 0.5),) * 3 if percent <= 100 else None
+    if name in x11_colors:
+        return x11_colors[name]
+    return ImageColor.getrgb(name) if name in ImageColor.colormap else None
 
 
 def _accept(prefix: bytes) -> bool:
@@ -65,40 +105,34 @@ class XpmImageFile(ImageFile.ImageFile):
         transparent_key = None
 
         for _ in range(palette_length):
-            line = self.fp.readline()
-            if not line.endswith(b"\n"):
-                msg = "Truncated File Read"
-                raise OSError(msg)
-            line = line.strip()
-
-            c = line[1 : bpp + 1]
-            s = line[bpp + 1 : -2].split()
-
-            for i in range(0, len(s), 2):
-                if s[i] == b"c":
-                    # process colour key
-                    rgb = s[i + 1]
-                    if rgb.lower() == b"none":
-                        transparent_key = c
-                        palette[c] = b"\0\0\0"
-                    elif rgb.startswith(b"#") and len(rgb) in {4, 7, 10, 13}:
-                        # #RGB, #RRGGBB, #RRRGGGBBB or #RRRRGGGGBBBB
-                        # libXpm parses colours with XParseColor,
-                        # which uses the digits as the most significant bits
-                        # of each channel instead of scaling them
-                        digits = len(rgb) // 3
-                        palette[c] = bytes(
-                            int(rgb[i : i + digits], 16) << (4 - digits) * 4 >> 8
-                            for i in range(1, len(rgb), digits)
-                        )
-                    else:
-                        # unknown colour
-                        msg = "cannot read this XPM file"
-                        raise ValueError(msg)
+            while True:
+                line = self.fp.readline()
+                if not line.endswith(b"\n"):
+                    msg = "Truncated File Read"
+                    raise OSError(msg)
+                line = line.strip()
+                if not line.startswith(b"/*"):
                     break
 
+            c = line[1 : bpp + 1]
+            rgb = _get_color(line[bpp + 1 : -2])
+            if rgb.lower() == b"none":
+                transparent_key = c
+                palette[c] = b"\0\0\0"
+            elif rgb.startswith(b"#") and len(rgb) in {4, 7, 10, 13}:
+                # #RGB, #RRGGBB, #RRRGGGBBB or #RRRRGGGGBBBB
+                # libXpm parses colours with XParseColor,
+                # which uses the digits as the most significant bits
+                # of each channel instead of scaling them
+                digits = len(rgb) // 3
+                palette[c] = bytes(
+                    int(rgb[i : i + digits], 16) << (4 - digits) * 4 >> 8
+                    for i in range(1, len(rgb), digits)
+                )
+            elif color := _get_named_color(rgb.decode("latin-1")):
+                palette[c] = bytes(color)
             else:
-                # missing colour key
+                # missing colour key or unknown colour
                 msg = "cannot read this XPM file"
                 raise ValueError(msg)
 
