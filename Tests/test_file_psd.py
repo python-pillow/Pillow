@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+import struct
 import warnings
 
 import pytest
@@ -141,6 +142,30 @@ def test_seek_mode_change() -> None:
         assert im.mode == "RGBA"
         assert im._im is None
         assert_image_equal(im, expected)
+
+
+def test_grayscale_layer() -> None:
+    # A 1x1 grayscale image with a single layer, without transparency
+    layers = (
+        struct.pack(">h4iH", 1, 0, 0, 1, 1, 1)
+        + struct.pack(">hI", 0, 3)
+        + b"8BIMnorm\xff\x00\x00\x00"
+        + struct.pack(">I", 0)
+        + b"\x00\x00\x50"
+    )
+    data = (
+        b"8BPS"
+        + struct.pack(">H6xHIIHH", 1, 1, 1, 1, 8, 1)
+        + struct.pack(">4I", 0, 0, len(layers) + 4, len(layers))
+        + layers
+        + b"\x00\x00\x11"
+    )
+    with Image.open(io.BytesIO(data)) as im:
+        assert im.getpixel((0, 0)) == 0x11
+
+        im.seek(1)
+        assert im.mode == "L"
+        assert im.getpixel((0, 0)) == 0x50
 
 
 def test_seek_eoferror() -> None:
