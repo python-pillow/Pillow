@@ -317,6 +317,13 @@ BLP2 images using DXT1, DXT3 or DXT5 compression with a width of 1 or 2 pixels w
 decoded incorrectly, and used up to four times more memory than needed while loading.
 This has been fixed.
 
+PSD images with extra channels
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+RLE compressed PSD images were decoded incorrectly if they had more channels than the
+image mode uses, such as grayscale or CMYK images with transparency, or RGB images with
+more than one extra channel. This has been fixed. The extra channels are still ignored.
+
 ImageDraw.Outline transform
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

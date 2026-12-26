@@ -96,7 +96,6 @@ class PsdImageFile(ImageFile.SeekableImageFile):
             raise OSError(msg)
         if mode == "RGB" and psd_channels == 4:
             mode = "RGBA"
-            channels = 4
 
         self._mode = mode
         self._size = i32(s, 18), i32(s, 14)
@@ -148,7 +147,7 @@ class PsdImageFile(ImageFile.SeekableImageFile):
         #
         # image descriptor
 
-        self.tile = _maketile(self.fp, mode, (0, 0, *self.size), channels)
+        self.tile = _maketile(self.fp, mode, (0, 0, *self.size), psd_channels)
         self._initial_data = self.mode, self.tile
 
         # keep the file open
@@ -303,8 +302,7 @@ def _maketile(
     if compression == 0:
         #
         # raw compression
-        for channel in range(channels):
-            layer = mode[channel]
+        for layer in mode:
             if mode == "CMYK":
                 layer += ";I"
             tiles.append(ImageFile._Tile("raw", bbox, offset, layer))
@@ -312,12 +310,12 @@ def _maketile(
 
     elif compression == 1:
         #
-        # packbits compression
+        # packbits compression, starting with the byte counts of every channel,
+        # including those that are not part of the mode
         i = 0
         bytecount = ImageFile._safe_read(file, channels * ysize * 2)
         offset = file.tell()
-        for channel in range(channels):
-            layer = mode[channel]
+        for layer in mode:
             if mode == "CMYK":
                 layer += ";I"
             tiles.append(ImageFile._Tile("packbits", bbox, offset, layer))
