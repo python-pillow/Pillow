@@ -1325,7 +1325,12 @@ class TestImage:
     @pytest.mark.parametrize(
         "path",
         [
-            "fli_overrun.bin",
+            pytest.param(
+                "fli_overrun.bin",
+                marks=pytest.mark.filterwarnings(
+                    "ignore:FLI and FLC image formats:DeprecationWarning"
+                ),
+            ),
             "sgi_overrun.bin",
             "sgi_overrun_expandrow.bin",
             "sgi_overrun_expandrow2.bin",
@@ -1347,6 +1352,7 @@ class TestImage:
 
         assert buffer_overrun or truncated
 
+    @pytest.mark.filterwarnings("ignore:FLI and FLC image formats:DeprecationWarning")
     def test_fli_overrun2(self) -> None:
         with Image.open("Tests/images/fli_overrun2.bin") as im:
             im.seek(1)
