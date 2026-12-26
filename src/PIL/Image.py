@@ -3007,8 +3007,6 @@ class Image:
 
         self.readonly = 0
 
-    # FIXME: the different transform methods need further explanation
-    # instead of bloating the method docs, add a separate chapter.
     def transform(
         self,
         size: tuple[int, int],
@@ -3022,6 +3020,8 @@ class Image:
         Transforms this image.  This method creates a new image with the
         given size, and the same mode as the original, and copies data
         to the new image using the given transform.
+
+        For examples, see :ref:`image-transforms`.
 
         :param size: The output size in pixels, as a 2-tuple:
            (width, height).
