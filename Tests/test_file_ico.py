@@ -318,6 +318,21 @@ def test_save_append_images_source(tmp_path: Path) -> None:
         assert_image_similar(reloaded, im.resize((16, 16)), 9)
 
 
+def test_save_append_images_larger_than_image(tmp_path: Path) -> None:
+    im = Image.new("RGBA", (16, 16), (255, 0, 0, 255))
+    larger = Image.new("RGBA", (32, 32), (0, 255, 0, 255))
+
+    outfile = tmp_path / "temp.ico"
+    im.save(outfile, sizes=[(16, 16), (32, 32)], append_images=[larger])
+
+    with Image.open(outfile) as reloaded:
+        assert isinstance(reloaded, IcoImagePlugin.IcoImageFile)
+        assert reloaded.info["sizes"] == {(16, 16), (32, 32)}
+
+        reloaded.size = (32, 32)
+        assert_image_equal(reloaded, larger)
+
+
 def test_unexpected_size() -> None:
     with open("Tests/images/python.ico", "rb") as fp:
         data = bytearray(fp.read())

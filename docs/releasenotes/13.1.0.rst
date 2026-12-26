@@ -388,3 +388,11 @@ When opening a QOI image with an sRGB colorspace, ``colorspace`` is now set to
 ``"sRGB"`` in :py:attr:`~PIL.Image.Image.info`. When saving a QOI image without
 specifying a colorspace, the colorspace of the original QOI image will now be
 preserved, instead of always being written as all channels being linear.
+
+ICO append_images larger than the image
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When saving an ICO image, sizes from ``append_images`` that are larger than the
+main image are no longer dropped. Previously, requested sizes were filtered
+against the size of the main image only, so a larger appended image was
+silently omitted from the saved file.

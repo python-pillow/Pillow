@@ -63,18 +63,20 @@ _MAGIC = b"\0\0\1\0"
 def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
     fp.write(_MAGIC)  # (2+2)
     bmp = im.encoderinfo.get("bitmap_format") == "bmp"
+    provided_ims = [im, *im.encoderinfo.get("append_images", [])]
+    max_width = max(provided_im.width for provided_im in provided_ims)
+    max_height = max(provided_im.height for provided_im in provided_ims)
     if "sizes" in im.encoderinfo:
         sizes = sorted(set(im.encoderinfo["sizes"]))
     else:
         sizes = (
             [im.size]
-            if min(im.size) < 16
+            if min(max_width, max_height) < 16
             else [(d, d) for d in (16, 24, 32, 48, 64, 128, 256)]
         )
     frames = []
-    provided_ims = [im, *im.encoderinfo.get("append_images", [])]
     for size in sizes:
-        if size[0] > min(256, im.width) or size[1] > min(256, im.height):
+        if size[0] > min(256, max_width) or size[1] > min(256, max_height):
             continue
 
         for provided_im in provided_ims:
