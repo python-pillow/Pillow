@@ -43,6 +43,29 @@ def test_load() -> None:
         assert px[0, 0] == (0, 0, 0, 0)
 
 
+def test_load_transparency() -> None:
+    im = Image.new("P", (32, 32))
+    im.putpalette((255, 0, 0, 0, 255, 0))
+    im.info["transparency"] = 0
+    im.putpixel((1, 0), 1)
+    fp = io.BytesIO()
+    Image.new("RGB", (64, 64), "red").save(fp, "ICNS", append_images=[im])
+
+    with Image.open(fp) as icon:
+        assert isinstance(icon, IcnsImagePlugin.IcnsImageFile)
+        icon.size = (16, 16)
+        icon.load(2)
+        assert_image_equal(icon.convert("RGBA"), im.convert("RGBA"))
+        palette = icon.palette
+        assert palette is not None
+
+        icon.size = (32, 32)
+        icon.load(2)
+        assert icon.palette is None
+        assert "transparency" not in icon.info
+        assert icon.convert("RGBA").getpixel((0, 0)) == (255, 0, 0, 255)
+
+
 def test_save(tmp_path: Path) -> None:
     temp_file = tmp_path / "temp.icns"
 

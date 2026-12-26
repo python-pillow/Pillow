@@ -381,6 +381,12 @@ With a mode ``L`` mask, :py:meth:`.Image.paste` now blends whole 16-bit samples
 instead of individual bytes. Masks in modes ``LA``, ``RGBA`` and ``RGBa`` now raise
 :py:exc:`ValueError` for 16-bit destinations.
 
+ICNS transparency
+^^^^^^^^^^^^^^^^^
+
+When loading an ICNS icon, Pillow now preserves the palette and transparency of
+the selected PNG image.
+
 QOI colorspace
 ^^^^^^^^^^^^^^
 
