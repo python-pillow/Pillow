@@ -182,14 +182,41 @@ class PsdImageFile(ImageFile.SeekableImageFile):
 
         if layer == 0:
             self._mode, self.tile = self._initial_data
+            self.frame = 0
         # seek to given layer (1..max)
         elif layer > len(self.layers):
             msg = "no more images in PSD file"
             raise EOFError(msg)
         else:
-            _, self._mode, _, self.tile = self.layers[layer - 1]
-        self.frame = layer
+            if self.frame == 0 or layer < self.frame or self._im is None:
+                # The first layer is drawn on an empty image,
+                # not on the composite image
+                self._im = None
+                self.tile = []
+                self.frame = 0
+            while self.frame < layer:
+                self._seek_to_next_layer()
         self.fp = self._fp
+
+    def _seek_to_next_layer(self) -> None:
+        # Layers are drawn over the previous ones,
+        # so ensure that the current layer was loaded
+        if self.tile:
+            assert not isinstance(self._fp, DeferredError)
+            self.fp = self._fp
+            try:
+                self.load()
+            except ValueError:
+                # Skip layers that cannot be loaded,
+                # such as empty ones or those that extend outside of the image
+                pass
+
+        _, mode, _, self.tile = self.layers[self.frame]
+        if mode and self._im is not None and self.im.mode != mode:
+            self.im = self.im.convert(mode, Image.Dither.FLOYDSTEINBERG)
+            self.readonly = 0
+        self._mode = mode
+        self.frame += 1
 
     def tell(self) -> int:
         # return layer number (0=image, 1..max=layers)
