@@ -273,9 +273,9 @@ def _save_all(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
     # Add each frame
     frame_idx = 0
     timestamp = 0
-    cur_idx = im.tell()
-    try:
-        for ims in [im] + append_images:
+    for ims in [im] + append_images:
+        cur_idx = ims.tell()
+        try:
             # Get number of frames in this image
             nfr = getattr(ims, "n_frames", 1)
 
@@ -303,8 +303,8 @@ def _save_all(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
                     timestamp += ims.info.get("duration", 0)
                 frame_idx += 1
 
-    finally:
-        im.seek(cur_idx)
+        finally:
+            ims.seek(cur_idx)
 
     # Force encoder to flush frames
     enc.add(None, round(timestamp), lossless, quality, alpha_quality, 0)

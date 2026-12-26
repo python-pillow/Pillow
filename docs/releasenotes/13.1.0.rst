@@ -249,6 +249,12 @@ WebP encoding errors now include a description
 When libwebp fails to encode an image, the raised :py:exc:`ValueError` now
 consistently describes the error rather than only reporting a numeric code.
 
+Frame positions after saving animated WebP
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Saving an animated WebP now restores the original frame position of each
+image in ``append_images``, as it already did for the first image.
+
 ImageCms.isIntentSupported intent range
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
