@@ -207,7 +207,9 @@ def _save(
 
     info = {
         "title": (
-            None if is_appending else os.path.splitext(os.path.basename(filename))[0]
+            None
+            if is_appending
+            else os.path.splitext(os.path.basename(filename_str))[0]
         ),
         "author": None,
         "subject": None,

@@ -345,6 +345,14 @@ def test_pdf_info(tmp_path: Path) -> None:
         check_pdf_pages_consistency(pdf)
 
 
+def test_pdf_title_from_bytes_filename(tmp_path: Path) -> None:
+    outfile = tmp_path / "café.pdf"
+    hopper().save(bytes(outfile))
+
+    with PdfParser.PdfParser(str(outfile)) as pdf:
+        assert pdf.info.Title == outfile.stem
+
+
 def test_pdf_info_carriage_return(tmp_path: Path) -> None:
     text = "不"
     assert b"\r" in PdfParser.encode_text(text)
