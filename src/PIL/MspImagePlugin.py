@@ -189,7 +189,7 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
     checksum = 0
     for h in header:
         checksum = checksum ^ h
-    header[12] = checksum  # FIXME: is this the right field?
+    header[12] = checksum  # Word 12: XOR checksum of the 16 header words (MSP v1/v2 spec).
 
     # header
     for h in header:
