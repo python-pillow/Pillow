@@ -230,6 +230,12 @@ Serializing a deeply nested value with ``PIL.PdfParser`` could exhaust the call
 stack and raise ``RecursionError``. It is now limited by ``PdfParser.MAX_NESTING``
 and raises ``PdfFormatError`` instead.
 
+Appended images after saving a PDF
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Options used to save a PDF, such as ``quality``, are no longer kept on the images
+in ``append_images``, so they do not affect later saves of those images.
+
 APNG frames with previous disposal
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

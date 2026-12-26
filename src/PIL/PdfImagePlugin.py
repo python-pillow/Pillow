@@ -46,7 +46,22 @@ if TYPE_CHECKING:
 
 
 def _save_all(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
-    _save(im, fp, filename, save_all=True)
+    append_images = list(im.encoderinfo.get("append_images", []))
+    im.encoderinfo["append_images"] = append_images
+    original_encoderinfo = [
+        (append_im, getattr(append_im, "encoderinfo", None))
+        for append_im in append_images
+    ]
+
+    try:
+        _save(im, fp, filename, save_all=True)
+    finally:
+        # Do not keep these save parameters on the appended images
+        for append_im, encoderinfo in original_encoderinfo:
+            if encoderinfo is not None:
+                append_im.encoderinfo = encoderinfo
+            elif hasattr(append_im, "encoderinfo"):
+                del append_im.encoderinfo
 
 
 ##
