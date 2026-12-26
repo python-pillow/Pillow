@@ -160,6 +160,18 @@ def test_frame_durations(tmp_path: Path) -> None:
             assert reloaded.info["duration"] == duration
 
 
+def test_restore_appended_frame(tmp_path: Path) -> None:
+    temp_file = tmp_path / "temp.webp"
+    with Image.open("Tests/images/apng/different_durations.png") as appended:
+        first = Image.new("RGBA", appended.size, "red")
+        first.save(temp_file, save_all=True, append_images=[appended], duration=100)
+        assert appended.tell() == 0
+
+    with Image.open(temp_file) as reloaded:
+        assert isinstance(reloaded, WebPImagePlugin.WebPImageFile)
+        assert reloaded.n_frames == 3
+
+
 def test_save_info_loop(tmp_path: Path) -> None:
     temp_file = tmp_path / "temp.webp"
     frames = [Image.new("RGB", (1, 1), color) for color in ("#f00", "#0f0")]
