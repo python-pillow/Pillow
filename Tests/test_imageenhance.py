@@ -13,12 +13,24 @@ from .helper import (
 
 
 def test_sanity() -> None:
-    # FIXME: assert_image
-    # Implicit asserts no exception:
-    ImageEnhance.Color(hopper()).enhance(0.5)
-    ImageEnhance.Contrast(hopper()).enhance(0.5)
-    ImageEnhance.Brightness(hopper()).enhance(0.5)
-    ImageEnhance.Sharpness(hopper()).enhance(0.5)
+    im = hopper()
+    for enhancer in (
+        ImageEnhance.Color,
+        ImageEnhance.Contrast,
+        ImageEnhance.Brightness,
+        ImageEnhance.Sharpness,
+    ):
+        assert_image_equal(enhancer(im).enhance(1.0), im)
+        enhancer(im).enhance(0.5)
+
+    black = ImageEnhance.Brightness(im).enhance(0)
+    assert_image_equal(black, Image.new(im.mode, im.size, (0, 0, 0)))
+
+    grey = ImageEnhance.Color(im).enhance(0)
+    assert all(r == g == b for r, g, b in grey.getdata())
+
+    flat = ImageEnhance.Contrast(im).enhance(0)
+    assert len(set(flat.getdata())) == 1
 
 
 def test_crash() -> None:
