@@ -249,6 +249,27 @@ def test_wrap_height() -> None:
     assert text.text == "Text does\nnot fit"
 
 
+def test_wrap_height_line_measurements(monkeypatch: pytest.MonkeyPatch) -> None:
+    font = ImageFont.load_default_imagefont()
+    getlength = font.getlength
+    calls = 0
+
+    def count_getlength(text: str | bytes, *args: object) -> int:
+        nonlocal calls
+        calls += 1
+        return getlength(text, *args)
+
+    monkeypatch.setattr(font, "getlength", count_getlength)
+    lines = ["Hello"] * 8
+    data = "\n".join(lines)
+    text = ImageText.Text(data, font)
+    assert text.wrap(100, 120) is None
+    assert text.text == data
+
+    # Checking the height should not remeasure every previous line.
+    assert calls <= len(lines)
+
+
 @skip_unless_feature("freetype2")
 def test_wrap_height_blank_line(layout_engine: ImageFont.Layout) -> None:
     font = ImageFont.truetype(FONT_PATH, 10, layout_engine=layout_engine)
