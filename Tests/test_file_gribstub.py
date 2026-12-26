@@ -17,7 +17,9 @@ TEST_FILE = "Tests/images/WAlaska.wind.7days.grb"
 
 def test_open() -> None:
     # Act
-    with Image.open(TEST_FILE) as im:
+    with pytest.warns(DeprecationWarning, match="GRIB stub plugin"):
+        im = Image.open(TEST_FILE)
+    with im:
         # Assert
         assert im.format == "GRIB"
 
@@ -37,7 +39,9 @@ def test_invalid_file() -> None:
 
 def test_load() -> None:
     # Arrange
-    with Image.open(TEST_FILE) as im:
+    with pytest.warns(DeprecationWarning, match="GRIB stub plugin"):
+        im = Image.open(TEST_FILE)
+    with im:
         # Act / Assert: stub cannot load without an implemented handler
         with pytest.raises(OSError):
             im.load()
@@ -75,7 +79,9 @@ def test_handler(tmp_path: Path) -> None:
 
     handler = TestHandler()
     GribStubImagePlugin.register_handler(handler)
-    with Image.open(TEST_FILE) as im:
+    with pytest.warns(DeprecationWarning, match="GRIB stub plugin"):
+        im = Image.open(TEST_FILE)
+    with im:
         assert handler.opened
         assert not handler.is_loaded()
 
@@ -86,7 +92,8 @@ def test_handler(tmp_path: Path) -> None:
         assert fp.closed
 
         temp_file = tmp_path / "temp.grib"
-        im.save(temp_file)
+        with pytest.warns(DeprecationWarning, match="GRIB stub plugin"):
+            im.save(temp_file)
         assert handler.saved
 
     GribStubImagePlugin.register_handler(None)

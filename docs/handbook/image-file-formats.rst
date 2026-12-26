@@ -1982,6 +1982,8 @@ BUFR
 
 .. versionadded:: 1.1.3
 
+.. deprecated:: 13.1.0
+
 Pillow provides a stub driver for BUFR files.
 
 To add read or write support to your application, use
@@ -1991,6 +1993,8 @@ GRIB
 ^^^^
 
 .. versionadded:: 1.1.5
+
+.. deprecated:: 13.1.0
 
 Pillow provides a stub driver for GRIB files.
 
@@ -2005,6 +2009,8 @@ HDF5
 ^^^^
 
 .. versionadded:: 1.1.5
+
+.. deprecated:: 13.1.0
 
 Pillow provides a stub driver for HDF5 files.
 

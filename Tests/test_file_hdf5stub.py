@@ -16,7 +16,9 @@ TEST_FILE = "Tests/images/hdf5.h5"
 
 def test_open() -> None:
     # Act
-    with Image.open(TEST_FILE) as im:
+    with pytest.warns(DeprecationWarning, match="HDF5 stub plugin"):
+        im = Image.open(TEST_FILE)
+    with im:
         # Assert
         assert im.format == "HDF5"
 
@@ -36,7 +38,9 @@ def test_invalid_file() -> None:
 
 def test_load() -> None:
     # Arrange
-    with Image.open(TEST_FILE) as im:
+    with pytest.warns(DeprecationWarning, match="HDF5 stub plugin"):
+        im = Image.open(TEST_FILE)
+    with im:
         # Act / Assert: stub cannot load without an implemented handler
         with pytest.raises(OSError):
             im.load()
@@ -44,7 +48,9 @@ def test_load() -> None:
 
 def test_save() -> None:
     # Arrange
-    with Image.open(TEST_FILE) as im:
+    with pytest.warns(DeprecationWarning, match="HDF5 stub plugin"):
+        im = Image.open(TEST_FILE)
+    with im:
         dummy_fp = BytesIO()
         dummy_filename = "dummy.h5"
 
@@ -77,7 +83,9 @@ def test_handler(tmp_path: Path) -> None:
 
     handler = TestHandler()
     Hdf5StubImagePlugin.register_handler(handler)
-    with Image.open(TEST_FILE) as im:
+    with pytest.warns(DeprecationWarning, match="HDF5 stub plugin"):
+        im = Image.open(TEST_FILE)
+    with im:
         assert handler.opened
         assert not handler.is_loaded()
 
@@ -88,7 +96,8 @@ def test_handler(tmp_path: Path) -> None:
         assert fp.closed
 
         temp_file = tmp_path / "temp.h5"
-        im.save(temp_file)
+        with pytest.warns(DeprecationWarning, match="HDF5 stub plugin"):
+            im.save(temp_file)
         assert handler.saved
 
     Hdf5StubImagePlugin.register_handler(None)
