@@ -60,7 +60,8 @@ jobs:
       - name: Validate SBOM
         run: |
           python3 -m pip install -r .ci/requirements-sbom.txt
-          check-jsonschema --schemafile "https://raw.githubusercontent.com/CycloneDX/specification/1.7/schema/bom-1.7.schema.json" pillow-*.cdx.json
+          SCHEMA_URL="https://raw.githubusercontent.com/CycloneDX/specification/1.7/schema/"
+          check-jsonschema --base-uri "$SCHEMA_URL" --schemafile "${SCHEMA_URL}bom-1.7.schema.json" pillow-*.cdx.json
 
       - name: Upload SBOM as workflow artifact
         uses: actions/upload-artifact@v7.0.2
