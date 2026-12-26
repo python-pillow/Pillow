@@ -17,13 +17,17 @@ TYPE_CHECKING = False
 if TYPE_CHECKING:
     from pathlib import Path
 
+pytestmark = pytest.mark.filterwarnings("ignore:SGI image format:DeprecationWarning")
+
 
 def test_rgb() -> None:
     # Created with ImageMagick then renamed:
     # convert hopper.ppm -compress None sgi:hopper.rgb
     test_file = "Tests/images/hopper.rgb"
 
-    with Image.open(test_file) as im:
+    with pytest.warns(DeprecationWarning, match="SGI image format"):
+        im = Image.open(test_file)
+    with im:
         assert_image_equal(im, hopper())
         assert im.get_format_mimetype() == "image/rgb"
 
@@ -57,7 +61,9 @@ def test_rle() -> None:
     # convert hopper.ppm  hopper.sgi
     test_file = "Tests/images/hopper.sgi"
 
-    with Image.open(test_file) as im:
+    with pytest.warns(DeprecationWarning, match="SGI image format"):
+        im = Image.open(test_file)
+    with im:
         assert_image_equal_tofile(im, "Tests/images/hopper.rgb")
 
 
@@ -86,7 +92,8 @@ def test_unsupported_image_mode() -> None:
 
 def roundtrip(img: Image.Image, tmp_path: Path) -> None:
     out = tmp_path / "temp.sgi"
-    img.save(out, format="sgi")
+    with pytest.warns(DeprecationWarning, match="SGI image format"):
+        img.save(out, format="sgi")
     assert_image_equal_tofile(img, out)
 
     out = tmp_path / "fp.sgi"
