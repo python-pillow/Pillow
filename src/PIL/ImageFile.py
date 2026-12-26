@@ -316,8 +316,25 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
             self.fp.close()
         self.fp = None
 
+    def _decompression_bomb_check(self) -> None:
+        # Image.open() and individual plugins already issue the warning for
+        # sizes over MAX_IMAGE_PIXELS. This is a backstop, using the error
+        # threshold only, for sizes and tile extents that are only known
+        # after seeking to another frame or layer, or that changed after
+        # the image was opened. It must run before pixel memory or a
+        # decoder buffer is allocated for the new size or extents.
+        Image._decompression_bomb_check(self.size, error_only=True)
+        for tile in self.tile:
+            if tile.extents is not None:
+                x0, y0, x1, y1 = tile.extents
+                Image._decompression_bomb_check(
+                    (x1 - x0, y1 - y0), error_only=True
+                )
+
     def load(self) -> Image.core.PixelAccess | None:
         """Load image data based on tile list"""
+
+        self._decompression_bomb_check()
 
         if self.width == 0 or self.height == 0:
             ImageFile.load_prepare(self)
@@ -496,6 +513,9 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
         return Image.Image.load(self)
 
     def load_prepare(self) -> None:
+        # Some plugins adjust the size in load_prepare() before calling
+        # this method, e.g. CUR doubles the height to include its mask.
+        self._decompression_bomb_check()
         # create image memory if necessary
         if self._im is None:
             self.im = Image.core.new(self.mode, self.size)
@@ -560,8 +580,10 @@ class SeekableImageFile(ImageFile):
 
         try:
             self._seek_to(frame)
+            self._decompression_bomb_check()
         except Exception:
-            self._seek_to(original_frame)
+            if original_frame >= 0:
+                self._seek_to(original_frame)
             raise
         finally:
             if self._im is not None and (

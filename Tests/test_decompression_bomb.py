@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from PIL import Image
+from PIL import Image, ImageFile
 
 from .helper import hopper
 
@@ -72,6 +72,26 @@ class TestDecompressionBomb:
         with pytest.raises(Image.DecompressionBombError):
             with Image.open("Tests/images/zero_width.gif"):
                 pass
+
+    def test_exception_on_load_after_limit_lowered(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        with Image.open(TEST_FILE) as im:
+            monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 64 * 128 - 1)
+
+            with pytest.raises(Image.DecompressionBombError):
+                im.load()
+
+    def test_exception_on_seek_after_limit_lowered(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        with Image.open("Tests/images/hopper.psd") as im:
+            assert isinstance(im, ImageFile.SeekableImageFile)
+            monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 64 * 128 - 1)
+
+            with pytest.raises(Image.DecompressionBombError):
+                im.seek(1)
+            assert im.tell() == 0
 
     def test_exception_bmp(self) -> None:
         with pytest.raises(Image.DecompressionBombError):
