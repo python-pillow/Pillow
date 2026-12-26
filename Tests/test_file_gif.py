@@ -118,6 +118,59 @@ def test_palette_not_needed_for_second_frame() -> None:
         assert_image_similar(im, hopper("L").convert("RGB"), 8)
 
 
+@pytest.mark.parametrize(
+    "loading_strategy",
+    (
+        GifImagePlugin.LoadingStrategy.RGB_AFTER_FIRST,
+        GifImagePlugin.LoadingStrategy.RGB_AFTER_DIFFERENT_PALETTE_ONLY,
+        GifImagePlugin.LoadingStrategy.RGB_ALWAYS,
+    ),
+)
+def test_palette_needed_after_l_mode(
+    loading_strategy: GifImagePlugin.LoadingStrategy,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    im = Image.linear_gradient("L")
+    lighter = im.point(lambda x: 128 + x // 2)
+    red = Image.new("RGB", im.size, "#f00")
+    out = BytesIO()
+    im.save(out, "GIF", save_all=True, append_images=[lighter, red, im])
+
+    monkeypatch.setattr(GifImagePlugin, "LOADING_STRATEGY", loading_strategy)
+    with Image.open(out) as reloaded:
+        assert reloaded.mode == "L"
+        assert_image_equal(reloaded, im)
+
+        reloaded.seek(1)
+        assert reloaded.mode == "RGB"
+        assert_image_equal(reloaded, lighter.convert("RGB"))
+
+        reloaded.seek(2)
+        assert_image_equal(reloaded, red)
+
+        reloaded.seek(3)
+        assert_image_equal(reloaded, im.convert("RGB"))
+
+
+def test_palette_needed_after_l_mode_transparency() -> None:
+    im = Image.linear_gradient("L")
+    im.info["transparency"] = 0
+    second = im.convert("RGB")
+    second.paste("#f00", (0, 128, 256, 256))
+    out = BytesIO()
+    im.save(out, "GIF", save_all=True, append_images=[second])
+
+    with Image.open(out) as reloaded:
+        assert reloaded.mode == "L"
+        assert reloaded.info["transparency"] == 0
+
+        reloaded.seek(1)
+        assert reloaded.mode == "RGBA"
+        assert reloaded.getchannel("A").getpixel((0, 0)) == 0
+        assert reloaded.getpixel((0, 100)) == (100, 100, 100, 255)
+        assert reloaded.getpixel((0, 200)) == (255, 0, 0, 255)
+
+
 def test_strategy(monkeypatch: pytest.MonkeyPatch) -> None:
     with Image.open("Tests/images/iss634.gif") as im:
         expected_rgb_always = im.convert("RGB")

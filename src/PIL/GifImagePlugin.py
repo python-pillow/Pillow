@@ -342,6 +342,14 @@ class GifImageFile(ImageFile.SeekableImageFile):
                 self._mode = "RGB"
                 self.im = self.im.convert("RGB", Image.Dither.FLOYDSTEINBERG)
             self.palette = None
+        elif self.mode == "L" and self._frame_palette:
+            if "transparency" in self.info:
+                self.im = self.im.convert_transparent("RGBA", self.info["transparency"])
+                self._mode = "RGBA"
+                del self.info["transparency"]
+            else:
+                self._mode = "RGB"
+                self.im = self.im.convert("RGB")
 
         def _rgb(color: int) -> tuple[int, int, int]:
             if self._frame_palette:

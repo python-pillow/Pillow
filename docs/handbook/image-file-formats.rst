@@ -272,7 +272,8 @@ already in use. Files are written with LZW encoding.
 
 GIF files are initially read as grayscale (``L``) or palette mode (``P``)
 images. Seeking to later frames in a ``P`` image will change the image to
-``RGB`` (or ``RGBA`` if the first frame had transparency).
+``RGB`` (or ``RGBA`` if the first frame had transparency). The same happens to an
+``L`` image when it reaches a frame with a palette.
 
 ``P`` mode images are changed to ``RGB`` because each frame of a GIF may contain
 its own individual palette of up to 256 colors. When a new frame is placed onto a
