@@ -176,6 +176,27 @@ def test_1pxfit() -> None:
     assert newimg.size == (35, 35)
 
 
+@pytest.mark.parametrize(
+    "size, centering, box",
+    (
+        ((16, 8), (0, 1), (2, 1, 8, 7)),
+        ((16, 8), (1, 0), (8, 1, 14, 7)),
+        ((8, 16), (1, 0), (1, 2, 7, 8)),
+        ((8, 16), (0, 1), (1, 8, 7, 14)),
+    ),
+)
+def test_fit_bleed_centering(
+    size: tuple[int, int],
+    centering: tuple[float, float],
+    box: tuple[int, int, int, int],
+) -> None:
+    # Every pixel identifies its position. After trimming 1/8 from each edge,
+    # the short side is 6 pixels, so the crop needs no resampling.
+    im = Image.frombytes("L", size, bytes(range(128)))
+    fitted = ImageOps.fit(im, (6, 6), bleed=0.125, centering=centering)
+    assert_image_equal(fitted, im.crop(box))
+
+
 def test_fit_same_ratio() -> None:
     # The ratio for this image is 1000.0 / 755 = 1.3245033112582782
     # If the ratios are not acknowledged to be the same,
