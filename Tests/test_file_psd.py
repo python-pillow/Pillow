@@ -210,9 +210,21 @@ def test_negative_tile_size(bbox: tuple[int, int, int, int]) -> None:
 
 def test_large_bytecounts() -> None:
     # The declared height requires a packbits bytecounts table of ~26 GB.
-    # Reading it must fail cleanly instead of attempting a huge allocation.
-    with pytest.raises(OSError, match="Truncated File Read"):
+    # It must be rejected as a decompression bomb before that table is read,
+    # instead of attempting a huge allocation.
+    with pytest.raises(Image.DecompressionBombError):
         Image.open("Tests/images/psd-large-bytecounts.psd")
+
+
+def test_large_layer_bbox(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A layer bounding box can be much larger than the canvas size that
+    # Image.open() checks. It must be rejected before the packbits
+    # bytecounts table, whose size is proportional to the layer height,
+    # is read.
+    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 100)
+    fp = io.BytesIO(b"\x00\x01")  # packbits compression, no bytecounts
+    with pytest.raises(Image.DecompressionBombError):
+        PsdImagePlugin._maketile(fp, "RGB", (0, 0, 100, 100), 3)
 
 
 def test_combined_larger_than_size() -> None:

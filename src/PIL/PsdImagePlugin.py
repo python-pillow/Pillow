@@ -297,6 +297,13 @@ def _maketile(
         msg = "negative tile size"
         raise ValueError(msg)
 
+    # The canvas size is checked by Image.open(), but a layer's bounding
+    # box can be much larger than the canvas. Check it before reading the
+    # packbits bytecounts table, whose size is proportional to ysize.
+    # Image.open() issues the warning for the canvas, so only raise errors
+    # here, to avoid warning twice for the initial image.
+    Image._decompression_bomb_check((xsize, ysize), error_only=True)
+
     tiles = []
     compression = i16(file.read(2))
     offset = file.tell()
