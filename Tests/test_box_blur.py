@@ -91,6 +91,32 @@ def test_i16_max_value(mode: str) -> None:
     )
 
 
+@pytest.mark.parametrize(
+    "mode, radius, value",
+    (("L", 40000, 255), ("RGB", 40000, (255, 255, 255)), ("I;16", 4096, 65535)),
+)
+def test_integer_radius_support(
+    mode: str, radius: int, value: int | tuple[int, int, int]
+) -> None:
+    im = Image.new(mode, (2 * radius + 3, 1))
+    center = (radius + 1, 0)
+    expected = im.getpixel(center)
+    # The two bright pixels are just outside the center pixel's window.
+    im.putpixel((0, 0), value)
+    im.putpixel((im.width - 1, 0), value)
+    blurred = im.filter(ImageFilter.BoxBlur((radius, 0)))
+    assert blurred.getpixel(center) == expected
+
+
+@pytest.mark.parametrize("radius", (127, 128, 2**30))
+def test_integer_radius_rounding(radius: int) -> None:
+    # Each window has one more copy of its own edge pixel than of the other.
+    im = Image.new("L", (2, 1))
+    im.putpixel((1, 0), 255)
+    blurred = im.filter(ImageFilter.BoxBlur((radius, 0)))
+    assert blurred.get_flattened_data() == (127, 128)
+
+
 @pytest.mark.parametrize("size", ((0, 1), (1, 0)))
 def test_zero_dimension(size: tuple[int, int]) -> None:
     assert box_blur(Image.new("L", size)).size == size

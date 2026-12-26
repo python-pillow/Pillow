@@ -77,6 +77,7 @@ void static inline ImagingLineBoxBlur16(
     int edgeB,
     UINT32 ww,
     UINT32 fw,
+    UINT32 integerWidth,
     int bigendian
 ) {
     int x;
@@ -90,11 +91,13 @@ void static inline ImagingLineBoxBlur16(
 
 #define MOVE_ACC(acc, subtract, add) acc += GET(add) - GET(subtract);
 
-#define ADD_FAR(bulk, acc, left, right) \
-    bulk = (acc * ww) + (GET(left) + GET(right)) * fw;
+#define ADD_FAR(bulk, acc, left, right)        \
+    bulk = integerWidth                        \
+               ? (acc + radius) / integerWidth \
+               : ((acc * ww) + (GET(left) + GET(right)) * fw + (1 << 23)) >> 24;
 
 #define SAVE(x, bulk)                                    \
-    value = (UINT16)((bulk + (1 << 23)) >> 24);          \
+    value = (UINT16)bulk;                                \
     lineOut[x * 2 + (bigendian ? 1 : 0)] = (UINT8)value; \
     lineOut[x * 2 + (bigendian ? 0 : 1)] = (UINT8)(value >> 8);
 
@@ -241,6 +244,28 @@ void static inline ImagingLineBoxBlur32(
 #undef SAVE
 }
 
+// For wide integer windows a 24-bit reciprocal can change the rounded mean.
+// Sum one channel at a time and divide by the exact window size.
+static void
+ImagingLineBoxBlurWide(UINT8 *out, const UINT8 *in, int lastx, int radius, int stride) {
+    UINT32 width = 2U * radius + 1;
+    int edge = MIN(radius, lastx);
+    for (int c = 0; c < stride; c++) {
+        uint64_t sum = (uint64_t)(radius + 1) * in[c];
+        for (int x = 1; x <= edge; x++) {
+            sum += in[x * stride + c];
+        }
+        sum += (uint64_t)(radius - edge) * in[lastx * stride + c];
+        out[c] = (UINT8)((sum + radius) / width);
+        for (int x = 1; x <= lastx; x++) {
+            int left = MAX(0, x - radius - 1);
+            int right = x < lastx - radius ? x + radius : lastx;
+            sum += in[right * stride + c] - in[left * stride + c];
+            out[x * stride + c] = (UINT8)((sum + radius) / width);
+        }
+    }
+}
+
 Imaging
 ImagingHorizontalBoxBlur(Imaging imOut, Imaging imIn, float floatRadius) {
     ImagingSectionCookie cookie;
@@ -248,8 +273,16 @@ ImagingHorizontalBoxBlur(Imaging imOut, Imaging imIn, float floatRadius) {
     int y;
 
     int radius = (int)floatRadius;
-    UINT32 ww = (UINT32)(1 << 24) / (floatRadius * 2 + 1);
-    UINT32 fw = ((1 << 24) - (radius * 2 + 1) * ww) / 2;
+    UINT32 integerWidth = floatRadius == radius ? 2U * radius + 1 : 0;
+    UINT32 ww, fw;
+    if (integerWidth) {
+        // Round the reciprocal without assigning any remainder to the outer pixels.
+        ww = ((1U << 24) + radius) / integerWidth;
+        fw = 0;
+    } else {
+        ww = (UINT32)(1 << 24) / (floatRadius * 2 + 1);
+        fw = ((1 << 24) - (radius * 2 + 1) * ww) / 2;
+    }
 
     int edgeA = MIN(radius + 1, imIn->xsize);
     int edgeB = MAX(imIn->xsize - radius - 1, 0);
@@ -273,11 +306,28 @@ ImagingHorizontalBoxBlur(Imaging imOut, Imaging imIn, float floatRadius) {
                 edgeB,
                 ww,
                 fw,
+                integerWidth,
                 bigendian
             );
             if (imIn == imOut) {
                 // Commit.
                 memcpy(imOut->image8[y], lineOut, imIn->linesize);
+            }
+        }
+    } else if (integerWidth > 255) {
+        // For odd widths n <= 255, the reciprocal error in an 8-bit mean
+        // is at most 255*n/2^25 < 1/(2*n), too small to change rounding.
+        // For wider windows, use the exact sum instead.
+        for (y = 0; y < imIn->ysize; y++) {
+            ImagingLineBoxBlurWide(
+                imIn == imOut ? (UINT8 *)lineOut : (UINT8 *)imOut->image[y],
+                (UINT8 *)imIn->image[y],
+                imIn->xsize - 1,
+                radius,
+                imIn->pixelsize
+            );
+            if (imIn == imOut) {
+                memcpy(imOut->image[y], lineOut, imIn->linesize);
             }
         }
     } else if (imIn->image8) {
