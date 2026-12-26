@@ -490,8 +490,7 @@ Used to specify the quantization method to use for the :meth:`~Image.quantize` m
 
     .. py:attribute:: MEDIANCUT
 
-      Median cut. Default method, except for RGBA images. This method does not support
-      RGBA images.
+      Median cut. This method does not support RGBA images.
 
     .. py:attribute:: MAXCOVERAGE
 
@@ -499,7 +498,7 @@ Used to specify the quantization method to use for the :meth:`~Image.quantize` m
 
     .. py:attribute:: FASTOCTREE
 
-      Fast octree. Default method for RGBA images.
+      Fast octree. Default method.
 
     .. py:attribute:: LIBIMAGEQUANT
 

@@ -17,7 +17,7 @@ def test_sanity() -> None:
     image = hopper()
     converted = image.quantize()
     assert converted.mode == "P"
-    assert_image_similar(converted.convert("RGB"), image, 10)
+    assert_image_similar(converted.convert("RGB"), image, 11.3)
 
     image = hopper()
     converted = image.quantize(palette=hopper("P"))
