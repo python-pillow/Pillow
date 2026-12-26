@@ -232,12 +232,10 @@ def _save(
 
     #
     # pages
+    encoderinfo = im.encoderinfo
     ims = [im]
     if save_all:
-        append_images = im.encoderinfo.get("append_images", [])
-        for append_im in append_images:
-            append_im.encoderinfo = im.encoderinfo.copy()
-            ims.append(append_im)
+        ims.extend(encoderinfo.get("append_images", []))
 
     #
     # list of pages and catalog
@@ -249,7 +247,12 @@ def _save(
             ImageSequence.Iterator(im_sequence) if save_all else [im_sequence]
         )
         for im in im_pages:
-            image_ref, procset = _write_image(im, filename, existing_pdf)
+            previous_encoderinfo = getattr(im, "encoderinfo", {})
+            im.encoderinfo = encoderinfo.copy()
+            try:
+                image_ref, procset = _write_image(im, filename, existing_pdf)
+            finally:
+                im.encoderinfo = previous_encoderinfo
 
             #
             # page
