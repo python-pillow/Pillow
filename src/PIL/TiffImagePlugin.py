@@ -50,6 +50,7 @@ __lazy_modules__ = {
     "warnings",
 }
 
+import bisect
 import io
 import itertools
 import logging
@@ -522,6 +523,33 @@ else:
     _IFDv2Base = MutableMapping
 
 
+class _TagOffsets:
+    """
+    Where out-of-line tag data starts, for every IFD loaded from the same file.
+
+    IFDs are identified by a key, so that loading an IFD again replaces it, rather than
+    making it overlap with itself.
+    """
+
+    def __init__(self) -> None:
+        self._ifds: dict[tuple[int, ...], list[int]] = {}
+        self._sorted: list[int] | None = None
+
+    def add(self, key: tuple[int, ...], offsets: list[int]) -> None:
+        if self._ifds.get(key) != offsets:
+            self._ifds[key] = offsets
+            self._sorted = None
+
+    def overlaps(self, offset: int, size: int) -> bool:
+        """Does the data of any other tag start within this tag's data?"""
+        if self._sorted is None:
+            self._sorted = sorted(itertools.chain.from_iterable(self._ifds.values()))
+        start = bisect.bisect_left(self._sorted, offset)
+        end = bisect.bisect_left(self._sorted, offset + size, start)
+        # The tag itself is one of the offsets
+        return end - start > 1
+
+
 class ImageFileDirectory_v2(_IFDv2Base):
     """This class represents a TIFF tag directory.  To speed things up, we
     don't decode tags unless they're asked for.
@@ -618,8 +646,8 @@ class ImageFileDirectory_v2(_IFDv2Base):
         self.tagtype: dict[int, int] = {}
         """ Dictionary of tag types """
         self.reset()
-        self._frame: int = 0
-        self._frame_tag_offsets: dict[int, dict[int, int]] = {}
+        self._key: tuple[int, ...] = (0,)
+        self._file_tag_offsets = _TagOffsets()
         self.next = (
             self._unpack("Q", ifh[8:])[0]
             if self._bigtiff
@@ -667,12 +695,6 @@ class ImageFileDirectory_v2(_IFDv2Base):
     def __len__(self) -> int:
         return len(set(self._tagdata) | set(self._tag_offsets) | set(self._tags_v2))
 
-    def _mark_as_frame(self, frame: int) -> None:
-        self._frame = frame
-        self._frame_tag_offsets[frame] = {
-            tag: offset_size[0] for tag, offset_size in self._tag_offsets.items()
-        }
-
     def _get_tag_data(self, tag: int) -> bytes:
         if offset_size := self._tag_offsets.get(tag):
             assert self._tag_offset_fp is not None
@@ -687,14 +709,11 @@ class ImageFileDirectory_v2(_IFDv2Base):
                 warnings.warn(f"Tag data larger than file. Skipping tag {tag}")
                 return b""
             # Data no larger than the IFD entry pointing to it can safely be shared
-            if size > (20 if self._bigtiff else 12):
-                for frame, tag_offsets in self._frame_tag_offsets.items():
-                    for next_tag, next_offset in tag_offsets.items():
-                        if frame == self._frame and next_tag == tag:
-                            continue
-                        if next_offset >= offset and next_offset - offset < size:
-                            warnings.warn(f"Overlapping tag data. Skipping tag {tag}")
-                            return b""
+            if size > (20 if self._bigtiff else 12) and self._file_tag_offsets.overlaps(
+                offset, size
+            ):
+                warnings.warn(f"Overlapping tag data. Skipping tag {tag}")
+                return b""
             fp.seek(offset)
             data = ImageFile._safe_read(fp, size)
             if len(data) != size:
@@ -942,6 +961,12 @@ class ImageFileDirectory_v2(_IFDv2Base):
         return ret
 
     def load(self, fp: IO[bytes]) -> None:
+        self._load(fp)
+        self._file_tag_offsets.add(
+            self._key, [offset for offset, _ in self._tag_offsets.values()]
+        )
+
+    def _load(self, fp: IO[bytes]) -> None:
         self.reset()
         self._offset = fp.tell()
         try:
@@ -1199,6 +1224,8 @@ class ImageFileDirectory_v1(ImageFileDirectory_v2):
         ifd._tagdata = original._tagdata
         ifd._tag_offset_fp = original._tag_offset_fp
         ifd._tag_offsets = original._tag_offsets
+        ifd._key = original._key
+        ifd._file_tag_offsets = original._file_tag_offsets
         ifd.tagtype = original.tagtype
         ifd.next = original.next  # an indicator for multipage tiffs
         return ifd
@@ -1218,6 +1245,8 @@ class ImageFileDirectory_v1(ImageFileDirectory_v2):
         ifd._tagdata = dict(self._tagdata)
         ifd._tag_offset_fp = self._tag_offset_fp
         ifd._tag_offsets = self._tag_offsets
+        ifd._key = self._key
+        ifd._file_tag_offsets = self._file_tag_offsets
         ifd.tagtype = dict(self.tagtype)
         ifd._tags_v2 = dict(self._tags_v2)
         return ifd
@@ -1285,6 +1314,7 @@ class TiffImageFile(ImageFile.SeekableImageFile):
             ifh += self.fp.read(8)
 
         self.tag_v2 = ImageFileDirectory_v2(ifh)
+        self._key_prefix: tuple[int, ...] = ()
 
         # setup frame pointers
         self.__first = self.__next = self.tag_v2.next
@@ -1336,9 +1366,9 @@ class TiffImageFile(ImageFile.SeekableImageFile):
             self.fp.seek(self.__next)
             self._frame_pos[self.__next] = None
             logger.debug("Loading tags, location: %s", self.fp.tell())
-            self.tag_v2.load(self.fp)
             new_frame = len(self._frame_pos) - 1
-            self.tag_v2._mark_as_frame(new_frame)
+            self.tag_v2._key = (*self._key_prefix, new_frame)
+            self.tag_v2.load(self.fp)
             if self.tag_v2.next in self._frame_pos:
                 # This IFD has already been processed
                 # Declare this to be the end of the image
@@ -1353,8 +1383,8 @@ class TiffImageFile(ImageFile.SeekableImageFile):
         if not update_image:
             return
         self.fp.seek(tuple(self._frame_pos.keys())[frame])
+        self.tag_v2._key = (*self._key_prefix, frame)
         self.tag_v2.load(self.fp)
-        self.tag_v2._mark_as_frame(frame)
         if XMP in self.tag_v2:
             xmp = self.tag_v2[XMP]
             if isinstance(xmp, tuple) and len(xmp) == 1:
