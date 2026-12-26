@@ -384,6 +384,35 @@ def test_premultiplied_alpha(mode: str, convert_mode: str) -> None:
     assert converted_im.getpixel((0, 0)) == (255,) * (len(convert_mode) - 1) + alpha
 
 
+@pytest.mark.parametrize(
+    "mode, convert_mode",
+    (
+        ("RGBA", "La"),
+        ("PA", "La"),
+        ("PA", "RGBa"),
+        ("LA", "RGBa"),
+    ),
+)
+def test_to_premultiplied_alpha(mode: str, convert_mode: str) -> None:
+    if mode == "PA":
+        im = Image.new(mode, (1, 1), (0, 100))
+        im.putpalette((255, 255, 255))
+    else:
+        im = Image.new(mode, (1, 1), (255,) * (len(mode) - 1) + (100,))
+
+    converted_im = im.convert(convert_mode)
+    assert converted_im.getpixel((0, 0)) == (100,) * len(convert_mode)
+
+
+@pytest.mark.parametrize("mode", ("CMYK", "HSV", "RGBX", "YCbCr"))
+@pytest.mark.parametrize("convert_mode", ("La", "RGBa"))
+def test_to_premultiplied_alpha_opaque(mode: str, convert_mode: str) -> None:
+    im = Image.new(mode, (1, 1))
+
+    converted_im = im.convert(convert_mode)
+    assert converted_im.getchannel("a").getpixel((0, 0)) == 255
+
+
 rgb2xyz_matrix = (
     0.412453, 0.357580, 0.180423, 0,
     0.212671, 0.715160, 0.072169, 0,
