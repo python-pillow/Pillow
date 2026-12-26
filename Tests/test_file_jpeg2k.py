@@ -138,6 +138,11 @@ def test_tiled_offset_too_small(card: ImageFile.ImageFile) -> None:
         roundtrip(card, tile_size=(128, 128), tile_offset=(0, 0), offset=(128, 32))
 
 
+def test_offset_overflow(card: ImageFile.ImageFile) -> None:
+    with pytest.raises(OverflowError):
+        roundtrip(card, offset=(2**100, 0))
+
+
 @pytest.mark.parametrize("offset", ((32, 32), (0, 481), (641, 0), (641, 481)))
 def test_offset_rt(card: ImageFile.ImageFile, offset: tuple[int, int]) -> None:
     im = roundtrip(card, offset=offset)

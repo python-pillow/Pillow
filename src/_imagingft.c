@@ -1509,7 +1509,13 @@ font_setvaraxes_impl(FontObject *self, PyObject *args) {
         if (PyFloat_Check(item)) {
             coords[i] = lround(PyFloat_AS_DOUBLE(item) * 65536);
         } else if (PyLong_Check(item)) {
-            coords[i] = PyLong_AsLong(item) * 65536;
+            long value = PyLong_AsLong(item);
+            if (value == -1 && PyErr_Occurred()) {
+                Py_DECREF(item);
+                free(coords);
+                return NULL;
+            }
+            coords[i] = value * 65536;
         } else if (PyNumber_Check(item)) {
             coords[i] = lround(PyFloat_AsDouble(item) * 65536);
         } else {
