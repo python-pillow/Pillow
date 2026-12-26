@@ -32,6 +32,12 @@ Image.putpixel 'value' lists
 for assigning RGB and RGBA values to ``P`` and ``PA`` images. This has been deprecated,
 and will be removed in Pillow 15 (2028-10-15). Use tuples instead.
 
+MPEG file identification
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+Pillow's support for identifying MPEG video streams is deprecated and will be removed
+in Pillow 15 (2028-10-15). Use `ffprobe <https://ffmpeg.org/ffprobe.html>`__ instead.
+
 API changes
 ===========
 

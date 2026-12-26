@@ -18,6 +18,7 @@ __lazy_modules__ = {"PIL._binary"}
 
 from . import Image, ImageFile
 from ._binary import i8
+from ._deprecate import deprecate
 
 TYPE_CHECKING = False
 if TYPE_CHECKING:
@@ -77,6 +78,7 @@ class MpegImageFile(ImageFile.ImageFile):
 
         self._mode = "RGB"
         self._size = s.read(12), s.read(12)
+        deprecate("MPEG file identification", 15, "ffprobe")
 
 
 # --------------------------------------------------------------------
