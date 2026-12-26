@@ -3007,8 +3007,6 @@ class Image:
 
         self.readonly = 0
 
-    # FIXME: the different transform methods need further explanation
-    # instead of bloating the method docs, add a separate chapter.
     def transform(
         self,
         size: tuple[int, int],
