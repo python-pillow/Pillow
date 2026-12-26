@@ -108,6 +108,15 @@ def test_integer_radius_support(
     assert blurred.getpixel(center) == expected
 
 
+@pytest.mark.parametrize("radius", (127, 128, 2**30))
+def test_integer_radius_rounding(radius: int) -> None:
+    # Each window has one more copy of its own edge pixel than of the other.
+    im = Image.new("L", (2, 1))
+    im.putpixel((1, 0), 255)
+    blurred = im.filter(ImageFilter.BoxBlur((radius, 0)))
+    assert blurred.get_flattened_data() == (127, 128)
+
+
 @pytest.mark.parametrize("size", ((0, 1), (1, 0)))
 def test_zero_dimension(size: tuple[int, int]) -> None:
     assert box_blur(Image.new("L", size)).size == size
