@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 import io
+import struct
 import warnings
 
 import pytest
 
 from PIL import Image, PsdImagePlugin
+from PIL._binary import i32be as i32
+from PIL._binary import o32be as o32
 
 from .helper import (
     assert_image_equal,
@@ -199,6 +202,23 @@ def test_unknown_channel_id() -> None:
 
         # unknown mode
         assert im.layers[0][1] == ""
+
+
+def test_layer_name_with_mask() -> None:
+    with open("Tests/images/rgba.psd", "rb") as fp:
+        data = fp.read()
+
+    # Add 20 bytes of layer mask data
+    mask_data = o32(20) + struct.pack(">4l4B", 0, 0, 100, 100, 255, 0, 0, 0)
+    data = data[:130] + mask_data + data[134:]
+
+    # Update the lengths of the sections that contain it
+    for offset in (62, 66, 126):
+        data = data[:offset] + o32(i32(data, offset) + 20) + data[offset + 4 :]
+
+    with Image.open(io.BytesIO(data)) as im:
+        assert isinstance(im, PsdImagePlugin.PsdImageFile)
+        assert im.layers[0].name == "L1"
 
 
 @pytest.mark.parametrize("bbox", ((1, 0, 0, 1), (0, 1, 1, 0)))
