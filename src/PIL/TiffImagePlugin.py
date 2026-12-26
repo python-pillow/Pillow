@@ -193,7 +193,8 @@ OPEN_INFO = {
     (II, 1, (1,), 2, (8,), ()): ("L", "L;R"),
     (MM, 1, (1,), 2, (8,), ()): ("L", "L;R"),
     (II, 1, (1,), 1, (12,), ()): ("I;16", "I;12"),
-    (II, 0, (1,), 1, (16,), ()): ("I;16", "I;16"),
+    (II, 0, (1,), 1, (16,), ()): ("I;16", "I;16I"),
+    (MM, 0, (1,), 1, (16,), ()): ("I;16B", "I;16BI"),
     (II, 1, (1,), 1, (16,), ()): ("I;16", "I;16"),
     (MM, 1, (1,), 1, (16,), ()): ("I;16B", "I;16B"),
     (II, 1, (1,), 2, (16,), ()): ("I;16", "I;16R"),
@@ -1692,6 +1693,8 @@ class TiffImageFile(ImageFile.SeekableImageFile):
             # libtiff always returns the bytes in native order.
             elif rawmode in {"I;16", "I;32"}:
                 rawmode += "N"
+            elif rawmode in {"I;16I", "I;16BI"}:
+                rawmode = "I;16NI"
             elif ";" in rawmode:
                 if rawmode.endswith(("L", "B")):
                     rawmode = rawmode[:-1] + "N"
@@ -1968,8 +1971,11 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
 
     if PHOTOMETRIC_INTERPRETATION not in ifd:
         ifd[PHOTOMETRIC_INTERPRETATION] = photo
-    elif im.mode in ("1", "L") and ifd[PHOTOMETRIC_INTERPRETATION] == 0:
-        im = ImageOps.invert(im)
+    elif ifd[PHOTOMETRIC_INTERPRETATION] == 0:
+        if im.mode in ("1", "L"):
+            im = ImageOps.invert(im)
+        elif im.mode in ("I;16", "I;16L", "I;16B"):
+            im = im.point(lambda i: 65535 - i)
 
     if im.mode in {"P", "PA"}:
         if im.palette and im.palette.mode != "RGB":

@@ -1209,6 +1209,29 @@ unpackI16R_I16(UINT8 *out, const UINT8 *in, int pixels) {
 }
 
 static void
+unpackI16I(UINT8 *out, const UINT8 *in, int pixels) {
+    /* 16-bit, inverted, without changing the byte order */
+    int i;
+    for (i = 0; i < pixels * 2; i++) {
+        out[i] = ~in[i];
+    }
+}
+
+static void
+unpackI16NI_I16B(UINT8 *out, const UINT8 *in, int pixels) {
+    /* 16-bit, inverted, native to big endian */
+    unpackI16N_I16B(out, in, pixels);
+    unpackI16I(out, out, pixels);
+}
+
+static void
+unpackI16NI_I16(UINT8 *out, const UINT8 *in, int pixels) {
+    /* 16-bit, inverted, native to little endian */
+    unpackI16N_I16(out, in, pixels);
+    unpackI16I(out, out, pixels);
+}
+
+static void
 unpackI12_I16(UINT8 *out, const UINT8 *in, int pixels) {
     /*  Fillorder 1/MSB -> LittleEndian, for 12bit integer grayscale tiffs.
 
@@ -1833,10 +1856,14 @@ static struct {
     {IMAGING_MODE_I_16, IMAGING_RAWMODE_I_16B, 16, unpackI16B_I16},
     {IMAGING_MODE_I_16B, IMAGING_RAWMODE_I_16N, 16, unpackI16N_I16B},
     {IMAGING_MODE_I_16, IMAGING_RAWMODE_I_16R, 16, unpackI16R_I16},
+    {IMAGING_MODE_I_16, IMAGING_RAWMODE_I_16I, 16, unpackI16I},
+    {IMAGING_MODE_I_16B, IMAGING_RAWMODE_I_16BI, 16, unpackI16I},
 
     // LibTiff native->image endian.
     {IMAGING_MODE_I_16, IMAGING_RAWMODE_I_16N, 16, unpackI16N_I16},
     {IMAGING_MODE_I_16L, IMAGING_RAWMODE_I_16N, 16, unpackI16N_I16},
+    {IMAGING_MODE_I_16, IMAGING_RAWMODE_I_16NI, 16, unpackI16NI_I16},
+    {IMAGING_MODE_I_16B, IMAGING_RAWMODE_I_16NI, 16, unpackI16NI_I16B},
 
     // 12 bit Tiffs stored in 16bits.
     {IMAGING_MODE_I_16, IMAGING_RAWMODE_I_12, 12, unpackI12_I16}
