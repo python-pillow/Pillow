@@ -73,6 +73,55 @@ static char *test[] = {
         assert im.convert("RGB").getpixel((0, 0)) == expected
 
 
+@pytest.mark.parametrize(
+    "colour, expected",
+    (
+        (b"c red", (255, 0, 0)),
+        (b"c DimGray", (105, 105, 105)),
+        (b"c light sky blue", (135, 206, 250)),
+        (b"m light gray c Light Sky Blue s c", (135, 206, 250)),
+        # Not in ImageColor
+        (b"c VioletRed", (208, 32, 144)),
+        # Different values to ImageColor
+        (b"c gray", (190, 190, 190)),
+        (b"c green", (0, 255, 0)),
+        # Percentages
+        (b"c gray0", (0, 0, 0)),
+        (b"c gray50", (127, 127, 127)),
+        (b"c Grey51", (130, 130, 130)),
+        (b"c gray100", (255, 255, 255)),
+    ),
+)
+def test_named_colours(colour: bytes, expected: tuple[int, int, int]) -> None:
+    data = b"""/* XPM */
+static char *test[] = {
+"1 1 1 1",
+"a\t%s",
+"a"};
+""" % colour
+    with Image.open(BytesIO(data)) as im:
+        assert im.convert("RGB").getpixel((0, 0)) == expected
+
+
+def test_comment_before_colours() -> None:
+    # As written in the icons of Ghostscript
+    data = b"""/* XPM */
+static char * test[] = {
+/* width height ncolors cpp [x_hot y_hot] */
+"2 1 2 1 0 0",
+/* colors */
+" \ts none\tm none\tc none",
+"X\ts iconColor2\tm white\tc white",
+/* pixels */
+" X"};
+"""
+    with Image.open(BytesIO(data)) as im:
+        assert im.convert("RGBA").get_flattened_data() == (
+            (0, 0, 0, 0),
+            (255, 255, 255, 255),
+        )
+
+
 def test_transparency_rgba() -> None:
     # With more than 256 colours and a transparent colour,
     # the image is opened as RGBA
@@ -128,7 +177,8 @@ def test_truncated_header() -> None:
             pass
 
 
-def test_cannot_read_color() -> None:
+@pytest.mark.parametrize("colour", (b"invalid", b"gray101"))
+def test_cannot_read_color(colour: bytes) -> None:
     with open(TEST_FILE, "rb") as fp:
         data = fp.read().split(b"#")[0]
     with pytest.raises(ValueError, match="cannot read this XPM file"):
@@ -136,7 +186,7 @@ def test_cannot_read_color() -> None:
             pass
 
     with pytest.raises(ValueError, match="cannot read this XPM file"):
-        with Image.open(BytesIO(data + b"invalid\n")):
+        with Image.open(BytesIO(data + colour + b'",\n')):
             pass
 
 
