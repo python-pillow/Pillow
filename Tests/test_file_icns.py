@@ -56,7 +56,8 @@ def test_load_transparency() -> None:
         icon.size = (16, 16)
         icon.load(2)
         assert_image_equal(icon.convert("RGBA"), im.convert("RGBA"))
-        assert icon.palette is not None
+        palette = icon.palette
+        assert palette is not None
 
         icon.size = (32, 32)
         icon.load(2)
