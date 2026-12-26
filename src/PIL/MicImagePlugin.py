@@ -20,6 +20,7 @@ from __future__ import annotations
 import olefile
 
 from . import Image, TiffImagePlugin
+from ._deprecate import deprecate
 
 #
 # --------------------------------------------------------------------
@@ -70,6 +71,7 @@ class MicImageFile(TiffImagePlugin.TiffImageFile):
         assert self.fp is not None
         self.__fp = self.fp
         self.seek(0)
+        deprecate("MIC image format", 15)
 
     def _seek_to(self, frame: int) -> None:
         filename = self.images[frame]
