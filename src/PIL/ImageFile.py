@@ -327,9 +327,7 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
         for tile in self.tile:
             if tile.extents is not None:
                 x0, y0, x1, y1 = tile.extents
-                Image._decompression_bomb_check(
-                    (x1 - x0, y1 - y0), error_only=True
-                )
+                Image._decompression_bomb_check((x1 - x0, y1 - y0), error_only=True)
 
     def load(self) -> Image.core.PixelAccess | None:
         """Load image data based on tile list"""
