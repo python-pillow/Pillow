@@ -64,19 +64,20 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
     fp.write(_MAGIC)  # (2+2)
     bmp = im.encoderinfo.get("bitmap_format") == "bmp"
     provided_ims = [im, *im.encoderinfo.get("append_images", [])]
-    max_width = max(provided_im.width for provided_im in provided_ims)
-    max_height = max(provided_im.height for provided_im in provided_ims)
     if "sizes" in im.encoderinfo:
         sizes = sorted(set(im.encoderinfo["sizes"]))
+    elif max(min(provided_im.size) for provided_im in provided_ims) < 16:
+        sizes = sorted({provided_im.size for provided_im in provided_ims})
     else:
-        sizes = (
-            [im.size]
-            if min(max_width, max_height) < 16
-            else [(d, d) for d in (16, 24, 32, 48, 64, 128, 256)]
-        )
+        sizes = [(d, d) for d in (16, 24, 32, 48, 64, 128, 256)]
     frames = []
     for size in sizes:
-        if size[0] > min(256, max_width) or size[1] > min(256, max_height):
+        covering_ims = [
+            provided_im
+            for provided_im in provided_ims
+            if provided_im.width >= size[0] and provided_im.height >= size[1]
+        ]
+        if size[0] > 256 or size[1] > 256 or not covering_ims:
             continue
 
         for provided_im in provided_ims:
@@ -99,13 +100,8 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
         else:
             # Scale down from the smallest provided image that still covers this size
             source = min(
-                (
-                    provided_im
-                    for provided_im in provided_ims
-                    if provided_im.width >= size[0] and provided_im.height >= size[1]
-                ),
+                covering_ims,
                 key=lambda provided_im: provided_im.width * provided_im.height,
-                default=im,
             )
             # TODO: invent a more convenient method for proportional scalings
             frame = source.copy()

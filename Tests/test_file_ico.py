@@ -309,7 +309,7 @@ def test_save_append_images_source(tmp_path: Path) -> None:
         reloaded.size = (16, 16)
         assert_image_equal(reloaded, larger.resize((16, 16)))
 
-    # If none cover the size, then use the original image
+    # If no appended image covers the size, then use the original image
     im.save(outfile, sizes=[(16, 16)], append_images=[Image.new("L", (8, 8))])
 
     with Image.open(outfile) as reloaded:
@@ -331,6 +331,39 @@ def test_save_append_images_larger_than_image(tmp_path: Path) -> None:
 
         reloaded.size = (32, 32)
         assert_image_equal(reloaded, larger)
+
+
+def test_save_append_images_default_sizes(tmp_path: Path) -> None:
+    im = Image.new("RGBA", (16, 16), (255, 0, 0, 255))
+    larger = Image.new("RGBA", (32, 32), (0, 255, 0, 255))
+
+    outfile = tmp_path / "temp.ico"
+    im.save(outfile, append_images=[larger])
+
+    with Image.open(outfile) as reloaded:
+        assert reloaded.info["sizes"] == {(16, 16), (24, 24), (32, 32)}
+
+
+def test_save_append_images_default_sizes_small(tmp_path: Path) -> None:
+    im = Image.new("RGBA", (8, 8), (255, 0, 0, 255))
+    larger = Image.new("RGBA", (12, 12), (0, 255, 0, 255))
+
+    outfile = tmp_path / "temp.ico"
+    im.save(outfile, append_images=[larger])
+
+    with Image.open(outfile) as reloaded:
+        assert reloaded.info["sizes"] == {(8, 8), (12, 12)}
+
+
+def test_save_append_images_non_square_coverage(tmp_path: Path) -> None:
+    # Neither image covers (32, 32) on its own, even though together
+    # they cover its width and height separately
+    im = Image.new("RGBA", (64, 16), (255, 0, 0, 255))
+    appended = Image.new("RGBA", (16, 64), (0, 255, 0, 255))
+
+    outfile = tmp_path / "temp.ico"
+    with pytest.raises(ValueError, match="All sizes too large for image"):
+        im.save(outfile, sizes=[(32, 32)], append_images=[appended])
 
 
 def test_unexpected_size() -> None:
