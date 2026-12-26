@@ -180,6 +180,30 @@ def test_save_all(tmp_path: Path) -> None:
     assert os.path.getsize(outfile) > 0
 
 
+def test_save_all_restores_encoderinfo() -> None:
+    im = Image.new("RGB", (1, 1))
+    appended = im.copy()
+    expected = io.BytesIO()
+    appended.save(expected, "JPEG", quality=95)
+
+    im.save(io.BytesIO(), "PDF", append_images=[appended], quality=20)
+
+    # The PDF quality should not override the next save.
+    actual = io.BytesIO()
+    appended.save(actual, "JPEG", quality=95)
+    assert actual.getvalue() == expected.getvalue()
+
+
+def test_save_all_restores_encoderinfo_on_error() -> None:
+    im = Image.new("RGB", (1, 1))
+    appended = Image.new("F", (1, 1))
+    appended.encoderinfo = {"quality": 95}
+
+    with pytest.raises(ValueError, match="cannot save mode F"):
+        im.save(io.BytesIO(), "PDF", append_images=[appended], quality=20)
+    assert appended.encoderinfo == {"quality": 95}
+
+
 @skip_unless_feature("jpg_2000")
 def test_save_all_object_ids(tmp_path: Path) -> None:
     outfile = str(tmp_path / "temp.pdf")
