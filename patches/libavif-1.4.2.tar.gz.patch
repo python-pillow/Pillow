@@ -1,0 +1,60 @@
+diff --git a/cmake/Modules/LocalDav1d.cmake b/cmake/Modules/LocalDav1d.cmake
+index b03bab8..8245750 100644
+--- cmake/Modules/LocalDav1d.cmake
++++ cmake/Modules/LocalDav1d.cmake
+@@ -1,4 +1,4 @@
+-set(AVIF_DAV1D_TAG "1.5.3")
++set(AVIF_DAV1D_TAG "1.5.5")
+
+ function(avif_build_local_dav1d)
+     set(download_step_args)
+
+commit 3eca638d16a3c333fa6234460bfd0d667a2d1360
+Author: Nathan Keys <professor.moody@pm.me>
+Date:   Mon Nov 9 14:31:20 2026 +0000
+
+    Fix NULL dedup stream when writing image sequence track properties
+
+    avifEncoderFinish writes the clli, clap, irot and imir properties of an
+    image sequence into the track sample entry by calling
+    avifEncoderWriteHDRProperties() and
+    avifEncoderWriteTransformativeProperties() with a NULL dedupStream,
+    because tracks have no property deduplication. Both functions passed
+    dedupStream straight to avifRWStreamWriteBox(), so encoding a sequence
+    that carries any of these properties dereferenced a NULL avifRWStream
+    in avifRWStreamWriteFullBox().
+
+    Write to outputStream when dedupStream is NULL, as
+    avifEncoderWriteColorProperties() already does for the track path. The
+    item callers pass &dedup->s and are unchanged.
+
+    Add tests that encode a two-frame sequence with each property, decode it
+    and check the properties read back from the track, plus a control
+    sequence without any of them.
+
+diff --git a/src/write.c b/src/write.c
+index 7843e8b3..dd6aaf08 100644
+--- src/write.c
++++ src/write.c
+@@ -760,6 +760,10 @@ static avifResult avifEncoderWriteHDRProperties(avifRWStream * dedupStream,
+                                                 avifItemPropertyAssociationArray * associations,
+                                                 avifItemPropertyDedup * dedup)
+ {
++    if (!dedupStream) {
++        // Track properties have no dedup: write them directly to the output.
++        dedupStream = outputStream;
++    }
+     // Write Content Light Level Information, if present
+     if (imageMetadata->clli.maxCLL || imageMetadata->clli.maxPALL) {
+         if (dedup) {
+@@ -846,6 +850,10 @@ static avifResult avifEncoderWriteTransformativeProperties(avifRWStream * dedupS
+                                                            avifItemPropertyAssociationArray * associations,
+                                                            avifItemPropertyDedup * dedup)
+ {
++    if (!dedupStream) {
++        // Track properties have no dedup: write them directly to the output.
++        dedupStream = outputStream;
++    }
+     if (imageMetadata->transformFlags & AVIF_TRANSFORM_CLAP) {
+         if (dedup) {
+             avifItemPropertyDedupStart(dedup);

@@ -446,6 +446,11 @@ DEPS: dict[str, dict[str, Any]] = {
                 # dav1d 1.5.5 fixes building with MSVC 19.52 and later
                 'set(AVIF_DAV1D_TAG "1.5.3")': 'set(AVIF_DAV1D_TAG "1.5.5")',
             },
+            r"src\write.c": {
+                # https://github.com/AOMediaCodec/libavif/pull/3452
+                "// Write Content Light Level Information, if present": "if (!dedupStream) {{dedupStream = outputStream;}}",  # noqa: E501
+                "\n    if (imageMetadata->transformFlags & AVIF_TRANSFORM_CLAP) {{": "if (!dedupStream) {{dedupStream = outputStream;}}if (imageMetadata->transformFlags & AVIF_TRANSFORM_CLAP) {{",  # noqa: E501
+            },
         },
         "build": [
             "rustup update",
