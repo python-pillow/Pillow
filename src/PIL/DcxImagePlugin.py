@@ -75,6 +75,16 @@ class DcxImageFile(PcxImageFile, ImageFile.SeekableImageFile):
         self.fp.seek(self._offset[frame])
         PcxImageFile._open(self)
 
+    def _seek_to_palette(self) -> None:
+        # The palette is at the end of this PCX image, not at the end of the file
+        start = self._offset[self.frame]
+        end = min((offset for offset in self._offset if offset > start), default=None)
+        if end is None:
+            super()._seek_to_palette()
+        else:
+            assert self.fp is not None
+            self.fp.seek(max(start + 128, end - 769))
+
     def tell(self) -> int:
         return self.frame
 
