@@ -1920,3 +1920,38 @@ def test_dash_empty(dash: tuple[int, ...]) -> None:
         ValueError, match="dash must be a non-empty tuple of positive ints"
     ):
         draw.rectangle([10, 10, 90, 90], dash=dash)
+
+
+def test_negative_width() -> None:
+    im = Image.new("RGB", (W, H))
+    draw = ImageDraw.Draw(im)
+
+    with pytest.raises(ValueError, match="width must be greater than or equal to 0"):
+        draw.arc([10, 10, 90, 90], 0, 180, width=-1)
+
+    with pytest.raises(ValueError, match="width must be greater than or equal to 0"):
+        draw.chord([10, 10, 90, 90], 0, 180, width=-1)
+
+    with pytest.raises(ValueError, match="width must be greater than or equal to 0"):
+        draw.circle((50, 50), 40, width=-1)
+
+    with pytest.raises(ValueError, match="width must be greater than or equal to 0"):
+        draw.ellipse([10, 10, 90, 90], width=-1)
+
+    with pytest.raises(ValueError, match="width must be greater than or equal to 0"):
+        draw.line([(10, 50), (90, 50)], width=-1)
+
+    with pytest.raises(ValueError, match="width must be greater than or equal to 0"):
+        draw.pieslice([10, 10, 90, 90], 0, 180, width=-1)
+
+    with pytest.raises(ValueError, match="width must be greater than or equal to 0"):
+        draw.polygon([(10, 10), (90, 10), (90, 90)], width=-1)
+
+    with pytest.raises(ValueError, match="width must be greater than or equal to 0"):
+        draw.rectangle([10, 10, 90, 90], width=-1)
+
+    with pytest.raises(ValueError, match="width must be greater than or equal to 0"):
+        draw.regular_polygon((50, 50, 40), 5, width=-1)
+
+    with pytest.raises(ValueError, match="width must be greater than or equal to 0"):
+        draw.rounded_rectangle([10, 10, 90, 90], radius=10, width=-1)

@@ -388,3 +388,15 @@ When opening a QOI image with an sRGB colorspace, ``colorspace`` is now set to
 ``"sRGB"`` in :py:attr:`~PIL.Image.Image.info`. When saving a QOI image without
 specifying a colorspace, the colorspace of the original QOI image will now be
 preserved, instead of always being written as all channels being linear.
+
+ImageDraw negative width
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+:py:meth:`.ImageDraw.arc`, :py:meth:`.ImageDraw.chord`,
+:py:meth:`.ImageDraw.circle`, :py:meth:`.ImageDraw.ellipse`,
+:py:meth:`.ImageDraw.line`, :py:meth:`.ImageDraw.pieslice`,
+:py:meth:`.ImageDraw.polygon`, :py:meth:`.ImageDraw.rectangle`,
+:py:meth:`.ImageDraw.regular_polygon` and
+:py:meth:`.ImageDraw.rounded_rectangle` now raise :py:exc:`ValueError` for a
+negative ``width``. Previously, a negative width was silently ignored by some
+methods and drew a thick line or filled shape in others.
