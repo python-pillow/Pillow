@@ -1129,18 +1129,21 @@ class PngImageFile(ImageFile.SeekableImageFile):
                         self._crop(self._prev_im, self.dispose_extent), updated
                     )
                     mask = None
-                elif self.im.mode == "RGB" and "transparency" in self.info:
-                    mask = updated.convert_transparent(
-                        "RGBA", self.info["transparency"]
-                    )
-                else:
-                    if self.im.mode == "P" and "transparency" in self.info:
+                elif self.im.mode == "P":
+                    if "transparency" in self.info:
                         t = self.info["transparency"]
                         if isinstance(t, bytes):
                             updated.putpalettealphas(t)
                         elif isinstance(t, int):
                             updated.putpalettealpha(t)
                     mask = updated.convert("RGBA")
+                elif "transparency" in self.info:
+                    # I;16 images can only be pasted with a single band mask
+                    mask = updated.convert_transparent(
+                        "RGBA", self.info["transparency"]
+                    ).getband(3)
+                else:
+                    mask = None
                 if self.dispose_op == Disposal.OP_PREVIOUS:
                     # Keep the previous image unchanged for disposal
                     self.im = self._prev_im.copy()
