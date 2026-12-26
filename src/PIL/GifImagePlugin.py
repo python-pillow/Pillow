@@ -573,7 +573,7 @@ def _normalize_palette(
     else:
         optimized_palette_colors = _get_optimize(im, info)
         if optimized_palette_colors is not None:
-            im = im.remap_palette(optimized_palette_colors, source_palette)
+            im = im.remap_palette(optimized_palette_colors)
             if "transparency" in info:
                 try:
                     info["transparency"] = optimized_palette_colors.index(
