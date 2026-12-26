@@ -46,14 +46,13 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
 
 
 def _save_all(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
-    append_images = im.encoderinfo.get("append_images", [])
-    if not append_images and not getattr(im, "is_animated", False):
+    im_sequences = [im, *im.encoderinfo.get("append_images", [])]
+    if len(im_sequences) == 1 and not getattr(im, "is_animated", False):
         _save(im, fp, filename)
         return
 
     prev_offset = 0
     offsets: list[int] = []
-    im_sequences = [im, *append_images]
     total = sum(getattr(seq, "n_frames", 1) for seq in im_sequences)
     for im_sequence in im_sequences:
         for im_frame in ImageSequence.Iterator(im_sequence):
