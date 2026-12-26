@@ -64,7 +64,7 @@ class MspImageFile(ImageFile.ImageFile):
         # Header checksum
         checksum = 0
         for i in range(0, 32, 2):
-            checksum = checksum ^ i16(s, i)
+            checksum ^= i16(s, i)
         if checksum != 0:
             msg = "bad MSP checksum"
             raise SyntaxError(msg)
@@ -186,12 +186,11 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
     header[6], header[7] = 1, 1
     header[8], header[9] = im.size
 
+    # XOR of the twelve prior header words
+    # See https://www.fileformat.info/format/mspaint/egff.htm
     checksum = 0
     for h in header:
-        checksum = checksum ^ h
-    # Word 12 is the checksum field: the XOR of the twelve header words
-    # before it. See figure 205 ("DanM" Format) on page 313 of the
-    # references at the top of this file.
+        checksum ^= h
     header[12] = checksum
 
     # header
