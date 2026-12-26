@@ -189,7 +189,10 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
     checksum = 0
     for h in header:
         checksum = checksum ^ h
-    header[12] = checksum  # FIXME: is this the right field?
+    # Word 12 is the checksum field: the XOR of the twelve header words
+    # before it. See figure 205 ("DanM" Format) on page 313 of the
+    # references at the top of this file.
+    header[12] = checksum
 
     # header
     for h in header:
