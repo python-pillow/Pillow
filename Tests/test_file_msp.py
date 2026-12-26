@@ -23,9 +23,12 @@ YA_EXTRA_DIR = "Tests/images/msp"
 def test_sanity(tmp_path: Path) -> None:
     test_file = tmp_path / "temp.msp"
 
-    hopper("1").save(test_file)
+    with pytest.warns(DeprecationWarning, match="MSP image format"):
+        hopper("1").save(test_file)
 
-    with Image.open(test_file) as im:
+    with pytest.warns(DeprecationWarning, match="MSP image format"):
+        im = Image.open(test_file)
+    with im:
         im.load()
         assert im.mode == "1"
         assert im.size == (128, 128)
@@ -39,6 +42,7 @@ def test_invalid_file() -> None:
         MspImagePlugin.MspImageFile(invalid_file)
 
 
+@pytest.mark.filterwarnings("error:MSP image format:DeprecationWarning")
 def test_bad_checksum() -> None:
     # Arrange
     # This was created by forcing Pillow to save with checksum=0
@@ -52,14 +56,18 @@ def test_bad_checksum() -> None:
 def test_open_windows_v1() -> None:
     # Arrange
     # Act
-    with Image.open(TEST_FILE) as im:
+    with pytest.warns(DeprecationWarning, match="MSP image format"):
+        im = Image.open(TEST_FILE)
+    with im:
         # Assert
         assert_image_equal(im, hopper("1"))
         assert isinstance(im, MspImagePlugin.MspImageFile)
 
 
 def _assert_file_image_equal(source_path: str, target_path: str) -> None:
-    with Image.open(source_path) as im:
+    with pytest.warns(DeprecationWarning, match="MSP image format"):
+        im = Image.open(source_path)
+    with im:
         assert_image_equal_tofile(im, target_path)
 
 
@@ -99,11 +107,15 @@ def test_rle_row_width() -> None:
     rows = [b"\x00" + bytes([width]) + b"\x00"] + [b"\x00\x02\xff"] * (height - 1)
     rowmap = b"".join(struct.pack("<H", len(row)) for row in rows)
 
-    with Image.open(BytesIO(bytes(header) + rowmap + b"".join(rows))) as im:
+    data = BytesIO(bytes(header) + rowmap + b"".join(rows))
+    with pytest.warns(DeprecationWarning, match="MSP image format"):
+        im = Image.open(data)
+    with im:
         assert im.getpixel((0, 0)) == 0
         assert im.getpixel((0, 1)) == 255
 
 
+@pytest.mark.filterwarnings("error:MSP image format:DeprecationWarning")
 def test_cannot_save_wrong_mode(tmp_path: Path) -> None:
     # Arrange
     im = hopper()

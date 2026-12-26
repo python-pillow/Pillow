@@ -60,6 +60,16 @@ Image.putpixel 'value' lists
 for assigning RGB and RGBA values to ``P`` and ``PA`` images. This has been deprecated,
 and will be removed in Pillow 15 (2028-10-15). Use tuples instead.
 
+MSP image format
+^^^^^^^^^^^^^^^^
+
+.. deprecated:: 13.1.0
+
+Support for reading and writing Microsoft Paint (MSP) images is deprecated and
+will be removed in Pillow 15 (2028-10-15). Convert existing MSP images to a supported
+format such as PNG. Applications that need to keep reading or writing MSP files
+can register an :ref:`external image plugin <image-plugins>`.
+
 Removed features
 ----------------
 

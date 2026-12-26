@@ -94,7 +94,9 @@ class TestImageFile:
         assert_image_equal(im1.convert("RGB"), im2.convert("RGB"))
         with pytest.warns(DeprecationWarning, match="IM image format"):
             assert_image_equal(*roundtrip("IM"))
-        assert_image_equal(*roundtrip("MSP"))
+        with pytest.warns(DeprecationWarning, match="MSP image format"):
+            im1, im2 = roundtrip("MSP")
+        assert_image_equal(im1, im2)
         if features.check("zlib"):
             # force multiple blocks in PNG driver
             monkeypatch.setattr(ImageFile, "MAXBLOCK", 8192)
