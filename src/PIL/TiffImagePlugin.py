@@ -2456,11 +2456,11 @@ def _save_all(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
     if not hasattr(im, "n_frames") and not append_images:
         return _save(im, fp, filename)
 
-    cur_idx = im.tell()
-    try:
-        with AppendingTiffWriter(fp) as tf:
-            for ims in [im] + append_images:
-                encoderinfo = ims._attach_default_encoderinfo(im)
+    with AppendingTiffWriter(fp) as tf:
+        for ims in [im] + append_images:
+            cur_idx = ims.tell()
+            encoderinfo = ims._attach_default_encoderinfo(im)
+            try:
                 if not hasattr(ims, "encoderconfig"):
                     ims.encoderconfig = ()
                 nfr = getattr(ims, "n_frames", 1)
@@ -2470,9 +2470,9 @@ def _save_all(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
                     ims.load()
                     _save(ims, tf, filename)
                     tf.newFrame()
+            finally:
                 ims.encoderinfo = encoderinfo
-    finally:
-        im.seek(cur_idx)
+                ims.seek(cur_idx)
 
 
 #

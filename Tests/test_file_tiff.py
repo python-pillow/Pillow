@@ -947,6 +947,29 @@ class TestFileTiff:
         with pytest.raises(OSError, match="cannot write RGBA palette as TIFF"):
             im.save(outfile)
 
+    def test_save_all_restores_appended_frame(self) -> None:
+        out = BytesIO()
+        with Image.open("Tests/images/multipage.tiff") as im:
+            im.seek(1)
+            hopper().save(out, "TIFF", save_all=True, append_images=[im])
+            assert im.tell() == 1
+
+        with Image.open(out) as saved:
+            assert isinstance(saved, TiffImagePlugin.TiffImageFile)
+            assert saved.n_frames == 4
+
+    def test_save_all_restores_appended_encoderinfo_on_error(self) -> None:
+        im = Image.new("P", (1, 1))
+        im.putpalette([255, 0, 0, 128], "RGBA")
+        im.encoderinfo = {"compress_level": 1}
+
+        with pytest.raises(OSError, match="cannot write RGBA palette as TIFF"):
+            hopper().save(
+                BytesIO(), "TIFF", save_all=True, append_images=[im], dpi=(144, 144)
+            )
+
+        assert im.encoderinfo == {"compress_level": 1}
+
     def test_tiff_save_all(self) -> None:
         mp = BytesIO()
         with Image.open("Tests/images/multipage.tiff") as im:
