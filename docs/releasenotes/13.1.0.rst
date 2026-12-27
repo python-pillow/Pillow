@@ -388,3 +388,10 @@ When opening a QOI image with an sRGB colorspace, ``colorspace`` is now set to
 ``"sRGB"`` in :py:attr:`~PIL.Image.Image.info`. When saving a QOI image without
 specifying a colorspace, the colorspace of the original QOI image will now be
 preserved, instead of always being written as all channels being linear.
+
+TGA transparency in incremental parsing
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+:py:class:`~PIL.ImageFile.Parser` now honors the alpha information in TGA files
+even when the footer arrives after the pixel data. Previously, opaque images
+could appear transparent depending on the chunk size.
