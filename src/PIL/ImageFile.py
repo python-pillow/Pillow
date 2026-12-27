@@ -325,9 +325,15 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
         # decoder buffer is allocated for the new size or extents.
         Image._decompression_bomb_check(self.size, error_only=True)
         for tile in self.tile:
-            if tile.extents is not None:
+            if tile.extents is None:
+                continue
+            try:
                 x0, y0, x1, y1 = tile.extents
-                Image._decompression_bomb_check((x1 - x0, y1 - y0), error_only=True)
+                size = x1 - x0, y1 - y0
+            except (TypeError, ValueError):
+                # The decoder raises an error for invalid extents
+                continue
+            Image._decompression_bomb_check(size, error_only=True)
 
     def load(self) -> Image.core.PixelAccess | None:
         """Load image data based on tile list"""

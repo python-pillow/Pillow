@@ -227,7 +227,7 @@ def test_cover_decompression_bomb(monkeypatch: pytest.MonkeyPatch) -> None:
 
     # But if the image has the same aspect ratio as the requested size,
     # then this will be the size the user asked for, so allow it
-    im = hopper()
+    im = hopper("RGB")
     monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 10)
     assert ImageOps.cover(im, (64, 64)).size == (64, 64)
 
