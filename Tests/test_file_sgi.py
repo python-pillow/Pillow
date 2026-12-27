@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from io import BytesIO
+from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -12,10 +14,6 @@ from .helper import (
     assert_image_similar,
     hopper,
 )
-
-TYPE_CHECKING = False
-if TYPE_CHECKING:
-    from pathlib import Path
 
 
 def test_rgb() -> None:
@@ -59,6 +57,25 @@ def test_rle() -> None:
 
     with Image.open(test_file) as im:
         assert_image_equal_tofile(im, "Tests/images/hopper.rgb")
+
+
+def test_replace_stream_during_decode() -> None:
+    data = Path("Tests/images/hopper.sgi").read_bytes()
+    with Image.open(BytesIO(data)) as expected:
+        tile = expected.tile[0]
+        decoder = Image._getdecoder(expected.mode, tile.codec_name, tile.args)
+        im = Image.new(expected.mode, expected.size)
+        decoder.setimage(im.im)
+
+        class Stream(BytesIO):
+            def seek(self, *args: Any) -> int:
+                # The remaining callbacks must still read the original stream.
+                decoder.setfd(BytesIO())
+                return super().seek(*args)
+
+        decoder.setfd(Stream(data))
+        decoder.decode(b"")
+        assert_image_equal(im, expected)
 
 
 def test_rle16() -> None:

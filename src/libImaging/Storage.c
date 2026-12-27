@@ -234,9 +234,9 @@ ImagingNewPrologueSubtype(const ModeID mode, int xsize, int ysize, int size) {
     }
 
     // UNDONE -- not accurate for arrow
-    MUTEX_LOCK(&ImagingDefaultArena.mutex);
+    SHARED_MUTEX_LOCK(&ImagingDefaultArena.mutex);
     ImagingDefaultArena.stats_new_count += 1;
-    MUTEX_UNLOCK(&ImagingDefaultArena.mutex);
+    SHARED_MUTEX_UNLOCK(&ImagingDefaultArena.mutex);
 
     return im;
 }
@@ -248,20 +248,40 @@ ImagingNewPrologue(const ModeID mode, int xsize, int ysize) {
     );
 }
 
+/* GC traversal must be able to check for other owners without taking
+   the image lock. Arrow arrays can outlive the Python image. */
+void
+ImagingRetain(Imaging im) {
+#ifdef _MSC_VER
+    InterlockedIncrement((LONG *)&im->refcount);
+#else
+    __atomic_add_fetch(&im->refcount, 1, __ATOMIC_RELAXED);
+#endif
+}
+
+int
+ImagingIsShared(Imaging im) {
+#ifdef _MSC_VER
+    return InterlockedCompareExchange((LONG *)&im->refcount, 0, 0) > 1;
+#else
+    return __atomic_load_n(&im->refcount, __ATOMIC_ACQUIRE) > 1;
+#endif
+}
+
 void
 ImagingDelete(Imaging im) {
     if (!im) {
         return;
     }
 
-    MUTEX_LOCK(&im->mutex);
-    im->refcount--;
-
-    if (im->refcount > 0) {
-        MUTEX_UNLOCK(&im->mutex);
+#ifdef _MSC_VER
+    int remaining = InterlockedDecrement((LONG *)&im->refcount);
+#else
+    int remaining = __atomic_sub_fetch(&im->refcount, 1, __ATOMIC_ACQ_REL);
+#endif
+    if (remaining > 0) {
         return;
     }
-    MUTEX_UNLOCK(&im->mutex);
 
     if (im->palette) {
         ImagingPaletteDelete(im->palette);
@@ -297,7 +317,7 @@ struct ImagingMemoryArena ImagingDefaultArena = {
     0,
     0,  // Stats
     0,  // use_block_allocator
-#ifdef Py_GIL_DISABLED
+#ifdef IMAGING_SHARED_MUTEX
     {0},
 #endif
 };
@@ -331,9 +351,9 @@ ImagingMemorySetBlocksMax(ImagingMemoryArena arena, int blocks_max) {
 
 void
 ImagingMemorySetBlockAllocator(ImagingMemoryArena arena, int use_block_allocator) {
-    MUTEX_LOCK(&arena->mutex);
+    SHARED_MUTEX_LOCK(&arena->mutex);
     arena->use_block_allocator = use_block_allocator;
-    MUTEX_UNLOCK(&arena->mutex);
+    SHARED_MUTEX_UNLOCK(&arena->mutex);
 }
 
 void
@@ -401,21 +421,26 @@ memory_return_block(ImagingMemoryArena arena, ImagingMemoryBlock block) {
     }
 }
 
+/* Called with the arena locked, including on partial allocation failure. */
 static void
-ImagingDestroyArray(Imaging im) {
-    if (im->blocks) {
-        MUTEX_LOCK(&ImagingDefaultArena.mutex);
-        for (int y = 0; y < im->blocks_count; y++) {
-            if (im->blocks[y].ptr) {
-                memory_return_block(&ImagingDefaultArena, im->blocks[y]);
-            }
+return_blocks(Imaging im, ImagingMemoryArena arena) {
+    for (int y = 0; y < im->blocks_count; y++) {
+        if (im->blocks[y].ptr) {
+            memory_return_block(arena, im->blocks[y]);
         }
-        MUTEX_UNLOCK(&ImagingDefaultArena.mutex);
-        free(im->blocks);
     }
+    free(im->blocks);
+    im->blocks = NULL;
 }
 
-Imaging
+static void
+ImagingDestroyArray(Imaging im) {
+    SHARED_MUTEX_LOCK(&ImagingDefaultArena.mutex);
+    return_blocks(im, &ImagingDefaultArena);
+    SHARED_MUTEX_UNLOCK(&ImagingDefaultArena.mutex);
+}
+
+static Imaging
 ImagingAllocateArray(Imaging im, ImagingMemoryArena arena, int dirty, int block_size) {
     int y, line_in_block, current_block;
     ImagingMemoryBlock block = {NULL, 0};
@@ -438,14 +463,14 @@ ImagingAllocateArray(Imaging im, ImagingMemoryArena arena, int dirty, int block_
      * exceeds INT32_MAX. */
     int64_t blocks_count = ((int64_t)im->ysize + lines_per_block - 1) / lines_per_block;
     if (blocks_count > INT32_MAX) {
-        return (Imaging)ImagingError_MemoryError();
+        return NULL;
     }
 
     /* One extra pointer is always NULL */
     im->blocks_count = (int)blocks_count;
     im->blocks = calloc(sizeof(*im->blocks), (size_t)blocks_count + 1);
     if (!im->blocks) {
-        return (Imaging)ImagingError_MemoryError();
+        return NULL;
     }
 
     /* Allocate image as an array of lines */
@@ -461,8 +486,8 @@ ImagingAllocateArray(Imaging im, ImagingMemoryArena arena, int dirty, int block_
             required = lines_remaining * aligned_linesize + arena->alignment - 1;
             block = memory_get_block(arena, required, dirty);
             if (!block.ptr) {
-                ImagingDestroyArray(im);
-                return (Imaging)ImagingError_MemoryError();
+                return_blocks(im, arena);
+                return NULL;
             }
             im->blocks[current_block] = block;
             /* Bulletproof code from libc _int_memalign */
@@ -606,36 +631,34 @@ ImagingNewInternal(const ModeID mode, int xsize, int ysize, int dirty) {
         return NULL;
     }
 
-    MUTEX_LOCK(&ImagingDefaultArena.mutex);
+    SHARED_MUTEX_LOCK(&ImagingDefaultArena.mutex);
     Imaging tmp = ImagingAllocateArray(
         im, &ImagingDefaultArena, dirty, ImagingDefaultArena.block_size
     );
-    MUTEX_UNLOCK(&ImagingDefaultArena.mutex);
+    SHARED_MUTEX_UNLOCK(&ImagingDefaultArena.mutex);
     if (tmp) {
         return im;
     }
 
-    PyErr_Clear();
-
     // Try to allocate the image once more with smallest possible block size
-    MUTEX_LOCK(&ImagingDefaultArena.mutex);
+    SHARED_MUTEX_LOCK(&ImagingDefaultArena.mutex);
     tmp = ImagingAllocateArray(im, &ImagingDefaultArena, dirty, IMAGING_PAGE_SIZE);
-    MUTEX_UNLOCK(&ImagingDefaultArena.mutex);
+    SHARED_MUTEX_UNLOCK(&ImagingDefaultArena.mutex);
     if (tmp) {
         return im;
     }
 
     ImagingDelete(im);
-    return NULL;
+    return (Imaging)ImagingError_MemoryError();
 }
 
 Imaging
 ImagingNew(const ModeID mode, int xsize, int ysize) {
     int use_block_allocator;
 
-    MUTEX_LOCK(&ImagingDefaultArena.mutex);
+    SHARED_MUTEX_LOCK(&ImagingDefaultArena.mutex);
     use_block_allocator = ImagingDefaultArena.use_block_allocator;
-    MUTEX_UNLOCK(&ImagingDefaultArena.mutex);
+    SHARED_MUTEX_UNLOCK(&ImagingDefaultArena.mutex);
 
     if (use_block_allocator) {
         return ImagingNewBlock(mode, xsize, ysize);
@@ -647,9 +670,9 @@ Imaging
 ImagingNewDirty(const ModeID mode, int xsize, int ysize) {
     int use_block_allocator;
 
-    MUTEX_LOCK(&ImagingDefaultArena.mutex);
+    SHARED_MUTEX_LOCK(&ImagingDefaultArena.mutex);
     use_block_allocator = ImagingDefaultArena.use_block_allocator;
-    MUTEX_UNLOCK(&ImagingDefaultArena.mutex);
+    SHARED_MUTEX_UNLOCK(&ImagingDefaultArena.mutex);
 
     if (use_block_allocator) {
         return ImagingNewBlock(mode, xsize, ysize);

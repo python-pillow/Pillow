@@ -526,6 +526,72 @@ _decodeStrip(
     return 0;
 }
 
+#ifdef TIFFLIB_AT_LEAST /* libtiff 4.5.0 */
+static int
+ignore_warning(
+    TIFF *tiff, void *data, const char *module, const char *fmt, va_list args
+) {
+    return 1;
+}
+#endif
+
+TIFF *
+ImagingLibTiffOpen(
+    ImagingCodecState state, const char *filename, const char *mode, TIFFMapFileProc map
+) {
+    TIFFSTATE *clientstate = (TIFFSTATE *)state->context;
+    TIFF *tiff;
+    /* Never change libtiff's process-wide handlers. Older versions do not
+       support suppressing warnings on a single handle. */
+#ifdef TIFFLIB_AT_LEAST
+    TIFFOpenOptions *options = TIFFOpenOptionsAlloc();
+    if (!options) {
+        state->errcode = IMAGING_CODEC_MEMORY;
+        return NULL;
+    }
+    TIFFOpenOptionsSetWarningHandlerExtR(options, ignore_warning, NULL);
+#endif
+
+    if (clientstate->fp) {
+#ifdef TIFFLIB_AT_LEAST
+        tiff = TIFFFdOpenExt(fd_to_tiff_fd(clientstate->fp), filename, mode, options);
+#else
+        tiff = TIFFFdOpen(fd_to_tiff_fd(clientstate->fp), filename, mode);
+#endif
+    } else {
+        // Open from string
+#ifdef TIFFLIB_AT_LEAST
+        tiff = TIFFClientOpenExt(
+#else
+        tiff = TIFFClientOpen(
+#endif
+            filename,
+            mode,
+            (thandle_t)clientstate,
+            _tiffReadProc,
+            _tiffWriteProc,
+            _tiffSeekProc,
+            _tiffCloseProc,
+            _tiffSizeProc,
+            map,
+#ifdef TIFFLIB_AT_LEAST
+            _tiffUnmapProc,
+            options
+#else
+            _tiffUnmapProc
+#endif
+        );
+    }
+#ifdef TIFFLIB_AT_LEAST
+    TIFFOpenOptionsFree(options);
+#endif
+
+    if (!tiff) {
+        state->errcode = IMAGING_CODEC_BROKEN;
+    }
+    return tiff;
+}
+
 int
 ImagingLibTiffDecode(
     Imaging im, ImagingCodecState state, UINT8 *buffer, Py_ssize_t bytes
@@ -553,30 +619,11 @@ ImagingLibTiffDecode(
     clientstate->data = (tdata_t)buffer;
     clientstate->flrealloc = 0;
 
-    TIFFSetWarningHandler(NULL);
-    TIFFSetWarningHandlerExt(NULL);
-
     if (clientstate->fp) {
         lseek(clientstate->fp, 0, SEEK_SET);  // Sometimes, I get it set to the end.
-        tiff = TIFFFdOpen(fd_to_tiff_fd(clientstate->fp), filename, mode);
-    } else {
-        // Open from string
-        tiff = TIFFClientOpen(
-            filename,
-            mode,
-            (thandle_t)clientstate,
-            _tiffReadProc,
-            _tiffWriteProc,
-            _tiffSeekProc,
-            _tiffCloseProc,
-            _tiffSizeProc,
-            _tiffMapProc,
-            _tiffUnmapProc
-        );
     }
-
+    tiff = ImagingLibTiffOpen(state, filename, mode, _tiffMapProc);
     if (!tiff) {
-        state->errcode = IMAGING_CODEC_BROKEN;
         return -1;
     }
 

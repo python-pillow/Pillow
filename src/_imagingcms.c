@@ -28,9 +28,9 @@ https://www.cazabon.com\n\
 
 #define PY_SSIZE_T_CLEAN
 #include <Python.h>  // Include before wchar.h so _GNU_SOURCE is set
+#include "pytypes.h"
 #include "thirdparty/pythoncapi_compat.h"
 #include <wchar.h>
-#include <datetime.h>
 
 #include <lcms2.h>
 #include "libImaging/Imaging.h"
@@ -72,22 +72,25 @@ https://www.cazabon.com\n\
 /* -------------------------------------------------------------------- */
 /* wrapper classes */
 
+typedef struct {
+    PyTypeObject *profile_type;
+    PyTypeObject *transform_type;
+    PyObject *datetime;
+} CmsState;
+
 /* a profile represents the ICC characteristics for a specific device */
 
 typedef struct {
     PyObject_HEAD cmsHPROFILE profile;
 } CmsProfileObject;
 
-static PyTypeObject CmsProfile_Type;
-
-#define CmsProfile_Check(op) (Py_TYPE(op) == &CmsProfile_Type)
-
 static PyObject *
-cms_profile_new(cmsHPROFILE profile) {
+cms_profile_new(PyTypeObject *type, cmsHPROFILE profile) {
     CmsProfileObject *self;
 
-    self = PyObject_New(CmsProfileObject, &CmsProfile_Type);
+    self = PIL_alloc(type);
     if (!self) {
+        cmsCloseProfile(profile);
         return NULL;
     }
 
@@ -98,6 +101,7 @@ cms_profile_new(cmsHPROFILE profile) {
 
 static PyObject *
 cms_profile_open(PyObject *self, PyObject *args) {
+    CmsState *state = PyModule_GetState(self);
     cmsHPROFILE hProfile;
 
     char *sProfile;
@@ -111,11 +115,12 @@ cms_profile_open(PyObject *self, PyObject *args) {
         return NULL;
     }
 
-    return cms_profile_new(hProfile);
+    return cms_profile_new(state->profile_type, hProfile);
 }
 
 static PyObject *
 cms_profile_frombytes(PyObject *self, PyObject *args) {
+    CmsState *state = PyModule_GetState(self);
     cmsHPROFILE hProfile;
 
     char *pProfile;
@@ -130,11 +135,12 @@ cms_profile_frombytes(PyObject *self, PyObject *args) {
         return NULL;
     }
 
-    return cms_profile_new(hProfile);
+    return cms_profile_new(state->profile_type, hProfile);
 }
 
 static PyObject *
 cms_profile_tobytes(PyObject *self, PyObject *args) {
+    CmsState *state = PyModule_GetState(self);
     char *pProfile = NULL;
     cmsUInt32Number nProfile;
     PyObject *CmsProfile;
@@ -142,7 +148,7 @@ cms_profile_tobytes(PyObject *self, PyObject *args) {
     cmsHPROFILE *profile;
 
     PyObject *ret;
-    if (!PyArg_ParseTuple(args, "O!", &CmsProfile_Type, &CmsProfile)) {
+    if (!PyArg_ParseTuple(args, "O!", state->profile_type, &CmsProfile)) {
         return NULL;
     }
 
@@ -173,8 +179,9 @@ cms_profile_tobytes(PyObject *self, PyObject *args) {
 
 static void
 cms_profile_dealloc(CmsProfileObject *self) {
+    PyObject_GC_UnTrack(self);
     (void)cmsCloseProfile(self->profile);
-    PyObject_Del(self);
+    PIL_free(self);
 }
 
 /* a transform represents the mapping between two profiles */
@@ -185,16 +192,15 @@ typedef struct {
     ModeID out_mode;
 } CmsTransformObject;
 
-static PyTypeObject CmsTransform_Type;
-
-#define CmsTransform_Check(op) (Py_TYPE(op) == &CmsTransform_Type)
-
 static PyObject *
-cms_transform_new(cmsHTRANSFORM transform, ModeID in_mode, ModeID out_mode) {
+cms_transform_new(
+    PyTypeObject *type, cmsHTRANSFORM transform, ModeID in_mode, ModeID out_mode
+) {
     CmsTransformObject *self;
 
-    self = PyObject_New(CmsTransformObject, &CmsTransform_Type);
+    self = PIL_alloc(type);
     if (!self) {
+        cmsDeleteTransform(transform);
         return NULL;
     }
 
@@ -207,8 +213,9 @@ cms_transform_new(cmsHTRANSFORM transform, ModeID in_mode, ModeID out_mode) {
 
 static void
 cms_transform_dealloc(CmsTransformObject *self) {
+    PyObject_GC_UnTrack(self);
     cmsDeleteTransform(self->transform);
-    PyObject_Del(self);
+    PIL_free(self);
 }
 
 /* -------------------------------------------------------------------- */
@@ -441,6 +448,7 @@ _buildProofTransform(
 
 static PyObject *
 buildTransform(PyObject *self, PyObject *args) {
+    CmsState *state = PyModule_GetState(self);
     CmsProfileObject *pInputProfile;
     CmsProfileObject *pOutputProfile;
     char *sInMode;
@@ -453,9 +461,9 @@ buildTransform(PyObject *self, PyObject *args) {
     if (!PyArg_ParseTuple(
             args,
             "O!O!ss|ii:buildTransform",
-            &CmsProfile_Type,
+            state->profile_type,
             &pInputProfile,
-            &CmsProfile_Type,
+            state->profile_type,
             &pOutputProfile,
             &sInMode,
             &sOutMode,
@@ -478,11 +486,14 @@ buildTransform(PyObject *self, PyObject *args) {
         return NULL;
     }
 
-    return cms_transform_new(transform, findModeID(sInMode), findModeID(sOutMode));
+    return cms_transform_new(
+        state->transform_type, transform, findModeID(sInMode), findModeID(sOutMode)
+    );
 }
 
 static PyObject *
 buildProofTransform(PyObject *self, PyObject *args) {
+    CmsState *state = PyModule_GetState(self);
     CmsProfileObject *pInputProfile;
     CmsProfileObject *pOutputProfile;
     CmsProfileObject *pProofProfile;
@@ -497,11 +508,11 @@ buildProofTransform(PyObject *self, PyObject *args) {
     if (!PyArg_ParseTuple(
             args,
             "O!O!O!ss|iii:buildProofTransform",
-            &CmsProfile_Type,
+            state->profile_type,
             &pInputProfile,
-            &CmsProfile_Type,
+            state->profile_type,
             &pOutputProfile,
-            &CmsProfile_Type,
+            state->profile_type,
             &pProofProfile,
             &sInMode,
             &sOutMode,
@@ -527,7 +538,9 @@ buildProofTransform(PyObject *self, PyObject *args) {
         return NULL;
     }
 
-    return cms_transform_new(transform, findModeID(sInMode), findModeID(sOutMode));
+    return cms_transform_new(
+        state->transform_type, transform, findModeID(sInMode), findModeID(sOutMode)
+    );
 }
 
 static PyObject *
@@ -582,6 +595,7 @@ cms_transform_apply(CmsTransformObject *self, PyObject *args) {
 
 static PyObject *
 createProfile(PyObject *self, PyObject *args) {
+    CmsState *state = PyModule_GetState(self);
     char *sColorSpace;
     cmsHPROFILE hProfile;
     cmsFloat64Number dColorTemp = 0.0;
@@ -620,7 +634,7 @@ createProfile(PyObject *self, PyObject *args) {
         return NULL;
     }
 
-    return cms_profile_new(hProfile);
+    return cms_profile_new(state->profile_type, hProfile);
 }
 
 /* -------------------------------------------------------------------- */
@@ -1057,7 +1071,10 @@ cms_profile_getattr_creation_date(CmsProfileObject *self, void *closure) {
         Py_RETURN_NONE;
     }
 
-    return PyDateTime_FromDateAndTime(
+    CmsState *state = PyType_GetModuleState(Py_TYPE(self));
+    return PyObject_CallFunction(
+        state->datetime,
+        "iiiiiii",
         1900 + ct.tm_year,
         ct.tm_mon + 1,
         ct.tm_mday,
@@ -1443,24 +1460,61 @@ static struct PyGetSetDef cms_profile_getsetters[] = {
     {NULL}
 };
 
-static PyTypeObject CmsProfile_Type = {
-    PyVarObject_HEAD_INIT(NULL, 0).tp_name = "PIL.ImageCms.core.CmsProfile",
-    .tp_basicsize = sizeof(CmsProfileObject),
-    .tp_dealloc = (destructor)cms_profile_dealloc,
-    .tp_methods = cms_profile_methods,
-    .tp_getset = cms_profile_getsetters,
+static PyType_Slot CmsProfile_slots[] = {
+    {Py_tp_dealloc, cms_profile_dealloc},
+    {Py_tp_traverse, PIL_traverse},
+    {Py_tp_methods, cms_profile_methods},
+    {Py_tp_getset, cms_profile_getsetters},
+    {0, NULL}
+};
+
+static PyType_Spec CmsProfile_spec = {
+    .name = "PIL.ImageCms.core.CmsProfile",
+    .basicsize = sizeof(CmsProfileObject),
+    .flags = PIL_TYPE_FLAGS,
+    .slots = CmsProfile_slots,
 };
 
 static struct PyMethodDef cms_transform_methods[] = {
     {"apply", (PyCFunction)cms_transform_apply, 1}, {NULL, NULL} /* sentinel */
 };
 
-static PyTypeObject CmsTransform_Type = {
-    PyVarObject_HEAD_INIT(NULL, 0).tp_name = "PIL.ImageCms.core.CmsTransform",
-    .tp_basicsize = sizeof(CmsTransformObject),
-    .tp_dealloc = (destructor)cms_transform_dealloc,
-    .tp_methods = cms_transform_methods,
+static PyType_Slot CmsTransform_slots[] = {
+    {Py_tp_dealloc, cms_transform_dealloc},
+    {Py_tp_traverse, PIL_traverse},
+    {Py_tp_methods, cms_transform_methods},
+    {0, NULL}
 };
+
+static PyType_Spec CmsTransform_spec = {
+    .name = "PIL.ImageCms.core.CmsTransform",
+    .basicsize = sizeof(CmsTransformObject),
+    .flags = PIL_TYPE_FLAGS,
+    .slots = CmsTransform_slots,
+};
+
+static int
+module_traverse(PyObject *module, visitproc visit, void *arg) {
+    CmsState *state = PyModule_GetState(module);
+    Py_VISIT(state->profile_type);
+    Py_VISIT(state->transform_type);
+    Py_VISIT(state->datetime);
+    return 0;
+}
+
+static int
+module_clear(PyObject *module) {
+    CmsState *state = PyModule_GetState(module);
+    Py_CLEAR(state->profile_type);
+    Py_CLEAR(state->transform_type);
+    Py_CLEAR(state->datetime);
+    return 0;
+}
+
+static void
+module_free(void *module) {
+    module_clear((PyObject *)module);
+}
 
 static int
 setup_module(PyObject *m) {
@@ -1468,17 +1522,29 @@ setup_module(PyObject *m) {
     PyObject *v;
     int vn;
 
-    /* Ready object types */
-    if (PyType_Ready(&CmsProfile_Type) < 0 || PyType_Ready(&CmsTransform_Type) < 0) {
+    CmsState *state = PyModule_GetState(m);
+    if (PIL_create_type(m, &state->profile_type, &CmsProfile_spec) < 0) {
+        return -1;
+    }
+    if (PIL_create_type(m, &state->transform_type, &CmsTransform_spec) < 0) {
         return -1;
     }
 
-    if (PyModule_AddObjectRef(m, "CmsProfile", (PyObject *)&CmsProfile_Type) < 0 ||
-        PyModule_AddObjectRef(m, "CmsTransform", (PyObject *)&CmsTransform_Type) < 0) {
+    if (PyModule_AddType(m, state->profile_type) < 0 ||
+        PyModule_AddType(m, state->transform_type) < 0) {
         return -1;
     }
 
-    PyDateTime_IMPORT;
+    /* datetime.h caches its C API in a process-wide static pointer. */
+    PyObject *datetime = PyImport_ImportModule("datetime");
+    if (!datetime) {
+        return -1;
+    }
+    state->datetime = PyObject_GetAttrString(datetime, "datetime");
+    Py_DECREF(datetime);
+    if (!state->datetime) {
+        return -1;
+    }
 
     d = PyModule_GetDict(m);
 
@@ -1504,6 +1570,9 @@ setup_module(PyObject *m) {
 
 static PyModuleDef_Slot slots[] = {
     {Py_mod_exec, setup_module},
+#ifdef PILLOW_PER_INTERPRETER_GIL
+    {Py_mod_multiple_interpreters, Py_MOD_PER_INTERPRETER_GIL_SUPPORTED},
+#endif
 #ifdef Py_GIL_DISABLED
     {Py_mod_gil, Py_MOD_GIL_NOT_USED},
 #endif
@@ -1515,8 +1584,12 @@ PyInit__imagingcms(void) {
     static PyModuleDef module_def = {
         PyModuleDef_HEAD_INIT,
         .m_name = "_imagingcms",
+        .m_size = sizeof(CmsState),
         .m_methods = pyCMSdll_methods,
-        .m_slots = slots
+        .m_slots = slots,
+        .m_traverse = module_traverse,
+        .m_clear = module_clear,
+        .m_free = module_free,
     };
 
     return PyModuleDef_Init(&module_def);

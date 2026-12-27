@@ -1,7 +1,11 @@
-#define PY_SSIZE_T_CLEAN
-
-#include <Python.h>
+#include "libImaging/ImPlatform.h"
+#include "pytypes.h"
 #include <avif/avif.h>
+
+typedef struct {
+    PyTypeObject *encoder_type;
+    PyTypeObject *decoder_type;
+} AvifState;
 
 // Encoder type
 typedef struct {
@@ -10,15 +14,11 @@ typedef struct {
     int first_frame;
 } AvifEncoderObject;
 
-static PyTypeObject AvifEncoder_Type;
-
 // Decoder type
 typedef struct {
     PyObject_HEAD avifDecoder *decoder;
     Py_buffer buffer;
 } AvifDecoderObject;
-
-static PyTypeObject AvifDecoder_Type;
 
 static int
 normalize_tiles_log2(int value) {
@@ -216,6 +216,7 @@ _add_codec_specific_options(avifEncoder *encoder, PyObject *opts) {
 // Encoder functions
 PyObject *
 AvifEncoderNew(PyObject *self_, PyObject *args) {
+    AvifState *state = PyModule_GetState(self_);
     unsigned int width, height;
     AvifEncoderObject *self = NULL;
     avifEncoder *encoder = NULL;
@@ -345,7 +346,7 @@ AvifEncoderNew(PyObject *self_, PyObject *args) {
         goto end;
     }
 
-    self = PyObject_New(AvifEncoderObject, &AvifEncoder_Type);
+    self = PIL_alloc(state->encoder_type);
     if (!self) {
         PyErr_SetString(PyExc_RuntimeError, "could not create encoder object");
         error = 1;
@@ -420,9 +421,7 @@ end:
         if (encoder) {
             avifEncoderDestroy(encoder);
         }
-        if (self) {
-            PyObject_Del(self);
-        }
+        Py_XDECREF(self);
         return NULL;
     }
 
@@ -431,13 +430,14 @@ end:
 
 void
 _encoder_dealloc(AvifEncoderObject *self) {
+    PyObject_GC_UnTrack(self);
     if (self->encoder) {
         avifEncoderDestroy(self->encoder);
     }
     if (self->image) {
         avifImageDestroy(self->image);
     }
-    Py_TYPE(self)->tp_free(self);
+    PIL_free(self);
 }
 
 PyObject *
@@ -620,6 +620,7 @@ _encoder_finish(AvifEncoderObject *self, PyObject *args) {
 // Decoder functions
 PyObject *
 AvifDecoderNew(PyObject *self_, PyObject *args) {
+    AvifState *state = PyModule_GetState(self_);
     Py_buffer buffer;
     AvifDecoderObject *self = NULL;
     avifDecoder *decoder;
@@ -640,18 +641,19 @@ AvifDecoderNew(PyObject *self_, PyObject *args) {
         codec = avifCodecChoiceFromName(codec_str);
     }
 
-    self = PyObject_New(AvifDecoderObject, &AvifDecoder_Type);
+    self = PIL_alloc(state->decoder_type);
     if (!self) {
         PyErr_SetString(PyExc_RuntimeError, "could not create decoder object");
         PyBuffer_Release(&buffer);
         return NULL;
     }
 
+    self->buffer = buffer;
     decoder = avifDecoderCreate();
+    self->decoder = decoder;
     if (!decoder) {
         PyErr_SetString(PyExc_MemoryError, "Can't allocate decoder");
-        PyBuffer_Release(&buffer);
-        PyObject_Del(self);
+        Py_DECREF(self);
         return NULL;
     }
     decoder->maxThreads = max_threads;
@@ -670,9 +672,7 @@ AvifDecoderNew(PyObject *self_, PyObject *args) {
             "Setting IO memory failed: %s",
             avifResultToString(result)
         );
-        avifDecoderDestroy(decoder);
-        PyBuffer_Release(&buffer);
-        PyObject_Del(self);
+        Py_DECREF(self);
         return NULL;
     }
 
@@ -683,25 +683,21 @@ AvifDecoderNew(PyObject *self_, PyObject *args) {
             "Failed to decode image: %s",
             avifResultToString(result)
         );
-        avifDecoderDestroy(decoder);
-        PyBuffer_Release(&buffer);
-        PyObject_Del(self);
+        Py_DECREF(self);
         return NULL;
     }
-
-    self->decoder = decoder;
-    self->buffer = buffer;
 
     return (PyObject *)self;
 }
 
 void
 _decoder_dealloc(AvifDecoderObject *self) {
+    PyObject_GC_UnTrack(self);
     if (self->decoder) {
         avifDecoderDestroy(self->decoder);
     }
     PyBuffer_Release(&self->buffer);
-    Py_TYPE(self)->tp_free(self);
+    PIL_free(self);
 }
 
 PyObject *
@@ -880,11 +876,18 @@ static struct PyMethodDef _encoder_methods[] = {
 };
 
 // AvifEncoder type definition
-static PyTypeObject AvifEncoder_Type = {
-    PyVarObject_HEAD_INIT(NULL, 0).tp_name = "AvifEncoder",
-    .tp_basicsize = sizeof(AvifEncoderObject),
-    .tp_dealloc = (destructor)_encoder_dealloc,
-    .tp_methods = _encoder_methods,
+static PyType_Slot AvifEncoder_slots[] = {
+    {Py_tp_dealloc, _encoder_dealloc},
+    {Py_tp_traverse, PIL_traverse},
+    {Py_tp_methods, _encoder_methods},
+    {0, NULL}
+};
+
+static PyType_Spec AvifEncoder_spec = {
+    .name = "PIL._avif.AvifEncoder",
+    .basicsize = sizeof(AvifEncoderObject),
+    .flags = PIL_TYPE_FLAGS,
+    .slots = AvifEncoder_slots,
 };
 
 // AvifDecoder methods
@@ -895,11 +898,25 @@ static struct PyMethodDef _decoder_methods[] = {
 };
 
 // AvifDecoder type definition
-static PyTypeObject AvifDecoder_Type = {
-    PyVarObject_HEAD_INIT(NULL, 0).tp_name = "AvifDecoder",
-    .tp_basicsize = sizeof(AvifDecoderObject),
-    .tp_dealloc = (destructor)_decoder_dealloc,
-    .tp_methods = _decoder_methods,
+static int
+AvifDecoder_traverse(AvifDecoderObject *self, visitproc visit, void *arg) {
+    Py_VISIT(Py_TYPE(self));
+    Py_VISIT(self->buffer.obj);
+    return 0;
+}
+
+static PyType_Slot AvifDecoder_slots[] = {
+    {Py_tp_dealloc, _decoder_dealloc},
+    {Py_tp_traverse, AvifDecoder_traverse},
+    {Py_tp_methods, _decoder_methods},
+    {0, NULL}
+};
+
+static PyType_Spec AvifDecoder_spec = {
+    .name = "PIL._avif.AvifDecoder",
+    .basicsize = sizeof(AvifDecoderObject),
+    .flags = PIL_TYPE_FLAGS,
+    .slots = AvifDecoder_slots,
 };
 
 /* -------------------------------------------------------------------- */
@@ -916,8 +933,33 @@ static PyMethodDef avifMethods[] = {
 };
 
 static int
+module_traverse(PyObject *module, visitproc visit, void *arg) {
+    AvifState *state = PyModule_GetState(module);
+    Py_VISIT(state->encoder_type);
+    Py_VISIT(state->decoder_type);
+    return 0;
+}
+
+static int
+module_clear(PyObject *module) {
+    AvifState *state = PyModule_GetState(module);
+    Py_CLEAR(state->encoder_type);
+    Py_CLEAR(state->decoder_type);
+    return 0;
+}
+
+static void
+module_free(void *module) {
+    module_clear((PyObject *)module);
+}
+
+static int
 setup_module(PyObject *m) {
-    if (PyType_Ready(&AvifDecoder_Type) < 0 || PyType_Ready(&AvifEncoder_Type) < 0) {
+    AvifState *state = PyModule_GetState(m);
+    if (PIL_create_type(m, &state->encoder_type, &AvifEncoder_spec) < 0) {
+        return -1;
+    }
+    if (PIL_create_type(m, &state->decoder_type, &AvifDecoder_spec) < 0) {
         return -1;
     }
 
@@ -934,6 +976,9 @@ setup_module(PyObject *m) {
 
 static PyModuleDef_Slot slots[] = {
     {Py_mod_exec, setup_module},
+#ifdef PILLOW_PER_INTERPRETER_GIL
+    {Py_mod_multiple_interpreters, Py_MOD_PER_INTERPRETER_GIL_SUPPORTED},
+#endif
 #ifdef Py_GIL_DISABLED
     {Py_mod_gil, Py_MOD_GIL_NOT_USED},
 #endif
@@ -945,8 +990,12 @@ PyInit__avif(void) {
     static PyModuleDef module_def = {
         PyModuleDef_HEAD_INIT,
         .m_name = "_avif",
+        .m_size = sizeof(AvifState),
         .m_methods = avifMethods,
-        .m_slots = slots
+        .m_slots = slots,
+        .m_traverse = module_traverse,
+        .m_clear = module_clear,
+        .m_free = module_free,
     };
 
     return PyModuleDef_Init(&module_def);

@@ -29,6 +29,7 @@ from .helper import (
     assert_image_similar_tofile,
     hopper,
     skip_unless_feature,
+    skip_unless_feature_version,
 )
 
 TYPE_CHECKING = False
@@ -699,6 +700,17 @@ class TestFileLibTiff(LibTiffTestCase):
 
         with Image.open(out) as reloaded:
             assert reloaded.info["compression"] == "jpeg"
+
+    @skip_unless_feature_version("libtiff", "4.5.0")
+    def test_save_warnings(
+        self, tmp_path: Path, capfd: pytest.CaptureFixture[str]
+    ) -> None:
+        # Very low JPEG quality can trigger a libtiff warning about coarse
+        # quantization tables. Both ways of opening a TIFF should suppress it.
+        im = hopper("RGB")
+        im.save(tmp_path / "out.tif", compression="jpeg", quality=1)
+        im.save(io.BytesIO(), "TIFF", compression="jpeg", quality=1)
+        assert capfd.readouterr().err == ""
 
     def test_tiff_deflate_compression(self, tmp_path: Path) -> None:
         im = hopper("RGB")

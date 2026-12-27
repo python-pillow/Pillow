@@ -160,8 +160,8 @@ expandrow2(
     return 0;
 }
 
-int
-ImagingSgiRleDecode(Imaging im, ImagingCodecState state, UINT8 *buf, Py_ssize_t bytes) {
+static int
+sgi_rle_decode(Imaging im, ImagingCodecState state, PyObject *fd) {
     UINT8 *ptr;
     SGISTATE *c;
     int err = 0;
@@ -175,11 +175,11 @@ ImagingSgiRleDecode(Imaging im, ImagingCodecState state, UINT8 *buf, Py_ssize_t 
 
     /* Get all data from File descriptor */
     c = (SGISTATE *)state->context;
-    if (_imaging_seek_pyFd(state->fd, 0L, SEEK_END) == -1) {
+    if (_imaging_seek_pyFd(fd, 0L, SEEK_END) == -1) {
         state->errcode = IMAGING_CODEC_UNKNOWN;
         return -1;
     }
-    c->bufsize = _imaging_tell_pyFd(state->fd);
+    c->bufsize = _imaging_tell_pyFd(fd);
     if (c->bufsize == -1) {
         state->errcode = IMAGING_CODEC_UNKNOWN;
         return -1;
@@ -201,8 +201,8 @@ ImagingSgiRleDecode(Imaging im, ImagingCodecState state, UINT8 *buf, Py_ssize_t 
         state->errcode = IMAGING_CODEC_MEMORY;
         return -1;
     }
-    if (_imaging_seek_pyFd(state->fd, SGI_HEADER_SIZE, SEEK_SET) == -1 ||
-        _imaging_read_pyFd(state->fd, (char *)ptr, c->bufsize) != c->bufsize) {
+    if (_imaging_seek_pyFd(fd, SGI_HEADER_SIZE, SEEK_SET) == -1 ||
+        _imaging_read_pyFd(fd, (char *)ptr, c->bufsize) != c->bufsize) {
         free(ptr);
         state->errcode = IMAGING_CODEC_UNKNOWN;
         return -1;
@@ -296,4 +296,16 @@ sgi_finish_decode:;
         return -1;
     }
     return 0;
+}
+
+int
+ImagingSgiRleDecode(Imaging im, ImagingCodecState state, UINT8 *buf, Py_ssize_t bytes) {
+    PyObject *fd = ImagingCodecGetFD(state);
+    if (!fd) {
+        state->errcode = IMAGING_CODEC_CONFIG;
+        return -1;
+    }
+    int result = sgi_rle_decode(im, state, fd);
+    Py_DECREF(fd);
+    return result;
 }

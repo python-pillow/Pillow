@@ -20,6 +20,7 @@
 #include <Python.h>
 
 #include "libImaging/Imaging.h"
+#include "_imaging.h"
 
 /* -------------------------------------------------------------------- */
 /* Class                                                                */
@@ -28,23 +29,11 @@ typedef struct {
     PyObject_HEAD ImagingOutline outline;
 } OutlineObject;
 
-static PyTypeObject OutlineType;
-
-int
-outline_setup(void) {
-    if (PyType_Ready(&OutlineType) < 0) {
-        return -1;
-    }
-    return 0;
-}
-
-#define PyOutline_Check(op) (Py_TYPE(op) == &OutlineType)
-
 static OutlineObject *
-_outline_new(void) {
+_outline_new(PyTypeObject *type) {
     OutlineObject *self;
 
-    self = PyObject_New(OutlineObject, &OutlineType);
+    self = PIL_alloc(type);
     if (self == NULL) {
         return NULL;
     }
@@ -56,13 +45,14 @@ _outline_new(void) {
 
 static void
 _outline_dealloc(OutlineObject *self) {
+    PyObject_GC_UnTrack(self);
     ImagingOutlineDelete(self->outline);
-    PyObject_Del(self);
+    PIL_free(self);
 }
 
 ImagingOutline
-PyOutline_AsOutline(PyObject *outline) {
-    if (PyOutline_Check(outline)) {
+PyOutline_AsOutline(PyTypeObject *type, PyObject *outline) {
+    if (Py_IS_TYPE(outline, type)) {
         return ((OutlineObject *)outline)->outline;
     }
 
@@ -78,7 +68,7 @@ PyOutline_Create(PyObject *self, PyObject *args) {
         return NULL;
     }
 
-    return (PyObject *)_outline_new();
+    return (PyObject *)_outline_new(get_imaging_state(self)->outline_type);
 }
 
 /* -------------------------------------------------------------------- */
@@ -152,9 +142,16 @@ static struct PyMethodDef _outline_methods[] = {
     {NULL, NULL} /* sentinel */
 };
 
-static PyTypeObject OutlineType = {
-    PyVarObject_HEAD_INIT(NULL, 0).tp_name = "Outline",
-    .tp_basicsize = sizeof(OutlineObject),
-    .tp_dealloc = (destructor)_outline_dealloc,
-    .tp_methods = _outline_methods,
+static PyType_Slot Outline_slots[] = {
+    {Py_tp_dealloc, _outline_dealloc},
+    {Py_tp_traverse, PIL_traverse},
+    {Py_tp_methods, _outline_methods},
+    {0, NULL}
+};
+
+PyType_Spec Outline_spec = {
+    .name = "PIL._imaging.Outline",
+    .basicsize = sizeof(OutlineObject),
+    .flags = PIL_TYPE_FLAGS,
+    .slots = Outline_slots,
 };

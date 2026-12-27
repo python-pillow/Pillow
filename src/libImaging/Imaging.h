@@ -105,7 +105,7 @@ struct ImagingMemoryInstance {
     void (*destroy)(Imaging im);
 
     /* arrow */
-    int refcount;              /* Number of arrow arrays that have been allocated */
+    int refcount;              /* Native image owner and any exported Arrow arrays */
     char band_names[4][3];     /* names of bands, max 2 char + null terminator */
     char arrow_band_format[2]; /* single character + null terminator */
 
@@ -172,7 +172,7 @@ typedef struct ImagingMemoryArena {
                                      after retrieving */
     int stats_freed_blocks;       /* Number of freed blocks */
     int use_block_allocator;      /* don't use arena, use block allocator */
-#ifdef Py_GIL_DISABLED
+#ifdef IMAGING_SHARED_MUTEX
     PyMutex mutex;
 #endif
 } *ImagingMemoryArena;
@@ -192,6 +192,10 @@ extern Imaging
 ImagingNew(ModeID mode, int xsize, int ysize);
 extern Imaging
 ImagingNewDirty(const ModeID mode, int xsize, int ysize);
+extern void
+ImagingRetain(Imaging im);
+extern int
+ImagingIsShared(Imaging im);
 extern void
 ImagingDelete(Imaging im);
 
@@ -759,9 +763,16 @@ struct ImagingCodecStateInstance {
     UINT8 *buffer;
     void *context;
     PyObject *fd;
+#ifdef Py_GIL_DISABLED
+    PyMutex fd_mutex;
+#endif
 };
 
 /* Codec read/write python fd */
+extern void
+ImagingCodecSetFD(ImagingCodecState state, PyObject *fd);
+extern PyObject *
+ImagingCodecGetFD(ImagingCodecState state);
 extern Py_ssize_t
 _imaging_read_pyFd(PyObject *fd, char *dest, Py_ssize_t bytes);
 extern Py_ssize_t

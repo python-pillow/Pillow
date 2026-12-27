@@ -44,18 +44,18 @@ j2k_error(const char *msg, void *client_data) {
 
 static OPJ_SIZE_T
 j2k_read(void *p_buffer, OPJ_SIZE_T p_nb_bytes, void *p_user_data) {
-    ImagingCodecState state = (ImagingCodecState)p_user_data;
+    PyObject *fd = p_user_data;
 
-    size_t len = _imaging_read_pyFd(state->fd, p_buffer, p_nb_bytes);
+    size_t len = _imaging_read_pyFd(fd, p_buffer, p_nb_bytes);
 
     return len ? len : (OPJ_SIZE_T)-1;
 }
 
 static OPJ_OFF_T
 j2k_skip(OPJ_OFF_T p_nb_bytes, void *p_user_data) {
-    ImagingCodecState state = (ImagingCodecState)p_user_data;
+    PyObject *fd = p_user_data;
 
-    if (_imaging_seek_pyFd(state->fd, p_nb_bytes, SEEK_CUR) == -1) {
+    if (_imaging_seek_pyFd(fd, p_nb_bytes, SEEK_CUR) == -1) {
         return (OPJ_OFF_T)-1;
     }
 
@@ -646,6 +646,12 @@ j2k_decode_entry(Imaging im, ImagingCodecState state) {
     unsigned n, tile_height, tile_width;
     int subsampling;
 
+    PyObject *fd = ImagingCodecGetFD(state);
+    if (!fd) {
+        state->errcode = IMAGING_CODEC_CONFIG;
+        state->state = J2K_STATE_FAILED;
+        return -1;
+    }
     stream = opj_stream_create(BUFFER_SIZE, OPJ_TRUE);
 
     if (!stream) {
@@ -659,9 +665,9 @@ j2k_decode_entry(Imaging im, ImagingCodecState state) {
 
     /* OpenJPEG 2.0 doesn't have OPJ_VERSION_MAJOR */
 #ifndef OPJ_VERSION_MAJOR
-    opj_stream_set_user_data(stream, state);
+    opj_stream_set_user_data(stream, fd);
 #else
-    opj_stream_set_user_data(stream, state, NULL);
+    opj_stream_set_user_data(stream, fd, NULL);
 
     /* Hack: if we don't know the length, the largest file we can
        possibly support is 4GB.  We can't go larger than this, because
@@ -937,6 +943,7 @@ quick_exit:
     if (stream) {
         opj_stream_destroy(stream);
     }
+    Py_DECREF(fd);
 
     return -1;
 }
