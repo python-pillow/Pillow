@@ -388,3 +388,10 @@ When opening a QOI image with an sRGB colorspace, ``colorspace`` is now set to
 ``"sRGB"`` in :py:attr:`~PIL.Image.Image.info`. When saving a QOI image without
 specifying a colorspace, the colorspace of the original QOI image will now be
 preserved, instead of always being written as all channels being linear.
+
+Multi-page TIFF save options
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+If saving a multi-page TIFF failed, an appended image could retain temporary
+save options and override settings such as ``dpi`` on a later save. Pillow now
+restores the image's original save options even when saving fails.

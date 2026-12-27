@@ -786,6 +786,27 @@ class TestFileLibTiff(LibTiffTestCase):
         with pytest.raises(OSError):
             im.save(out, compression=compression)
 
+    def test_save_all_encoderinfo_after_error(self) -> None:
+        cover = Image.new("1", (16, 16))
+        page = Image.new("RGB", (16, 16))
+        page.encoderinfo = {"icc_profile": b"test"}
+
+        with pytest.raises(OSError):
+            cover.save(
+                io.BytesIO(),
+                "TIFF",
+                save_all=True,
+                append_images=[page],
+                compression="group4",
+                dpi=(72, 72),
+            )
+
+        out = io.BytesIO()
+        page.save(out, "PNG", dpi=(300, 300))
+        with Image.open(out) as reloaded:
+            assert reloaded.info["dpi"] == pytest.approx((300, 300), abs=0.01)
+        assert page.encoderinfo == {"icc_profile": b"test"}
+
     def test_fp_leak(self) -> None:
         im: ImageFile.ImageFile | None = Image.open("Tests/images/hopper_g4_500.tif")
         assert im is not None
