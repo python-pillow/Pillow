@@ -78,8 +78,10 @@ def _save_all(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
                 mpf_offset = first_frame_data.index(extra) + 8
             else:
                 encoderinfo = im_frame._attach_default_encoderinfo(im)
-                im_frame.save(fp, "JPEG")
-                im_frame.encoderinfo = encoderinfo
+                try:
+                    im_frame.save(fp, "JPEG")
+                finally:
+                    im_frame.encoderinfo = encoderinfo
             offset = fp.tell()
             offsets.append(offset - prev_offset)
             prev_offset = offset
