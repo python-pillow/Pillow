@@ -77,7 +77,7 @@ class XbmImageFile(ImageFile.ImageFile):
                 starting = False
                 continue
             if not line.startswith(b"#define "):
-                if line.endswith(b"_bits[] = {"):
+                if line.endswith((b"_bits[] = {", b"_bits[] =")):
                     offset = self.fp.tell()
                 break
             try:
