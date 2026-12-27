@@ -438,6 +438,17 @@ def test_save_all_cmyk() -> None:
     assert_image_equal(second, im_reloaded)
 
 
+def test_save_all_error() -> None:
+    first = Image.new("RGB", (1, 1))
+    second = Image.new("RGBA", (1, 1))
+    second.encoderinfo = {"xmp": b"Second frame"}
+
+    with pytest.raises(OSError, match="cannot write mode RGBA as JPEG"):
+        roundtrip(first, save_all=True, append_images=[second])
+
+    assert second.encoderinfo == {"xmp": b"Second frame"}
+
+
 def test_save_xmp() -> None:
     im = Image.new("RGB", (1, 1))
     im2 = Image.new("RGB", (1, 1), "#f00")
