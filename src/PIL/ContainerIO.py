@@ -169,3 +169,7 @@ class ContainerIO(IO[AnyStr]):
 
     def close(self) -> None:
         self.fh.close()
+
+    @property
+    def closed(self) -> bool:
+        return self.fh.closed
