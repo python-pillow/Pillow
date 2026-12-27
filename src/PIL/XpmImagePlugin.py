@@ -115,7 +115,7 @@ class XpmImageFile(ImageFile.ImageFile):
                     break
 
             c = line[1 : bpp + 1]
-            rgb = _get_color(line[bpp + 1 : -2])
+            rgb = _get_color(line[bpp + 1 : line.rfind(b'"')])
             if rgb.lower() == b"none":
                 transparent_key = c
                 palette[c] = b"\0\0\0"

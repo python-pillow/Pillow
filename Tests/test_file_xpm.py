@@ -103,6 +103,20 @@ static char *test[] = {
         assert im.convert("RGB").getpixel((0, 0)) == expected
 
 
+@pytest.mark.parametrize("end", (b"", b" ,", b", /* background */"))
+def test_colour_definition_end(end: bytes) -> None:
+    # The comma may be missing, as in an icon of fvwm-icons.
+    # "gray58" must not be read as "gray5"
+    data = b"""/* XPM */
+static char *test[] = {
+"1 1 1 1",
+"a c gray58"%s
+"a"};
+""" % end
+    with Image.open(BytesIO(data)) as im:
+        assert im.convert("RGB").getpixel((0, 0)) == (148, 148, 148)
+
+
 def test_comment_before_colours() -> None:
     # As written in the icons of Ghostscript
     data = b"""/* XPM */
