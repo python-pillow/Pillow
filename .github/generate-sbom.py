@@ -551,6 +551,8 @@ def generate(pillow_version: str, dep_versions: dict[str, str]) -> dict:
                         "diff": {
                             "text": {
                                 # apply https://github.com/uclouvain/openjpeg/commit/91d08b11a72764f6d199f32fa0c1b1abd4edc2ad
+                                # https://github.com/nico/openjpeg/commit/5267c2a22fdb0f1334683fd69a9df118ae7ceace
+                                # and https://github.com/agenthandler/openjpeg/commit/843b78e2712edab13bbda30662465d443a062716
                                 "content": base64.b64encode(
                                     (
                                         Path(__file__).parent.parent

@@ -29,12 +29,113 @@ index a2014c89..ad76aca7 100644
 
          if (OPJ_FALSE == opj_j2k_add_tlmarker(p_j2k->m_current_tile_number,
                                                l_cstr_index,
+
+commit 5267c2a22fdb0f1334683fd69a9df118ae7ceace
+Author: Nico Weber <thakis@chromium.org>
+Date:   Fri Jul 10 18:24:49 2026 +0200
+
+    Fix data loss / assert when encoding tiles with empty resolution levels
+
+    When a tile is narrow but the number of decomposition levels is large,
+    some of its lower resolution levels can become empty.
+    Neither 5/3 not 9/7 DWT handled zero-length inputs correctly:
+
+    - opj_dwt_encode_and_deinterleave_h_one_row (5/3, lossless):
+      The `if (even)` branch correctly checks `if (width > 1)`, but the else
+      branch for the odd case special-cased `width == 1` and then just had an
+      `else` branch on that. This caused width == 0 to be handled incorrectly.
+      This is similar to the `if (even)` branch just above, and also similar
+      to inverse opj_idwt53_h with its `if (len > 1)`. Fixes #1575.
+
+    - opj_dwt_encode_and_deinterleave_h_one_row_real (9/7, lossy):
+      only returned early for width == 1, so for width == 0 it called
+      opj_dwt_encode_1_real() with dn == sn == 0.
+      This tripped the `assert(dn + sn > 1)` therein in debug builds.
+      Return early for `width <= 1`, to handle empty tiles too.
+
+    Before this commit, reproduced with a 119x53 grayscale image:
+    width 119 with `-t 117` leaves a 2-pixel-wide right edge tile,
+    and `-n 5` makes that tile's three lowest resolution levels empty:
+
+        # lossless: cols 117-118 corrupted
+        opj_compress -i in.pgm -o out.jp2 -n 5 -t 117,53
+
+        # lossy: assert abort in debug builds
+        opj_compress -i in.pgm -o out.jp2 -n 5 -t 117,53 -I
+
+diff --git a/src/lib/openjp2/dwt.c b/src/lib/openjp2/dwt.c
+index 4c2c6a43..a4c862c4 100644
+--- src/lib/openjp2/dwt.c
++++ src/lib/openjp2/dwt.c
+@@ -1361,7 +1361,7 @@ void opj_dwt_encode_and_deinterleave_h_one_row(void* rowIn,
+     } else {
+         if (width == 1) {
+             row[0] *= 2;
+-        } else {
++        } else if (width > 1) {
+             OPJ_INT32 i;
+             tmp[sn + 0] = row[0] - row[1];
+             for (i = 1; i < sn; i++) {
+@@ -1393,7 +1393,7 @@ void opj_dwt_encode_and_deinterleave_h_one_row_real(void* rowIn,
+     OPJ_FLOAT32* OPJ_RESTRICT tmp = (OPJ_FLOAT32*)tmpIn;
+     const OPJ_INT32 sn = (OPJ_INT32)((width + (even ? 1 : 0)) >> 1);
+     const OPJ_INT32 dn = (OPJ_INT32)(width - (OPJ_UINT32)sn);
+-    if (width == 1) {
++    if (width <= 1) {
+         return;
+     }
+     memcpy(tmp, row, width * sizeof(OPJ_FLOAT32));
+
+commit 843b78e2712edab13bbda30662465d443a062716
+Author: agenthandler <25877731+agenthandler@users.noreply.github.com>
+Date:   Sun Sep 27 16:38:05 2026 +0100
+
+    opj_dwt: do not transform a resolution level with no rows
+
+    opj_dwt_encode_procedure() calls the vertical pass once per group of up to
+    NB_ELTS_V8 columns whenever the resolution level has at least one column, so
+    a level with zero height still reaches opj_dwt_encode_and_deinterleave_v().
+    At an even start that was harmless, but at an odd start the else branch ran
+    with sn == dn == 0 and addressed tmp[] for two rows that do not exist:
+    OPJ_Sc(0) -= OPJ_Dc(0) and the (height % 2) == 0 tail both touch
+    tmp[NB_ELTS_V8 .. 2*NB_ELTS_V8-1]. The scratch buffer is only
+    opj_dwt_max_resolution() * NB_ELTS_V8 * sizeof(OPJ_INT32) bytes, which is 32
+    bytes when the tile's largest resolution level is a single sample, so those
+    accesses run past its end.
+
+    Return early when there is nothing to transform, as
+    opj_dwt_encode_and_deinterleave_v_real() already does for height == 1. One
+    guard covers both the SSE2 and the generic path.
+
+    This is the vertical counterpart of the horizontal fix in #1657, which this
+    change sits on top of rather than replacing.
+
+    Also add a self-contained non-regression test for the zero-height case at an
+    odd start, with controls that have no empty resolution level. The horizontal
+    counterpart is left to #1657, so this test passes on master as it stands.
+
+diff --git a/src/lib/openjp2/dwt.c b/src/lib/openjp2/dwt.c
+index 4c2c6a43..c55a626d 100644
+--- src/lib/openjp2/dwt.c
++++ src/lib/openjp2/dwt.c
+@@ -1573,6 +1573,10 @@ static void opj_dwt_encode_and_deinterleave_v(
+     const OPJ_UINT32 sn = (height + (even ? 1 : 0)) >> 1;
+     const OPJ_UINT32 dn = height - sn;
+
++    if (height == 0) {
++        return;
++    }
++
+     opj_dwt_fetch_cols_vertical_pass(arrayIn, tmpIn, height, stride_width, cols);
+
+ #define OPJ_Sc(i) tmp[(i)*2* NB_ELTS_V8 + c]
+
 commit 839936aa33eb8899bbbd80fda02796bb65068951
 Author: Even Rouault <even.rouault@spatialys.com>
 Date:   Sun Apr 5 13:25:27 2026 +0200
 
     opj_pi_initialise_encode() (write code path): avoid potential integer overflow leading to insufficient memory allocation
-    
+
     Fixes #1619
 
 diff --git a/src/lib/openjp2/pi.c b/src/lib/openjp2/pi.c
@@ -43,7 +144,7 @@ index 15ac3314..4abb87af 100644
 +++ src/lib/openjp2/pi.c
 @@ -1694,9 +1694,12 @@ opj_pi_iterator_t *opj_pi_initialise_encode(const opj_image_t *p_image,
      l_current_pi = l_pi;
- 
+
      /* memory allocation for include*/
 -    l_current_pi->include_size = l_tcp->numlayers * l_step_l;
 -    l_current_pi->include = (OPJ_INT16*) opj_calloc(l_current_pi->include_size,
