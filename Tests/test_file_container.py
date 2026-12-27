@@ -211,10 +211,11 @@ def test_iter(bytesmode: bool) -> None:
 def test_file(bytesmode: bool) -> None:
     with open(TEST_FILE, "rb" if bytesmode else "r") as fh:
         container = ContainerIO.ContainerIO(fh, 0, 120)
+        assert container.closed is False
 
         assert isinstance(container.fileno(), int)
         container.flush()
-        assert container.closed is False
+
         container.close()
         assert container.closed is True
 

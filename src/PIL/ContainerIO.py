@@ -167,9 +167,9 @@ class ContainerIO(IO[AnyStr]):
     def flush(self) -> None:
         self.fh.flush()
 
+    def close(self) -> None:
+        self.fh.close()
+
     @property
     def closed(self) -> bool:
         return self.fh.closed
-
-    def close(self) -> None:
-        self.fh.close()
