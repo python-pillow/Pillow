@@ -369,11 +369,19 @@ DEPS: dict[str, dict[str, Any]] = {
         "filename": f"openjpeg-{V['openjpeg']}.tar.gz",
         "license": "LICENSE",
         "patch": {
+            r"src\lib\openjp2\dwt.c": {
+                "const OPJ_UINT32 dn = height - sn;": "const OPJ_UINT32 dn = height - sn;\nif (height == 0) {{return;}}",  # noqa: E501
+                "if (width == 1) {{\n            row[0] *= 2;\n        }} else {{": "if (width == 1) {{row[0] *= 2;}} else if (width > 1) {{",  # noqa: E501
+                "if (width == 1) {{\n        return;": "if (width <= 1) {{return;",
+            },
             r"src\lib\openjp2\j2k.c": {
                 "l_cstr_index->tile_index[p_j2k->m_current_tile_number].tp_index[l_current_tile_part].end_header\n            =\n                l_current_pos;\n        l_cstr_index->tile_index[p_j2k->m_current_tile_number].tp_index[l_current_tile_part].end_pos\n            =\n                l_current_pos + p_j2k->m_specific_param.m_decoder.m_sot_length + 2;": "        if (l_cstr_index->tile_index[p_j2k->m_current_tile_number].tp_index &&\n                l_current_tile_part <\n                l_cstr_index->tile_index[p_j2k->m_current_tile_number].nb_tps) {{\n            l_cstr_index->tile_index[p_j2k->m_current_tile_number].tp_index[l_current_tile_part].end_header\n                = l_current_pos;\n            l_cstr_index->tile_index[p_j2k->m_current_tile_number].tp_index[l_current_tile_part].end_pos\n                = l_current_pos + p_j2k->m_specific_param.m_decoder.m_sot_length + 2;\n        }}",  # noqa: E501
             },
             r"src\lib\openjp2\pi.c": {
                 "    l_current_pi->include_size = l_tcp->numlayers * l_step_l;\n    l_current_pi->include = (OPJ_INT16*) opj_calloc(l_current_pi->include_size,\n                            sizeof(OPJ_INT16));": "    l_current_pi->include = NULL;\n    if (l_step_l <= UINT_MAX / l_tcp->numlayers) {{\n        l_current_pi->include_size = l_tcp->numlayers * l_step_l;\n        l_current_pi->include = (OPJ_INT16*) opj_calloc(l_current_pi->include_size,\n                                sizeof(OPJ_INT16));\n    }}",  # noqa: E501
+            },
+            r"src\lib\openjp2\t2.c": {
+                "while (opj_pi_next(l_current_pi)) {{\n            OPJ_BOOL skip_packet = OPJ_FALSE;": 'OPJ_UINT32 l_packet_count = 0;OPJ_UINT32 l_max_packets = 100000;while (opj_pi_next(l_current_pi)) {{OPJ_BOOL skip_packet = OPJ_FALSE;if (++l_packet_count > l_max_packets) {{opj_event_msg(p_manager, EVT_ERROR, "Excessive packet iterations detected (>%u). Possible malformed stream.\\n", l_max_packets);opj_pi_destroy(l_pi, l_nb_pocs);opj_free(first_pass_failed);return OPJ_FALSE;}}',  # noqa: E501
             },
         },
         "build": [
@@ -445,6 +453,11 @@ DEPS: dict[str, dict[str, Any]] = {
             r"cmake\Modules\LocalDav1d.cmake": {
                 # dav1d 1.5.5 fixes building with MSVC 19.52 and later
                 'set(AVIF_DAV1D_TAG "1.5.3")': 'set(AVIF_DAV1D_TAG "1.5.5")',
+            },
+            r"src\write.c": {
+                # https://github.com/AOMediaCodec/libavif/pull/3452
+                "// Write Content Light Level Information, if present": "if (!dedupStream) {{dedupStream = outputStream;}}",  # noqa: E501
+                "\n    if (imageMetadata->transformFlags & AVIF_TRANSFORM_CLAP) {{": "if (!dedupStream) {{dedupStream = outputStream;}}if (imageMetadata->transformFlags & AVIF_TRANSFORM_CLAP) {{",  # noqa: E501
             },
         },
         "build": [

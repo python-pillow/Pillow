@@ -277,13 +277,17 @@ def _layerinfo(fp: IO[bytes], ct_bytes: int) -> list[_Layer]:
     # get tiles
     layerinfo = []
     for name, mode, channels, bbox in layers:
-        tile = []
+        layer_tiles = []
         if mode:
+            xsize = bbox[2] - bbox[0]
+            ysize = bbox[3] - bbox[1]
+            if xsize < 0 or ysize < 0:
+                msg = "negative tile size"
+                raise ValueError(msg)
             for b in channels:
-                t = _maketile(fp, "L" if mode == "L" else b, bbox, 1)
-                if t:
-                    tile.extend(t)
-        layerinfo.append(_Layer(name, mode, bbox, tile))
+                if tiles := _maketile(fp, "L" if mode == "L" else b, bbox, 1):
+                    layer_tiles.extend(tiles)
+        layerinfo.append(_Layer(name, mode, bbox, layer_tiles))
 
     return layerinfo
 
@@ -291,18 +295,14 @@ def _layerinfo(fp: IO[bytes], ct_bytes: int) -> list[_Layer]:
 def _maketile(
     file: IO[bytes], mode: str, bbox: tuple[int, int, int, int], channels: int
 ) -> list[ImageFile._Tile]:
-    xsize = bbox[2] - bbox[0]
     ysize = bbox[3] - bbox[1]
-    if xsize < 0 or ysize < 0:
-        msg = "negative tile size"
-        raise ValueError(msg)
-
     tiles = []
     compression = i16(file.read(2))
     offset = file.tell()
     if compression == 0:
         #
         # raw compression
+        xsize = bbox[2] - bbox[0]
         for channel in range(channels):
             layer = mode[channel]
             if mode == "CMYK":
