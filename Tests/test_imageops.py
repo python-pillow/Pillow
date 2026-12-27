@@ -261,6 +261,18 @@ def test_pad() -> None:
             )
 
 
+@pytest.mark.parametrize(
+    "size, expected_bbox",
+    [((5, 1), (1, 0, 2, 1)), ((1, 5), (0, 3, 1, 4))],
+)
+def test_pad_asymmetric_centering(
+    size: tuple[int, int], expected_bbox: tuple[int, int, int, int]
+) -> None:
+    im = Image.new("L", (1, 1), 255)
+    padded = ImageOps.pad(im, size, centering=(0.25, 0.75))
+    assert padded.getbbox() == expected_bbox
+
+
 def test_pad_round() -> None:
     im = Image.new("1", (1, 1), 1)
     new_im = ImageOps.pad(im, (4, 1))
