@@ -100,6 +100,7 @@ def test_zero_width() -> None:
 @pytest.mark.parametrize("mode, size", (("1", (5, 5)), ("L", (5, 1)), ("L", (1, 5))))
 def test_apply_border_count(mode: str, size: tuple[int, int]) -> None:
     im = Image.new(mode, size, 255)
+    im.putpixel((0, size[1] // 2), 0)
     mop = ImageMorph.MorphOp(op_name="erosion8")
     count, out = mop.apply(im)
     before, after = im.get_flattened_data(), out.get_flattened_data()
