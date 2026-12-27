@@ -388,3 +388,11 @@ When opening a QOI image with an sRGB colorspace, ``colorspace`` is now set to
 ``"sRGB"`` in :py:attr:`~PIL.Image.Image.info`. When saving a QOI image without
 specifying a colorspace, the colorspace of the original QOI image will now be
 preserved, instead of always being written as all channels being linear.
+
+Netpbm header comments
+^^^^^^^^^^^^^^^^^^^^^^
+
+When reading PBM, PGM and PPM images, Pillow now treats the line ending after
+a header comment as whitespace. Previously, a comment immediately after a
+number could cause Pillow to join the width and height or read past the
+first pixel.
