@@ -83,6 +83,13 @@ def test_arc(bbox: Coords, start: float, end: float) -> None:
     assert_image_similar_tofile(im, "Tests/images/imagedraw_arc.png", 1)
 
 
+def test_arc_with_brush() -> None:
+    im = Image.new("RGB", (9, 9))
+    draw = ImageDraw2.Draw(im)
+    draw.arc((0, 0, 8, 8), ImageDraw2.Brush("red"), 0, 180)
+    assert im.getpixel((4, 8)) == (255, 0, 0)
+
+
 @pytest.mark.parametrize("bbox", BBOX)
 def test_chord(bbox: Coords) -> None:
     # Arrange
@@ -138,6 +145,16 @@ def test_line(points: Coords) -> None:
 
     # Assert
     assert_image_equal_tofile(im, "Tests/images/imagedraw_line.png")
+
+
+def test_line_with_brush() -> None:
+    im = Image.new("RGB", (5, 2))
+    draw = ImageDraw2.Draw(im)
+    brush = ImageDraw2.Brush("red")
+    draw.line((0, 0, 4, 0), brush)
+    draw.line((0, 1, 4, 1), brush, ImageDraw2.Pen("blue"))
+    assert im.getpixel((2, 0)) == (255, 0, 0)
+    assert im.getpixel((2, 1)) == (0, 0, 255)
 
 
 @pytest.mark.parametrize("points", POINTS)

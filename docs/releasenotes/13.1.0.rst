@@ -323,6 +323,12 @@ ImageDraw.Outline transform
 Since Pillow 9.0.0, ``ImageDraw.Outline.transform()`` discarded the outline, so a
 shape drawn from it afterwards was empty. The transformed outline is now kept.
 
+Brush colors for lines and arcs
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+``ImageDraw2.Draw.line()`` and ``ImageDraw2.Draw.arc()`` now use the color of a
+``Brush`` when no ``Pen`` is supplied. Previously, they drew in the default color.
+
 Rectangle outline width
 ^^^^^^^^^^^^^^^^^^^^^^^
 
