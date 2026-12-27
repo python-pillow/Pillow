@@ -388,3 +388,10 @@ When opening a QOI image with an sRGB colorspace, ``colorspace`` is now set to
 ``"sRGB"`` in :py:attr:`~PIL.Image.Image.info`. When saving a QOI image without
 specifying a colorspace, the colorspace of the original QOI image will now be
 preserved, instead of always being written as all channels being linear.
+
+Changed pixel count in ImageMorph
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+:py:meth:`~PIL.ImageMorph.MorphOp.apply` now counts pixels cleared along the
+image border. Previously, it returned zero when only border pixels changed,
+which could cause repeated erosion to stop too early.

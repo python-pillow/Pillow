@@ -81,13 +81,16 @@ apply(PyObject *self, PyObject *args) {
         UINT8 *prow, *nrow; /* Previous and next row */
 
         /* zero boundary conditions. TBD support other modes */
-        outrow[0] = outrow[width - 1] = 0;
-        if (row_idx == 0 || row_idx == height - 1) {
+        if (row_idx == 0 || row_idx == height - 1 || width == 1) {
             for (col_idx = 0; col_idx < width; col_idx++) {
+                num_changed_pixels += inrow[col_idx] & 1;
                 outrow[col_idx] = 0;
             }
             continue;
         }
+
+        num_changed_pixels += (inrow[0] & 1) + (inrow[width - 1] & 1);
+        outrow[0] = outrow[width - 1] = 0;
 
         prow = inrows[row_idx - 1];
         nrow = inrows[row_idx + 1];
