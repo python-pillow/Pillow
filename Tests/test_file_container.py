@@ -214,7 +214,9 @@ def test_file(bytesmode: bool) -> None:
 
         assert isinstance(container.fileno(), int)
         container.flush()
+        assert container.closed is False
         container.close()
+        assert container.closed is True
 
 
 @skip_unless_feature("libtiff")
