@@ -215,7 +215,6 @@ def test_file(bytesmode: bool) -> None:
 
         assert isinstance(container.fileno(), int)
         container.flush()
-
         container.close()
         assert container.closed is True
 
