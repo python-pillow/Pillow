@@ -274,13 +274,6 @@ away if ``dest_map`` has more than 256 entries. Such maps already raised
 :py:exc:`ValueError`, but only after processing every entry, which could take a long
 time for a very long list.
 
-Padding rows in compressed BMP images
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-When a row in a run-length encoded BMP image ended early, the rest of the row was filled
-one pixel at a time, so a very small file describing a wide image could take seconds to
-load. The rest of the row is now filled in a single step.
-
 BMP saving preserves alpha channel
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
