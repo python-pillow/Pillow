@@ -14,6 +14,7 @@ from .helper import (
     assert_image_equal_tofile,
     assert_image_similar_tofile,
     hopper,
+    timeout_unless_slower_valgrind,
 )
 
 TYPE_CHECKING = False
@@ -309,6 +310,36 @@ def test_rle4_absolute_odd() -> None:
 
     with Image.open(b) as im:
         assert [im.getpixel((x, 0)) for x in range(im.width)] == [1, 2, 3]
+
+
+def test_rle4_end_of_line() -> None:
+    palette = b"\x01" * 4
+    rle = (
+        b"\x02\x12"  # 2 pixels, 1 and 2
+        b"\x00\x00"  # end of line
+        b"\x00\x01"  # end of bitmap
+    )
+    b = encode_rle4(5, palette, rle)
+
+    with Image.open(b) as im:
+        assert [im.getpixel((x, 0)) for x in range(im.width)] == [1, 2, 0, 0, 0]
+
+
+@timeout_unless_slower_valgrind(2)
+def test_rle4_end_of_line_wide() -> None:
+    # The rest of a wide row should be filled in one step, not pixel by pixel
+    width = 50_000_000
+    rle = (
+        b"\x01\x10"  # 1 pixel
+        b"\x00\x00"  # end of line
+        b"\x00\x01"  # end of bitmap
+    )
+    b = encode_rle4(width, b"\x01" * 4, rle)
+
+    with Image.open(b) as im:
+        im.load()
+        assert im.getpixel((0, 0)) == 1
+        assert im.getpixel((width - 1, 0)) == 0
 
 
 @pytest.mark.parametrize(
