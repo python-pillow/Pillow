@@ -65,7 +65,8 @@ def test_write_exif_metadata() -> None:
     assert webp_exif == expected_exif[6:], "WebP EXIF didn't match"
 
 
-def test_write_animated_exif_metadata() -> None:
+@pytest.mark.parametrize("has_prefix", (True, False))
+def test_write_animated_exif_metadata(has_prefix: bool) -> None:
     test_buffer = BytesIO()
     with Image.open("Tests/images/flower.jpg") as image:
         expected_exif = image.info["exif"]
@@ -75,7 +76,7 @@ def test_write_animated_exif_metadata() -> None:
             "webp",
             save_all=True,
             append_images=[image.transpose(Image.Transpose.ROTATE_180)],
-            exif=expected_exif,
+            exif=expected_exif if has_prefix else expected_exif[6:],
         )
 
     with Image.open(test_buffer) as webp_image:
