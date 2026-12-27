@@ -162,7 +162,7 @@ class PsdImageFile(ImageFile.SeekableImageFile):
             if isinstance(self._fp, DeferredError):
                 raise self._fp.ex
             self._fp.seek(self._layers_position)
-            layers = _layerinfo(self._fp, self._layers_size)
+            layers = _layerinfo(self._fp, self.height, self._layers_size)
         self._n_frames = len(layers) + 1
         return layers
 
@@ -196,7 +196,7 @@ class PsdImageFile(ImageFile.SeekableImageFile):
         return self.frame
 
 
-def _layerinfo(fp: IO[bytes], ct_bytes: int) -> list[_Layer]:
+def _layerinfo(fp: IO[bytes], height: int, ct_bytes: int) -> list[_Layer]:
     # read layerinfo block
     layers = []
 
@@ -277,13 +277,24 @@ def _layerinfo(fp: IO[bytes], ct_bytes: int) -> list[_Layer]:
     # get tiles
     layerinfo = []
     for name, mode, channels, bbox in layers:
-        tile = []
+        layer_tiles = []
         if mode:
+            xsize = bbox[2] - bbox[0]
+            ysize = bbox[3] - bbox[1]
+            if xsize < 0 or ysize < 0:
+                msg = "negative tile size"
+                raise ValueError(msg)
             for b in channels:
-                t = _maketile(fp, b, bbox, 1)
-                if t:
-                    tile.extend(t)
-        layerinfo.append(_Layer(name, mode, bbox, tile))
+                if tiles := _maketile(fp, b, bbox, 1):
+                    if bbox[1] >= height:
+                        # Skip tile that is beyond the lower bounds of the image
+                        continue
+                    if bbox[3] > height:
+                        # Limit tile height to the lower bounds of the image
+                        for i, tile in enumerate(tiles):
+                            tiles[i] = tile._replace(extents=(*bbox[:3], height))
+                    layer_tiles.extend(tiles)
+        layerinfo.append(_Layer(name, mode, bbox, layer_tiles))
 
     return layerinfo
 
@@ -291,18 +302,14 @@ def _layerinfo(fp: IO[bytes], ct_bytes: int) -> list[_Layer]:
 def _maketile(
     file: IO[bytes], mode: str, bbox: tuple[int, int, int, int], channels: int
 ) -> list[ImageFile._Tile]:
-    xsize = bbox[2] - bbox[0]
     ysize = bbox[3] - bbox[1]
-    if xsize < 0 or ysize < 0:
-        msg = "negative tile size"
-        raise ValueError(msg)
-
     tiles = []
     compression = i16(file.read(2))
     offset = file.tell()
     if compression == 0:
         #
         # raw compression
+        xsize = bbox[2] - bbox[0]
         for channel in range(channels):
             layer = mode[channel]
             if mode == "CMYK":
