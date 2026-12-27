@@ -24,7 +24,7 @@ Download and install:
 * `CMake 3.15 or newer <https://cmake.org/download/>`_
   (also available as Visual Studio component C++ CMake tools for Windows)
 
-* `Git <https://git-scm.com/downloads>`_
+* `Git <https://git-scm.com/install/>`_
   (used to apply the patches in the ``patches`` directory to dependency sources)
 
 * `Ninja <https://ninja-build.org/>`_
