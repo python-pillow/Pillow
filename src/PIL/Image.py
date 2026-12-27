@@ -685,6 +685,9 @@ class Image:
 
                 new.palette = ImagePalette.ImagePalette()
         new.info = self._copy_info()
+        if self._exif is not None and self._exif._from_tiff:
+            # TIFF images do not have Exif data in info
+            new._exif = self._exif._copy_from_tiff()
         return new
 
     # Context manager support
@@ -4181,6 +4184,7 @@ class Exif(_ExifBase):
     endian: str | None = None
     bigtiff = False
     _loaded = False
+    _from_tiff = False
 
     def __init__(self) -> None:
         self._data: dict[int, Any] = {}
@@ -4287,10 +4291,38 @@ class Exif(_ExifBase):
         self.bigtiff = tag_v2._bigtiff
         self.endian = tag_v2._endian
         self.load_from_fp(fp, tag_v2._offset)
+        self._from_tiff = True
 
         assert self._info is not None
         self._info._frame = tag_v2._frame
         self._info._frame_tag_offsets = tag_v2._frame_tag_offsets
+
+    def _copy_from_tiff(self) -> Exif:
+        """
+        Copy the data for a new image, so that it does not depend on the file.
+        Tags that describe how the pixels are stored are left out.
+        """
+        from . import TiffImagePlugin
+
+        exif = Exif()
+        exif.endian = self.endian
+        exif.fp = io.BytesIO()
+        exif.head = exif._get_head()
+        exif._loaded = exif._from_tiff = True
+        try:
+            for tag in self:
+                if tag not in TiffImagePlugin._PIXEL_LAYOUT_TAGS:
+                    exif[tag] = self[tag]
+            for tag in (ExifTags.IFD.Exif, ExifTags.IFD.GPSInfo):
+                if tag in self or tag in self._ifds:
+                    exif._ifds[tag] = dict(self.get_ifd(tag))
+            if ExifTags.IFD.Interop in exif._ifds.get(ExifTags.IFD.Exif, {}):
+                interop = self.get_ifd(ExifTags.IFD.Interop)
+                exif._ifds[ExifTags.IFD.Interop] = dict(interop)
+        except ValueError:
+            # The file has been closed
+            exif._reset()
+        return exif
 
     def _get_merged_dict(self) -> dict[int, Any]:
         merged_dict = dict(self)

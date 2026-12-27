@@ -7,7 +7,9 @@ from io import BytesIO
 import pytest
 
 from PIL import (
+    ExifTags,
     Image,
+    ImageOps,
     JpegImagePlugin,
     TiffImagePlugin,
     TiffTags,
@@ -30,7 +32,7 @@ from .helper import (
 
 TYPE_CHECKING = False
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import Callable, Generator
     from pathlib import Path
     from types import ModuleType
 
@@ -637,6 +639,52 @@ class TestFileTiff:
         with Image.open(outfile) as reloaded:
             exif = reloaded.getexif()
             assert exif.get_ifd(0x8825) == {18: "WGS-84"}
+
+    @pytest.mark.parametrize(
+        "method",
+        (
+            lambda im: im.copy(),
+            lambda im: im.convert("L"),
+            lambda im: im.resize((16, 10)),
+            lambda im: im.resize((16, 10)).convert("L"),
+            ImageOps.exif_transpose,
+        ),
+    )
+    def test_exif_new_image(
+        self, tmp_path: Path, method: Callable[[Image.Image], Image.Image]
+    ) -> None:
+        exif = Image.Exif()
+        exif[ExifTags.Base.Make] = "Pillow"
+        exif_ifd = exif.get_ifd(ExifTags.IFD.Exif)
+        exif_ifd[ExifTags.Base.ExposureTime] = 0.5
+        exif_ifd[ExifTags.IFD.Interop] = {ExifTags.Interop.InteropIndex: "R98"}
+        exif.get_ifd(ExifTags.IFD.GPSInfo)[ExifTags.GPS.GPSLatitudeRef] = "N"
+
+        tmpfile = tmp_path / "temp.tif"
+        Image.new("RGB", (32, 20)).save(tmpfile, exif=exif)
+
+        with Image.open(tmpfile) as im:
+            new_im = method(im)
+            new_im.getexif()[ExifTags.Base.Make] = "Changed"
+            assert im.getexif()[ExifTags.Base.Make] == "Pillow"
+            assert im.getexif()[ExifTags.Base.ImageWidth] == 32
+
+        # The file is closed, but the data is still available
+        new_exif = new_im.getexif()
+        assert new_exif[ExifTags.Base.Make] == "Changed"
+        assert ExifTags.Base.ImageWidth not in new_exif
+        assert new_exif.get_ifd(ExifTags.IFD.Exif)[ExifTags.Base.ExposureTime] == 0.5
+        assert new_exif.get_ifd(ExifTags.IFD.Interop) == {
+            ExifTags.Interop.InteropIndex: "R98"
+        }
+        assert new_exif.get_ifd(ExifTags.IFD.GPSInfo) == {
+            ExifTags.GPS.GPSLatitudeRef: "N"
+        }
+
+        new_im.save(tmpfile, exif=new_exif)
+        with Image.open(tmpfile) as reloaded:
+            assert_image_equal(reloaded, new_im)
+            assert reloaded.getexif()[ExifTags.Base.Make] == "Changed"
 
     def test_modify_exif(self, tmp_path: Path) -> None:
         outfile = tmp_path / "temp.tif"

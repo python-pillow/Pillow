@@ -157,6 +157,27 @@ COMPRESSION_INFO = {
 
 COMPRESSION_INFO_REV = {v: k for k, v in COMPRESSION_INFO.items()}
 
+# Tags that describe how the pixels are stored in the file
+_PIXEL_LAYOUT_TAGS = frozenset(
+    (
+        *range(254, 260),  # NewSubfileType to Compression
+        262,  # PhotometricInterpretation
+        266,  # FillOrder
+        273,  # StripOffsets
+        *range(277, 282),  # SamplesPerPixel to MaxSampleValue
+        284,  # PlanarConfiguration
+        317,  # Predictor
+        320,  # ColorMap
+        *range(322, 326),  # TileWidth to TileByteCounts
+        330,  # SubIFDs
+        338,  # ExtraSamples
+        339,  # SampleFormat
+        347,  # JPEGTables
+        *range(512, 522),  # Old-style JPEG
+        *range(529, 533),  # YCbCr and ReferenceBlackWhite
+    )
+)
+
 OPEN_INFO = {
     # (ByteOrder, PhotoInterpretation, SampleFormat, FillOrder, BitsPerSample,
     #  ExtraSamples) => mode, rawmode
