@@ -444,7 +444,7 @@ def test_save_all_error() -> None:
     second.encoderinfo = {"xmp": b"Second frame"}
 
     with pytest.raises(OSError, match="cannot write mode RGBA as JPEG"):
-        roundtrip(first, save_all=True, append_images=[second], dpi=(72, 72))
+        roundtrip(first, save_all=True, append_images=[second])
 
     assert second.encoderinfo == {"xmp": b"Second frame"}
 
