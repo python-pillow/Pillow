@@ -17,10 +17,14 @@ TODO
 Backwards incompatible changes
 ==============================
 
-TODO
-^^^^
+Default quantization method
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-TODO
+The default quantization method has been changed to
+:py:data:`~PIL.Image.Quantize.FASTOCTREE` instead of
+:py:data:`~PIL.Image.Quantize.MEDIANCUT` for all image modes. Previously, this was only
+the default for ``RGBA`` images, and when providing no palette for ``L``, ``P`` or
+``RGB`` images with transparency.
 
 Deprecations
 ============
