@@ -98,6 +98,27 @@ def test_brightness_premultiplied_alpha(mode: str) -> None:
         _check_alpha(original, "Brightness", amount)
 
 
+def test_color_lab() -> None:
+    im = Image.new("LAB", (1, 1), (72, 200, 64))
+    enhancer = ImageEnhance.Color(im)
+
+    assert enhancer.enhance(0).getpixel((0, 0)) == (72, 128, 128)
+    assert enhancer.enhance(0.5).getpixel((0, 0)) == (72, 164, 96)
+    assert_image_equal(enhancer.enhance(1), im)
+
+
+def test_contrast_lab() -> None:
+    im = Image.new("LAB", (2, 1), (40, 200, 64))
+    im.putpixel((1, 0), (121, 64, 226))
+    im.info["icc_profile"] = b"profile"
+    enhancer = ImageEnhance.Contrast(im)
+
+    assert_image_equal(enhancer.enhance(0), Image.new("LAB", im.size, (81, 128, 128)))
+    assert enhancer.enhance(0.5).getpixel((1, 0)) == (101, 96, 177)
+    assert enhancer.enhance(0.5).info["icc_profile"] == b"profile"
+    assert_image_equal(enhancer.enhance(1), im)
+
+
 def test_sharpness_lab() -> None:
     im = hopper("LAB")
     enhancer = ImageEnhance.Sharpness(im)
