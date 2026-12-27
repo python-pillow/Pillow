@@ -162,7 +162,7 @@ class PsdImageFile(ImageFile.SeekableImageFile):
             if isinstance(self._fp, DeferredError):
                 raise self._fp.ex
             self._fp.seek(self._layers_position)
-            layers = _layerinfo(self._fp, self.height, self._layers_size)
+            layers = _layerinfo(self._fp, self._layers_size)
         self._n_frames = len(layers) + 1
         return layers
 
@@ -196,7 +196,7 @@ class PsdImageFile(ImageFile.SeekableImageFile):
         return self.frame
 
 
-def _layerinfo(fp: IO[bytes], height: int, ct_bytes: int) -> list[_Layer]:
+def _layerinfo(fp: IO[bytes], ct_bytes: int) -> list[_Layer]:
     # read layerinfo block
     layers = []
 
@@ -286,13 +286,6 @@ def _layerinfo(fp: IO[bytes], height: int, ct_bytes: int) -> list[_Layer]:
                 raise ValueError(msg)
             for b in channels:
                 if tiles := _maketile(fp, b, bbox, 1):
-                    if bbox[1] >= height:
-                        # Skip tile that is beyond the lower bounds of the image
-                        continue
-                    if bbox[3] > height:
-                        # Limit tile height to the lower bounds of the image
-                        for i, tile in enumerate(tiles):
-                            tiles[i] = tile._replace(extents=(*bbox[:3], height))
                     layer_tiles.extend(tiles)
         layerinfo.append(_Layer(name, mode, bbox, layer_tiles))
 

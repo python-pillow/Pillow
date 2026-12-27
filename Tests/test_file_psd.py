@@ -6,7 +6,7 @@ import warnings
 
 import pytest
 
-from PIL import Image, PsdImagePlugin, _binary
+from PIL import Image, PsdImagePlugin
 
 from .helper import (
     assert_image_equal,
@@ -210,28 +210,6 @@ def test_negative_tile_size(bbox: tuple[int, int, int, int]) -> None:
     with Image.open(io.BytesIO(data)) as im:
         with pytest.raises(ValueError, match="negative tile size"):
             im.seek(1)
-
-
-def test_outside_tile() -> None:
-    with open(test_file, "rb") as fp:
-        data = bytearray(fp.read())
-    data[28500:28516] = struct.pack(">4i", 128, 0, 256, 256)
-    with Image.open(io.BytesIO(data)) as im:
-        im.seek(1)
-        assert im.tile == []
-
-
-def test_limit_tile_height() -> None:
-    with open(test_file, "rb") as fp:
-        data = bytearray(fp.read())
-    data[14:18] = _binary.o32be(64)
-    with Image.open(io.BytesIO(data)) as im:
-        assert im.height == 64
-
-        im.seek(1)
-        for tile in im.tile:
-            assert tile.extents is not None
-            assert tile.extents[3] == 64
 
 
 def test_large_bytecounts() -> None:
