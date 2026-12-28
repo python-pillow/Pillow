@@ -3719,6 +3719,8 @@ def open(
     :exception ValueError: If the ``mode`` is not "r", or if a ``StringIO``
        instance is used for ``fp``.
     :exception TypeError: If ``formats`` is not ``None``, a list or a tuple.
+    :exception OSError: May be raised by a plugin after the image format has been
+       identified.
     """
 
     if mode != "r":
