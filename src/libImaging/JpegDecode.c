@@ -125,6 +125,23 @@ METHODDEF(void)
 output(j_common_ptr cinfo) { /* nothing */ }
 
 /* -------------------------------------------------------------------- */
+/* Progress monitor                                                     */
+/* -------------------------------------------------------------------- */
+
+/* libjpeg decodes every scan of a progressive image,
+   even when a file repeats the same scan, so limit the number of scans.
+   Real images use far fewer. */
+#define MAX_SCANS 1000
+
+METHODDEF(void)
+progress(j_common_ptr cinfo) {
+    if (cinfo->is_decompressor &&
+        ((j_decompress_ptr)cinfo)->input_scan_number > MAX_SCANS) {
+        cinfo->err->error_exit(cinfo);
+    }
+}
+
+/* -------------------------------------------------------------------- */
 /* Decoder                                                              */
 /* -------------------------------------------------------------------- */
 
@@ -147,6 +164,8 @@ ImagingJpegDecode(Imaging im, ImagingCodecState state, UINT8 *buf, Py_ssize_t by
         context->error.pub.output_message = output;
         jpeg_create_decompress(&context->cinfo);
         jpeg_buffer_src(&context->cinfo, &context->source);
+        context->progress.progress_monitor = progress;
+        context->cinfo.progress = &context->progress;
 
         /* Ready to decode */
         state->state = 1;

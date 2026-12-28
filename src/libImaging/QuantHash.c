@@ -75,7 +75,7 @@ _findPrime(uint32_t start, int dir) {
             continue;
         }
         for (t = 2; t < sqrt((double)start); t++) {
-            if (!start % t) {
+            if (!(start % t)) {
                 break;
             }
         }
