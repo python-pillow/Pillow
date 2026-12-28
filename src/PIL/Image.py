@@ -4313,14 +4313,17 @@ class Exif(_ExifBase):
             for tag in self:
                 if tag not in TiffImagePlugin._PIXEL_LAYOUT_TAGS:
                     exif[tag] = self[tag]
+            exif._hidden_data = self._hidden_data.copy()
             for tag in (ExifTags.IFD.Exif, ExifTags.IFD.GPSInfo):
-                if tag in self or tag in self._ifds:
-                    exif._ifds[tag] = dict(self.get_ifd(tag))
+                if tag in self or tag in self._hidden_data or tag in self._ifds:
+                    # get_ifd() leaves out some tags if the offsets are hidden
+                    self.get_ifd(tag)
+                    exif._ifds[tag] = dict(self._ifds[tag])
             if ExifTags.IFD.Interop in exif._ifds.get(ExifTags.IFD.Exif, {}):
                 interop = self.get_ifd(ExifTags.IFD.Interop)
                 exif._ifds[ExifTags.IFD.Interop] = dict(interop)
-        except ValueError:
-            # The file has been closed
+        except (OSError, ValueError):
+            # The file has been closed, or an offset is invalid
             exif._reset()
         return exif
 

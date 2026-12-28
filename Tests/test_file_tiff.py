@@ -650,8 +650,12 @@ class TestFileTiff:
             ImageOps.exif_transpose,
         ),
     )
+    @pytest.mark.parametrize("hide_offsets", (False, True))
     def test_exif_new_image(
-        self, tmp_path: Path, method: Callable[[Image.Image], Image.Image]
+        self,
+        tmp_path: Path,
+        method: Callable[[Image.Image], Image.Image],
+        hide_offsets: bool,
     ) -> None:
         exif = Image.Exif()
         exif[ExifTags.Base.Make] = "Pillow"
@@ -664,27 +668,53 @@ class TestFileTiff:
         Image.new("RGB", (32, 20)).save(tmpfile, exif=exif)
 
         with Image.open(tmpfile) as im:
+            if hide_offsets:
+                im.getexif().hide_offsets()
             new_im = method(im)
             new_im.getexif()[ExifTags.Base.Make] = "Changed"
+            new_gps_ifd = new_im.getexif().get_ifd(ExifTags.IFD.GPSInfo)
+            new_gps_ifd[ExifTags.GPS.GPSLongitudeRef] = "E"
             assert im.getexif()[ExifTags.Base.Make] == "Pillow"
+            assert im.getexif().get_ifd(ExifTags.IFD.GPSInfo) == {
+                ExifTags.GPS.GPSLatitudeRef: "N"
+            }
             assert im.getexif()[ExifTags.Base.ImageWidth] == 32
 
         # The file is closed, but the data is still available
         new_exif = new_im.getexif()
         assert new_exif[ExifTags.Base.Make] == "Changed"
         assert ExifTags.Base.ImageWidth not in new_exif
-        assert new_exif.get_ifd(ExifTags.IFD.Exif)[ExifTags.Base.ExposureTime] == 0.5
+        assert (ExifTags.IFD.Exif in new_exif) is not hide_offsets
+        new_exif_ifd = new_exif.get_ifd(ExifTags.IFD.Exif)
+        assert new_exif_ifd[ExifTags.Base.ExposureTime] == 0.5
+        assert (ExifTags.IFD.Interop in new_exif_ifd) is not hide_offsets
         assert new_exif.get_ifd(ExifTags.IFD.Interop) == {
             ExifTags.Interop.InteropIndex: "R98"
         }
         assert new_exif.get_ifd(ExifTags.IFD.GPSInfo) == {
-            ExifTags.GPS.GPSLatitudeRef: "N"
+            ExifTags.GPS.GPSLatitudeRef: "N",
+            ExifTags.GPS.GPSLongitudeRef: "E",
         }
 
         new_im.save(tmpfile, exif=new_exif)
         with Image.open(tmpfile) as reloaded:
             assert_image_equal(reloaded, new_im)
             assert reloaded.getexif()[ExifTags.Base.Make] == "Changed"
+
+    def test_exif_new_image_invalid_offset(self, tmp_path: Path) -> None:
+        ifd = TiffImagePlugin.ImageFileDirectory_v2()
+        ifd.tagtype[ExifTags.IFD.Exif] = TiffTags.SIGNED_LONG
+        ifd[ExifTags.IFD.Exif] = -5
+
+        tmpfile = tmp_path / "temp.tif"
+        im = Image.new("RGB", (32, 20))
+        im.save(tmpfile, tiffinfo=ifd)
+
+        with Image.open(tmpfile) as reloaded:
+            assert reloaded.getexif()[ExifTags.IFD.Exif] == -5
+            new_im = reloaded.copy()
+        assert_image_equal(new_im, im)
+        assert not new_im.getexif()
 
     def test_modify_exif(self, tmp_path: Path) -> None:
         outfile = tmp_path / "temp.tif"
