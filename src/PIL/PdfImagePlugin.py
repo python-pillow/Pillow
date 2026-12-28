@@ -232,10 +232,9 @@ def _save(
 
     #
     # pages
-    encoderinfo = im.encoderinfo
     ims = [im]
     if save_all:
-        ims.extend(encoderinfo.get("append_images", []))
+        ims.extend(im.encoderinfo.get("append_images", []))
 
     #
     # list of pages and catalog
@@ -246,13 +245,12 @@ def _save(
         im_pages: ImageSequence.Iterator | list[Image.Image] = (
             ImageSequence.Iterator(im_sequence) if save_all else [im_sequence]
         )
-        for im in im_pages:
-            previous_encoderinfo = getattr(im, "encoderinfo", {})
-            im.encoderinfo = encoderinfo.copy()
+        for im_page in im_pages:
+            encoderinfo = im_page._attach_default_encoderinfo(im)
             try:
-                image_ref, procset = _write_image(im, filename, existing_pdf)
+                image_ref, procset = _write_image(im_page, filename, existing_pdf)
             finally:
-                im.encoderinfo = previous_encoderinfo
+                im_page.encoderinfo = encoderinfo
 
             #
             # page
@@ -268,8 +266,8 @@ def _save(
                 MediaBox=[
                     0,
                     0,
-                    im.width * 72.0 / x_resolution,
-                    im.height * 72.0 / y_resolution,
+                    im_page.width * 72.0 / x_resolution,
+                    im_page.height * 72.0 / y_resolution,
                 ],
                 Contents=contents_ref,
             )
@@ -279,8 +277,8 @@ def _save(
             # page contents
 
             page_contents = b"q %f 0 0 %f 0 0 cm /image Do Q\n" % (
-                im.width * 72.0 / x_resolution,
-                im.height * 72.0 / y_resolution,
+                im_page.width * 72.0 / x_resolution,
+                im_page.height * 72.0 / y_resolution,
             )
 
             existing_pdf.write_obj(contents_ref, stream=page_contents)
