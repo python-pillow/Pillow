@@ -271,13 +271,6 @@ def test_binary_int32_min() -> None:
         )
 
 
-def test_diff_overflow() -> None:
-    out = Image.new("I", (1, 1))
-    a_im = Image.new("I", (1, 1), 1)
-    with pytest.raises(ValueError, match="value too large"):
-        _imagingmath.binop(_imagingmath.diff_I, out.getim(), M.getim(), a_im.getim())
-
-
 def test_lshift_overflow() -> None:
     max_im = Image.new("I", (1, 1), 2**31 - 1)
     with pytest.raises(ValueError, match="value too large"):

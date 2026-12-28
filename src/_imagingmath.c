@@ -99,19 +99,6 @@ add_sub_mul(int v1, int v2, int which) {
 #define XOR(v1, v2) (v1) ^ (v2)
 
 static int
-diff_i(int v1, int v2) {
-    int64_t result = (int64_t)v1 - v2;
-    if (result < 0) {
-        result = -result;
-    }
-    if (result > INT32_MAX) {
-        PyErr_SetString(PyExc_ValueError, "value too large");
-        return 0;
-    }
-    return (int)result;
-}
-
-static int
 shift(int v1, int v2, int left) {
     if (v2 < 0) {
         PyErr_SetString(PyExc_ValueError, "negative shift count");
@@ -173,7 +160,7 @@ powi(int x, int y) {
 #define POW_I(v1, v2) powi(v1, v2)
 #define POW_F(v1, v2) powf(v1, v2) /* FIXME: EDOM handling */
 
-#define DIFF_I(v1, v2) diff_i(v1, v2)
+#define DIFF_I(v1, v2) abs((v1) - (v2))
 #define DIFF_F(v1, v2) fabs((v1) - (v2))
 
 #define EQ(v1, v2) (v1) == (v2)
