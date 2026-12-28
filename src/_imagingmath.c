@@ -152,9 +152,6 @@ powi(int x, int y) {
 #define POW_I(v1, v2) powi(v1, v2)
 #define POW_F(v1, v2) powf(v1, v2) /* FIXME: EDOM handling */
 
-#define DIFF_I(v1, v2) abs((v1) - (v2))
-#define DIFF_F(v1, v2) fabs((v1) - (v2))
-
 #define EQ(v1, v2) (v1) == (v2)
 #define NE(v1, v2) (v1) != (v2)
 #define LT(v1, v2) (v1) < (v2)
@@ -171,7 +168,6 @@ BINOP(mul_I, MUL_I, INT32)
 BINOP(div_I, DIV_I, INT32)
 BINOP(mod_I, MOD_I, INT32)
 BINOP(pow_I, POW_I, INT32)
-BINOP(diff_I, DIFF_I, INT32)
 
 UNOP(invert_I, INVERT, INT32)
 BINOP(and_I, AND, INT32)
@@ -199,7 +195,6 @@ BINOP(mul_F, MUL_F, FLOAT32)
 BINOP(div_F, DIV_F, FLOAT32)
 BINOP(mod_F, MOD_F, FLOAT32)
 BINOP(pow_F, POW_F, FLOAT32)
-BINOP(diff_F, DIFF_F, FLOAT32)
 
 BINOP(min_F, MINOP, FLOAT32)
 BINOP(max_F, MAXOP, FLOAT32)
@@ -353,7 +348,6 @@ setup_module(PyObject *m) {
     install_unary(d, "neg_I", neg_I);
     install_binary(d, "add_I", add_I);
     install_binary(d, "sub_I", sub_I);
-    install_binary(d, "diff_I", diff_I);
     install_binary(d, "mul_I", mul_I);
     install_binary(d, "div_I", div_I);
     install_binary(d, "mod_I", mod_I);
@@ -379,7 +373,6 @@ setup_module(PyObject *m) {
     install_unary(d, "neg_F", neg_F);
     install_binary(d, "add_F", add_F);
     install_binary(d, "sub_F", sub_F);
-    install_binary(d, "diff_F", diff_F);
     install_binary(d, "mul_F", mul_F);
     install_binary(d, "div_F", div_F);
     install_binary(d, "mod_F", mod_F);
