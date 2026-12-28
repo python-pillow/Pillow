@@ -1107,8 +1107,6 @@ def getdata(
             self.data.append(data)
             return len(data)
 
-    im.load()  # make sure raster data is available
-
     fp = Collector()
 
     _write_frame_data(fp, im, offset, params)
