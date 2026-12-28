@@ -2114,6 +2114,17 @@ class Image:
            image having the same size as this image, or an integer.
         """
 
+        alpha_band = None
+        if isinstance(alpha, Image):
+            if alpha.mode not in ("1", "L"):
+                msg = "illegal image mode"
+                raise ValueError(msg)
+            alpha.load()
+            if alpha.mode == "1":
+                alpha = alpha.convert("L")
+            # Keep the original band if the destination is also the mask.
+            alpha_band = alpha.im
+
         self._ensure_mutable()
 
         if self.mode in ("RGB", "RGBX"):
@@ -2139,25 +2150,18 @@ class Image:
         else:
             band = 3
 
-        if isinstance(alpha, Image):
-            # alpha layer
-            if alpha.mode not in ("1", "L"):
-                msg = "illegal image mode"
-                raise ValueError(msg)
-            alpha.load()
-            if alpha.mode == "1":
-                alpha = alpha.convert("L")
-        else:
+        if not isinstance(alpha, Image):
             # constant alpha
             try:
                 self.im.fillband(band, alpha)
             except (AttributeError, ValueError):
                 # do things the hard way
-                alpha = new("L", self.size, alpha)
+                alpha_band = new("L", self.size, alpha).im
             else:
                 return
 
-        self.im.putband(alpha.im, band)
+        assert alpha_band is not None
+        self.im.putband(alpha_band, band)
 
     def putdata(
         self,

@@ -45,6 +45,17 @@ def test_promote() -> None:
         im.im.setalpha()
 
 
+@pytest.mark.parametrize("mode, pixels", [("1", (0, 255, 0)), ("L", (0, 96, 255))])
+def test_putalpha_from_same_image(mode: str, pixels: tuple[int, ...]) -> None:
+    im = Image.new(mode, (len(pixels), 1))
+    im.putdata(pixels)
+
+    im.putalpha(im)
+
+    assert im.mode == "LA"
+    assert im.get_flattened_data() == tuple((pixel, pixel) for pixel in pixels)
+
+
 def test_readonly() -> None:
     im = Image.new("RGB", (1, 1), (1, 2, 3))
     im.readonly = 1
