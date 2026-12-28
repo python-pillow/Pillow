@@ -951,8 +951,10 @@ class TestFileTiff:
         out = BytesIO()
         with Image.open("Tests/images/multipage.tiff") as im:
             im.seek(1)
+            expected = im.convert("RGB")
             hopper().save(out, "TIFF", save_all=True, append_images=[im])
             assert im.tell() == 1
+            assert_image_equal(im.convert("RGB"), expected)
 
         with Image.open(out) as saved:
             assert isinstance(saved, TiffImagePlugin.TiffImageFile)
