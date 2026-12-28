@@ -1158,6 +1158,8 @@ PPM
 Pillow reads and writes PBM, PGM, PPM, PNM and PFM files containing ``1``, ``L``, ``I``,
 ``RGB`` or ``F`` data.
 
+Pillow can also write 16-bit PGM files from ``I;16`` and ``I;16B`` images.
+
 "Raw" (P4 to P6) formats can be read, and are used when writing.
 
 .. versionadded:: 9.2.0
