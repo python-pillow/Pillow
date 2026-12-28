@@ -436,7 +436,7 @@ class GifImageFile(ImageFile.SeekableImageFile):
             if temp_mode == "P":
                 assert self._frame_palette
                 self.im.putpalette("RGB", *self._frame_palette.getdata())
-        elif self.mode in {"RGB", "RGBA"}:
+        elif self.mode not in {"L", "P"}:
             self._prev_im = self.im
             if self._frame_palette:
                 self.im = Image.core.fill("P", self.size, self._frame_transparency or 0)

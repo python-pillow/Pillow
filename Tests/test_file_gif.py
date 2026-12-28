@@ -463,6 +463,22 @@ def test_seek_rewind() -> None:
             assert_image_equal(im, expected)
 
 
+def test_seek_after_putalpha() -> None:
+    mask = Image.new("L", (100, 100), 128)
+    with Image.open("Tests/images/dispose_none.gif") as im:
+        expected = ImageSequence.all_frames(im)
+        for frame in expected:
+            frame.putalpha(mask)
+    with Image.open("Tests/images/dispose_none.gif") as im:
+        for i, frame in enumerate(ImageSequence.Iterator(im)):
+            frame.putalpha(mask)
+
+            bbox = (67, 0, 100, 30)
+            assert_image_equal(
+                frame.crop(bbox).convert("RGBA"), expected[i].crop(bbox).convert("RGBA")
+            )
+
+
 @pytest.mark.parametrize(
     "path, n_frames",
     (
