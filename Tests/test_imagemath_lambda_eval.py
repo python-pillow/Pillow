@@ -271,6 +271,24 @@ def test_binary_int32_min() -> None:
         )
 
 
+def test_diff_overflow() -> None:
+    out = Image.new("I", (1, 1))
+    with pytest.raises(ValueError, match="value too large"):
+        _imagingmath.binop(_imagingmath.diff_I, out.getim(), M.getim(), A.getim())
+
+
+def test_lshift_overflow() -> None:
+    max_im = Image.new("I", (1, 1), 2**31 - 1)
+    with pytest.raises(ValueError, match="value too large"):
+        ImageMath.lambda_eval(lambda args: args["A"] << args["B"], A=max_im, B=A)
+    with pytest.raises(ValueError, match="value too large"):
+        ImageMath.lambda_eval(lambda args: args["M"] << args["A"], M=M, A=A)
+    assert (
+        pixel(ImageMath.lambda_eval(lambda args: args["A"] << args["B"], A=A, B=B))
+        == "I 4"
+    )
+
+
 def test_bitwise_invert() -> None:
     assert pixel(ImageMath.lambda_eval(lambda args: ~args["Z"], Z=Z)) == "I -1"
     assert pixel(ImageMath.lambda_eval(lambda args: ~args["A"], A=A)) == "I -2"
