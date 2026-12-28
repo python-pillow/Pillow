@@ -343,9 +343,9 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
         rawmode, head = "1;I", b"P4"
     elif im.mode == "L":
         rawmode, head = "L", b"P5"
-    elif im.mode in ("I", "I;16", "I;16B"):
+    elif im.mode in {"I", "I;16", "I;16B"}:
         rawmode, head = "I;16B", b"P5"
-    elif im.mode in ("RGB", "RGBA"):
+    elif im.mode in {"RGB", "RGBA"}:
         rawmode, head = "RGB", b"P6"
     elif im.mode == "F":
         rawmode, head = "F;32F", b"Pf"

@@ -385,8 +385,6 @@ With a mode ``L`` mask, :py:meth:`.Image.paste` now blends whole 16-bit samples
 instead of individual bytes. Masks in modes ``LA``, ``RGBA`` and ``RGBa`` now raise
 :py:exc:`ValueError` for 16-bit destinations.
 
-Pillow can now save ``I;16B`` images as 16-bit PGM files.
-
 QOI colorspace
 ^^^^^^^^^^^^^^
 
