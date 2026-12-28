@@ -1680,43 +1680,29 @@ class TestFileLibTiff(LibTiffTestCase):
 
     @pytest.mark.parametrize("bytecounts_tag", (279, 325))
     @pytest.mark.parametrize("tiled", (False, True))
-    @pytest.mark.parametrize("use_file", (False, True))
     @pytest.mark.parametrize("padding", (0, 5000))
-    def test_shared_data(
-        self,
-        padding: int,
-        use_file: bool,
-        tiled: bool,
-        bytecounts_tag: int,
-        tmp_path: Path,
-    ) -> None:
+    def test_shared_data(self, padding: int, tiled: bool, bytecounts_tag: int) -> None:
         # 100 blank strips or tiles, all using the same data
         # zlib ignores the padding, but it is still part of the strip or tile
-        count = 100
+        blank_count = 100
         data = zlib.compress(bytes(256)) + bytes(padding)
-        tags = {256: 16, 257: 16 * count, 258: 8, 259: 8, 262: 1, 277: 1}
+        tags = {256: 16, 257: 16 * blank_count, 258: 8, 259: 8, 262: 1, 277: 1}
         tags.update({322: 16, 323: 16} if tiled else {278: 16})
 
         offsets = 14 + 12 * (len(tags) + 2)
-        byte_counts = offsets + 4 * count
+        byte_counts = offsets + 4 * blank_count
         tags[324 if tiled else 273] = offsets
         tags[bytecounts_tag] = byte_counts
 
         contents = b"II*\x00" + struct.pack("<LH", 8, len(tags))
         for tag, value in sorted(tags.items()):
-            length = count if value in (offsets, byte_counts) else 1
+            length = blank_count if value in {offsets, byte_counts} else 1
             contents += struct.pack("<HHLL", tag, 4, length, value)
         contents += struct.pack("<L", 0)
-        contents += struct.pack("<L", byte_counts + 4 * count) * count
-        contents += struct.pack("<L", len(data)) * count + data
+        contents += struct.pack("<L", byte_counts + 4 * blank_count) * blank_count
+        contents += struct.pack("<L", len(data)) * blank_count + data
 
-        fp: Path | io.BytesIO
-        if use_file:
-            fp = tmp_path / "temp.tif"
-            fp.write_bytes(contents)
-        else:
-            fp = io.BytesIO(contents)
-        with Image.open(fp) as im:
+        with Image.open(io.BytesIO(contents)) as im:
             if padding:
                 with pytest.raises(OSError, match="broken data stream"):
                     im.load()

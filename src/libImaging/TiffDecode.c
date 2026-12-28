@@ -528,15 +528,11 @@ _decodeStrip(
 
 static int
 _checkByteCounts(TIFF *tiff) {
-    // Strips or tiles may share the same data, for example if they are blank, but
-    // libtiff decodes that data again for each of them. Limit the total, so that a
-    // small file cannot request a large amount of work.
-    uint64_t *byte_counts;
-    uint64_t file_size, limit;
-    uint64_t total = 0;
+    // Strips or tiles may share the same data, for example if they are blank,
+    // but libtiff decodes that data again for each of them.
+    // Limit the total, so that a small file cannot request a large amount of work.
+    uint32_t blocks;
     tmsize_t block_size;
-    uint32_t i, blocks;
-
     if (TIFFIsTiled(tiff)) {
         blocks = TIFFNumberOfTiles(tiff);
         block_size = TIFFTileSize(tiff);
@@ -548,15 +544,18 @@ _checkByteCounts(TIFF *tiff) {
         // This is rejected when decoding
         return 1;
     }
+
     // libtiff uses the same field for strips and tiles
+    uint64_t *byte_counts;
     if (!TIFFGetField(tiff, TIFFTAG_STRIPBYTECOUNTS, &byte_counts)) {
         return 1;
     }
 
     // Shared data is expected to be highly compressed
-    file_size = TIFFGetSizeProc(tiff)(TIFFClientdata(tiff));
-    limit = file_size + (uint64_t)blocks * block_size / 8;
-    for (i = 0; i < blocks; i++) {
+    uint64_t total = 0;
+    uint64_t file_size = TIFFGetSizeProc(tiff)(TIFFClientdata(tiff));
+    uint64_t limit = file_size + (uint64_t)blocks * block_size / 8;
+    for (uint32_t i = 0; i < blocks; i++) {
         total += MIN(byte_counts[i], file_size);
         if (total > limit) {
             return 0;
