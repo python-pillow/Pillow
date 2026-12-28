@@ -560,7 +560,11 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
     if pixel_format:
         codec_name = "bcn"
         flags |= DDSD.LINEARSIZE
-        pitch = (im.width + 3) * 4
+        # dwPitchOrLinearSize is the total number of bytes in the
+        # top-level surface: 8 bytes per 4x4 block for DXT1,
+        # 16 bytes per 4x4 block for the other formats
+        block_size = 8 if pixel_format == "DXT1" else 16
+        pitch = ((im.width + 3) // 4) * ((im.height + 3) // 4) * block_size
         rgba_mask = [0, 0, 0, 0]
         pixel_flags = DDPF.FOURCC
         if pixel_format == "DXT1":
@@ -633,7 +637,7 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
     if fourcc == D3DFMT.DX10:
         fp.write(
             # dxgi_format, 2D resource, misc, array size, straight alpha
-            struct.pack("<5I", dxgi_format, 3, 0, 0, 1)
+            struct.pack("<5I", dxgi_format, 3, 0, 1, 1)
         )
     ImageFile._save(im, fp, [ImageFile._Tile(codec_name, args=args)])
 
