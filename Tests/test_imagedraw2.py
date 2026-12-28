@@ -157,6 +157,21 @@ def test_line_with_brush() -> None:
     assert im.getpixel((2, 1)) == (0, 0, 255)
 
 
+@pytest.mark.parametrize("mode", ("L", "LA", "HSV"))
+def test_brush_stroke_modes(mode: str) -> None:
+    im = Image.new(mode, (9, 9))
+    expected = im.copy()
+    draw = ImageDraw2.Draw(im)
+    brush = ImageDraw2.Brush("red")
+    draw.line((0, 4, 8, 4), brush)
+    draw.arc((0, 0, 8, 8), brush, 0, 180)
+
+    reference = ImageDraw.Draw(expected)
+    reference.line((0, 4, 8, 4), fill="red")
+    reference.arc((0, 0, 8, 8), 0, 180, fill="red")
+    assert_image_equal(im, expected)
+
+
 @pytest.mark.parametrize("points", POINTS)
 def test_line_pen_as_brush(points: Coords) -> None:
     # Arrange

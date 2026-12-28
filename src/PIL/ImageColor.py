@@ -143,8 +143,13 @@ def getcolor(color: str, mode: str) -> int | tuple[int, ...]:
     :return: ``graylevel``, ``(graylevel, alpha)``,
              ``(hue, saturation, value)`` or ``(red, green, blue[, alpha])``
     """
-    # same as getrgb, but converts the result to the given mode
-    rgb, alpha = getrgb(color), 255
+    return _from_rgb(getrgb(color), mode)
+
+
+def _from_rgb(
+    rgb: tuple[int, int, int] | tuple[int, int, int, int], mode: str
+) -> int | tuple[int, ...]:
+    alpha = 255
     if len(rgb) == 4:
         alpha = rgb[3]
         rgb = rgb[:3]

@@ -115,7 +115,10 @@ class Draw:
             xy = tuple(path)
         # render the item
         if op in ("arc", "line"):
-            kwargs.setdefault("fill", outline if outline is not None else fill)
+            if outline is None and fill is not None:
+                kwargs.setdefault("fill", ImageColor._from_rgb(fill, self.image.mode))
+            else:
+                kwargs.setdefault("fill", outline)
         else:
             kwargs.setdefault("fill", fill)
             kwargs.setdefault("outline", outline)
