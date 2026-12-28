@@ -599,8 +599,7 @@ def _write_single_frame(
             im.encoderinfo.setdefault(k, v)
     im_out = _normalize_palette(im_out, palette, im.encoderinfo)
 
-    for s in _get_global_header(im_out, im.encoderinfo, []):
-        fp.write(s)
+    fp.write(b"".join(_get_global_header(im_out, im.encoderinfo, [])))
 
     # local image header
     flags = 0
@@ -738,8 +737,11 @@ def _write_multiple_frames(
         im_frame = frame_data.im
         if i == 0:
             # global header
-            for s in _get_global_header(im_frame, frame_data.encoderinfo, other_infos):
-                fp.write(s)
+            fp.write(
+                b"".join(
+                    _get_global_header(im_frame, frame_data.encoderinfo, other_infos)
+                )
+            )
         elif not palette:
             frame_data.encoderinfo["include_color_table"] = True
 
