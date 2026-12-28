@@ -343,6 +343,13 @@ GIMP gradients
 blend in HSV, as several of the gradients included with GIMP do, and segments that use
 the step blending function added in GIMP 2.10.8. Previously, these raised errors.
 
+ImageMath overflow
+^^^^^^^^^^^^^^^^^^
+
+:py:mod:`~PIL.ImageMath` now raises :py:exc:`ValueError` when a left shift or
+``diff`` operation would overflow a signed 32-bit integer, instead of invoking
+undefined behaviour.
+
 More descriptive errors
 ^^^^^^^^^^^^^^^^^^^^^^^
 
