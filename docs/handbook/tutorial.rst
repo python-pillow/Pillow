@@ -529,30 +529,20 @@ sequence ends.
 Writing sequences
 ^^^^^^^^^^^^^^^^^
 
-You can create animated GIFs with Pillow, e.g.
-
-::
+To create an animated GIF, save the first frame and pass the remaining
+frames to :py:meth:`~PIL.Image.Image.save` in ``append_images``. This example
+rotates the square image from the start of the tutorial a quarter turn
+clockwise every half second::
 
     from PIL import Image
 
-    # List of image filenames
-    image_filenames = [
-        "hopper.jpg",
-        "rotated_hopper_270.jpg",
-        "rotated_hopper_180.jpg",
-        "rotated_hopper_90.jpg",
-    ]
-
-    # Open images and create a list
-    images = [Image.open(filename) for filename in image_filenames]
-
-    # Save the images as an animated GIF
-    images[0].save(
-        "animated_hopper.gif",
-        append_images=images[1:],
-        duration=500,  # duration of each frame in milliseconds
-        loop=0,  # loop forever
-    )
+    with Image.open("hopper.ppm") as im:
+        im.save(
+            "animated_hopper.gif",
+            append_images=[im.rotate(angle) for angle in (-90, -180, -270)],
+            duration=500,  # duration of each frame in milliseconds
+            loop=0,  # loop forever
+        )
 
 
 .. image:: animated_hopper.gif
