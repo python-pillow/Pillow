@@ -110,7 +110,7 @@ shift(int v1, int v2, int left) {
     if (!left) {
         return v1 >> v2;
     }
-    int64_t result = (int64_t)v1 * ((int64_t)1 << v2);
+    int64_t result = (int64_t)v1 << v2;
     if (result < INT32_MIN || result > INT32_MAX) {
         PyErr_SetString(PyExc_ValueError, "value too large");
         return 0;
