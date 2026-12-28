@@ -636,6 +636,7 @@ class _Frame(NamedTuple):
 def _write_multiple_frames(
     im: Image.Image, fp: IO[bytes], palette: _Palette | None
 ) -> bool:
+    header_pos = fp.tell()
     num_frames = 0
     previous_frame: _Frame | None = None
     gif89a: bool | None = False
@@ -772,8 +773,10 @@ def _write_multiple_frames(
     fp.write(b";")  # end of file
 
     if gif89a is True:
-        fp.seek(3)
+        end_pos = fp.tell()
+        fp.seek(header_pos + 3)
         fp.write(b"89a")
+        fp.seek(end_pos)
     return True
 
 
