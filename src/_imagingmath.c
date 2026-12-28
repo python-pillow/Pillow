@@ -107,7 +107,15 @@ shift(int v1, int v2, int left) {
         PyErr_SetString(PyExc_ValueError, "shift count too large");
         return 0;
     }
-    return left ? v1 << v2 : v1 >> v2;
+    if (!left) {
+        return v1 >> v2;
+    }
+    int64_t result = (int64_t)v1 << v2;
+    if (result < INT32_MIN || result > INT32_MAX) {
+        PyErr_SetString(PyExc_ValueError, "value too large");
+        return 0;
+    }
+    return (int)result;
 }
 #define LSHIFT(v1, v2) shift(v1, v2, 1)
 #define RSHIFT(v1, v2) shift(v1, v2, 0)
