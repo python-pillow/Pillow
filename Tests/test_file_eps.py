@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import io
+import os
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -127,6 +129,27 @@ def test_load_scale_decompression_bomb(
 
         with pytest.raises(Image.DecompressionBombError):
             im.load(scale=2)
+
+
+def test_find_windows_binary_ignores_current_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cwd = tmp_path / "cwd"
+    cwd.mkdir()
+    (cwd / "gswin64c.exe").touch()
+    monkeypatch.chdir(cwd)
+    monkeypatch.setenv("PATHEXT", ".exe")
+
+    # Not found in the current directory, or via a relative PATH entry
+    monkeypatch.setenv("PATH", os.pathsep.join([".", ""]))
+    assert EpsImagePlugin._find_windows_binary() is False
+
+    # Found in an absolute PATH entry
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "gswin64c.exe").touch()
+    monkeypatch.setenv("PATH", os.pathsep.join([".", str(bin_dir)]))
+    assert EpsImagePlugin._find_windows_binary() == str(bin_dir / "gswin64c.exe")
 
 
 def test_binary() -> None:
