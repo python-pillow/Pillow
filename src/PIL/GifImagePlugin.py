@@ -599,14 +599,13 @@ def _write_single_frame(
             im.encoderinfo.setdefault(k, v)
     im_out = _normalize_palette(im_out, palette, im.encoderinfo)
 
-    for s in _get_global_header(im_out, im.encoderinfo, []):
-        fp.write(s)
+    fp.write(b"".join(_get_global_header(im_out, im.encoderinfo)))
 
     # local image header
     flags = 0
     if get_interlace(im):
         flags = flags | 64
-    _write_local_header(fp, im, (0, 0), flags)
+    _write_local_header(fp, im.encoderinfo, im, (0, 0), flags)
 
     im_out.encoderconfig = (8, get_interlace(im))
     ImageFile._save(im_out, fp, [ImageFile._Tile("gif", args=RAWMODE[im_out.mode])])
@@ -738,8 +737,11 @@ def _write_multiple_frames(
         im_frame = frame_data.im
         if i == 0:
             # global header
-            for s in _get_global_header(im_frame, frame_data.encoderinfo, other_infos):
-                fp.write(s)
+            fp.write(
+                b"".join(
+                    _get_global_header(im_frame, frame_data.encoderinfo, other_infos)
+                )
+            )
         elif not palette:
             frame_data.encoderinfo["include_color_table"] = True
 
@@ -781,16 +783,20 @@ def get_interlace(im: Image.Image) -> int:
 
 
 def _write_local_header(
-    fp: IO[bytes], im: Image.Image, offset: tuple[int, int], flags: int
+    fp: IO[bytes],
+    info: dict[str, Any],
+    im: Image.Image,
+    offset: tuple[int, int],
+    flags: int,
 ) -> None:
-    transparency = im.encoderinfo.get("transparency")
+    transparency = info.get("transparency")
 
-    if "duration" in im.encoderinfo:
-        duration = int(im.encoderinfo["duration"] / 10)
+    if "duration" in info:
+        duration = int(info["duration"] / 10)
     else:
         duration = 0
 
-    disposal = int(im.encoderinfo.get("disposal", 0))
+    disposal = int(info.get("disposal", 0))
 
     if transparency is not None or duration != 0 or disposal:
         packed_flag = 1 if transparency is not None else 0
@@ -806,7 +812,7 @@ def _write_local_header(
             + o8(0)
         )
 
-    include_color_table = im.encoderinfo.get("include_color_table")
+    include_color_table = info.get("include_color_table")
     if include_color_table:
         palette_bytes = _get_palette_bytes(im)
         color_table_size = _get_color_table_size(palette_bytes)
@@ -958,7 +964,7 @@ def _get_background(
 
 
 def _get_global_header(
-    im: Image.Image, info: dict[str, Any], other_infos: list[dict[str, Any]]
+    im: Image.Image, info: dict[str, Any], other_infos: list[dict[str, Any]] = []
 ) -> list[bytes]:
     """Return a list of strings representing a GIF header"""
 
@@ -1025,24 +1031,14 @@ def _get_global_header(
 
 
 def _write_frame_data(
-    fp: IO[bytes],
-    im_frame: Image.Image,
-    offset: tuple[int, int],
-    params: dict[str, Any],
+    fp: IO[bytes], im_frame: Image.Image, offset: tuple[int, int], info: dict[str, Any]
 ) -> None:
-    try:
-        im_frame.encoderinfo = params
+    # local image header
+    _write_local_header(fp, info, im_frame, offset, 0)
 
-        # local image header
-        _write_local_header(fp, im_frame, offset, 0)
+    ImageFile._save(im_frame, fp, [ImageFile._Tile("gif", args=RAWMODE[im_frame.mode])])
 
-        ImageFile._save(
-            im_frame, fp, [ImageFile._Tile("gif", args=RAWMODE[im_frame.mode])]
-        )
-
-        fp.write(b"\0")  # end of image data
-    finally:
-        del im_frame.encoderinfo
+    fp.write(b"\0")  # end of image data
 
 
 # --------------------------------------------------------------------
@@ -1074,7 +1070,7 @@ def getheader(
     im_mod = _normalize_palette(im, palette, info)
     im.palette = im_mod.palette
     im.im = im_mod.im
-    header = _get_global_header(im, info, [])
+    header = _get_global_header(im, info)
 
     return header, used_palette_colors
 
@@ -1106,8 +1102,6 @@ def getdata(
         def write(self, data: Buffer) -> int:
             self.data.append(data)
             return len(data)
-
-    im.load()  # make sure raster data is available
 
     fp = Collector()
 
