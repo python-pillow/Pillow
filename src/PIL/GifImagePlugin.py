@@ -611,6 +611,7 @@ def _write_single_frame(
     ImageFile._save(im_out, fp, [ImageFile._Tile("gif", args=RAWMODE[im_out.mode])])
 
     fp.write(b"\0")  # end of image data
+    fp.write(b";")  # end of file
 
 
 def _getbbox(
@@ -635,10 +636,29 @@ class _Frame(NamedTuple):
 def _write_multiple_frames(
     im: Image.Image, fp: IO[bytes], palette: _Palette | None
 ) -> bool:
+    num_frames = 0
+    previous_frame: _Frame | None = None
+    gif89a: bool | None = False
+
+    def _write_previous_frame() -> None:
+        if not previous_frame:
+            return
+        if num_frames == 1:
+            global_header = _get_global_header(
+                previous_frame.im, previous_frame.encoderinfo
+            )
+            if global_header[0][3:6] == b"89a":
+                nonlocal gif89a
+                gif89a = None
+            fp.write(b"".join(global_header))
+        elif not palette:
+            previous_frame.encoderinfo["include_color_table"] = True
+        _write_frame_data(fp, *previous_frame)
+
     duration = im.encoderinfo.get("duration")
     disposal = im.encoderinfo.get("disposal")
 
-    im_frames: list[_Frame] = []
+    first_palette: ImagePalette.ImagePalette | None = None
     previous_im: Image.Image | None = None
     frame_count = 0
     background_im = None
@@ -667,18 +687,18 @@ def _write_multiple_frames(
 
             diff_frame = None
             offset = (0, 0)
-            if im_frames and previous_im:
+            if previous_frame and previous_im:
                 # delta frame
                 delta, bbox = _getbbox(previous_im, im_frame)
                 if not bbox:
                     # This frame is identical to the previous frame
                     if encoderinfo.get("duration"):
-                        im_frames[-1].encoderinfo["duration"] = (
-                            im_frames[-1].encoderinfo.get("duration", 0)
+                        previous_frame.encoderinfo["duration"] = (
+                            previous_frame.encoderinfo.get("duration", 0)
                             + encoderinfo["duration"]
                         )
                     continue
-                if im_frames[-1].encoderinfo.get("disposal") == 2:
+                if previous_frame.encoderinfo.get("disposal") == 2:
                     # To appear correctly in viewers using a convention,
                     # only consider transparency, and not background color
                     color = im.encoderinfo.get(
@@ -688,7 +708,6 @@ def _write_multiple_frames(
                         if background_im is None:
                             background = _get_background(im_frame, color)
                             background_im = Image.new("P", im_frame.size, background)
-                            first_palette = im_frames[0].im.palette
                             assert first_palette is not None
                             background_im.putpalette(first_palette)
                         bbox = _getbbox(background_im, im_frame)[1]
@@ -720,11 +739,27 @@ def _write_multiple_frames(
                 if bbox and bbox != (0, 0, *im_frame.size):
                     diff_frame = (diff_frame or im_frame).crop(bbox)
                     offset = bbox[:2]
-            previous_im = im_frame
-            im_frames.append(_Frame(diff_frame or im_frame, offset, encoderinfo))
 
-    if len(im_frames) == 1:
-        encoderinfo = im_frames[0].encoderinfo
+            _write_previous_frame()
+
+            if gif89a is False and (
+                encoderinfo.get("transparency") is not None
+                or encoderinfo.get("duration")
+                or encoderinfo.get("disposal")
+            ):
+                gif89a = True
+
+            previous_im = im_frame
+
+            frame_im = diff_frame or im_frame
+            if previous_frame is None:
+                first_palette = frame_im.palette
+            previous_frame = _Frame(frame_im, offset, encoderinfo)
+
+            num_frames += 1
+
+    if num_frames == 1 and previous_frame:
+        encoderinfo = previous_frame.encoderinfo
         if "duration" in encoderinfo:
             # Since multiple frames will not be written, use the combined duration
             im.encoderinfo["duration"] = encoderinfo["duration"]
@@ -732,20 +767,13 @@ def _write_multiple_frames(
             im.encoderinfo["disposal"] = encoderinfo["disposal"]
         return False
 
-    other_infos = [frame_data.encoderinfo for frame_data in im_frames[1:]]
-    for i, frame_data in enumerate(im_frames):
-        im_frame = frame_data.im
-        if i == 0:
-            # global header
-            fp.write(
-                b"".join(
-                    _get_global_header(im_frame, frame_data.encoderinfo, other_infos)
-                )
-            )
-        elif not palette:
-            frame_data.encoderinfo["include_color_table"] = True
+    _write_previous_frame()
 
-        _write_frame_data(fp, im_frame, frame_data.offset, frame_data.encoderinfo)
+    fp.write(b";")  # end of file
+
+    if gif89a is True:
+        fp.seek(3)
+        fp.write(b"89a")
     return True
 
 
@@ -765,8 +793,6 @@ def _save(
 
     if not save_all or not _write_multiple_frames(im, fp, palette):
         _write_single_frame(im, fp, palette)
-
-    fp.write(b";")  # end of file
 
     if hasattr(fp, "flush"):
         fp.flush()
@@ -963,9 +989,7 @@ def _get_background(
     return background
 
 
-def _get_global_header(
-    im: Image.Image, info: dict[str, Any], other_infos: list[dict[str, Any]] = []
-) -> list[bytes]:
+def _get_global_header(im: Image.Image, info: dict[str, Any]) -> list[bytes]:
     """Return a list of strings representing a GIF header"""
 
     # Header Block
@@ -977,12 +1001,9 @@ def _get_global_header(
             im.info.get("version") == b"GIF89a"
             or info.get("loop") is not None
             or info.get("comment")
-            or any(
-                frame_info.get("transparency") is not None
-                or frame_info.get("duration")
-                or frame_info.get("disposal")
-                for frame_info in (info, *other_infos)
-            )
+            or info.get("transparency") is not None
+            or info.get("duration")
+            or info.get("disposal")
         )
         else b"87a"
     )
