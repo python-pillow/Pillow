@@ -5,7 +5,9 @@ import io
 import itertools
 import os
 import re
+import struct
 import sys
+import zlib
 from typing import NamedTuple
 
 import pytest
@@ -1675,3 +1677,48 @@ class TestFileLibTiff(LibTiffTestCase):
 
             ims = im.get_child_images()
         assert len(ims) == 1
+
+    @pytest.mark.parametrize("bytecounts_tag", (279, 325))
+    @pytest.mark.parametrize("tiled", (False, True))
+    @pytest.mark.parametrize("use_file", (False, True))
+    @pytest.mark.parametrize("padding", (0, 5000))
+    def test_shared_data(
+        self,
+        padding: int,
+        use_file: bool,
+        tiled: bool,
+        bytecounts_tag: int,
+        tmp_path: Path,
+    ) -> None:
+        # 100 blank strips or tiles, all using the same data
+        # zlib ignores the padding, but it is still part of the strip or tile
+        count = 100
+        data = zlib.compress(bytes(256)) + bytes(padding)
+        tags = {256: 16, 257: 16 * count, 258: 8, 259: 8, 262: 1, 277: 1}
+        tags.update({322: 16, 323: 16} if tiled else {278: 16})
+
+        offsets = 14 + 12 * (len(tags) + 2)
+        byte_counts = offsets + 4 * count
+        tags[324 if tiled else 273] = offsets
+        tags[bytecounts_tag] = byte_counts
+
+        contents = b"II*\x00" + struct.pack("<LH", 8, len(tags))
+        for tag, value in sorted(tags.items()):
+            length = count if value in (offsets, byte_counts) else 1
+            contents += struct.pack("<HHLL", tag, 4, length, value)
+        contents += struct.pack("<L", 0)
+        contents += struct.pack("<L", byte_counts + 4 * count) * count
+        contents += struct.pack("<L", len(data)) * count + data
+
+        fp: Path | io.BytesIO
+        if use_file:
+            fp = tmp_path / "temp.tif"
+            fp.write_bytes(contents)
+        else:
+            fp = io.BytesIO(contents)
+        with Image.open(fp) as im:
+            if padding:
+                with pytest.raises(OSError, match="broken data stream"):
+                    im.load()
+            else:
+                assert im.getextrema() == (0, 0)
