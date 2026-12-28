@@ -599,7 +599,7 @@ def _write_single_frame(
             im.encoderinfo.setdefault(k, v)
     im_out = _normalize_palette(im_out, palette, im.encoderinfo)
 
-    fp.write(b"".join(_get_global_header(im_out, im.encoderinfo, [])))
+    fp.write(b"".join(_get_global_header(im_out, im.encoderinfo)))
 
     # local image header
     flags = 0
@@ -964,7 +964,7 @@ def _get_background(
 
 
 def _get_global_header(
-    im: Image.Image, info: dict[str, Any], other_infos: list[dict[str, Any]]
+    im: Image.Image, info: dict[str, Any], other_infos: list[dict[str, Any]] = []
 ) -> list[bytes]:
     """Return a list of strings representing a GIF header"""
 
@@ -1070,7 +1070,7 @@ def getheader(
     im_mod = _normalize_palette(im, palette, info)
     im.palette = im_mod.palette
     im.im = im_mod.im
-    header = _get_global_header(im, info, [])
+    header = _get_global_header(im, info)
 
     return header, used_palette_colors
 
