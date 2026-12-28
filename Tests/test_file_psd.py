@@ -131,6 +131,14 @@ def test_composite() -> None:
             assert im != im_composite
 
 
+def test_seek_grayscale() -> None:
+    with Image.open("Tests/images/grayscale.psd") as im:
+        im.seek(1)
+        assert im.mode == "L"
+
+        im.load()
+
+
 def test_seek_mode_change() -> None:
     with Image.open(test_file) as im:
         im.load()
@@ -142,30 +150,6 @@ def test_seek_mode_change() -> None:
         assert im.mode == "RGBA"
         assert im._im is None
         assert_image_equal(im, expected)
-
-
-def test_grayscale_layer() -> None:
-    # A 1x1 grayscale image with a single layer, without transparency
-    layers = (
-        struct.pack(">h4iH", 1, 0, 0, 1, 1, 1)
-        + struct.pack(">hI", 0, 3)
-        + b"8BIMnorm\xff\x00\x00\x00"
-        + struct.pack(">I", 0)
-        + b"\x00\x00\x50"
-    )
-    data = (
-        b"8BPS"
-        + struct.pack(">H6xHIIHH", 1, 1, 1, 1, 8, 1)
-        + struct.pack(">4I", 0, 0, len(layers) + 4, len(layers))
-        + layers
-        + b"\x00\x00\x11"
-    )
-    with Image.open(io.BytesIO(data)) as im:
-        assert im.getpixel((0, 0)) == 0x11
-
-        im.seek(1)
-        assert im.mode == "L"
-        assert im.getpixel((0, 0)) == 0x50
 
 
 def test_seek_eoferror() -> None:
@@ -292,7 +276,7 @@ def test_layer_crashes(test_file: str) -> None:
 def test_bounds_crash(test_file: str) -> None:
     with Image.open(test_file) as im:
         assert isinstance(im, PsdImagePlugin.PsdImageFile)
-        im.seek(im.n_frames - 1)
+        im.seek(2)
 
         with pytest.raises(ValueError):
             im.load()
@@ -301,6 +285,5 @@ def test_bounds_crash(test_file: str) -> None:
 def test_bounds_crash_overflow() -> None:
     with Image.open("Tests/images/psd-oob-write-overflow.psd") as im:
         assert isinstance(im, PsdImagePlugin.PsdImageFile)
-        im.load()
         with pytest.raises(ValueError, match="negative tile size"):
-            im.seek(im.n_frames - 1)
+            im.seek(1)

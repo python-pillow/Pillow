@@ -285,7 +285,7 @@ def _layerinfo(fp: IO[bytes], ct_bytes: int) -> list[_Layer]:
                 msg = "negative tile size"
                 raise ValueError(msg)
             for b in channels:
-                if tiles := _maketile(fp, "L" if mode == "L" else b, bbox, 1):
+                if tiles := _maketile(fp, b, bbox, 1):
                     layer_tiles.extend(tiles)
         layerinfo.append(_Layer(name, mode, bbox, layer_tiles))
 
