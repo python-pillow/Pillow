@@ -257,13 +257,14 @@ def _save(
     frame_idx = 0
     cur_idx = im.tell()
     is_single_frame = not append_images and not getattr(im, "is_animated", False)
+    alpha = any(ims.has_transparency_data for ims in [im] + append_images)
     try:
         for ims in [im] + append_images:
             for frame in ImageSequence.Iterator(ims):
                 # Make sure image mode is supported
                 rawmode = frame.mode
-                if ims.mode not in supported_modes:
-                    if ims.has_transparency_data:
+                if ims.mode not in supported_modes or (alpha and ims.mode != "RGBA"):
+                    if alpha or ims.has_transparency_data:
                         rawmode = "RGBA"
                     elif ims.mode in grayscale_modes and "L" in supported_modes:
                         rawmode = "L"
