@@ -17,10 +17,14 @@ TODO
 Backwards incompatible changes
 ==============================
 
-TODO
-^^^^
+Default quantization method
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-TODO
+The default quantization method has been changed to
+:py:data:`~PIL.Image.Quantize.FASTOCTREE` instead of
+:py:data:`~PIL.Image.Quantize.MEDIANCUT` for all image modes. Previously, this was only
+the default for ``RGBA`` images, and when providing no palette for ``L``, ``P`` or
+``RGB`` images with transparency.
 
 Deprecations
 ============
@@ -99,6 +103,13 @@ Saving compressed BigTIFF images
 When saving a TIFF image using libtiff, such as with ``compression="tiff_lzw"``, the
 ``big_tiff`` argument was ignored and a classic TIFF was written. A BigTIFF is now
 saved.
+
+Ghostscript search on Windows
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+On Windows, Pillow no longer searches the current directory for Ghostscript, and
+``EpsImagePlugin.gs_windows_binary`` stores the full path of the executable found,
+rather than just its name.
 
 Repeated PNG transparency chunks
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

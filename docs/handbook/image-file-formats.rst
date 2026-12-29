@@ -240,9 +240,10 @@ Loading
 ~~~~~~~
 
 To use Ghostscript, Pillow searches for the "gs" executable. On Windows, it
-also searches for "gswin32c" and "gswin64c". To customise this behaviour,
-``EpsImagePlugin.gs_binary = "gswin64c"`` will set the name of the executable to
-use. ``EpsImagePlugin.gs_binary = False`` will prevent Ghostscript use.
+also searches for "gswin32c" and "gswin64c" (but not in the current directory).
+To customise this behaviour, ``EpsImagePlugin.gs_binary = "gswin64c"`` will set
+the name or path of the executable to use. ``EpsImagePlugin.gs_binary = False``
+will prevent Ghostscript use.
 
 If Ghostscript is available, you can call the :py:meth:`~PIL.Image.Image.load`
 method with the following parameters to affect how Ghostscript renders the EPS.
@@ -1155,8 +1156,10 @@ following parameters can also be set:
 PPM
 ^^^
 
-Pillow reads and writes PBM, PGM, PPM, PNM and PFM files containing ``1``, ``L``, ``I``,
-``RGB`` or ``F`` data.
+Pillow reads and writes PBM, PGM, PPM, PNM and PFM files containing ``1``, ``L``,
+``RGB``, ``I``, ``I;16B`` or ``F`` data.
+
+Pillow can also write 16-bit PGM files from ``I;16`` images.
 
 "Raw" (P4 to P6) formats can be read, and are used when writing.
 

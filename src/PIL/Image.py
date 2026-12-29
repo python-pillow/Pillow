@@ -1311,11 +1311,10 @@ class Image:
                        using :py:func:`PIL.features.check_feature` with
                        ``feature="libimagequant"``).
 
-                       By default, :data:`Quantize.MEDIANCUT` will be used.
+                       By default, :data:`Quantize.FASTOCTREE` will be used.
 
-                       The exception to this is RGBA images. :data:`Quantize.MEDIANCUT`
-                       and :data:`Quantize.MAXCOVERAGE` do not support RGBA images, so
-                       :data:`Quantize.FASTOCTREE` is used by default instead.
+                       :data:`Quantize.MEDIANCUT` and :data:`Quantize.MAXCOVERAGE` do
+                       not support RGBA images.
         :param kmeans: Integer greater than or equal to zero.
         :param palette: Quantize to the palette of given
                         :py:class:`PIL.Image.Image`.
@@ -1338,11 +1337,9 @@ class Image:
 
         if method is None:
             # defaults:
-            method = Quantize.MEDIANCUT
-            if im.mode == "RGBA":
-                method = Quantize.FASTOCTREE
+            method = Quantize.FASTOCTREE
 
-        if im.mode == "RGBA" and method not in {
+        elif im.mode == "RGBA" and method not in {
             Quantize.FASTOCTREE,
             Quantize.LIBIMAGEQUANT,
         }:
@@ -3007,8 +3004,6 @@ class Image:
 
         self.readonly = 0
 
-    # FIXME: the different transform methods need further explanation
-    # instead of bloating the method docs, add a separate chapter.
     def transform(
         self,
         size: tuple[int, int],
@@ -3724,6 +3719,8 @@ def open(
     :exception ValueError: If the ``mode`` is not "r", or if a ``StringIO``
        instance is used for ``fp``.
     :exception TypeError: If ``formats`` is not ``None``, a list or a tuple.
+    :exception OSError: May be raised by a plugin after the image format has been
+       identified.
     """
 
     if mode != "r":
