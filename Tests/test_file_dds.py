@@ -509,7 +509,9 @@ def test_save_dxt3_alpha(pixel_format: str, tmp_path: Path) -> None:
     im = Image.new("RGBA", (4, 4), (200, 100, 50, 128))
     im.save(out, pixel_format=pixel_format)
     with Image.open(out) as reloaded:
-        assert reloaded.getpixel((0, 0))[3] == 136
+        pixel = reloaded.getpixel((0, 0))
+        assert isinstance(pixel, tuple)
+        assert pixel[3] == 136
 
 
 def test_save_dxt5(tmp_path: Path) -> None:
