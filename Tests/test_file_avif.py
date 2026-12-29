@@ -595,6 +595,13 @@ class TestFileAvif:
             with Image.open(out_avif) as expected:
                 assert_image_similar(im_png.convert("RGBA"), expected, 0.17)
 
+    def test_rgb_mode_transparency(self) -> None:
+        im = Image.new("RGB", (64, 64))
+        im.info["transparency"] = (0, 0, 0)
+
+        reloaded = roundtrip(im)
+        assert reloaded.mode == "RGBA"
+
     def test_decoder_strict_flags(self) -> None:
         # This would fail if full avif strictFlags were enabled
         with Image.open("Tests/images/avif/hopper-missing-pixi.avif") as im:
@@ -668,6 +675,14 @@ class TestAvifAnimation:
                     original.seek(frame)
                     im.seek(frame)
                     assert_image_similar(im, original, 2.54)
+
+    def test_write_animation_RGB_RGBA(self) -> None:
+        rgb = Image.new("RGB", (1, 1))
+        rgba = Image.new("RGBA", (1, 1))
+
+        reloaded = roundtrip(rgb, save_all=True, append_images=[rgba])
+        reloaded.seek(1)
+        assert reloaded.mode == "RGBA"
 
     def test_write_animation_RGBA(self, tmp_path: Path) -> None:
         """

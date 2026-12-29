@@ -88,7 +88,7 @@ class Stat:
                     break
             return res_min, res_max
 
-        return [minmax(self.h[i:]) for i in range(0, len(self.h), 256)]
+        return [minmax(self.h[i : i + 256]) for i in range(0, len(self.h), 256)]
 
     @cached_property
     def count(self) -> list[int]:

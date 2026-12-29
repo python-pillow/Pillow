@@ -17,10 +17,14 @@ TODO
 Backwards incompatible changes
 ==============================
 
-TODO
-^^^^
+Default quantization method
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-TODO
+The default quantization method has been changed to
+:py:data:`~PIL.Image.Quantize.FASTOCTREE` instead of
+:py:data:`~PIL.Image.Quantize.MEDIANCUT` for all image modes. Previously, this was only
+the default for ``RGBA`` images, and when providing no palette for ``L``, ``P`` or
+``RGB`` images with transparency.
 
 Deprecations
 ============
@@ -92,6 +96,13 @@ Two new image processing operations are available in ImageOps.
 
 Other changes
 =============
+
+Ghostscript search on Windows
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+On Windows, Pillow no longer searches the current directory for Ghostscript, and
+``EpsImagePlugin.gs_windows_binary`` stores the full path of the executable found,
+rather than just its name.
 
 Repeated PNG transparency chunks
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -372,3 +383,27 @@ When saving a GIF image with the ``palette`` argument, the image is remapped to 
 new palette, but the transparency index from :py:attr:`~PIL.Image.Image.info` was not,
 so the wrong color could become transparent. This has been fixed. A ``transparency``
 argument passed when saving is still used as an index into the new palette.
+
+16-bit images
+^^^^^^^^^^^^^
+
+:py:meth:`.Image.point` now raises :py:exc:`ValueError` for unsupported
+``I;16`` output modes that could previously cause a crash.
+
+:py:meth:`.Image.transform` now raises :py:exc:`ValueError` for bilinear and
+bicubic interpolation on 16-bit images. Nearest-neighbor sampling remains available.
+
+:py:meth:`.Image.paste` now respects the byte order of 16-bit images when
+pasting a solid color without a mask or with a mode ``1`` mask.
+
+With a mode ``L`` mask, :py:meth:`.Image.paste` now blends whole 16-bit samples
+instead of individual bytes. Masks in modes ``LA``, ``RGBA`` and ``RGBa`` now raise
+:py:exc:`ValueError` for 16-bit destinations.
+
+QOI colorspace
+^^^^^^^^^^^^^^
+
+When opening a QOI image with an sRGB colorspace, ``colorspace`` is now set to
+``"sRGB"`` in :py:attr:`~PIL.Image.Image.info`. When saving a QOI image without
+specifying a colorspace, the colorspace of the original QOI image will now be
+preserved, instead of always being written as all channels being linear.

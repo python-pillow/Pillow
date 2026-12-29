@@ -7,7 +7,7 @@ import pytest
 
 from PIL import Image, QoiImagePlugin, _binary
 
-from .helper import assert_image_equal_tofile, hopper
+from .helper import assert_image_equal, assert_image_equal_tofile, hopper
 
 TYPE_CHECKING = False
 if TYPE_CHECKING:
@@ -19,6 +19,7 @@ def test_sanity() -> None:
         assert im.mode == "RGB"
         assert im.size == (128, 128)
         assert im.format == "QOI"
+        assert im.info["colorspace"] == "sRGB"
 
         assert_image_equal_tofile(im, "Tests/images/hopper.png")
 
@@ -26,6 +27,7 @@ def test_sanity() -> None:
         assert im.mode == "RGBA"
         assert im.size == (162, 150)
         assert im.format == "QOI"
+        assert "colorspace" not in im.info
 
         assert_image_equal_tofile(im, "Tests/images/pil123rgba.png")
 
@@ -85,15 +87,28 @@ def test_save(tmp_path: Path) -> None:
     f = tmp_path / "temp.qoi"
 
     im = hopper()
+    # Saving with colorspace argument
     im.save(f, colorspace="sRGB")
 
-    assert_image_equal_tofile(im, f)
+    with Image.open(f) as reloaded:
+        assert_image_equal(im, reloaded)
+
+        # Saving with colorspace info
+        assert reloaded.info["colorspace"] == "sRGB"
+        reloaded.save(f)
+
+    with Image.open(f) as reloaded:
+        assert reloaded.info["colorspace"] == "sRGB"
 
     for path in ("Tests/images/default_font.png", "Tests/images/pil123rgba.png"):
         with Image.open(path) as im:
+            # Saving without colorspace
+            assert "colorspace" not in im.info
             im.save(f)
 
-            assert_image_equal_tofile(im, f)
+            with Image.open(f) as reloaded:
+                assert "colorspace" not in reloaded.info
+                assert_image_equal(im, reloaded)
 
     im = hopper("P")
     with pytest.raises(ValueError, match="Unsupported QOI image mode"):

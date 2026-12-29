@@ -49,6 +49,8 @@ typedef struct {
 
     JPEGSOURCE source;
 
+    struct jpeg_progress_mgr progress;
+
 } JPEGSTATE;
 
 /* -------------------------------------------------------------------- */

@@ -177,7 +177,10 @@ ImagingPoint(Imaging imIn, ModeID mode, const void *table) {
     }
 
     if (imIn->type == IMAGING_TYPE_UINT8) {
-        if (imIn->mode != mode && !imIn->image8) {
+        if (isModeI16(mode)) {
+            return ImagingError_ValueError("I;16 output modes are not supported");
+        }
+        if (imIn->mode != mode && imIn->pixelsize != 1) {
             return (Imaging)ImagingError_ValueError(
                 "modes LA, La, PA, RGB, RGBX, RGBA, RGBa, CMYK, YCbCr, LAB or HSV only "
                 "supported for matching output modes"
@@ -206,11 +209,14 @@ ImagingPoint(Imaging imIn, ModeID mode, const void *table) {
     context.table = table;
 
     if (imIn->type == IMAGING_TYPE_UINT8) {
-        if (imIn->bands == imOut->bands && imIn->type == imOut->type) {
+        if (imIn->pixelsize == 1) {
+            if (imOut->pixelsize == 1) {
+                im_point_8_8(imOut, imIn, &context);
+            } else if (imOut->pixelsize == 4) {
+                im_point_8_32(imOut, imIn, &context);
+            }
+        } else if (imIn->pixelsize == 4) {
             switch (imIn->bands) {
-                case 1:
-                    im_point_8_8(imOut, imIn, &context);
-                    break;
                 case 2:
                     im_point_2x8_2x8(imOut, imIn, &context);
                     break;
@@ -220,13 +226,7 @@ ImagingPoint(Imaging imIn, ModeID mode, const void *table) {
                 case 4:
                     im_point_4x8_4x8(imOut, imIn, &context);
                     break;
-                default:
-                    /* this cannot really happen */
-                    im_point_8_8(imOut, imIn, &context);
-                    break;
             }
-        } else {
-            im_point_8_32(imOut, imIn, &context);
         }
     } else {
         im_point_32_8(imOut, imIn, &context);
