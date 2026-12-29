@@ -56,6 +56,12 @@ from functional commits.
 Follow the guidelines in [PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md).
 Add the `🤖-assisted` label if you have permission to do so.
 
+For fixes to privately reported security issues, describe what the change does in
+the PR title, description and commit messages, not how to exploit it (for example,
+"validate the tile size", not "a crafted tile causes a heap overflow"). Do not link
+the advisory. This applies even if the report was declined as not a
+vulnerability, since the reporter or downstream projects may not have published yet.
+
 ## Type checking
 
 ```bash
