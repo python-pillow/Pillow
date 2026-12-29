@@ -83,7 +83,9 @@ def all_frames(
     for imSequence in im:
         current = imSequence.tell()
         try:
-            ims += [im_frame.copy() for im_frame in Iterator(imSequence)]
+            for im_frame in Iterator(imSequence):
+                frame = im_frame.copy()
+                ims.append(func(frame) if func is not None else frame)
         finally:
             imSequence.seek(current)
-    return [func(im) for im in ims] if func else ims
+    return ims
