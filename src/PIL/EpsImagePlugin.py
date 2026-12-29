@@ -94,6 +94,45 @@ def has_ghostscript() -> bool:
     return gs_binary is not False
 
 
+def _ghostscript_read_paths(binary: str) -> list[str]:
+    """Paths of the files that Ghostscript needs, apart from the image"""
+    import glob
+    import shutil
+
+    home = os.path.expanduser("~")
+    paths = [
+        "/dev/null",
+        "/dev/urandom",
+        "/etc/alternatives",
+        "/etc/ghostscript",
+        "/etc/ld.so.cache",
+        "/etc/ld.so.preload",
+        "/etc/papersize",
+        "/gnu/store",
+        "/home/linuxbrew/.linuxbrew/Cellar",
+        "/nix/store",
+        "/var/cache/fontconfig",
+        "/var/lib/ghostscript",
+        f"{home}/.cache/fontconfig",
+        f"{home}/.config/fontconfig",
+        f"{home}/.fonts",
+        f"{home}/.local/share/fonts",
+        *glob.glob("/etc/ld-musl-*.path"),
+    ]
+    for variable in ("GS_FONTPATH", "GS_LIB", "LD_LIBRARY_PATH"):
+        value = os.environ.get(variable, "")
+        paths += [path for path in value.split(os.pathsep) if os.path.isabs(path)]
+
+    prefixes = ["", "/usr", "/usr/local", "/home/linuxbrew/.linuxbrew"]
+    if binary_path := shutil.which(binary):
+        for path in (os.path.abspath(binary_path), os.path.realpath(binary_path)):
+            paths.append(path)
+            prefixes.append(os.path.dirname(os.path.dirname(path)))
+    for directory in ("bin", "etc/fonts", "lib", "lib32", "lib64", "libexec", "share"):
+        paths += [f"{prefix}/{directory}" for prefix in prefixes]
+    return paths
+
+
 def Ghostscript(
     tile: list[ImageFile._Tile],
     size: tuple[int, int],
@@ -124,11 +163,10 @@ def Ghostscript(
 
     import tempfile
 
-    out_fd, outfile = tempfile.mkstemp()
-    os.close(out_fd)
+    directory = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+    outfile = os.path.join(directory.name, "out")
 
     infile = None
-    infile_temp = None
     if hasattr(fp, "name") and os.path.exists(fp.name):
         try:
             fileno = fp.fileno()
@@ -140,14 +178,12 @@ def Ghostscript(
             # as an option or an @-file token
             infile = os.path.abspath(fp.name)
     if not infile:
-        in_fd, infile_temp = tempfile.mkstemp()
-        os.close(in_fd)
-        infile = infile_temp
+        infile = os.path.join(directory.name, "in")
 
         # Ignore length and offset!
         # Ghostscript can read it
         # Copy whole file to read in Ghostscript
-        with open(infile_temp, "wb") as f:
+        with open(infile, "wb") as f:
             # fetch length of fp
             fp.seek(0, io.SEEK_END)
             fsize = fp.tell()
@@ -193,21 +229,30 @@ def Ghostscript(
 
     # push data through Ghostscript
     try:
-        startupinfo = None
         if sys.platform.startswith("win"):
             startupinfo = subprocess.STARTUPINFO()
             startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-        subprocess.check_call(command, startupinfo=startupinfo)
+            subprocess.check_call(command, startupinfo=startupinfo)
+        else:
+            from . import _landlock
+
+            # The image is a program for Ghostscript, so only let it access the files
+            # that it needs, in case it finds a way around -dSAFER
+            _landlock.check_call(
+                command,
+                read=[infile, *_ghostscript_read_paths(gs_binary)],
+                write=[directory.name],
+                env={
+                    **os.environ,
+                    "TEMP": directory.name,
+                    "TMPDIR": directory.name,
+                },
+            )
         with Image.open(outfile) as out_im:
             out_im.load()
             return out_im.im.copy()
     finally:
-        try:
-            os.unlink(outfile)
-            if infile_temp:
-                os.unlink(infile_temp)
-        except OSError:
-            pass
+        directory.cleanup()
 
 
 def _accept(prefix: bytes) -> bool:

@@ -131,6 +131,14 @@ On Windows, Pillow no longer searches the current directory for Ghostscript, and
 ``EpsImagePlugin.gs_windows_binary`` stores the full path of the executable found,
 rather than just its name.
 
+Ghostscript access on Linux
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When an EPS image is loaded on Linux 5.13 or later, Ghostscript can now only read the
+image, the system directories and its own files, and only write to a temporary
+directory. Since Linux 6.7, it cannot use TCP either. See
+:ref:`security-threat-model`.
+
 Respect Python build-tree configuration
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
