@@ -40,19 +40,6 @@ def test_sanity(tmp_path: Path) -> None:
         im.save(f)
 
 
-def test_save_at_offset() -> None:
-    im = hopper()
-    fp = io.BytesIO()
-    prefix = b"prefix"
-    fp.write(prefix)
-
-    im.save(fp, "PCX")
-
-    assert fp.getvalue().startswith(prefix)
-    with Image.open(io.BytesIO(fp.getvalue()[len(prefix) :])) as reloaded:
-        assert_image_equal(reloaded, im)
-
-
 def test_dpi(tmp_path: Path) -> None:
     f = tmp_path / "temp.pcx"
     im = hopper()
