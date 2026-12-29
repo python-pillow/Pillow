@@ -10,6 +10,24 @@
 #define PY_SSIZE_T_CLEAN
 #include <Python.h>
 
+/* On 3.12 and 3.13, repeated isolated imports of standard library modules
+   used by Pillow (including datetime) can crash across interpreter lifetimes. */
+#if PY_VERSION_HEX >= 0x030E0000 && defined(Py_mod_multiple_interpreters) && \
+    !defined(PYPY_VERSION)
+#define PILLOW_PER_INTERPRETER_GIL
+#endif
+
+/* A process-wide resource is not protected by an interpreter's GIL.
+   Per-image locks are still only needed on free-threaded builds. */
+#if defined(Py_GIL_DISABLED) || defined(PILLOW_PER_INTERPRETER_GIL)
+#define IMAGING_SHARED_MUTEX
+#define SHARED_MUTEX_LOCK(m) PyMutex_Lock(m)
+#define SHARED_MUTEX_UNLOCK(m) PyMutex_Unlock(m)
+#else
+#define SHARED_MUTEX_LOCK(m)
+#define SHARED_MUTEX_UNLOCK(m)
+#endif
+
 #if defined(_WIN32) || defined(__CYGWIN__) /* WIN */
 
 #define WIN32_LEAN_AND_MEAN

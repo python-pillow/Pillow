@@ -392,3 +392,22 @@ When opening a QOI image with an sRGB colorspace, ``colorspace`` is now set to
 ``"sRGB"`` in :py:attr:`~PIL.Image.Image.info`. When saving a QOI image without
 specifying a colorspace, the colorspace of the original QOI image will now be
 preserved, instead of always being written as all channels being linear.
+
+Subinterpreters with independent GILs
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+On CPython 3.14 and later, Pillow can be used in isolated subinterpreters,
+including those created by :py:class:`concurrent.futures.InterpreterPoolExecutor`.
+Each interpreter has its own image types and FreeType library. The image memory
+allocator settings, block cache and allocation statistics are shared across
+interpreters.
+
+Tkinter integration is unavailable with independent GILs, and
+:py:class:`~PIL.ImageWin.Window` requires the main interpreter. On CPython 3.12
+and 3.13, Pillow retains the shared-GIL requirement because repeated imports of
+standard library dependencies in isolated interpreters can crash those versions
+of CPython.
+
+Pillow no longer changes libtiff's process-wide warning handlers. When built
+with libtiff older than 4.5, reading or saving a TIFF may now print warnings
+to stderr.

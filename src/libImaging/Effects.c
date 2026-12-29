@@ -19,6 +19,11 @@
 
 #include <math.h>
 
+/* rand() may use process-global state without internal synchronization. */
+#ifdef IMAGING_SHARED_MUTEX
+static PyMutex random_mutex;
+#endif
+
 /**
  * Generate a grayscale Mandelbrot set covering the given extent.
  * Allocates a new image of the given size and returns it.
@@ -105,6 +110,7 @@ ImagingEffectNoise(int xsize, int ysize, float sigma) {
         return NULL;
     }
 
+    SHARED_MUTEX_LOCK(&random_mutex);
     next = 0.0;
     nextok = 0;
 
@@ -130,6 +136,7 @@ ImagingEffectNoise(int xsize, int ysize, float sigma) {
         }
     }
 
+    SHARED_MUTEX_UNLOCK(&random_mutex);
     return imOut;
 }
 
@@ -175,6 +182,7 @@ ImagingEffectSpread(Imaging imIn, int distance) {
         }                                                                         \
     }
 
+    SHARED_MUTEX_LOCK(&random_mutex);
     if (imIn->pixelsize == 1) {
         SPREAD(UINT8);
     } else if (imIn->pixelsize == 2) {
@@ -182,6 +190,8 @@ ImagingEffectSpread(Imaging imIn, int distance) {
     } else {
         SPREAD(INT32);
     }
+
+    SHARED_MUTEX_UNLOCK(&random_mutex);
 
     ImagingCopyPalette(imOut, imIn);
 

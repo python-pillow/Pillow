@@ -61,6 +61,10 @@ _tiffNullMapProc(thandle_t hdata, tdata_t *pbase, toff_t *psize);
 void
 _tiffUnmapProc(thandle_t hdata, tdata_t base, toff_t size);
 
+extern TIFF *
+ImagingLibTiffOpen(
+    ImagingCodecState state, const char *filename, const char *mode, TIFFMapFileProc map
+);
 extern int
 ImagingLibTiffInit(
     ImagingCodecState state,

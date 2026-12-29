@@ -46,17 +46,17 @@ j2k_warn(const char *msg, void *client_data) {
 
 static OPJ_SIZE_T
 j2k_write(void *p_buffer, OPJ_SIZE_T p_nb_bytes, void *p_user_data) {
-    ImagingCodecState state = (ImagingCodecState)p_user_data;
+    PyObject *fd = p_user_data;
     unsigned int result;
 
-    result = _imaging_write_pyFd(state->fd, p_buffer, p_nb_bytes);
+    result = _imaging_write_pyFd(fd, p_buffer, p_nb_bytes);
 
     return result ? result : (OPJ_SIZE_T)-1;
 }
 
 static OPJ_OFF_T
 j2k_skip(OPJ_OFF_T p_nb_bytes, void *p_user_data) {
-    ImagingCodecState state = (ImagingCodecState)p_user_data;
+    PyObject *fd = p_user_data;
     char *buffer;
     int result;
 
@@ -66,7 +66,7 @@ j2k_skip(OPJ_OFF_T p_nb_bytes, void *p_user_data) {
         return (OPJ_OFF_T)-1;
     }
 
-    result = _imaging_write_pyFd(state->fd, buffer, p_nb_bytes);
+    result = _imaging_write_pyFd(fd, buffer, p_nb_bytes);
 
     free(buffer);
 
@@ -75,11 +75,11 @@ j2k_skip(OPJ_OFF_T p_nb_bytes, void *p_user_data) {
 
 static OPJ_BOOL
 j2k_seek(OPJ_OFF_T p_nb_bytes, void *p_user_data) {
-    ImagingCodecState state = (ImagingCodecState)p_user_data;
+    PyObject *fd = p_user_data;
     off_t pos = 0;
 
-    _imaging_seek_pyFd(state->fd, p_nb_bytes, SEEK_SET);
-    pos = _imaging_tell_pyFd(state->fd);
+    _imaging_seek_pyFd(fd, p_nb_bytes, SEEK_SET);
+    pos = _imaging_tell_pyFd(fd);
 
     return pos == p_nb_bytes;
 }
@@ -307,6 +307,12 @@ j2k_encode_entry(Imaging im, ImagingCodecState state) {
     unsigned prec = 8;
     unsigned _overflow_scale_factor;
 
+    PyObject *fd = ImagingCodecGetFD(state);
+    if (!fd) {
+        state->errcode = IMAGING_CODEC_CONFIG;
+        state->state = J2K_STATE_FAILED;
+        return -1;
+    }
     stream = opj_stream_create(BUFFER_SIZE, OPJ_FALSE);
 
     if (!stream) {
@@ -321,9 +327,9 @@ j2k_encode_entry(Imaging im, ImagingCodecState state) {
 
     /* OpenJPEG 2.0 doesn't have OPJ_VERSION_MAJOR */
 #ifndef OPJ_VERSION_MAJOR
-    opj_stream_set_user_data(stream, state);
+    opj_stream_set_user_data(stream, fd);
 #else
-    opj_stream_set_user_data(stream, state, NULL);
+    opj_stream_set_user_data(stream, fd, NULL);
 #endif
 
     /* Setup an opj_image */
@@ -643,6 +649,7 @@ quick_exit:
     if (stream) {
         opj_stream_destroy(stream);
     }
+    Py_DECREF(fd);
 
     return ret;
 }
@@ -670,10 +677,7 @@ void
 ImagingJpeg2KEncodeCleanup(ImagingCodecState state) {
     JPEG2KENCODESTATE *context = (JPEG2KENCODESTATE *)state->context;
 
-    if (context->quality_layers) {
-        Py_XDECREF(context->quality_layers);
-        context->quality_layers = NULL;
-    }
+    Py_CLEAR(context->quality_layers);
 
     if (context->error_msg) {
         free((void *)context->error_msg);

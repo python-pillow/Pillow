@@ -33,6 +33,7 @@
 #include <Python.h>
 
 #include "libImaging/Imaging.h"
+#include "_imaging.h"
 
 #include "libImaging/Bit.h"
 #include "libImaging/Bcn.h"
@@ -55,22 +56,12 @@ typedef struct {
     int pulls_fd;
 } ImagingDecoderObject;
 
-static PyTypeObject ImagingDecoderType;
-
-int
-decode_setup(void) {
-    if (PyType_Ready(&ImagingDecoderType) < 0) {
-        return -1;
-    }
-    return 0;
-}
-
 static ImagingDecoderObject *
-PyImaging_DecoderNew(int contextsize) {
+PyImaging_DecoderNew(PyObject *module, int contextsize) {
     ImagingDecoderObject *decoder;
     void *context;
 
-    decoder = PyObject_New(ImagingDecoderObject, &ImagingDecoderType);
+    decoder = PIL_alloc(get_imaging_state(module)->decoder_type);
     if (decoder == NULL) {
         return NULL;
     }
@@ -107,16 +98,24 @@ PyImaging_DecoderNew(int contextsize) {
     return decoder;
 }
 
+static int
+ImagingDecoder_clear(ImagingDecoderObject *self) {
+    self->im = NULL;
+    Py_CLEAR(self->lock);
+    Py_CLEAR(self->state.fd);
+    return 0;
+}
+
 static void
 _dealloc(ImagingDecoderObject *decoder) {
+    PyObject_GC_UnTrack(decoder);
     if (decoder->cleanup) {
         decoder->cleanup(&decoder->state);
     }
+    ImagingDecoder_clear(decoder);
     free(decoder->state.buffer);
     free(decoder->state.context);
-    Py_XDECREF(decoder->lock);
-    Py_XDECREF(decoder->state.fd);
-    PyObject_Del(decoder);
+    PIL_free(decoder);
 }
 
 static PyObject *
@@ -155,9 +154,6 @@ _decode_cleanup(ImagingDecoderObject *decoder, PyObject *args) {
     Py_RETURN_NONE;
 }
 
-extern Imaging
-PyImaging_AsImaging(PyObject *op);
-
 static PyObject *
 _setimage(ImagingDecoderObject *decoder, PyObject *args) {
     PyObject *op, *extents = Py_None;
@@ -169,7 +165,7 @@ _setimage(ImagingDecoderObject *decoder, PyObject *args) {
     if (!PyArg_ParseTuple(args, "O|O", &op, &extents)) {
         return NULL;
     }
-    im = PyImaging_AsImaging(op);
+    im = PyImaging_AsImaging(get_imaging_type_state(Py_TYPE(decoder))->image_type, op);
     if (!im) {
         return NULL;
     }
@@ -252,9 +248,7 @@ _setimage(ImagingDecoderObject *decoder, PyObject *args) {
 
     /* Keep a reference to the image object, to make sure it doesn't
        go away before we do */
-    Py_INCREF(op);
-    Py_XDECREF(decoder->lock);
-    decoder->lock = op;
+    Py_XSETREF(decoder->lock, Py_NewRef(op));
 
     Py_RETURN_NONE;
 }
@@ -262,16 +256,11 @@ _setimage(ImagingDecoderObject *decoder, PyObject *args) {
 static PyObject *
 _setfd(ImagingDecoderObject *decoder, PyObject *args) {
     PyObject *fd;
-    ImagingCodecState state;
-
     if (!PyArg_ParseTuple(args, "O", &fd)) {
         return NULL;
     }
 
-    state = &decoder->state;
-
-    Py_XINCREF(fd);
-    state->fd = fd;
+    ImagingCodecSetFD(&decoder->state, fd);
 
     Py_RETURN_NONE;
 }
@@ -298,12 +287,28 @@ static struct PyGetSetDef getseters[] = {
     {NULL, NULL, NULL, NULL, NULL} /* sentinel */
 };
 
-static PyTypeObject ImagingDecoderType = {
-    PyVarObject_HEAD_INIT(NULL, 0).tp_name = "ImagingDecoder",
-    .tp_basicsize = sizeof(ImagingDecoderObject),
-    .tp_dealloc = (destructor)_dealloc,
-    .tp_methods = methods,
-    .tp_getset = getseters,
+static int
+ImagingDecoder_traverse(ImagingDecoderObject *self, visitproc visit, void *arg) {
+    Py_VISIT(Py_TYPE(self));
+    Py_VISIT(self->lock);
+    Py_VISIT(self->state.fd);
+    return 0;
+}
+
+static PyType_Slot ImagingDecoder_slots[] = {
+    {Py_tp_dealloc, _dealloc},
+    {Py_tp_traverse, ImagingDecoder_traverse},
+    {Py_tp_clear, ImagingDecoder_clear},
+    {Py_tp_methods, methods},
+    {Py_tp_getset, getseters},
+    {0, NULL}
+};
+
+PyType_Spec ImagingDecoder_spec = {
+    .name = "PIL._imaging.ImagingDecoder",
+    .basicsize = sizeof(ImagingDecoderObject),
+    .flags = PIL_TYPE_FLAGS,
+    .slots = ImagingDecoder_slots,
 };
 
 /* -------------------------------------------------------------------- */
@@ -362,7 +367,7 @@ PyImaging_BitDecoderNew(PyObject *self, PyObject *args) {
         return NULL;
     }
 
-    decoder = PyImaging_DecoderNew(sizeof(BITSTATE));
+    decoder = PyImaging_DecoderNew(self, sizeof(BITSTATE));
     if (decoder == NULL) {
         return NULL;
     }
@@ -421,7 +426,7 @@ PyImaging_BcnDecoderNew(PyObject *self, PyObject *args) {
         return NULL;
     }
 
-    decoder = PyImaging_DecoderNew(sizeof(char *));
+    decoder = PyImaging_DecoderNew(self, sizeof(char *));
     if (decoder == NULL) {
         return NULL;
     }
@@ -441,7 +446,7 @@ PyObject *
 PyImaging_FliDecoderNew(PyObject *self, PyObject *args) {
     ImagingDecoderObject *decoder;
 
-    decoder = PyImaging_DecoderNew(0);
+    decoder = PyImaging_DecoderNew(self, 0);
     if (decoder == NULL) {
         return NULL;
     }
@@ -475,7 +480,7 @@ PyImaging_GifDecoderNew(PyObject *self, PyObject *args) {
         return NULL;
     }
 
-    decoder = PyImaging_DecoderNew(sizeof(GIFDECODERSTATE));
+    decoder = PyImaging_DecoderNew(self, sizeof(GIFDECODERSTATE));
     if (decoder == NULL) {
         return NULL;
     }
@@ -505,7 +510,7 @@ PyImaging_HexDecoderNew(PyObject *self, PyObject *args) {
     const ModeID mode = findModeID(mode_name);
     const RawModeID rawmode = findRawModeID(rawmode_name);
 
-    decoder = PyImaging_DecoderNew(0);
+    decoder = PyImaging_DecoderNew(self, 0);
     if (decoder == NULL) {
         return NULL;
     }
@@ -555,7 +560,7 @@ PyImaging_LibTiffDecoderNew(PyObject *self, PyObject *args) {
     const ModeID mode = findModeID(mode_name);
     const RawModeID rawmode = findRawModeID(rawmode_name);
 
-    decoder = PyImaging_DecoderNew(sizeof(TIFFSTATE));
+    decoder = PyImaging_DecoderNew(self, sizeof(TIFFSTATE));
     if (decoder == NULL) {
         return NULL;
     }
@@ -596,7 +601,7 @@ PyImaging_PackbitsDecoderNew(PyObject *self, PyObject *args) {
     const ModeID mode = findModeID(mode_name);
     const RawModeID rawmode = findRawModeID(rawmode_name);
 
-    decoder = PyImaging_DecoderNew(0);
+    decoder = PyImaging_DecoderNew(self, 0);
     if (decoder == NULL) {
         return NULL;
     }
@@ -618,7 +623,7 @@ PyObject *
 PyImaging_PcdDecoderNew(PyObject *self, PyObject *args) {
     ImagingDecoderObject *decoder;
 
-    decoder = PyImaging_DecoderNew(0);
+    decoder = PyImaging_DecoderNew(self, 0);
     if (decoder == NULL) {
         return NULL;
     }
@@ -650,7 +655,7 @@ PyImaging_PcxDecoderNew(PyObject *self, PyObject *args) {
     const ModeID mode = findModeID(mode_name);
     const RawModeID rawmode = findRawModeID(rawmode_name);
 
-    decoder = PyImaging_DecoderNew(0);
+    decoder = PyImaging_DecoderNew(self, 0);
     if (decoder == NULL) {
         return NULL;
     }
@@ -684,7 +689,7 @@ PyImaging_RawDecoderNew(PyObject *self, PyObject *args) {
     const ModeID mode = findModeID(mode_name);
     const RawModeID rawmode = findRawModeID(rawmode_name);
 
-    decoder = PyImaging_DecoderNew(sizeof(RAWSTATE));
+    decoder = PyImaging_DecoderNew(self, sizeof(RAWSTATE));
     if (decoder == NULL) {
         return NULL;
     }
@@ -720,7 +725,7 @@ PyImaging_SgiRleDecoderNew(PyObject *self, PyObject *args) {
     const ModeID mode = findModeID(mode_name);
     const RawModeID rawmode = findRawModeID(rawmode_name);
 
-    decoder = PyImaging_DecoderNew(sizeof(SGISTATE));
+    decoder = PyImaging_DecoderNew(self, sizeof(SGISTATE));
     if (decoder == NULL) {
         return NULL;
     }
@@ -754,7 +759,7 @@ PyImaging_SunRleDecoderNew(PyObject *self, PyObject *args) {
     const ModeID mode = findModeID(mode_name);
     const RawModeID rawmode = findRawModeID(rawmode_name);
 
-    decoder = PyImaging_DecoderNew(0);
+    decoder = PyImaging_DecoderNew(self, 0);
     if (decoder == NULL) {
         return NULL;
     }
@@ -786,7 +791,7 @@ PyImaging_TgaRleDecoderNew(PyObject *self, PyObject *args) {
     const ModeID mode = findModeID(mode_name);
     const RawModeID rawmode = findRawModeID(rawmode_name);
 
-    decoder = PyImaging_DecoderNew(0);
+    decoder = PyImaging_DecoderNew(self, 0);
     if (decoder == NULL) {
         return NULL;
     }
@@ -811,7 +816,7 @@ PyObject *
 PyImaging_XbmDecoderNew(PyObject *self, PyObject *args) {
     ImagingDecoderObject *decoder;
 
-    decoder = PyImaging_DecoderNew(0);
+    decoder = PyImaging_DecoderNew(self, 0);
     if (decoder == NULL) {
         return NULL;
     }
@@ -853,7 +858,7 @@ PyImaging_ZipDecoderNew(PyObject *self, PyObject *args) {
         return NULL;
     }
 
-    decoder = PyImaging_DecoderNew(sizeof(ZIPSTATE));
+    decoder = PyImaging_DecoderNew(self, sizeof(ZIPSTATE));
     if (decoder == NULL) {
         return NULL;
     }
@@ -912,7 +917,7 @@ PyImaging_JpegDecoderNew(PyObject *self, PyObject *args) {
     RawModeID rawmode = findRawModeID(rawmode_name);
     const RawModeID jpegmode = findRawModeID(jpegmode_name);
 
-    decoder = PyImaging_DecoderNew(sizeof(JPEGSTATE));
+    decoder = PyImaging_DecoderNew(self, sizeof(JPEGSTATE));
     if (decoder == NULL) {
         return NULL;
     }
@@ -979,7 +984,7 @@ PyImaging_Jpeg2KDecoderNew(PyObject *self, PyObject *args) {
         return NULL;
     }
 
-    decoder = PyImaging_DecoderNew(sizeof(JPEG2KDECODESTATE));
+    decoder = PyImaging_DecoderNew(self, sizeof(JPEG2KDECODESTATE));
     if (decoder == NULL) {
         return NULL;
     }

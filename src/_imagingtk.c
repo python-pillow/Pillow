@@ -49,6 +49,8 @@ static PyMethodDef functions[] = {
 };
 
 static PyModuleDef_Slot slots[] = {
+    /* Keep the shared-GIL default. Tkinter and the process-wide Tcl/Tk
+       function pointers cannot be used with independent GILs. */
     {Py_mod_exec, load_tkinter_funcs},
 #ifdef Py_GIL_DISABLED
     {Py_mod_gil, Py_MOD_GIL_NOT_USED},

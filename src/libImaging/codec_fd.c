@@ -1,6 +1,25 @@
 #include <Python.h>
 #include "Imaging.h"
 
+/* An operation keeps its own reference across all Python I/O callbacks.
+   Never call Python or release the old stream while holding the mutex. */
+void
+ImagingCodecSetFD(ImagingCodecState state, PyObject *fd) {
+    MUTEX_LOCK(&state->fd_mutex);
+    PyObject *old = state->fd;
+    state->fd = Py_NewRef(fd);
+    MUTEX_UNLOCK(&state->fd_mutex);
+    Py_XDECREF(old);
+}
+
+PyObject *
+ImagingCodecGetFD(ImagingCodecState state) {
+    MUTEX_LOCK(&state->fd_mutex);
+    PyObject *fd = Py_XNewRef(state->fd);
+    MUTEX_UNLOCK(&state->fd_mutex);
+    return fd;
+}
+
 /**
  * Read from a Python file-like object into `dest`.
  *

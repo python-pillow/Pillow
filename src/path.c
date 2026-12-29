@@ -28,6 +28,7 @@
 #include <Python.h>
 #include "thirdparty/pythoncapi_compat.h"
 #include "libImaging/Imaging.h"
+#include "_imaging.h"
 
 #include <math.h>
 
@@ -47,16 +48,6 @@ typedef struct {
     int mapping;
 } PyPathObject;
 
-static PyTypeObject PyPathType;
-
-int
-path_setup(void) {
-    if (PyType_Ready(&PyPathType) < 0) {
-        return -1;
-    }
-    return 0;
-}
-
 static double *
 alloc_array(Py_ssize_t count) {
     double *xy;
@@ -74,7 +65,7 @@ alloc_array(Py_ssize_t count) {
 }
 
 static PyPathObject *
-path_new(Py_ssize_t count, double *xy, int duplicate) {
+path_new(PyTypeObject *type, Py_ssize_t count, double *xy, int duplicate) {
     PyPathObject *path;
 
     if (duplicate) {
@@ -87,7 +78,7 @@ path_new(Py_ssize_t count, double *xy, int duplicate) {
         xy = p;
     }
 
-    path = PyObject_New(PyPathObject, &PyPathType);
+    path = PIL_alloc(type);
     if (path == NULL) {
         free(xy);
         return NULL;
@@ -102,15 +93,14 @@ path_new(Py_ssize_t count, double *xy, int duplicate) {
 
 static void
 path_dealloc(PyPathObject *path) {
+    PyObject_GC_UnTrack(path);
     free(path->xy);
-    PyObject_Del(path);
+    PIL_free(path);
 }
 
 /* -------------------------------------------------------------------- */
 /* Helpers                                                              */
 /* -------------------------------------------------------------------- */
-
-#define PyPath_Check(op) (Py_TYPE(op) == &PyPathType)
 
 static int
 assign_item_to_array(double *xy, Py_ssize_t j, PyObject *op) {
@@ -169,11 +159,11 @@ assign_item_to_array(double *xy, Py_ssize_t j, PyObject *op) {
 }
 
 Py_ssize_t
-PyPath_Flatten(PyObject *data, double **pxy) {
+PyPath_Flatten(PyTypeObject *type, PyObject *data, double **pxy) {
     Py_ssize_t i, j, n;
     double *xy;
 
-    if (PyPath_Check(data)) {
+    if (Py_IS_TYPE(data, type)) {
         /* This was another path object. */
         PyPathObject *path = (PyPathObject *)data;
         xy = alloc_array(path->count);
@@ -312,13 +302,13 @@ PyPath_Create(PyObject *self, PyObject *args) {
 
     } else {
         /* sequence or other path */
-        count = PyPath_Flatten(data, &xy);
+        count = PyPath_Flatten(get_imaging_state(self)->path_type, data, &xy);
         if (count < 0) {
             return NULL;
         }
     }
 
-    return (PyObject *)path_new(count, xy, 0);
+    return (PyObject *)path_new(get_imaging_state(self)->path_type, count, xy, 0);
 }
 
 /* -------------------------------------------------------------------- */
@@ -441,7 +431,7 @@ path_getslice(PyPathObject *self, Py_ssize_t ilow, Py_ssize_t ihigh) {
         ihigh = self->count;
     }
 
-    return (PyObject *)path_new(ihigh - ilow, self->xy + ilow * 2, 1);
+    return (PyObject *)path_new(Py_TYPE(self), ihigh - ilow, self->xy + ilow * 2, 1);
 }
 
 static Py_ssize_t
@@ -636,7 +626,7 @@ path_subscript(PyPathObject *self, PyObject *item) {
 
         if (slicelength <= 0) {
             double *xy = alloc_array(0);
-            return (PyObject *)path_new(0, xy, 0);
+            return (PyObject *)path_new(Py_TYPE(self), 0, xy, 0);
         } else if (step == 1) {
             return path_getslice(self, start, stop);
         } else {
@@ -653,26 +643,22 @@ path_subscript(PyPathObject *self, PyObject *item) {
     }
 }
 
-static PySequenceMethods path_as_sequence = {
-    (lenfunc)path_len,                /*sq_length*/
-    (binaryfunc)0,                    /*sq_concat*/
-    (ssizeargfunc)0,                  /*sq_repeat*/
-    (ssizeargfunc)path_getitem,       /*sq_item*/
-    (ssizessizeargfunc)path_getslice, /*sq_slice*/
-    (ssizeobjargproc)path_setitem,    /*sq_ass_item*/
-    (ssizessizeobjargproc)0,          /*sq_ass_slice*/
+static PyType_Slot Path_slots[] = {
+    {Py_tp_dealloc, path_dealloc},
+    {Py_tp_traverse, PIL_traverse},
+    {Py_tp_methods, methods},
+    {Py_tp_getset, getsetters},
+    {Py_sq_length, path_len},
+    {Py_sq_item, path_getitem},
+    {Py_sq_ass_item, path_setitem},
+    {Py_mp_length, path_len},
+    {Py_mp_subscript, path_subscript},
+    {0, NULL}
 };
 
-static PyMappingMethods path_as_mapping = {
-    (lenfunc)path_len, (binaryfunc)path_subscript, NULL
-};
-
-static PyTypeObject PyPathType = {
-    PyVarObject_HEAD_INIT(NULL, 0).tp_name = "Path",
-    .tp_basicsize = sizeof(PyPathObject),
-    .tp_dealloc = (destructor)path_dealloc,
-    .tp_as_sequence = &path_as_sequence,
-    .tp_as_mapping = &path_as_mapping,
-    .tp_methods = methods,
-    .tp_getset = getsetters,
+PyType_Spec Path_spec = {
+    .name = "PIL._imaging.Path",
+    .basicsize = sizeof(PyPathObject),
+    .flags = PIL_TYPE_FLAGS,
+    .slots = Path_slots,
 };

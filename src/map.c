@@ -21,15 +21,13 @@
 #include <Python.h>
 
 #include "libImaging/Imaging.h"
+#include "_imaging.h"
 
 /* compatibility wrappers (defined in _imaging.c) */
 extern int
 PyImaging_CheckBuffer(PyObject *buffer);
 extern int
 PyImaging_GetBuffer(PyObject *buffer, Py_buffer *view);
-
-extern PyObject *
-PyImagingNew(Imaging im);
 
 /* -------------------------------------------------------------------- */
 /* Buffer mapper */
@@ -46,6 +44,18 @@ mapping_destroy_buffer(Imaging im) {
 
     PyBuffer_Release(&buffer->view);
     Py_XDECREF(buffer->target);
+}
+
+int
+PyImaging_VisitBuffer(Imaging im, visitproc visit, void *arg) {
+    /* While an Arrow consumer also owns this storage, the buffer references
+       are external to the Python cycle and must keep the exporter alive. */
+    if (im && im->destroy == mapping_destroy_buffer && !ImagingIsShared(im)) {
+        ImagingBufferInstance *buffer = (ImagingBufferInstance *)im;
+        Py_VISIT(buffer->target);
+        Py_VISIT(buffer->view.obj);
+    }
+    return 0;
 }
 
 PyObject *
@@ -148,5 +158,5 @@ PyImaging_MapBuffer(PyObject *self, PyObject *args) {
     ((ImagingBufferInstance *)im)->target = target;
     ((ImagingBufferInstance *)im)->view = view;
 
-    return PyImagingNew(im);
+    return PyImagingNew(get_imaging_state(self)->image_type, im);
 }

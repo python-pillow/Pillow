@@ -20,6 +20,7 @@
 
 #define PY_SSIZE_T_CLEAN
 #include <Python.h>
+#include "pytypes.h"
 #include "thirdparty/pythoncapi_compat.h"
 #include "libImaging/Imaging.h"
 
@@ -34,6 +35,15 @@
 #include FT_COLOR_H
 #endif
 
+typedef struct {
+    PyTypeObject *font_type;
+    FT_Library library;
+    int have_raqm;
+#ifdef Py_GIL_DISABLED
+    PyMutex library_mutex;
+#endif
+} FontState;
+
 /* -------------------------------------------------------------------- */
 /* error table */
 
@@ -41,11 +51,6 @@
 #undef __FTERRORS_H__
 
 #define FT_ERRORDEF(e, v, s) {e, s},
-#define FT_ERROR_START_LIST {
-#define FT_ERROR_END_LIST \
-    { 0, 0 }              \
-    }                     \
-    ;
 
 #ifdef HAVE_RAQM
 #ifdef HAVE_RAQM_SYSTEM
@@ -61,8 +66,6 @@
 #endif
 #endif
 
-static int have_raqm = 0;
-
 #define LAYOUT_FALLBACK 0
 #define LAYOUT_RAQM 1
 
@@ -77,28 +80,29 @@ typedef struct {
     unsigned int cluster;  // character index in original text
 } GlyphInfo;
 
-struct {
+static const struct {
     int code;
     const char *message;
-} ft_errors[] =
-
+} ft_errors[] = {
 #include FT_ERRORS_H
+    {0, NULL}
+};
 
-    /* -------------------------------------------------------------------- */
-    /* font objects */
-
-    static FT_Library library;
-#ifdef Py_GIL_DISABLED
-static PyMutex ft_library_mutex;
-#endif
+/* -------------------------------------------------------------------- */
+/* font objects */
 
 typedef struct {
     PyObject_HEAD FT_Face face;
+    /* GC may clear the type's module reference before releasing the face. */
+    PyObject *module;
     unsigned char *font_bytes;
     int layout_engine;
 } FontObject;
 
-static PyTypeObject Font_Type;
+static inline FontState *
+font_state(FontObject *self) {
+    return PyModule_GetState(self->module);
+}
 
 /* round a 26.6 pixel coordinate to the nearest integer */
 #define PIXEL(x) ((((x) + 32) & -64) >> 6)
@@ -135,7 +139,8 @@ getfont(PyObject *self_, PyObject *args) {
     unsigned char *font_bytes = NULL;
     Py_ssize_t font_bytes_size = 0;
 
-    if (!library) {
+    FontState *state = PyModule_GetState(self_);
+    if (!state->library) {
         PyErr_SetString(PyExc_OSError, "failed to initialize FreeType library");
         return NULL;
     }
@@ -156,20 +161,21 @@ getfont(PyObject *self_, PyObject *args) {
     }
     const char *filename = PyBytes_AS_STRING(filename_bytes);
 
-    self = PyObject_New(FontObject, &Font_Type);
+    self = PIL_alloc(state->font_type);
     if (!self) {
         Py_DECREF(filename_bytes);
         return NULL;
     }
 
+    self->module = Py_NewRef(self_);
     self->face = NULL;
     self->layout_engine = layout_engine;
 
     if (filename && font_bytes_size <= 0) {
         self->font_bytes = NULL;
-        MUTEX_LOCK(&ft_library_mutex);
-        error = FT_New_Face(library, filename, index, &self->face);
-        MUTEX_UNLOCK(&ft_library_mutex);
+        MUTEX_LOCK(&state->library_mutex);
+        error = FT_New_Face(state->library, filename, index, &self->face);
+        MUTEX_UNLOCK(&state->library_mutex);
     } else {
         /* need to have allocated storage for font_bytes for the life of the object.*/
         /* Don't free this before FT_Done_Face */
@@ -179,15 +185,15 @@ getfont(PyObject *self_, PyObject *args) {
         }
         if (!error) {
             memcpy(self->font_bytes, font_bytes, (size_t)font_bytes_size);
-            MUTEX_LOCK(&ft_library_mutex);
+            MUTEX_LOCK(&state->library_mutex);
             error = FT_New_Memory_Face(
-                library,
+                state->library,
                 (FT_Byte *)self->font_bytes,
                 font_bytes_size,
                 index,
                 &self->face
             );
-            MUTEX_UNLOCK(&ft_library_mutex);
+            MUTEX_UNLOCK(&state->library_mutex);
         }
     }
 
@@ -208,10 +214,6 @@ getfont(PyObject *self_, PyObject *args) {
     }
 
     if (error) {
-        if (self->font_bytes) {
-            PyMem_Free(self->font_bytes);
-            self->font_bytes = NULL;
-        }
         Py_DECREF(filename_bytes);
         Py_DECREF(self);
         return geterror(error);
@@ -342,7 +344,14 @@ text_layout_raqm(
         goto failed;
     }
 
-    if (!raqm_layout(rq)) {
+    /* Raqm 0.11 writes a static HarfBuzz pointer during script resolution. */
+#ifdef IMAGING_SHARED_MUTEX
+    static PyMutex layout_mutex;
+#endif
+    SHARED_MUTEX_LOCK(&layout_mutex);
+    int layout_ok = raqm_layout(rq);
+    SHARED_MUTEX_UNLOCK(&layout_mutex);
+    if (!layout_ok) {
         PyErr_SetString(PyExc_RuntimeError, "raqm_layout() failed.");
         goto failed;
     }
@@ -481,7 +490,7 @@ text_layout(
 ) {
     size_t count;
 #ifdef HAVE_RAQM
-    if (have_raqm && self->layout_engine == LAYOUT_RAQM) {
+    if (font_state(self)->have_raqm && self->layout_engine == LAYOUT_RAQM) {
         count = text_layout_raqm(string, self, dir, features, lang, glyph_info);
     } else
 #endif
@@ -864,6 +873,7 @@ font_getsize(FontObject *self, PyObject *args) {
  */
 static PyObject *
 font_render_impl(FontObject *self, PyObject *args) {
+    FT_Library library = font_state(self)->library;
     int x, y;         /* pen position, in 26.6 precision */
     int px, py;       /* position of current glyph, in pixels */
     int x_min, y_max; /* text offset, in pixels */
@@ -1299,6 +1309,7 @@ font_render(FontObject *self, PyObject *args) {
 
 static PyObject *
 font_getvarnames(FontObject *self, PyObject *args) {
+    FT_Library library = font_state(self)->library;
     int error;
     FT_UInt i, j, num_namedstyles, name_count;
     FT_MM_Var *master;
@@ -1381,6 +1392,7 @@ font_getvarnames(FontObject *self, PyObject *args) {
 
 static PyObject *
 font_getvaraxes(FontObject *self, PyObject *args) {
+    FT_Library library = font_state(self)->library;
     int error;
     FT_UInt i, j, num_axis, name_count;
     FT_MM_Var *master;
@@ -1541,15 +1553,17 @@ font_setvaraxes(FontObject *self, PyObject *args) {
 
 static void
 font_dealloc(FontObject *self) {
+    PyObject_GC_UnTrack(self);
     if (self->face) {
-        MUTEX_LOCK(&ft_library_mutex);
+        MUTEX_LOCK(&font_state(self)->library_mutex);
         FT_Done_Face(self->face);
-        MUTEX_UNLOCK(&ft_library_mutex);
+        MUTEX_UNLOCK(&font_state(self)->library_mutex);
     }
     if (self->font_bytes) {
         PyMem_Free(self->font_bytes);
     }
-    PyObject_Del(self);
+    Py_DECREF(self->module);
+    PIL_free(self);
 }
 
 static PyMethodDef font_methods[] = {
@@ -1666,17 +1680,54 @@ static struct PyGetSetDef font_getsetters[] = {
     {NULL}
 };
 
-static PyTypeObject Font_Type = {
-    PyVarObject_HEAD_INIT(NULL, 0).tp_name = "Font",
-    .tp_basicsize = sizeof(FontObject),
-    .tp_dealloc = (destructor)font_dealloc,
-    .tp_methods = font_methods,
-    .tp_getset = font_getsetters,
+static int
+font_traverse(FontObject *self, visitproc visit, void *arg) {
+    Py_VISIT(Py_TYPE(self));
+    Py_VISIT(self->module);
+    return 0;
+}
+
+static PyType_Slot Font_slots[] = {
+    {Py_tp_dealloc, font_dealloc},
+    {Py_tp_traverse, font_traverse},
+    {Py_tp_methods, font_methods},
+    {Py_tp_getset, font_getsetters},
+    {0, NULL}
+};
+
+static PyType_Spec Font_spec = {
+    .name = "PIL._imagingft.Font",
+    .basicsize = sizeof(FontObject),
+    .flags = PIL_TYPE_FLAGS,
+    .slots = Font_slots,
 };
 
 static PyMethodDef _functions[] = {
     {"getfont", (PyCFunction)getfont, METH_VARARGS}, {NULL, NULL}
 };
+
+static int
+module_traverse(PyObject *module, visitproc visit, void *arg) {
+    FontState *state = PyModule_GetState(module);
+    Py_VISIT(state->font_type);
+    return 0;
+}
+
+static int
+module_clear(PyObject *module) {
+    FontState *state = PyModule_GetState(module);
+    Py_CLEAR(state->font_type);
+    return 0;
+}
+
+static void
+module_free(void *module) {
+    module_clear((PyObject *)module);
+    FontState *state = PyModule_GetState((PyObject *)module);
+    if (state->library) {
+        FT_Done_FreeType(state->library);
+    }
+}
 
 static int
 setup_module(PyObject *m) {
@@ -1686,16 +1737,16 @@ setup_module(PyObject *m) {
 
     d = PyModule_GetDict(m);
 
-    /* Ready object type */
-    if (PyType_Ready(&Font_Type) < 0) {
+    FontState *state = PyModule_GetState(m);
+    if (PIL_create_type(m, &state->font_type, &Font_spec) < 0) {
         return -1;
     }
 
-    if (FT_Init_FreeType(&library)) {
+    if (FT_Init_FreeType(&state->library)) {
         return 0; /* leave it uninitialized */
     }
 
-    FT_Library_Version(library, &major, &minor, &patch);
+    FT_Library_Version(state->library, &major, &minor, &patch);
 
     v = PyUnicode_FromFormat("%d.%d.%d", major, minor, patch);
     if (!v) {
@@ -1706,22 +1757,33 @@ setup_module(PyObject *m) {
 
 #ifdef HAVE_RAQM
 #if defined(HAVE_RAQM_SYSTEM) || defined(HAVE_FRIBIDI_SYSTEM)
-    have_raqm = 1;
+    state->have_raqm = 1;
 #else
-    load_fribidi();
-    have_raqm = !!p_fribidi;
+    /* The vendored shim publishes process-wide function pointers. Never
+       rewrite them while another interpreter might be using Raqm. */
+#ifdef IMAGING_SHARED_MUTEX
+    static PyMutex fribidi_mutex;
+#endif
+    static int initialized = 0;
+    SHARED_MUTEX_LOCK(&fribidi_mutex);
+    if (!initialized) {
+        load_fribidi();
+        initialized = 1;
+    }
+    state->have_raqm = !!p_fribidi;
+    SHARED_MUTEX_UNLOCK(&fribidi_mutex);
 #endif
 #else
-    have_raqm = 0;
+    state->have_raqm = 0;
 #endif
 
     /* if we have Raqm, we have all three (but possibly no version info) */
-    v = PyBool_FromLong(have_raqm);
+    v = PyBool_FromLong(state->have_raqm);
     PyDict_SetItemString(d, "HAVE_RAQM", v);
     PyDict_SetItemString(d, "HAVE_FRIBIDI", v);
     PyDict_SetItemString(d, "HAVE_HARFBUZZ", v);
     Py_DECREF(v);
-    if (have_raqm) {
+    if (state->have_raqm) {
         v = NULL;
 #ifdef RAQM_VERSION_MAJOR
         v = PyUnicode_FromString(raqm_version_string());
@@ -1764,6 +1826,9 @@ setup_module(PyObject *m) {
 
 static PyModuleDef_Slot slots[] = {
     {Py_mod_exec, setup_module},
+#ifdef PILLOW_PER_INTERPRETER_GIL
+    {Py_mod_multiple_interpreters, Py_MOD_PER_INTERPRETER_GIL_SUPPORTED},
+#endif
 #ifdef Py_GIL_DISABLED
     {Py_mod_gil, Py_MOD_GIL_NOT_USED},
 #endif
@@ -1775,8 +1840,12 @@ PyInit__imagingft(void) {
     static PyModuleDef module_def = {
         PyModuleDef_HEAD_INIT,
         .m_name = "_imagingft",
+        .m_size = sizeof(FontState),
         .m_methods = _functions,
-        .m_slots = slots
+        .m_slots = slots,
+        .m_traverse = module_traverse,
+        .m_clear = module_clear,
+        .m_free = module_free,
     };
 
     return PyModuleDef_Init(&module_def);

@@ -551,10 +551,7 @@ ImagingLibTiffEncodeInit(ImagingCodecState state, char *filename, int fp) {
 
     state->state = 0;
 
-    if (fp) {
-        // Open using fd for writing
-        clientstate->tiff = TIFFFdOpen(fd_to_tiff_fd(clientstate->fp), filename, mode);
-    } else {
+    if (!fp) {
         // Open a buffer for writing
         // calloc a buffer to write the tif, we're going to need to realloc or something
         // if we need bigger.
@@ -566,26 +563,10 @@ ImagingLibTiffEncodeInit(ImagingCodecState state, char *filename, int fp) {
         if (!clientstate->data) {
             return 0;
         }
-
-        clientstate->tiff = TIFFClientOpen(
-            filename,
-            mode,
-            (thandle_t)clientstate,
-            _tiffReadProc,
-            _tiffWriteProc,
-            _tiffSeekProc,
-            _tiffCloseProc,
-            _tiffSizeProc,
-            _tiffNullMapProc,
-            _tiffUnmapProc
-        ); /*force no mmap*/
     }
 
-    if (!clientstate->tiff) {
-        return 0;
-    }
-
-    return 1;
+    clientstate->tiff = ImagingLibTiffOpen(state, filename, mode, _tiffNullMapProc);
+    return clientstate->tiff != NULL;
 }
 
 void

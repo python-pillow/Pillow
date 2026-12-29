@@ -27,6 +27,7 @@
 
 #include "thirdparty/pythoncapi_compat.h"
 #include "libImaging/Imaging.h"
+#include "_imaging.h"
 
 /* -------------------------------------------------------------------- */
 /* Windows DIB support */
@@ -45,21 +46,11 @@ typedef struct {
     PyObject_HEAD ImagingDIB dib;
 } ImagingDisplayObject;
 
-static PyTypeObject ImagingDisplayType;
-
-int
-display_setup(void) {
-    if (PyType_Ready(&ImagingDisplayType) < 0) {
-        return -1;
-    }
-    return 0;
-}
-
 static ImagingDisplayObject *
-_new(const ModeID mode, int xsize, int ysize) {
+_new(PyTypeObject *type, const ModeID mode, int xsize, int ysize) {
     ImagingDisplayObject *display;
 
-    display = PyObject_New(ImagingDisplayObject, &ImagingDisplayType);
+    display = PIL_alloc(type);
     if (display == NULL) {
         return NULL;
     }
@@ -75,10 +66,11 @@ _new(const ModeID mode, int xsize, int ysize) {
 
 static void
 _delete(ImagingDisplayObject *display) {
+    PyObject_GC_UnTrack(display);
     if (display->dib) {
         ImagingDeleteDIB(display->dib);
     }
-    PyObject_Del(display);
+    PIL_free(display);
 }
 
 static PyObject *
@@ -119,9 +111,6 @@ _draw(ImagingDisplayObject *display, PyObject *args) {
     Py_RETURN_NONE;
 }
 
-extern Imaging
-PyImaging_AsImaging(PyObject *op);
-
 static PyObject *
 _paste(ImagingDisplayObject *display, PyObject *args) {
     Imaging im;
@@ -132,7 +121,7 @@ _paste(ImagingDisplayObject *display, PyObject *args) {
     if (!PyArg_ParseTuple(args, "O|(iiii)", &op, xy + 0, xy + 1, xy + 2, xy + 3)) {
         return NULL;
     }
-    im = PyImaging_AsImaging(op);
+    im = PyImaging_AsImaging(get_imaging_type_state(Py_TYPE(display))->image_type, op);
     if (!im) {
         return NULL;
     }
@@ -272,12 +261,19 @@ static struct PyGetSetDef getsetters[] = {
     {"mode", (getter)_getattr_mode}, {"size", (getter)_getattr_size}, {NULL}
 };
 
-static PyTypeObject ImagingDisplayType = {
-    PyVarObject_HEAD_INIT(NULL, 0).tp_name = "ImagingDisplay",
-    .tp_basicsize = sizeof(ImagingDisplayObject),
-    .tp_dealloc = (destructor)_delete,
-    .tp_methods = methods,
-    .tp_getset = getsetters,
+static PyType_Slot ImagingDisplay_slots[] = {
+    {Py_tp_dealloc, _delete},
+    {Py_tp_traverse, PIL_traverse},
+    {Py_tp_methods, methods},
+    {Py_tp_getset, getsetters},
+    {0, NULL}
+};
+
+PyType_Spec ImagingDisplay_spec = {
+    .name = "PIL._imaging.ImagingDisplay",
+    .basicsize = sizeof(ImagingDisplayObject),
+    .flags = PIL_TYPE_FLAGS,
+    .slots = ImagingDisplay_slots,
 };
 
 PyObject *
@@ -291,7 +287,7 @@ PyImaging_DisplayWin32(PyObject *self, PyObject *args) {
     }
 
     const ModeID mode = findModeID(mode_name);
-    display = _new(mode, xsize, ysize);
+    display = _new(get_imaging_state(self)->display_type, mode, xsize, ysize);
     if (display == NULL) {
         return NULL;
     }
@@ -528,7 +524,22 @@ PyImaging_GrabClipboardWin32(PyObject *self, PyObject *args) {
 #define WM_MOUSEWHEEL 522
 #endif
 
-static int mainloop = 0;
+/* A window retains a Python callback and thread state until WM_DESTROY,
+   which may outlive a subinterpreter. */
+static int
+check_window_interpreter(void) {
+#ifdef PILLOW_PER_INTERPRETER_GIL
+    if (PyInterpreterState_Get() != PyInterpreterState_Main()) {
+        PyErr_SetString(
+            PyExc_RuntimeError, "ImageWin windows require the main interpreter"
+        );
+        return -1;
+    }
+#endif
+    return 0;
+}
+
+static __declspec(thread) int mainloop = 0;
 
 static void
 callback_error(const char *handler) {
@@ -677,6 +688,9 @@ windowCallback(HWND wnd, UINT message, WPARAM wParam, LPARAM lParam) {
 
 PyObject *
 PyImaging_CreateWindowWin32(PyObject *self, PyObject *args) {
+    if (check_window_interpreter() < 0) {
+        return NULL;
+    }
     HWND wnd;
     WNDCLASS windowClass;
 
@@ -744,6 +758,9 @@ PyImaging_CreateWindowWin32(PyObject *self, PyObject *args) {
 
 PyObject *
 PyImaging_EventLoopWin32(PyObject *self, PyObject *args) {
+    if (check_window_interpreter() < 0) {
+        return NULL;
+    }
     MSG msg;
 
     Py_BEGIN_ALLOW_THREADS;
@@ -877,13 +894,6 @@ error:
     DeleteDC(dc);
 
     return buffer;
-}
-
-#else
-
-int
-display_setup(void) {
-    return 0;
 }
 
 #endif /* _WIN32 */

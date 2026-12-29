@@ -97,6 +97,26 @@ def test_bytesio(card: ImageFile.ImageFile) -> None:
         assert_image_similar(im, card, 1.0e-3)
 
 
+def test_replace_stream_during_encode(card: ImageFile.ImageFile) -> None:
+    # Use the same configuration as the plugin.
+    card.save(BytesIO(), "JPEG2000")
+    encoder = Image._getencoder(card.mode, "jpeg2k", "jp2", card.encoderconfig)
+    encoder.setimage(card.im)
+    replacement = BytesIO()
+
+    class Stream(BytesIO):
+        def write(self, data: Any) -> int:
+            encoder.setfd(replacement)
+            return super().write(data)
+
+    output = Stream()
+    encoder.setfd(output)
+    encoder.encode_to_pyfd()
+    assert not replacement.getvalue()
+    with Image.open(output) as reloaded:
+        assert_image_equal(reloaded, card)
+
+
 # These two test pre-written JPEG 2000 files that were not written with
 # PIL (they were made using Adobe Photoshop)
 

@@ -1,5 +1,6 @@
 #define PY_SSIZE_T_CLEAN
 #include <Python.h>
+#include "pytypes.h"
 #include "libImaging/Imaging.h"
 #include <webp/encode.h>
 #include <webp/decode.h>
@@ -144,13 +145,16 @@ import_frame_libwebp(WebPPicture *frame, Imaging im) {
 /* WebP Animation Support                                               */
 /* -------------------------------------------------------------------- */
 
+typedef struct {
+    PyTypeObject *encoder_type;
+    PyTypeObject *decoder_type;
+} WebPAnimState;
+
 // Encoder type
 typedef struct {
     PyObject_HEAD WebPAnimEncoder *enc;
     WebPPicture frame;
 } WebPAnimEncoderObject;
-
-static PyTypeObject WebPAnimEncoder_Type;
 
 // Decoder type
 typedef struct {
@@ -160,11 +164,10 @@ typedef struct {
     int has_alpha;
 } WebPAnimDecoderObject;
 
-static PyTypeObject WebPAnimDecoder_Type;
-
 // Encoder functions
 PyObject *
 _anim_encoder_new(PyObject *self, PyObject *args) {
+    WebPAnimState *state = PyModule_GetState(self);
     int width, height;
     uint32_t bgcolor;
     int loop_count;
@@ -212,7 +215,7 @@ _anim_encoder_new(PyObject *self, PyObject *args) {
     }
 
     // Create a new animation encoder and picture frame
-    encp = PyObject_New(WebPAnimEncoderObject, &WebPAnimEncoder_Type);
+    encp = PIL_alloc(state->encoder_type);
     if (encp) {
         if (WebPPictureInit(&(encp->frame))) {
             enc = WebPAnimEncoderNew(width, height, &enc_options);
@@ -220,9 +223,8 @@ _anim_encoder_new(PyObject *self, PyObject *args) {
                 encp->enc = enc;
                 return (PyObject *)encp;
             }
-            WebPPictureFree(&(encp->frame));
         }
-        PyObject_Del(encp);
+        Py_DECREF(encp);
     }
     PyErr_SetString(PyExc_RuntimeError, "could not create encoder object");
     return NULL;
@@ -230,10 +232,11 @@ _anim_encoder_new(PyObject *self, PyObject *args) {
 
 void
 _anim_encoder_dealloc(PyObject *self) {
+    PyObject_GC_UnTrack(self);
     WebPAnimEncoderObject *encp = (WebPAnimEncoderObject *)self;
     WebPPictureFree(&(encp->frame));
     WebPAnimEncoderDelete(encp->enc);
-    Py_TYPE(self)->tp_free(self);
+    PIL_free(self);
 }
 
 PyObject *
@@ -410,6 +413,7 @@ _anim_encoder_assemble(PyObject *self, PyObject *args) {
 // Decoder functions
 PyObject *
 _anim_decoder_new(PyObject *self, PyObject *args) {
+    WebPAnimState *state = PyModule_GetState(self);
     PyBytesObject *webp_string;
     const uint8_t *webp;
     Py_ssize_t size;
@@ -426,7 +430,7 @@ _anim_decoder_new(PyObject *self, PyObject *args) {
     webp_src.size = size;
 
     // Create the decoder (default mode is RGBA, if no options passed)
-    decp = PyObject_New(WebPAnimDecoderObject, &WebPAnimDecoder_Type);
+    decp = PIL_alloc(state->decoder_type);
     if (decp) {
         decp->has_alpha = WebPGetFeatures(webp, size, &config.input) == VP8_STATUS_OK
                               ? config.input.has_alpha
@@ -435,14 +439,13 @@ _anim_decoder_new(PyObject *self, PyObject *args) {
         if (WebPDataCopy(&webp_src, &(decp->data))) {
             dec = WebPAnimDecoderNew(&(decp->data), NULL);
             if (dec) {
+                decp->dec = dec;
                 if (WebPAnimDecoderGetInfo(dec, &(decp->info))) {
-                    decp->dec = dec;
                     return (PyObject *)decp;
                 }
             }
-            WebPDataClear(&(decp->data));
         }
-        PyObject_Del(decp);
+        Py_DECREF(decp);
     }
     PyErr_SetString(PyExc_OSError, "could not create decoder object");
     return NULL;
@@ -450,10 +453,11 @@ _anim_decoder_new(PyObject *self, PyObject *args) {
 
 void
 _anim_decoder_dealloc(PyObject *self) {
+    PyObject_GC_UnTrack(self);
     WebPAnimDecoderObject *decp = (WebPAnimDecoderObject *)self;
-    WebPDataClear(&(decp->data));
     WebPAnimDecoderDelete(decp->dec);
-    Py_TYPE(self)->tp_free(self);
+    WebPDataClear(&(decp->data));
+    PIL_free(self);
 }
 
 PyObject *
@@ -559,11 +563,18 @@ static struct PyMethodDef _anim_encoder_methods[] = {
 };
 
 // WebPAnimEncoder type definition
-static PyTypeObject WebPAnimEncoder_Type = {
-    PyVarObject_HEAD_INIT(NULL, 0).tp_name = "WebPAnimEncoder",
-    .tp_basicsize = sizeof(WebPAnimEncoderObject),
-    .tp_dealloc = (destructor)_anim_encoder_dealloc,
-    .tp_methods = _anim_encoder_methods,
+static PyType_Slot WebPAnimEncoder_slots[] = {
+    {Py_tp_dealloc, _anim_encoder_dealloc},
+    {Py_tp_traverse, PIL_traverse},
+    {Py_tp_methods, _anim_encoder_methods},
+    {0, NULL}
+};
+
+static PyType_Spec WebPAnimEncoder_spec = {
+    .name = "PIL._webp.WebPAnimEncoder",
+    .basicsize = sizeof(WebPAnimEncoderObject),
+    .flags = PIL_TYPE_FLAGS,
+    .slots = WebPAnimEncoder_slots,
 };
 
 // WebPAnimDecoder methods
@@ -576,11 +587,18 @@ static struct PyMethodDef _anim_decoder_methods[] = {
 };
 
 // WebPAnimDecoder type definition
-static PyTypeObject WebPAnimDecoder_Type = {
-    PyVarObject_HEAD_INIT(NULL, 0).tp_name = "WebPAnimDecoder",
-    .tp_basicsize = sizeof(WebPAnimDecoderObject),
-    .tp_dealloc = (destructor)_anim_decoder_dealloc,
-    .tp_methods = _anim_decoder_methods,
+static PyType_Slot WebPAnimDecoder_slots[] = {
+    {Py_tp_dealloc, _anim_decoder_dealloc},
+    {Py_tp_traverse, PIL_traverse},
+    {Py_tp_methods, _anim_decoder_methods},
+    {0, NULL}
+};
+
+static PyType_Spec WebPAnimDecoder_spec = {
+    .name = "PIL._webp.WebPAnimDecoder",
+    .basicsize = sizeof(WebPAnimDecoderObject),
+    .flags = PIL_TYPE_FLAGS,
+    .slots = WebPAnimDecoder_slots,
 };
 
 /* -------------------------------------------------------------------- */
@@ -755,21 +773,6 @@ WebPEncode_wrapper(PyObject *self, PyObject *args) {
     Py_RETURN_NONE;
 }
 
-// Version as string
-const char *
-WebPDecoderVersion_str(void) {
-    static char version[20];
-    int version_number = WebPGetDecoderVersion();
-    sprintf(
-        version,
-        "%d.%d.%d",
-        version_number >> 16,
-        (version_number >> 8) % 0x100,
-        version_number % 0x100
-    );
-    return version;
-}
-
 /* -------------------------------------------------------------------- */
 /* Module Setup                                                         */
 /* -------------------------------------------------------------------- */
@@ -782,15 +785,41 @@ static PyMethodDef webpMethods[] = {
 };
 
 static int
+module_traverse(PyObject *module, visitproc visit, void *arg) {
+    WebPAnimState *state = PyModule_GetState(module);
+    Py_VISIT(state->encoder_type);
+    Py_VISIT(state->decoder_type);
+    return 0;
+}
+
+static int
+module_clear(PyObject *module) {
+    WebPAnimState *state = PyModule_GetState(module);
+    Py_CLEAR(state->encoder_type);
+    Py_CLEAR(state->decoder_type);
+    return 0;
+}
+
+static void
+module_free(void *module) {
+    module_clear((PyObject *)module);
+}
+
+static int
 setup_module(PyObject *m) {
-    /* Ready object types */
-    if (PyType_Ready(&WebPAnimDecoder_Type) < 0 ||
-        PyType_Ready(&WebPAnimEncoder_Type) < 0) {
+    WebPAnimState *state = PyModule_GetState(m);
+    if (PIL_create_type(m, &state->encoder_type, &WebPAnimEncoder_spec) < 0) {
+        return -1;
+    }
+    if (PIL_create_type(m, &state->decoder_type, &WebPAnimDecoder_spec) < 0) {
         return -1;
     }
 
     PyObject *d = PyModule_GetDict(m);
-    PyObject *v = PyUnicode_FromString(WebPDecoderVersion_str());
+    int version = WebPGetDecoderVersion();
+    PyObject *v = PyUnicode_FromFormat(
+        "%d.%d.%d", version >> 16, (version >> 8) & 0xff, version & 0xff
+    );
     if (!v) {
         return -1;
     }
@@ -802,6 +831,9 @@ setup_module(PyObject *m) {
 
 static PyModuleDef_Slot slots[] = {
     {Py_mod_exec, setup_module},
+#ifdef PILLOW_PER_INTERPRETER_GIL
+    {Py_mod_multiple_interpreters, Py_MOD_PER_INTERPRETER_GIL_SUPPORTED},
+#endif
 #ifdef Py_GIL_DISABLED
     {Py_mod_gil, Py_MOD_GIL_NOT_USED},
 #endif
@@ -813,8 +845,12 @@ PyInit__webp(void) {
     static PyModuleDef module_def = {
         PyModuleDef_HEAD_INIT,
         .m_name = "_webp",
+        .m_size = sizeof(WebPAnimState),
         .m_methods = webpMethods,
-        .m_slots = slots
+        .m_slots = slots,
+        .m_traverse = module_traverse,
+        .m_clear = module_clear,
+        .m_free = module_free,
     };
 
     return PyModuleDef_Init(&module_def);

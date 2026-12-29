@@ -412,11 +412,9 @@ ImagingJpegEncodeCleanup(ImagingCodecState state) {
     }
 }
 
-const char *
+int
 ImagingJpegVersion(void) {
-    static char version[20];
-    sprintf(version, "%d.%d", JPEG_LIB_VERSION / 10, JPEG_LIB_VERSION % 10);
-    return version;
+    return JPEG_LIB_VERSION;
 }
 
 #endif

@@ -27,8 +27,12 @@
 
 #include "thirdparty/pythoncapi_compat.h"
 #include "libImaging/Imaging.h"
+#include "_imaging.h"
 #include "libImaging/Bcn.h"
 #include "libImaging/Gif.h"
+#ifdef HAVE_OPENJPEG
+#include "libImaging/Jpeg2K.h"
+#endif
 
 #ifdef HAVE_UNISTD_H
 #include <unistd.h> /* write */
@@ -49,22 +53,12 @@ typedef struct {
     int pushes_fd;
 } ImagingEncoderObject;
 
-static PyTypeObject ImagingEncoderType;
-
-int
-encode_setup(void) {
-    if (PyType_Ready(&ImagingEncoderType) < 0) {
-        return -1;
-    }
-    return 0;
-}
-
 static ImagingEncoderObject *
-PyImaging_EncoderNew(int contextsize) {
+PyImaging_EncoderNew(PyObject *module, int contextsize) {
     ImagingEncoderObject *encoder;
     void *context;
 
-    encoder = PyObject_New(ImagingEncoderObject, &ImagingEncoderType);
+    encoder = PIL_alloc(get_imaging_state(module)->encoder_type);
     if (encoder == NULL) {
         return NULL;
     }
@@ -98,16 +92,30 @@ PyImaging_EncoderNew(int contextsize) {
     return encoder;
 }
 
+static int
+ImagingEncoder_clear(ImagingEncoderObject *self) {
+    self->im = NULL;
+    Py_CLEAR(self->lock);
+    Py_CLEAR(self->state.fd);
+#ifdef HAVE_OPENJPEG
+    if (self->encode == ImagingJpeg2KEncode) {
+        JPEG2KENCODESTATE *context = self->state.context;
+        Py_CLEAR(context->quality_layers);
+    }
+#endif
+    return 0;
+}
+
 static void
 _dealloc(ImagingEncoderObject *encoder) {
+    PyObject_GC_UnTrack(encoder);
     if (encoder->cleanup) {
         encoder->cleanup(&encoder->state);
     }
+    ImagingEncoder_clear(encoder);
     free(encoder->state.buffer);
     free(encoder->state.context);
-    Py_XDECREF(encoder->lock);
-    Py_XDECREF(encoder->state.fd);
-    PyObject_Del(encoder);
+    PIL_free(encoder);
 }
 
 static PyObject *
@@ -225,6 +233,11 @@ _encode_to_file(ImagingEncoderObject *encoder, PyObject *args) {
         return NULL;
     }
 
+    /* Python stream encoders cannot run with a detached thread state. */
+    if (encoder->pushes_fd) {
+        return PyLong_FromLong(IMAGING_CODEC_CONFIG);
+    }
+
     /* Allocate an encoder buffer */
     /* malloc check ok, either constant int, or checked by PyArg_ParseTuple */
     buf = (UINT8 *)malloc(bufsize);
@@ -257,9 +270,6 @@ _encode_to_file(ImagingEncoderObject *encoder, PyObject *args) {
     return Py_BuildValue("i", encoder->state.errcode);
 }
 
-extern Imaging
-PyImaging_AsImaging(PyObject *op);
-
 static PyObject *
 _setimage(ImagingEncoderObject *encoder, PyObject *args) {
     PyObject *op, *extents = Py_None;
@@ -271,7 +281,7 @@ _setimage(ImagingEncoderObject *encoder, PyObject *args) {
     if (!PyArg_ParseTuple(args, "O|O", &op, &extents)) {
         return NULL;
     }
-    im = PyImaging_AsImaging(op);
+    im = PyImaging_AsImaging(get_imaging_type_state(Py_TYPE(encoder))->image_type, op);
     if (!im) {
         return NULL;
     }
@@ -338,9 +348,7 @@ _setimage(ImagingEncoderObject *encoder, PyObject *args) {
 
     /* Keep a reference to the image object, to make sure it doesn't
        go away before we do */
-    Py_INCREF(op);
-    Py_XDECREF(encoder->lock);
-    encoder->lock = op;
+    Py_XSETREF(encoder->lock, Py_NewRef(op));
 
     Py_RETURN_NONE;
 }
@@ -348,16 +356,11 @@ _setimage(ImagingEncoderObject *encoder, PyObject *args) {
 static PyObject *
 _setfd(ImagingEncoderObject *encoder, PyObject *args) {
     PyObject *fd;
-    ImagingCodecState state;
-
     if (!PyArg_ParseTuple(args, "O", &fd)) {
         return NULL;
     }
 
-    state = &encoder->state;
-
-    Py_XINCREF(fd);
-    state->fd = fd;
+    ImagingCodecSetFD(&encoder->state, fd);
 
     Py_RETURN_NONE;
 }
@@ -386,12 +389,34 @@ static struct PyGetSetDef getseters[] = {
     {NULL, NULL, NULL, NULL, NULL} /* sentinel */
 };
 
-static PyTypeObject ImagingEncoderType = {
-    PyVarObject_HEAD_INIT(NULL, 0).tp_name = "ImagingEncoder",
-    .tp_basicsize = sizeof(ImagingEncoderObject),
-    .tp_dealloc = (destructor)_dealloc,
-    .tp_methods = methods,
-    .tp_getset = getseters,
+static int
+ImagingEncoder_traverse(ImagingEncoderObject *self, visitproc visit, void *arg) {
+    Py_VISIT(Py_TYPE(self));
+    Py_VISIT(self->lock);
+    Py_VISIT(self->state.fd);
+#ifdef HAVE_OPENJPEG
+    if (self->encode == ImagingJpeg2KEncode) {
+        JPEG2KENCODESTATE *context = self->state.context;
+        Py_VISIT(context->quality_layers);
+    }
+#endif
+    return 0;
+}
+
+static PyType_Slot ImagingEncoder_slots[] = {
+    {Py_tp_dealloc, _dealloc},
+    {Py_tp_traverse, ImagingEncoder_traverse},
+    {Py_tp_clear, ImagingEncoder_clear},
+    {Py_tp_methods, methods},
+    {Py_tp_getset, getseters},
+    {0, NULL}
+};
+
+PyType_Spec ImagingEncoder_spec = {
+    .name = "PIL._imaging.ImagingEncoder",
+    .basicsize = sizeof(ImagingEncoderObject),
+    .flags = PIL_TYPE_FLAGS,
+    .slots = ImagingEncoder_slots,
 };
 
 /* -------------------------------------------------------------------- */
@@ -433,7 +458,7 @@ PyImaging_BcnEncoderNew(PyObject *self, PyObject *args) {
         return NULL;
     }
 
-    encoder = PyImaging_EncoderNew(0);
+    encoder = PyImaging_EncoderNew(self, 0);
     if (encoder == NULL) {
         return NULL;
     }
@@ -452,7 +477,7 @@ PyObject *
 PyImaging_EpsEncoderNew(PyObject *self, PyObject *args) {
     ImagingEncoderObject *encoder;
 
-    encoder = PyImaging_EncoderNew(0);
+    encoder = PyImaging_EncoderNew(self, 0);
     if (encoder == NULL) {
         return NULL;
     }
@@ -480,7 +505,7 @@ PyImaging_GifEncoderNew(PyObject *self, PyObject *args) {
         return NULL;
     }
 
-    encoder = PyImaging_EncoderNew(sizeof(GIFENCODERSTATE));
+    encoder = PyImaging_EncoderNew(self, sizeof(GIFENCODERSTATE));
     if (encoder == NULL) {
         return NULL;
     }
@@ -521,7 +546,7 @@ PyImaging_PcxEncoderNew(PyObject *self, PyObject *args) {
         return NULL;
     }
 
-    encoder = PyImaging_EncoderNew(0);
+    encoder = PyImaging_EncoderNew(self, 0);
     if (encoder == NULL) {
         return NULL;
     }
@@ -555,7 +580,7 @@ PyImaging_RawEncoderNew(PyObject *self, PyObject *args) {
         return NULL;
     }
 
-    encoder = PyImaging_EncoderNew(0);
+    encoder = PyImaging_EncoderNew(self, 0);
     if (encoder == NULL) {
         return NULL;
     }
@@ -601,7 +626,7 @@ PyImaging_TgaRleEncoderNew(PyObject *self, PyObject *args) {
         return NULL;
     }
 
-    encoder = PyImaging_EncoderNew(0);
+    encoder = PyImaging_EncoderNew(self, 0);
     if (encoder == NULL) {
         return NULL;
     }
@@ -625,7 +650,7 @@ PyObject *
 PyImaging_XbmEncoderNew(PyObject *self, PyObject *args) {
     ImagingEncoderObject *encoder;
 
-    encoder = PyImaging_EncoderNew(0);
+    encoder = PyImaging_EncoderNew(self, 0);
     if (encoder == NULL) {
         return NULL;
     }
@@ -685,7 +710,7 @@ PyImaging_ZipEncoderNew(PyObject *self, PyObject *args) {
         dictionary = NULL;
     }
 
-    encoder = PyImaging_EncoderNew(sizeof(ZIPSTATE));
+    encoder = PyImaging_EncoderNew(self, sizeof(ZIPSTATE));
     if (encoder == NULL) {
         free(dictionary);
         return NULL;
@@ -758,7 +783,7 @@ PyImaging_LibTiffEncoderNew(PyObject *self, PyObject *args) {
         return NULL;
     }
 
-    ImagingEncoderObject *encoder = PyImaging_EncoderNew(sizeof(TIFFSTATE));
+    ImagingEncoderObject *encoder = PyImaging_EncoderNew(self, sizeof(TIFFSTATE));
     if (encoder == NULL) {
         return NULL;
     }
@@ -973,7 +998,7 @@ PyImaging_JpegEncoderNew(PyObject *self, PyObject *args) {
         return NULL;
     }
 
-    encoder = PyImaging_EncoderNew(sizeof(JPEGENCODERSTATE));
+    encoder = PyImaging_EncoderNew(self, sizeof(JPEGENCODERSTATE));
     if (encoder == NULL) {
         return NULL;
     }
@@ -1083,8 +1108,6 @@ memory_error:
 
 #ifdef HAVE_OPENJPEG
 
-#include "libImaging/Jpeg2K.h"
-
 static void
 j2k_decode_coord_tuple(PyObject *tuple, int *x, int *y) {
     *x = *y = 0;
@@ -1190,7 +1213,7 @@ PyImaging_Jpeg2KEncoderNew(PyObject *self, PyObject *args) {
         return NULL;
     }
 
-    encoder = PyImaging_EncoderNew(sizeof(JPEG2KENCODESTATE));
+    encoder = PyImaging_EncoderNew(self, sizeof(JPEG2KENCODESTATE));
     if (!encoder) {
         return NULL;
     }

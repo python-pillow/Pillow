@@ -310,9 +310,7 @@ export_single_channel_array(Imaging im, struct ArrowArray *array) {
     }
     int64_t length = (int64_t)im->xsize * im->ysize;
 
-    MUTEX_LOCK(&im->mutex);
-    im->refcount++;
-    MUTEX_UNLOCK(&im->mutex);
+    ImagingRetain(im);
     // Initialize primitive fields
     *array = (struct ArrowArray){
         // Data description
@@ -351,9 +349,7 @@ export_fixed_pixel_array(Imaging im, struct ArrowArray *array) {
     }
     int64_t length = (int64_t)im->xsize * im->ysize;
 
-    MUTEX_LOCK(&im->mutex);
-    im->refcount++;
-    MUTEX_UNLOCK(&im->mutex);
+    ImagingRetain(im);
     // Initialize primitive fields
     // Fixed length arrays are 1 buffer of validity, and the length in pixels.
     // Data is in a child array.
@@ -389,9 +385,7 @@ export_fixed_pixel_array(Imaging im, struct ArrowArray *array) {
         goto err;
     }
 
-    MUTEX_LOCK(&im->mutex);
-    im->refcount++;
-    MUTEX_UNLOCK(&im->mutex);
+    ImagingRetain(im);
     *array->children[0] = (struct ArrowArray){
         // Data description
         .length = length * 4,
