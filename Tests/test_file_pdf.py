@@ -180,6 +180,30 @@ def test_save_all(tmp_path: Path) -> None:
     assert os.path.getsize(outfile) > 0
 
 
+@skip_unless_feature("libtiff")
+def test_save_all_after_monochrome_page() -> None:
+    first = Image.new("1", (8, 8))
+    second = Image.new("RGB", first.size)
+    third = second.copy()
+    third.encoderinfo = {"xmp": b"Third page"}
+
+    out = io.BytesIO()
+    first.save(out, "PDF", append_images=[second, third], xmp=b"Default")
+
+    # The TIFF save for the first page must preserve the defaults for later pages.
+    with PdfParser.PdfParser(buf=out.getvalue()) as pdf:
+        for i, xmp in enumerate((b"Default", b"Third page"), start=1):
+            page = pdf.read_indirect(pdf.pages[i])
+            image = pdf.read_indirect(page[b"Resources"][b"XObject"][b"image"])
+            with Image.open(io.BytesIO(image.buf), formats=["JPEG"]) as jpeg:
+                assert jpeg.info["xmp"] == xmp
+
+    jpeg_out = io.BytesIO()
+    second.save(jpeg_out, "JPEG")
+    with Image.open(jpeg_out, formats=["JPEG"]) as jpeg:
+        assert "xmp" not in jpeg.info
+
+
 @skip_unless_feature("jpg_2000")
 def test_save_all_object_ids(tmp_path: Path) -> None:
     outfile = str(tmp_path / "temp.pdf")

@@ -2771,9 +2771,10 @@ class Image:
         else:
             fp = cast("IO[bytes]", fp)
 
+        # A save handler can call save() on the same image, e.g. TIFF inside PDF.
+        default_encoderinfo = getattr(self, "_default_encoderinfo", {})
         self._default_encoderinfo = params
-        encoderinfo = getattr(self, "encoderinfo", {})
-        self._attach_default_encoderinfo(self)
+        encoderinfo = self._attach_default_encoderinfo(self)
         self.encoderconfig: tuple[Any, ...] = ()
         try:
             save_handler(self, fp, filename)
@@ -2788,7 +2789,7 @@ class Image:
             raise
         finally:
             self.encoderinfo = encoderinfo
-            self._default_encoderinfo = {}
+            self._default_encoderinfo = default_encoderinfo
         if open_fp:
             fp.close()
 
