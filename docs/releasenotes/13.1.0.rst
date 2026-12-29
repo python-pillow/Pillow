@@ -97,6 +97,14 @@ Two new image processing operations are available in ImageOps.
 Other changes
 =============
 
+Quantizing images with an RGBA palette
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+:py:meth:`~PIL.Image.Image.quantize` now takes transparency in an RGBA palette
+into account. Previously, transparent and partially transparent pixels became
+opaque. As with other images with transparency, only ``FASTOCTREE`` and
+``LIBIMAGEQUANT`` support these images.
+
 Ghostscript search on Windows
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

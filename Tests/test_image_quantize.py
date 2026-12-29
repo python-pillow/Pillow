@@ -222,6 +222,16 @@ def test_transparency(mode: str, color: int | tuple[int, ...]) -> None:
     assert converted.convert("RGBA").getchannel("A").getpixel((0, 0)) == 0
 
 
+def test_quantize_rgba_palette() -> None:
+    im = Image.new("P", (3, 1))
+    im.putdata((0, 1, 2))
+    im.putpalette((255, 0, 0, 0, 255, 0, 0, 128, 255, 0, 0, 255), "RGBA")
+
+    converted = im.quantize(colors=3)
+
+    assert converted.convert("RGBA").get_flattened_data(3) == (0, 128, 255)
+
+
 def test_transparency_palette() -> None:
     im = Image.new("RGB", (2, 1))
     im.putpixel((0, 0), (255, 0, 0))
