@@ -17,10 +17,14 @@ TODO
 Backwards incompatible changes
 ==============================
 
-TODO
-^^^^
+Default quantization method
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-TODO
+The default quantization method has been changed to
+:py:data:`~PIL.Image.Quantize.FASTOCTREE` instead of
+:py:data:`~PIL.Image.Quantize.MEDIANCUT` for all image modes. Previously, this was only
+the default for ``RGBA`` images, and when providing no palette for ``L``, ``P`` or
+``RGB`` images with transparency.
 
 Deprecations
 ============
@@ -99,6 +103,13 @@ Saving Exif data with only IFDs
 An :py:class:`~PIL.Image.Exif` instance with data only in its Exif or GPS IFD was
 considered empty, so the data was silently left out when saving PNG and AVIF images. It
 is now saved, as it already was for JPEG and WebP images.
+
+Ghostscript search on Windows
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+On Windows, Pillow no longer searches the current directory for Ghostscript, and
+``EpsImagePlugin.gs_windows_binary`` stores the full path of the executable found,
+rather than just its name.
 
 Repeated PNG transparency chunks
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
