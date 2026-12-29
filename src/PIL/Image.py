@@ -1020,10 +1020,15 @@ class Image:
         """
         Verifies the contents of a file. For data read from a file, this
         method attempts to determine if the file is broken, without
-        actually decoding the image data.  If this method finds any
-        problems, it raises suitable exceptions.  If you need to load
+        actually decoding the image data. If this method finds any
+        problems, it raises suitable exceptions. If you need to load
         the image after using this method, you must reopen the image
         file.
+
+        :exception OSError: May be raised by a plugin.
+        :exception SyntaxError: May be raised by a plugin.
+        :exception RuntimeError: May be raised by a plugin if not called
+           immediately after :py:meth:`~PIL.Image.open`.
         """
         pass
 
