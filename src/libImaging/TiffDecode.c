@@ -533,7 +533,8 @@ _checkByteCounts(TIFF *tiff) {
     // Limit the total, so that a small file cannot request a large amount of work.
     uint32_t blocks;
     tmsize_t block_size;
-    if (TIFFIsTiled(tiff)) {
+    int tiled = TIFFIsTiled(tiff);
+    if (tiled) {
         blocks = TIFFNumberOfTiles(tiff);
         block_size = TIFFTileSize(tiff);
     } else {
@@ -545,9 +546,10 @@ _checkByteCounts(TIFF *tiff) {
         return 1;
     }
 
-    // libtiff uses the same field for strips and tiles
     uint64_t *byte_counts;
-    if (!TIFFGetField(tiff, TIFFTAG_STRIPBYTECOUNTS, &byte_counts)) {
+    if (!TIFFGetField(
+            tiff, tiled ? TIFFTAG_TILEBYTECOUNTS : TIFFTAG_STRIPBYTECOUNTS, &byte_counts
+        )) {
         return 1;
     }
 
