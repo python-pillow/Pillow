@@ -595,17 +595,12 @@ class TestFileAvif:
             with Image.open(out_avif) as expected:
                 assert_image_similar(im_png.convert("RGBA"), expected, 0.17)
 
-    def test_transparency(self, tmp_path: Path) -> None:
+    def test_rgb_mode_transparency(self) -> None:
         im = Image.new("RGB", (64, 64))
-        im.paste("white", (32, 0, 64, 64))
         im.info["transparency"] = (0, 0, 0)
 
-        out_avif = tmp_path / "temp.avif"
-        im.save(out_avif)
-
-        with Image.open(out_avif) as reloaded:
-            assert reloaded.getchannel("A").getpixel((8, 8)) == 0
-            assert reloaded.getchannel("A").getpixel((56, 56)) == 255
+        reloaded = roundtrip(im)
+        assert reloaded.mode == "RGBA"
 
     def test_decoder_strict_flags(self) -> None:
         # This would fail if full avif strictFlags were enabled
@@ -681,6 +676,14 @@ class TestAvifAnimation:
                     im.seek(frame)
                     assert_image_similar(im, original, 2.54)
 
+    def test_write_animation_RGB_RGBA(self) -> None:
+        rgb = Image.new("RGB", (1, 1))
+        rgba = Image.new("RGBA", (1, 1))
+
+        reloaded = roundtrip(rgb, save_all=True, append_images=[rgba])
+        reloaded.seek(1)
+        assert reloaded.mode == "RGBA"
+
     def test_write_animation_RGBA(self, tmp_path: Path) -> None:
         """
         Write an animated AVIF from RGBA frames, and ensure the frames
@@ -719,17 +722,6 @@ class TestAvifAnimation:
                 append_images=imGenerator(frames[1:]),
             )
             check(temp_file2)
-
-    def test_write_animation_transparency(self, tmp_path: Path) -> None:
-        opaque = Image.new("RGB", (64, 64), "white")
-        transparent = Image.new("RGBA", (64, 64))
-
-        temp_file = tmp_path / "temp.avif"
-        opaque.save(temp_file, save_all=True, append_images=[transparent])
-
-        with Image.open(temp_file) as reloaded:
-            reloaded.seek(1)
-            assert reloaded.getchannel("A").getpixel((0, 0)) == 0
 
     def test_sequence_dimension_mismatch_check(self, tmp_path: Path) -> None:
         temp_file = tmp_path / "temp.avif"

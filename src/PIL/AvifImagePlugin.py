@@ -263,16 +263,17 @@ def _save(
             for frame in ImageSequence.Iterator(ims):
                 # Make sure image mode is supported
                 rawmode = frame.mode
-                if ims.mode not in supported_modes or (alpha and ims.mode != "RGBA"):
-                    if alpha or ims.has_transparency_data:
-                        rawmode = "RGBA"
-                    elif ims.mode in grayscale_modes and "L" in supported_modes:
+                if frame.has_transparency_data or (frame_idx == 0 and alpha):
+                    rawmode = "RGBA"
+                elif frame.mode not in supported_modes:
+                    if frame.mode in grayscale_modes and "L" in supported_modes:
                         rawmode = "L"
                     else:
                         rawmode = "RGB"
+                if frame.mode != rawmode:
                     frame = frame.convert(rawmode)
                 # Load the frame before reading duration
-                data = frame.tobytes("raw", rawmode)
+                data = frame.tobytes()
 
                 # Update frame duration
                 if isinstance(duration, (list, tuple)):
