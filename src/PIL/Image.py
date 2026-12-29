@@ -1758,6 +1758,13 @@ class Image:
             return None  # no palette
         return list(palette)
 
+    def _get_background_rgb(self, index: int) -> tuple[int, int, int]:
+        palette = self.getpalette()
+        if palette and 0 <= index < len(palette) // 3:
+            r, g, b = palette[index * 3 : index * 3 + 3]
+            return r, g, b
+        return index, index, index
+
     @property
     def has_transparency_data(self) -> bool:
         """

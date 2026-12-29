@@ -283,19 +283,25 @@ class TestFileWebp:
         out = io.BytesIO()
         with Image.open("Tests/images/background_outside_palette.gif") as im:
             im.save(out, "WEBP", save_all=True)
+            assert im.info["background"] == 255
 
         with Image.open(out) as reloaded:
-            assert reloaded.info["background"] == (255, 255, 255, 255)
+            # GIF disposal also falls back to the first palette entry.
+            assert reloaded.info["background"] == (0, 0, 0, 255)
 
-    def test_palette_background(self) -> None:
-        im = Image.new("P", (1, 1))
-        im.putpalette([0, 0, 0, 0, 255, 0])
+    @pytest.mark.parametrize(
+        "mode, expected", (("P", (0, 255, 0, 255)), ("L", (1, 1, 1, 255)))
+    )
+    def test_background_index(self, mode: str, expected: tuple[int, ...]) -> None:
+        im = Image.new(mode, (1, 1))
+        if mode == "P":
+            im.putpalette([0, 0, 0, 0, 255, 0])
         im.info["background"] = 1
         out = io.BytesIO()
         im.save(out, "WEBP", append_images=[Image.new("RGB", im.size, "white")])
 
         with Image.open(out) as reloaded:
-            assert reloaded.info["background"] == (0, 255, 0, 255)
+            assert reloaded.info["background"] == expected
 
     def test_duration(self, tmp_path: Path) -> None:
         out_webp = tmp_path / "temp.webp"

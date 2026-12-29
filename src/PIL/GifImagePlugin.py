@@ -31,7 +31,7 @@ import itertools
 import math
 from enum import IntEnum
 from functools import cached_property
-from typing import NamedTuple, cast
+from typing import NamedTuple
 
 from . import (
     Image,
@@ -72,6 +72,17 @@ def _accept(prefix: bytes) -> bool:
     return prefix.startswith((b"GIF87a", b"GIF89a"))
 
 
+def _rgb(
+    color: int, palette: ImagePalette.ImagePalette | Literal[False] | None
+) -> tuple[int, int, int]:
+    if not palette:
+        return color, color, color
+    if not 0 <= color < len(palette.palette) // 3:
+        color = 0
+    r, g, b = palette.palette[color * 3 : color * 3 + 3]
+    return r, g, b
+
+
 ##
 # Image plugin for GIF images.  This plugin supports both GIF87 and
 # GIF89 images.
@@ -83,6 +94,10 @@ class GifImageFile(ImageFile.SeekableImageFile):
     _close_exclusive_fp_after_loading = False
 
     global_palette = None
+
+    def _get_background_rgb(self, index: int) -> tuple[int, int, int]:
+        # The background index refers to the global table regardless of the frame.
+        return _rgb(index, self.global_palette)
 
     def data(self) -> bytes | None:
         assert self.fp is not None
@@ -343,17 +358,6 @@ class GifImageFile(ImageFile.SeekableImageFile):
                 self.im = self.im.convert("RGB", Image.Dither.FLOYDSTEINBERG)
             self.palette = None
 
-        def _rgb(color: int) -> tuple[int, int, int]:
-            if self._frame_palette:
-                if color * 3 + 3 > len(self._frame_palette.palette):
-                    color = 0
-                return cast(
-                    "tuple[int, int, int]",
-                    tuple(self._frame_palette.palette[color * 3 : color * 3 + 3]),
-                )
-            else:
-                return (color, color, color)
-
         self.dispose = None
         self.dispose_extent: tuple[int, int, int, int] | None = frame_dispose_extent
         if self.dispose_extent and self.disposal_method >= 2:
@@ -373,12 +377,12 @@ class GifImageFile(ImageFile.SeekableImageFile):
                     if color is not None:
                         if self.mode in {"RGB", "RGBA"}:
                             dispose_mode = "RGBA"
-                            color = _rgb(color) + (0,)
+                            color = _rgb(color, self._frame_palette) + (0,)
                     else:
                         color = self.info.get("background", 0)
                         if self.mode in {"RGB", "RGBA"}:
                             dispose_mode = "RGB"
-                            color = _rgb(color)
+                            color = _rgb(color, self._frame_palette)
                     self.dispose = Image.core.fill(dispose_mode, dispose_size, color)
                 else:
                     # replace with previous contents
@@ -394,7 +398,7 @@ class GifImageFile(ImageFile.SeekableImageFile):
                         color = frame_transparency
                         if self.mode in {"RGB", "RGBA"}:
                             dispose_mode = "RGBA"
-                            color = _rgb(frame_transparency) + (0,)
+                            color = _rgb(frame_transparency, self._frame_palette) + (0,)
                         self.dispose = Image.core.fill(
                             dispose_mode, dispose_size, color
                         )

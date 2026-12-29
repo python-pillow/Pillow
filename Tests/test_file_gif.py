@@ -618,7 +618,11 @@ def test_dispose_previous() -> None:
             pass
 
 
-def test_dispose_previous_first_frame() -> None:
+@pytest.mark.parametrize("loading_strategy", GifImagePlugin.LoadingStrategy)
+def test_dispose_previous_first_frame(
+    loading_strategy: GifImagePlugin.LoadingStrategy, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(GifImagePlugin, "LOADING_STRATEGY", loading_strategy)
     with Image.open("Tests/images/dispose_prev_first_frame.gif") as im:
         im.seek(1)
         assert_image_equal_tofile(

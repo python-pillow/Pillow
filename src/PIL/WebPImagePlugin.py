@@ -211,19 +211,7 @@ def _save_all(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
     elif "background" in im.info:
         background = im.info["background"]
         if isinstance(background, int):
-            from . import GifImagePlugin
-
-            # A GIF background indexes the global color table, even when
-            # the current frame has a local palette or has been converted to RGB.
-            if isinstance(im, GifImagePlugin.GifImageFile):
-                palette = im.global_palette.palette if im.global_palette else None
-            else:
-                palette = im.getpalette()
-            if palette and 0 <= background < len(palette) // 3:
-                r, g, b = palette[background * 3 : (background + 1) * 3]
-                background = (r, g, b, 255)
-            else:
-                background = (background, background, background, 255)
+            background = im._get_background_rgb(background) + (255,)
 
     duration = im.encoderinfo.get("duration")
     loop = im.encoderinfo.get("loop", im.info.get("loop", 0))
