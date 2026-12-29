@@ -56,6 +56,41 @@ def test_putalpha_from_same_image(mode: str, pixels: tuple[int, ...]) -> None:
     assert im.get_flattened_data() == tuple((pixel, pixel) for pixel in pixels)
 
 
+@pytest.mark.parametrize("mode", ["L", "RGB", "RGBA"])
+@pytest.mark.parametrize("readonly", [0, 1])
+@pytest.mark.parametrize(
+    "alpha, error",
+    [
+        (Image.new("L", (2, 1)), ValueError),
+        (Image.new("1", (2, 1)), ValueError),
+        (Image.new("RGB", (1, 1)), ValueError),
+        (0.5, TypeError),
+        (2**40, OverflowError),
+        (-2**40, OverflowError),
+    ],
+)
+def test_putalpha_invalid_no_mutation(
+    mode: str, readonly: int, alpha: Image.Image | float | int, error: type[Exception]
+) -> None:
+    im = Image.new(mode, (1, 1), 2)
+    im.readonly = readonly
+    original = im.tobytes()
+
+    with pytest.raises(error):
+        im.putalpha(alpha)  # type: ignore[arg-type]
+
+    assert im.mode == mode
+    assert im.tobytes() == original
+    assert im.readonly == readonly
+
+
+@pytest.mark.parametrize("alpha, expected", [(-1, 0), (256, 255), (False, 0), (True, 1)])
+def test_putalpha_constant_clipping(alpha: int, expected: int) -> None:
+    im = Image.new("L", (1, 1), 42)
+    im.putalpha(alpha)
+    assert im.getpixel((0, 0)) == (42, expected)
+
+
 def test_readonly() -> None:
     im = Image.new("RGB", (1, 1), (1, 2, 3))
     im.readonly = 1

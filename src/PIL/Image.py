@@ -41,6 +41,7 @@ import atexit
 import builtins
 import io
 import math
+import operator
 import os
 import re
 import struct
@@ -2119,11 +2120,18 @@ class Image:
             if alpha.mode not in ("1", "L"):
                 msg = "illegal image mode"
                 raise ValueError(msg)
+            if alpha.size != self.size:
+                msg = "images must have the same type and size"
+                raise ValueError(msg)
             alpha.load()
             if alpha.mode == "1":
                 alpha = alpha.convert("L")
             # Keep the original band if the destination is also the mask.
             alpha_band = alpha.im
+        else:
+            # Validate the C int accepted by fillband before modifying self.
+            alpha = operator.index(alpha)
+            alpha.to_bytes(struct.calcsize("i"), "little", signed=True)
 
         self._ensure_mutable()
 
