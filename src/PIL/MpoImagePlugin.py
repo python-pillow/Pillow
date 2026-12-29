@@ -54,34 +54,28 @@ def _save_all(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
     start_offset = prev_offset = fp.tell()
     offsets: list[int] = []
     total = sum(getattr(seq, "n_frames", 1) for seq in im_sequences)
+    # Reserve the MP index in the first frame's APP2 marker.
+    ifd_length = 66 + 16 * total
+    extra = (
+        b"\xff\xe2" + struct.pack(">H", 6 + ifd_length) + b"MPF\0" + b" " * ifd_length
+    )
     for im_sequence in im_sequences:
         for im_frame in ImageSequence.Iterator(im_sequence):
-            if not offsets:
-                # APP2 marker
-                ifd_length = 66 + 16 * total
-                extra = (
-                    b"\xff\xe2"
-                    + struct.pack(">H", 6 + ifd_length)
-                    + b"MPF\0"
-                    + b" " * ifd_length
-                )
-                im_frame.encoderinfo["extra"] = extra
-                if exif := im_frame.encoderinfo.get("exif"):
-                    if isinstance(exif, Image.Exif):
-                        exif = exif.tobytes()
-                        im_frame.encoderinfo["exif"] = exif
-
-                with BytesIO() as first_frame_fp:
-                    JpegImagePlugin._save(im_frame, first_frame_fp, filename)
-                    first_frame_data = first_frame_fp.getvalue()
-                fp.write(first_frame_data)
-                mpf_offset = first_frame_data.index(extra) + 8
-            else:
-                encoderinfo = im_frame._attach_default_encoderinfo(im)
-                try:
-                    im_frame.save(fp, "JPEG")
-                finally:
-                    im_frame.encoderinfo = encoderinfo
+            # The iterator reuses the same image. Keep the marker local to
+            # one frame and avoid resetting the outer save's default options.
+            encoderinfo = im_frame._attach_default_encoderinfo(im)
+            try:
+                if not offsets:
+                    im_frame.encoderinfo["extra"] = extra
+                    with BytesIO() as first_frame_fp:
+                        JpegImagePlugin._save(im_frame, first_frame_fp, filename)
+                        first_frame_data = first_frame_fp.getvalue()
+                    fp.write(first_frame_data)
+                    mpf_offset = first_frame_data.index(extra) + 8
+                else:
+                    JpegImagePlugin._save(im_frame, fp, filename)
+            finally:
+                im_frame.encoderinfo = encoderinfo
             offset = fp.tell()
             offsets.append(offset - prev_offset)
             prev_offset = offset
