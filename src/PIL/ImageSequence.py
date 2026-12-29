@@ -79,13 +79,13 @@ def all_frames(
     if not isinstance(im, list):
         im = [im]
 
-    ims = []
+    frames = []
     for imSequence in im:
         current = imSequence.tell()
         try:
             for im_frame in Iterator(imSequence):
                 frame = im_frame.copy()
-                ims.append(func(frame) if func is not None else frame)
+                frames.append(func(frame) if func is not None else frame)
         finally:
             imSequence.seek(current)
-    return ims
+    return frames

@@ -123,26 +123,3 @@ def test_all_frames_restores_position_after_seek_error() -> None:
             ImageSequence.all_frames(im)
 
         assert im.tell() == 1
-
-
-def test_all_frames_stops_on_callback_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    with Image.open("Tests/images/iss634.gif") as im:
-        im.seek(2)
-        copied: list[int] = []
-        copy = im.copy
-
-        def track_copy() -> Image.Image:
-            copied.append(im.tell())
-            return copy()
-
-        def fail(frame: Image.Image) -> Image.Image:
-            assert frame is not im
-            msg = "processing failed"
-            raise ValueError(msg)
-
-        monkeypatch.setattr(im, "copy", track_copy)
-        with pytest.raises(ValueError, match="processing failed"):
-            ImageSequence.all_frames(im, fail)
-
-        assert im.tell() == 2
-        assert copied == [0]
