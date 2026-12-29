@@ -1678,11 +1678,10 @@ class TestFileLibTiff(LibTiffTestCase):
             ims = im.get_child_images()
         assert len(ims) == 1
 
-    @pytest.mark.parametrize("tiled", (False, True))
+    @pytest.mark.parametrize("tiled", (True, False))
     @pytest.mark.parametrize("padding", (0, 5000))
     def test_shared_data(self, tiled: bool, padding: int) -> None:
         # 100 blank strips or tiles, all using the same data
-        # zlib ignores the padding, but it is still part of the strip or tile
         blank_count = 100
         data = zlib.compress(bytes(256)) + bytes(padding)
         tags = {256: 16, 257: 16 * blank_count, 258: 8, 259: 8, 262: 1, 277: 1}

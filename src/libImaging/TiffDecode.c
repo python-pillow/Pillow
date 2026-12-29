@@ -557,7 +557,7 @@ _checkByteCounts(TIFF *tiff) {
     uint64_t file_size = TIFFGetSizeProc(tiff)(TIFFClientdata(tiff));
     uint64_t limit = file_size + (uint64_t)blocks * block_size / 8;
     for (uint32_t i = 0; i < blocks; i++) {
-        total += MIN(byte_counts[i], file_size);
+        total += byte_counts[i];
         if (total > limit) {
             return 0;
         }
