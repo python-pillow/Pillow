@@ -526,6 +526,45 @@ _decodeStrip(
     return 0;
 }
 
+static int
+_checkByteCounts(TIFF *tiff) {
+    // Strips or tiles may share the same data, for example if they are blank,
+    // but libtiff decodes that data again for each of them.
+    // Limit the total, so that a small file cannot request a large amount of work.
+    uint32_t blocks;
+    tmsize_t block_size;
+    int tiled = TIFFIsTiled(tiff);
+    if (tiled) {
+        blocks = TIFFNumberOfTiles(tiff);
+        block_size = TIFFTileSize(tiff);
+    } else {
+        blocks = TIFFNumberOfStrips(tiff);
+        block_size = TIFFStripSize(tiff);
+    }
+    if (block_size <= 0 || block_size > INT_MAX) {
+        return 0;
+    }
+
+    uint64_t *byte_counts;
+    if (!TIFFGetField(
+            tiff, tiled ? TIFFTAG_TILEBYTECOUNTS : TIFFTAG_STRIPBYTECOUNTS, &byte_counts
+        )) {
+        return 0;
+    }
+
+    // Shared data is expected to be highly compressed
+    uint64_t total = 0;
+    uint64_t file_size = TIFFGetSizeProc(tiff)(TIFFClientdata(tiff));
+    uint64_t limit = file_size + (uint64_t)blocks * block_size / 8;
+    for (uint32_t i = 0; i < blocks; i++) {
+        total += byte_counts[i];
+        if (total > limit) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 int
 ImagingLibTiffDecode(
     Imaging im, ImagingCodecState state, UINT8 *buffer, Py_ssize_t bytes
@@ -608,6 +647,11 @@ ImagingLibTiffDecode(
             state->errcode = IMAGING_CODEC_BROKEN;
             goto decode_err;
         }
+    }
+
+    if (!_checkByteCounts(tiff)) {
+        state->errcode = IMAGING_CODEC_BROKEN;
+        goto decode_err;
     }
 
     TIFFGetField(tiff, TIFFTAG_PHOTOMETRIC, &photometric);

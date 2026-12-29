@@ -5,7 +5,9 @@ import io
 import itertools
 import os
 import re
+import struct
 import sys
+import zlib
 from typing import NamedTuple
 
 import pytest
@@ -1675,3 +1677,32 @@ class TestFileLibTiff(LibTiffTestCase):
 
             ims = im.get_child_images()
         assert len(ims) == 1
+
+    @pytest.mark.parametrize("tiled", (True, False))
+    @pytest.mark.parametrize("padding", (0, 5000))
+    def test_shared_data(self, tiled: bool, padding: int) -> None:
+        # 100 blank strips or tiles, all using the same data
+        blank_count = 100
+        data = zlib.compress(bytes(256)) + bytes(padding)
+        tags = {256: 16, 257: 16 * blank_count, 258: 8, 259: 8, 262: 1, 277: 1}
+        tags.update({322: 16, 323: 16} if tiled else {278: 16})
+
+        offsets = 14 + 12 * (len(tags) + 2)
+        byte_counts = offsets + 4 * blank_count
+        tags[324 if tiled else 273] = offsets
+        tags[325 if tiled else 279] = byte_counts
+
+        contents = b"II*\x00" + struct.pack("<LH", 8, len(tags))
+        for tag, value in sorted(tags.items()):
+            length = blank_count if value in {offsets, byte_counts} else 1
+            contents += struct.pack("<HHLL", tag, 4, length, value)
+        contents += struct.pack("<L", 0)
+        contents += struct.pack("<L", byte_counts + 4 * blank_count) * blank_count
+        contents += struct.pack("<L", len(data)) * blank_count + data
+
+        with Image.open(io.BytesIO(contents)) as im:
+            if padding:
+                with pytest.raises(OSError, match="broken data stream"):
+                    im.load()
+            else:
+                assert im.getextrema() == (0, 0)
