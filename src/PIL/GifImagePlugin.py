@@ -516,7 +516,23 @@ def _normalize_mode(im: Image.Image) -> Image.Image:
                     im.info["transparency"] = im.palette.colors[rgba]
                     break
         return im
-    return im.convert("L")
+
+    im_l = im.convert("L")
+    if im.mode == "LA":
+        alpha = im.getchannel("A")
+        if alpha.getextrema()[0] == 0:
+            # Use the rarest gray level of the visible pixels for transparency
+            visible = alpha.point([0, *(255,) * 255], "1")
+            histogram = im_l.histogram(visible)
+            transparency = histogram.index(min(histogram))
+            if histogram[transparency]:
+                # Every level is in use, so merge this one with its neighbor
+                lut = list(range(256))
+                lut[transparency] += 1 if transparency == 0 else -1
+                im_l = im_l.point(lut)
+            im_l.paste(transparency, mask=ImageChops.invert(visible))
+            im_l.info["transparency"] = transparency
+    return im_l
 
 
 _Palette = bytes | bytearray | list[int] | ImagePalette.ImagePalette
