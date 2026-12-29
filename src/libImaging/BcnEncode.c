@@ -177,7 +177,11 @@ encode_bc2_block(Imaging im, ImagingCodecState state, UINT8 *dst) {
         UINT16 l = 0;
         for (j = 3; j > -1; j--) {
             current_alpha = block[i * 4 + j];
-            l |= current_alpha << (j * 4);
+            // BC2 stores alpha as a 4-bit value, expanded to 8 bits
+            // by the decoder as (nibble << 4) | nibble. Quantize to
+            // the nearest nibble instead of shifting the full 8-bit
+            // value into the 4-bit field.
+            l |= ((current_alpha * 15 + 127) / 255) << (j * 4);
         }
         *dst++ = l;
         *dst++ = l >> 8;
