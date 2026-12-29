@@ -143,6 +143,8 @@ class _Tile(NamedTuple):
 class ImageFile(Image.Image, metaclass=abc.ABCMeta):
     """Base class for image file format handlers."""
 
+    _requires_full_file = False
+
     def __init__(
         self, fp: StrOrBytesPath | IO[bytes], filename: str | bytes | None = None
     ) -> None:
@@ -677,9 +679,7 @@ class Parser:
             self.offset += n
 
         elif self.image:
-            # if we end up here with no decoder, this file cannot
-            # be incrementally parsed, due to load_seek, load_read, load, or pulls_fd
-            # wait until we've gotten all available data
+            # Wait for all data before reopening the file in close().
             pass
 
         else:
@@ -691,7 +691,8 @@ class Parser:
                 pass  # not enough data
             else:
                 flag = (
-                    hasattr(im, "load_seek")
+                    im._requires_full_file
+                    or hasattr(im, "load_seek")
                     or hasattr(im, "load_read")
                     or type(im).load is not ImageFile.load
                 )

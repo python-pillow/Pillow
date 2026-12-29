@@ -101,7 +101,8 @@ class PcxImageFile(ImageFile.ImageFile):
 
         elif version == 5 and bits == 8 and planes == 1:
             mode = rawmode = "L"
-            # FIXME: hey, this doesn't work with the incremental loader !!!
+            # The trailing palette determines whether the image is L or P.
+            self._requires_full_file = True
             self._seek_to_palette()
             s = self.fp.read(769)
             if len(s) == 769 and s[0] == 12:

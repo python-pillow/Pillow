@@ -40,6 +40,23 @@ def test_sanity(tmp_path: Path) -> None:
         im.save(f)
 
 
+def test_incremental_palette() -> None:
+    im = Image.new("P", (1, 1))
+    im.putpalette((255, 0, 0))
+    out = io.BytesIO()
+    im.save(out, "PCX")
+    data = out.getvalue()
+
+    with ImageFile.Parser() as parser:
+        parser.feed(data[:128])  # header
+        parser.feed(data[128:-769])  # pixels
+        parser.feed(data[-769:])  # palette
+
+    assert parser.image is not None
+    assert parser.image.mode == "P"
+    assert_image_equal(parser.image.convert("RGB"), im.convert("RGB"))
+
+
 def test_dpi(tmp_path: Path) -> None:
     f = tmp_path / "temp.pcx"
     im = hopper()
