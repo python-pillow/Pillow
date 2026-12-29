@@ -192,6 +192,24 @@ class TestFileJpeg:
             # roundtrip, and check again
             check(self.roundtrip(im))
 
+    def test_explicit_jpeg_colorspace_rgb(self) -> None:
+        # FlashPix specifies the JPEG tile color space outside the stream.
+        # Store RGB components under the component IDs 1, 2, 3.
+        with BytesIO() as out:
+            Image.new("YCbCr", (8, 8), (200, 40, 40)).save(out, "JPEG", quality=100)
+            rgb = Image.frombytes("RGB", (8, 8), out.getvalue(), "jpeg", "RGB", "RGB")
+        assert rgb.getpixel((0, 0)) == (200, 40, 40)
+
+    def test_explicit_jpeg_colorspace_ycck(self) -> None:
+        # Pillow inverts CMYK samples on save. Interpreting (0, 128, 128, 255)
+        # as YCCK gives black, with the fourth component unchanged.
+        with BytesIO() as out:
+            Image.new("CMYK", (8, 8), (255, 127, 127, 0)).save(out, "JPEG", quality=100)
+            cmyk = Image.frombytes(
+                "CMYK", (8, 8), out.getvalue(), "jpeg", "CMYK", "YCbCrK"
+            )
+        assert cmyk.getpixel((0, 0)) == (255, 255, 255, 255)
+
     def test_rgb(self) -> None:
         def getchannels(im: JpegImagePlugin.JpegImageFile) -> tuple[int, ...]:
             return tuple(v[0] for v in im.layer)
