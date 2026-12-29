@@ -542,15 +542,14 @@ _checkByteCounts(TIFF *tiff) {
         block_size = TIFFStripSize(tiff);
     }
     if (block_size <= 0 || block_size > INT_MAX) {
-        // This is rejected when decoding
-        return 1;
+        return 0;
     }
 
     uint64_t *byte_counts;
     if (!TIFFGetField(
             tiff, tiled ? TIFFTAG_TILEBYTECOUNTS : TIFFTAG_STRIPBYTECOUNTS, &byte_counts
         )) {
-        return 1;
+        return 0;
     }
 
     // Shared data is expected to be highly compressed
