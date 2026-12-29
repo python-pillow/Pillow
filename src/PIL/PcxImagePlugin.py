@@ -102,7 +102,7 @@ class PcxImageFile(ImageFile.ImageFile):
         elif version == 5 and bits == 8 and planes == 1:
             mode = rawmode = "L"
             # FIXME: hey, this doesn't work with the incremental loader !!!
-            self.fp.seek(-769, io.SEEK_END)
+            self._seek_to_palette()
             s = self.fp.read(769)
             if len(s) == 769 and s[0] == 12:
                 # check if the palette is linear grayscale
@@ -136,6 +136,10 @@ class PcxImageFile(ImageFile.ImageFile):
         logger.debug("size: %sx%s", *self.size)
 
         self.tile = [ImageFile._Tile("pcx", None, offset, (rawmode, planes * stride))]
+
+    def _seek_to_palette(self) -> None:
+        assert self.fp is not None
+        self.fp.seek(-769, io.SEEK_END)
 
 
 # --------------------------------------------------------------------
