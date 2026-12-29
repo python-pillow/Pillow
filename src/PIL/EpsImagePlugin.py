@@ -26,6 +26,7 @@ __lazy_modules__ = {"PIL._binary", "io", "subprocess"}
 import io
 import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -47,11 +48,21 @@ gs_windows_binary = None
 
 
 def _find_windows_binary() -> str | bool:
+    binaries = ("gswin32c", "gswin64c", "gs")
+    if "NoDefaultCurrentDirectoryInExePath" in os.environ and sys.version_info >= (
+        3,
+        12,
+    ):
+        for binary in binaries:
+            if path := shutil.which(binary):
+                return path
+        return False
+
     # Only search PATH. shutil.which() and Windows itself would also search the
     # current directory first, which may contain an untrusted executable.
     exts = [ext for ext in os.environ.get("PATHEXT", ".EXE").split(os.pathsep) if ext]
     dirs = [d.strip('"') for d in os.environ.get("PATH", "").split(os.pathsep)]
-    for binary in ("gswin32c", "gswin64c", "gs"):
+    for binary in binaries:
         for directory in dirs:
             if not os.path.isabs(directory):
                 # Skip relative entries, which are resolved from the current directory

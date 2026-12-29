@@ -100,9 +100,9 @@ Other changes
 Ghostscript search on Windows
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-On Windows, Pillow now only searches the absolute directories of ``PATH`` for
-Ghostscript, not the current directory, and ``EpsImagePlugin.gs_windows_binary``
-stores the full path of the executable found, rather than just its name.
+On Windows, Pillow no longer searches the current directory for Ghostscript, and
+``EpsImagePlugin.gs_windows_binary`` stores the full path of the executable found,
+rather than just its name.
 
 Repeated PNG transparency chunks
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
