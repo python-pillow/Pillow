@@ -26,7 +26,6 @@ __lazy_modules__ = {"PIL._binary", "io", "subprocess"}
 import io
 import os
 import re
-import shutil
 import subprocess
 import sys
 
@@ -53,6 +52,8 @@ def _find_windows_binary() -> str | bool:
         3,
         12,
     ):
+        import shutil
+
         for binary in binaries:
             if binary_path := shutil.which(binary):
                 return binary_path
