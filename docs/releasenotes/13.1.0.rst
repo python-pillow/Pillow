@@ -97,6 +97,13 @@ Two new image processing operations are available in ImageOps.
 Other changes
 =============
 
+Ghostscript search on Windows
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+On Windows, Pillow no longer searches the current directory for Ghostscript, and
+``EpsImagePlugin.gs_windows_binary`` stores the full path of the executable found,
+rather than just its name.
+
 Repeated PNG transparency chunks
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
