@@ -403,6 +403,6 @@ preserved, instead of always being written as all channels being linear.
 PCX palettes
 ^^^^^^^^^^^^
 
-:py:class:`~PIL.ImageFile.Parser` now waits for the palette at the end of an 8-bit
-PCX file before decoding its pixels. Previously, feeding the file in chunks could
-turn a palette image into a grayscale image.
+:py:class:`~PIL.ImageFile.Parser` now applies the palette of an 8-bit PCX file
+when the stream is closed. Previously, feeding the file in chunks could turn a
+palette image into a grayscale image.
