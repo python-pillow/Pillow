@@ -1094,19 +1094,20 @@ j2k_decode_coord_tuple(PyObject *tuple, int *x, int *y) {
         if (x_value == -1 && PyErr_Occurred()) {
             return -1;
         }
+        if (x_value < 0) {
+            x_value = 0;
+        }
+
         long y_value = PyLong_AsLong(PyTuple_GET_ITEM(tuple, 1));
         if (y_value == -1 && PyErr_Occurred()) {
             return -1;
         }
+        if (y_value < 0) {
+            y_value = 0;
+        }
+
         *x = (int)x_value;
         *y = (int)y_value;
-
-        if (*x < 0) {
-            *x = 0;
-        }
-        if (*y < 0) {
-            *y = 0;
-        }
     }
     return 0;
 }
