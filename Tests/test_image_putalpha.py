@@ -45,6 +45,23 @@ def test_promote() -> None:
         im.im.setalpha()
 
 
+@pytest.mark.parametrize("mode, color", (("L", 100), ("RGB", (255, 0, 0)), ("P", 0)))
+@pytest.mark.parametrize("use_mask", (False, True))
+def test_replace_transparency(
+    mode: str, color: int | tuple[int, int, int], use_mask: bool
+) -> None:
+    im = Image.new(mode, (1, 1), color)
+    if mode == "P":
+        im.putpalette((255, 0, 0))
+    im.info["transparency"] = color
+
+    im.putalpha(Image.new("L", im.size, 255) if use_mask else 255)
+
+    # Dropping the alpha channel should not bring back the old transparent color.
+    assert im.convert(mode).convert("RGBA").getchannel("A").getpixel((0, 0)) == 255
+    assert "transparency" not in im.info
+
+
 def test_readonly() -> None:
     im = Image.new("RGB", (1, 1), (1, 2, 3))
     im.readonly = 1

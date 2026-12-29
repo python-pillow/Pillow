@@ -2154,10 +2154,10 @@ class Image:
             except (AttributeError, ValueError):
                 # do things the hard way
                 alpha = new("L", self.size, alpha)
-            else:
-                return
 
-        self.im.putband(alpha.im, band)
+        if isinstance(alpha, Image):
+            self.im.putband(alpha.im, band)
+        self.info.pop("transparency", None)
 
     def putdata(
         self,

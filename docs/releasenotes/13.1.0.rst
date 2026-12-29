@@ -392,6 +392,13 @@ With a mode ``L`` mask, :py:meth:`.Image.paste` now blends whole 16-bit samples
 instead of individual bytes. Masks in modes ``LA``, ``RGBA`` and ``RGBa`` now raise
 :py:exc:`ValueError` for 16-bit destinations.
 
+Replacing transparency with an alpha channel
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+:py:meth:`.Image.putalpha` now removes the previous transparent color from
+:py:attr:`~PIL.Image.Image.info`. This prevents that color from becoming
+transparent again when converting back to the original mode.
+
 QOI colorspace
 ^^^^^^^^^^^^^^
 
