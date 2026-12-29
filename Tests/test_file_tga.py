@@ -76,6 +76,21 @@ def test_palette_depth_8() -> None:
         Image.open("Tests/images/p_8.tga")
 
 
+def test_palette_depth_15() -> None:
+    data = (
+        b"\x00\x01\x01"  # uncompressed, color-mapped
+        b"\x00\x00\x02\x00\x0f"  # two 15-bit entries
+        b"\x00\x00\x00\x00\x02\x00\x01\x00\x08\x00"  # 2x1, 8-bit indices
+        b"\x00\x7c\x1f\x80"  # red and blue, with the unused high bit set on blue
+        b"\x00\x01"
+    )
+    with Image.open(BytesIO(data)) as im:
+        assert im.convert("RGBA").get_flattened_data() == (
+            (255, 0, 0, 255),
+            (0, 0, 255, 255),
+        )
+
+
 def test_palette_depth_16(tmp_path: Path) -> None:
     with Image.open("Tests/images/p_16.tga") as im:
         assert im.palette is not None
@@ -115,7 +130,8 @@ def test_palette_depth_32(tmp_path: Path) -> None:
     assert reloaded_rgba.getpixel((0, 1)) == (0, 0, 255, 0)
 
 
-def test_unused_colormap() -> None:
+@pytest.mark.parametrize("depth, entry_size", ((15, 2), (24, 3)))
+def test_unused_colormap(depth: int, entry_size: int) -> None:
     im = hopper()
     with BytesIO() as b:
         im.save(b, "TGA")
@@ -126,9 +142,9 @@ def test_unused_colormap() -> None:
         + b"\x01"  # colormaptype
         + data[2:5]
         + _binary.o16le(2)  # size
-        + bytes((3 * 8,))  # mapdepth. 3 is BGR
+        + bytes((depth,))
         + data[8:18]
-        + b"\x00" * 3 * 2
+        + b"\x00" * entry_size * 2
         + data[18:]
     )
     with Image.open(BytesIO(data)) as reloaded:
