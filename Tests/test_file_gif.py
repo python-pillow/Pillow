@@ -1359,6 +1359,39 @@ def test_rgb_transparency(tmp_path: Path) -> None:
         assert "transparency" not in reloaded.info
 
 
+def test_rgba_palette_transparency(tmp_path: Path) -> None:
+    im = Image.new("P", (4, 1))
+    im.putpalette(
+        (255, 0, 0, 255) + (0, 255, 0, 0) + (0, 0, 255, 128) + (9, 9, 9, 0), "RGBA"
+    )
+    im.putdata((0, 1, 2, 3))
+
+    out = tmp_path / "temp.gif"
+    im.save(out, save_all=True, append_images=[im.rotate(180)], disposal=2)
+
+    # Check that the original image has not changed
+    assert "transparency" not in im.info
+    assert im.tobytes() == b"\x00\x01\x02\x03"
+
+    with Image.open(out) as reloaded:
+        assert reloaded.convert("RGBA").getchannel("A").tobytes() == b"\xff\x00\xff\x00"
+
+        reloaded.seek(1)
+        assert reloaded.convert("RGBA").getchannel("A").tobytes() == b"\x00\xff\x00\xff"
+
+
+def test_png_palette_transparency(tmp_path: Path) -> None:
+    out = tmp_path / "temp.gif"
+    with Image.open("Tests/images/pil123p.png") as im:
+        im.save(out)
+        alpha = im.convert("RGBA").getchannel("A")
+
+    # Only fully transparent pixels can be transparent in a GIF
+    expected = alpha.point(lambda value: 255 if value else 0)
+    with Image.open(out) as reloaded:
+        assert_image_equal(reloaded.convert("RGBA").getchannel("A"), expected)
+
+
 def test_rgba_transparency(tmp_path: Path) -> None:
     out = tmp_path / "temp.gif"
 

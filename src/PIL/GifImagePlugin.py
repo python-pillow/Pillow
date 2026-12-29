@@ -503,6 +503,22 @@ def _normalize_mode(im: Image.Image) -> Image.Image:
     """
     if im.mode in RAWMODE:
         im.load()
+        if (
+            im.palette
+            and im.palette.mode == "RGBA"
+            and "transparency" not in im.info
+            and (alphas := im.getpalette("A"))
+            and 0 in alphas
+        ):
+            # GIF can only have one transparent index,
+            # so use it for all of the fully transparent palette entries
+            transparency = alphas.index(0)
+            lut = list(range(256))
+            for i, alpha in enumerate(alphas):
+                if alpha == 0:
+                    lut[i] = transparency
+            im = im.point(lut)
+            im.info["transparency"] = transparency
         return im
     if Image.getmodebase(im.mode) == "RGB":
         if im.mode not in {"RGB", "RGBA"}:
