@@ -130,13 +130,16 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
         if bmp:
             frame.save(image_io, "dib")
 
-            if bits != 32:
+            if bits == 32:
+                # Only fully transparent pixels are set in the 1-bit AND mask.
+                and_mask = frame.getchannel("A").point([255] + [0] * 255, "1")
+            else:
                 and_mask = Image.new("1", frame.size)
-                ImageFile._save(
-                    and_mask,
-                    image_io,
-                    [ImageFile._Tile("raw", args=("1", (width + 31) // 32 * 4, -1))],
-                )
+            ImageFile._save(
+                and_mask,
+                image_io,
+                [ImageFile._Tile("raw", args=("1", (width + 31) // 32 * 4, -1))],
+            )
         else:
             frame.save(image_io, "png")
         image_io.seek(0)

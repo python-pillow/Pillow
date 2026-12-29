@@ -229,6 +229,26 @@ def test_save_bmp_mask(mode: str) -> None:
         assert reloaded.getchannel("A").getextrema() == (255, 255)
 
 
+def test_save_rgba_bmp_mask() -> None:
+    im = Image.new("RGBA", (16, 16), "red")
+    im.putpixel((0, 0), (0, 0, 0, 0))
+    im.putpixel((1, 0), (0, 0, 0, 128))
+    im.putpixel((15, 15), (0, 0, 0, 0))
+    output = io.BytesIO()
+    im.save(output, "ico", bitmap_format="bmp")
+
+    # The AND mask follows the BGRA pixels, bottom-up with 4-byte rows.
+    output.seek(0)
+    entry = IcoImagePlugin.IcoFile(output).entry[0]
+    mask_start = 40 + 16 * 16 * 4
+    assert entry.size == mask_start + 16 * 4
+    assert output.getvalue()[entry.offset + mask_start :] == (
+        b"\x00\x01\x00\x00" + bytes(14 * 4) + b"\x80\x00\x00\x00"
+    )
+    with Image.open(output) as reloaded:
+        assert_image_equal(reloaded, im)
+
+
 def test_incorrect_size() -> None:
     with Image.open(TEST_ICO_FILE) as im:
         assert isinstance(im, IcoImagePlugin.IcoImageFile)
@@ -356,19 +376,15 @@ def test_truncated_mask(monkeypatch: pytest.MonkeyPatch) -> None:
 
     # 32 bpp
     output = io.BytesIO()
-    expected = hopper("RGBA")
+    expected = Image.new("RGBA", (16, 16), (255, 0, 0, 128))
     expected.save(output, "ico", bitmap_format="bmp")
 
-    data = output.getvalue()[:-1]
+    # Remove the AND mask and the last alpha byte of the BGRA pixels.
+    data = output.getvalue()[: -(16 * 4 + 1)]
 
     with Image.open(io.BytesIO(data)) as im:
         assert im.mode == "RGB"
 
     # Mask that isn't truncated
-    expected = Image.new("RGBA", (16, 16), (255, 0, 0, 128))
-    output = io.BytesIO()
-    expected.save(output, "ico", bitmap_format="bmp")
-
-    monkeypatch.setattr(ImageFile, "LOAD_TRUNCATED_IMAGES", True)
     with Image.open(output) as im:
         assert_image_equal(im, expected)
