@@ -1246,96 +1246,19 @@ def _write_multiple_frames(
     default_image: bool | None,
     append_images: list[Image.Image],
 ) -> Image.Image | None:
-    duration = im.encoderinfo.get("duration")
-    loop = im.encoderinfo.get("loop", im.info.get("loop", 0))
-    disposal = im.encoderinfo.get("disposal")
-    blend = im.encoderinfo.get("blend")
+    previous_frame: _Frame | None = None
 
-    default_im = None
-    if default_image and append_images:
-        default_im = im if im.mode == mode else im.convert(mode)
-        chain = itertools.chain(append_images)
-    else:
-        chain = itertools.chain([im], append_images)
-
-    im_frames: list[_Frame] = []
-    frame_count = 0
-    for im_seq in chain:
-        for im_frame in ImageSequence.Iterator(im_seq):
-            if im_frame.mode == mode:
-                im_frame = im_frame.copy()
-            else:
-                im_frame = im_frame.convert(mode)
-            if default_image and default_im is None:
-                # When resaving an APNG, only frame zero is the default image.
-                default_im = im_frame
-                continue
-            encoderinfo = im.encoderinfo.copy()
-            if isinstance(duration, (list, tuple)):
-                encoderinfo["duration"] = duration[frame_count]
-            elif duration is None and "duration" in im_frame.info:
-                encoderinfo["duration"] = im_frame.info["duration"]
-            if isinstance(disposal, (list, tuple)):
-                encoderinfo["disposal"] = disposal[frame_count]
-            if isinstance(blend, (list, tuple)):
-                encoderinfo["blend"] = blend[frame_count]
-            frame_count += 1
-
-            if im_frames:
-                previous = im_frames[-1]
-                if mode.startswith("I;16"):
-                    delta = ImageChops.subtract_modulo(
-                        Image.frombytes("LA", im.size, im_frame.tobytes()),
-                        Image.frombytes("LA", im.size, previous.im.tobytes()),
-                    )
-                else:
-                    delta = ImageChops.subtract_modulo(im_frame, previous.im)
-                bbox = delta.getbbox(alpha_only=False)
-                if not bbox and "duration" in encoderinfo:
-                    new_duration = (
-                        previous.encoderinfo.get("duration", 0)
-                        + encoderinfo["duration"]
-                    )
-                    delay = Fraction(new_duration / 1000).limit_denominator(65535)
-                    if delay.numerator <= 65535:
-                        previous.encoderinfo["duration"] = new_duration
-                        continue
-            else:
-                bbox = None
-            im_frames.append(_Frame(im_frame, bbox, encoderinfo))
-
-    if not im_frames:
-        return default_im
-    if len(im_frames) == 1 and not default_image:
-        return im_frames[0].im
-
-    # animation control
-    chunk(
-        fp,
-        b"acTL",
-        o32(len(im_frames)),  # 0: num_frames
-        o32(loop),  # 4: num_plays
-    )
-
-    # default image IDAT (if it exists)
-    if default_im is not None:
-        _apply_encoderinfo(default_im, im.encoderinfo)
-        ImageFile._save(
-            default_im,
-            cast("IO[bytes]", _idat(fp, chunk)),
-            [ImageFile._Tile("zip", args=rawmode)],
-        )
-
-    seq_num = 0
-    for frame, frame_data in enumerate(im_frames):
-        im_frame = frame_data.im
-        if not frame_data.bbox:
+    def _write_previous_frame(seq_num: int) -> int:
+        if not previous_frame:
+            return seq_num
+        im_frame = previous_frame.im
+        if not previous_frame.bbox:
             bbox = (0, 0, *im_frame.size)
         else:
-            bbox = frame_data.bbox
+            bbox = previous_frame.bbox
             im_frame = im_frame.crop(bbox)
         size = im_frame.size
-        encoderinfo = frame_data.encoderinfo
+        encoderinfo = previous_frame.encoderinfo
         frame_duration = encoderinfo.get("duration", 0)
         delay = Fraction(frame_duration / 1000).limit_denominator(65535)
         if delay.numerator > 65535:
@@ -1360,7 +1283,7 @@ def _write_multiple_frames(
         seq_num += 1
         # frame data
         _apply_encoderinfo(im_frame, im.encoderinfo)
-        if frame == 0 and not default_image:
+        if seq_num == 1 and not default_image:
             # first frame must be in IDAT chunks for backwards compatibility
             ImageFile._save(
                 im_frame,
@@ -1375,6 +1298,95 @@ def _write_multiple_frames(
                 [ImageFile._Tile("zip", args=rawmode)],
             )
             seq_num = fdat_chunks.seq_num
+        return seq_num
+
+    duration = im.encoderinfo.get("duration")
+    num_plays = im.encoderinfo.get("loop", im.info.get("loop", 0))
+    disposal = im.encoderinfo.get("disposal")
+    blend = im.encoderinfo.get("blend")
+
+    default_im = None
+    if default_image and append_images:
+        default_im = im if im.mode == mode else im.convert(mode)
+        chain = itertools.chain(append_images)
+    else:
+        chain = itertools.chain([im], append_images)
+
+    frame_count = 0
+    seq_num = 0
+    num_frames = 0
+    for im_seq in chain:
+        for im_frame in ImageSequence.Iterator(im_seq):
+            im_frame = im_frame.convert(mode)
+            if default_image and default_im is None:
+                # When resaving an APNG, only frame zero is the default image.
+                default_im = im_frame
+                continue
+            encoderinfo = im.encoderinfo.copy()
+            if isinstance(duration, (list, tuple)):
+                encoderinfo["duration"] = duration[frame_count]
+            elif duration is None and "duration" in im_frame.info:
+                encoderinfo["duration"] = im_frame.info["duration"]
+            if isinstance(disposal, (list, tuple)):
+                encoderinfo["disposal"] = disposal[frame_count]
+            if isinstance(blend, (list, tuple)):
+                encoderinfo["blend"] = blend[frame_count]
+            frame_count += 1
+
+            if previous_frame:
+                if mode.startswith("I;16"):
+                    delta = ImageChops.subtract_modulo(
+                        Image.frombytes("LA", im.size, im_frame.tobytes()),
+                        Image.frombytes("LA", im.size, previous_frame.im.tobytes()),
+                    )
+                else:
+                    delta = ImageChops.subtract_modulo(im_frame, previous_frame.im)
+                bbox = delta.getbbox(alpha_only=False)
+                if not bbox and "duration" in encoderinfo:
+                    new_duration = (
+                        previous_frame.encoderinfo.get("duration", 0)
+                        + encoderinfo["duration"]
+                    )
+                    delay = Fraction(new_duration / 1000).limit_denominator(65535)
+                    if delay.numerator <= 65535:
+                        previous_frame.encoderinfo["duration"] = new_duration
+                        continue
+            else:
+                bbox = None
+            if num_frames == (0 if default_image else 1):
+                # animation control
+                actl_pos = fp.tell()
+                fp.write(b"\x00" * 20)
+
+                # default image IDAT (if it exists)
+                if default_im is not None:
+                    _apply_encoderinfo(default_im, im.encoderinfo)
+                    ImageFile._save(
+                        default_im,
+                        cast("IO[bytes]", _idat(fp, chunk)),
+                        [ImageFile._Tile("zip", args=rawmode)],
+                    )
+            seq_num = _write_previous_frame(seq_num)
+            previous_frame = _Frame(im_frame, bbox, encoderinfo)
+            num_frames += 1
+
+    if not num_frames:
+        return default_im
+    if num_frames == 1 and not default_image and previous_frame:
+        return previous_frame.im
+
+    _write_previous_frame(seq_num)
+
+    pos = fp.tell()
+    fp.seek(actl_pos)
+    chunk(
+        fp,
+        b"acTL",
+        o32(num_frames),
+        o32(num_plays),
+    )
+    fp.seek(pos)
+
     return None
 
 
