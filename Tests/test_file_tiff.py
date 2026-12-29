@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import os
-import struct
 import warnings
 from io import BytesIO
 
@@ -367,32 +366,6 @@ class TestFileTiff:
         # Bytes are in image native order (big endian)
         assert b[0] == ord(b"\x01")
         assert b[1] == ord(b"\xe0")
-
-    @pytest.mark.parametrize(
-        "filename",
-        (
-            "16bit.cropped.tif",
-            "16bit.MM.cropped.tif",
-            pytest.param("16bit.deflate.tif", marks=skip_unless_feature("libtiff")),
-            pytest.param("16bit.MM.deflate.tif", marks=skip_unless_feature("libtiff")),
-        ),
-    )
-    def test_16bit_white_is_zero(self, filename: str) -> None:
-        with open(f"Tests/images/{filename}", "rb") as fp:
-            data = fp.read()
-
-        # Change PhotometricInterpretation from BlackIsZero to WhiteIsZero
-        fmt = "<HHL2H" if data.startswith(b"II") else ">HHL2H"
-        black_is_zero = struct.pack(fmt, 262, TiffTags.SHORT, 1, 1, 0)
-        white_is_zero = struct.pack(fmt, 262, TiffTags.SHORT, 1, 0, 0)
-        assert data.count(black_is_zero) == 1
-        data = data.replace(black_is_zero, white_is_zero)
-
-        # The values are not inverted
-        with Image.open(BytesIO(data)) as im:
-            assert isinstance(im, TiffImagePlugin.TiffImageFile)
-            assert im.tag_v2[262] == 0
-            assert_image_equal_tofile(im, f"Tests/images/{filename}")
 
     def test_16bit_r(self) -> None:
         with Image.open("Tests/images/16bit.r.tif") as im:

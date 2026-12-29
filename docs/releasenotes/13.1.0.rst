@@ -388,9 +388,3 @@ When opening a QOI image with an sRGB colorspace, ``colorspace`` is now set to
 ``"sRGB"`` in :py:attr:`~PIL.Image.Image.info`. When saving a QOI image without
 specifying a colorspace, the colorspace of the original QOI image will now be
 preserved, instead of always being written as all channels being linear.
-
-Opening big-endian 16-bit WhiteIsZero TIFF images
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-Big-endian 16-bit grayscale TIFF images with a PhotometricInterpretation of WhiteIsZero
-can now be opened. As with little-endian images, the values are not inverted.
