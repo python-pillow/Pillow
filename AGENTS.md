@@ -58,9 +58,10 @@ Add the `🤖-assisted` label if you have permission to do so.
 
 For fixes to privately reported security issues, describe what the change does in
 the PR title, description and commit messages, not how to exploit it (for example,
-"validate the tile size", not "a crafted tile causes a heap overflow"). Do not link
-the advisory. This applies even if the report was declined as not a
-vulnerability, since the reporter or downstream projects may not have published yet.
+"validate the tile size", not "a crafted tile causes a heap overflow"). Link the
+advisory, so it is clear the PR fixes a security issue. This applies even if the
+report was declined as not a vulnerability, since the reporter or downstream projects
+may not have published yet.
 
 ## Type checking
 
