@@ -54,23 +54,26 @@ def _find_windows_binary() -> str | bool:
         12,
     ):
         for binary in binaries:
-            if path := shutil.which(binary):
-                return path
+            if binary_path := shutil.which(binary):
+                return binary_path
         return False
 
     # Only search PATH. shutil.which() and Windows itself would also search the
     # current directory first, which may contain an untrusted executable.
-    exts = [ext for ext in os.environ.get("PATHEXT", ".EXE").split(os.pathsep) if ext]
-    dirs = [d.strip('"') for d in os.environ.get("PATH", "").split(os.pathsep)]
+    exts = [ext for ext in os.getenv("PATHEXT", ".EXE").split(os.pathsep) if ext]
+    path = os.getenv("PATH")
+    if path is None:
+        path = os.defpath
+    dirs = [d.strip('"') for d in path.split(os.pathsep)]
     for binary in binaries:
         for directory in dirs:
             if not os.path.isabs(directory):
                 # Skip relative entries, which are resolved from the current directory
                 continue
             for ext in exts:
-                path = os.path.join(directory, binary + ext)
-                if os.path.isfile(path):
-                    return path
+                binary_path = os.path.join(directory, binary + ext)
+                if os.path.isfile(binary_path):
+                    return binary_path
     return False
 
 
