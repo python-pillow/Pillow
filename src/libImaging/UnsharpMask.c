@@ -9,7 +9,7 @@
 #include "Imaging.h"
 
 static inline UINT8
-clip8(int in) {
+clip8(int64_t in) {
     if (in >= 255) {
         return 255;
     }
@@ -52,7 +52,9 @@ ImagingUnsharpMask(
         for (int x = 0; x < imIn->linesize; x++) {
             /* compare in/out pixels, apply sharpening */
             int diff = lineIn[x] - lineOut[x];
-            lineOut[x] = abs(diff) > threshold ? clip8(lineIn[x] + diff * percent / 100) : lineIn[x];
+            lineOut[x] = abs(diff) > threshold
+                             ? clip8(lineIn[x] + (int64_t)diff * percent / 100)
+                             : lineIn[x];
         }
     }
 
