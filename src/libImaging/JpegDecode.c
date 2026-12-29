@@ -201,7 +201,9 @@ ImagingJpegDecode(Imaging im, ImagingCodecState state, UINT8 *buf, Py_ssize_t by
 
             /* jpegmode indicates what's in the file. */
             /* If not valid, we'll trust the decoder. */
-            if (context->jpegmode == IMAGING_RAWMODE_RGB) {
+            if (context->jpegmode == IMAGING_RAWMODE_L) {
+                context->cinfo.jpeg_color_space = JCS_GRAYSCALE;
+            } else if (context->jpegmode == IMAGING_RAWMODE_RGB) {
                 context->cinfo.jpeg_color_space = JCS_RGB;
             } else if (context->jpegmode == IMAGING_RAWMODE_CMYK) {
                 context->cinfo.jpeg_color_space = JCS_CMYK;
