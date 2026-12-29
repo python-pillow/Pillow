@@ -43,6 +43,7 @@ from __future__ import annotations
 __lazy_modules__ = {
     "PIL._binary",
     "PIL._util",
+    "bisect",
     "fractions",
     "itertools",
     "math",
@@ -50,6 +51,7 @@ __lazy_modules__ = {
     "warnings",
 }
 
+import bisect
 import io
 import itertools
 import logging
@@ -621,6 +623,7 @@ class ImageFileDirectory_v2(_IFDv2Base):
         self.reset()
         self._frame: int = 0
         self._frame_tag_offsets: dict[int, dict[int, int]] = {}
+        self._sorted_tag_offsets: list[int] | None = []
         self.next = (
             self._unpack("Q", ifh[8:])[0]
             if self._bigtiff
@@ -670,9 +673,12 @@ class ImageFileDirectory_v2(_IFDv2Base):
 
     def _mark_as_frame(self, frame: int) -> None:
         self._frame = frame
-        self._frame_tag_offsets[frame] = {
+        tag_offsets = {
             tag: offset_size[0] for tag, offset_size in self._tag_offsets.items()
         }
+        if self._frame_tag_offsets.get(frame) != tag_offsets:
+            self._frame_tag_offsets[frame] = tag_offsets
+            self._sorted_tag_offsets = None
 
     def _get_tag_data(self, tag: int) -> bytes:
         if offset_size := self._tag_offsets.get(tag):
@@ -689,13 +695,22 @@ class ImageFileDirectory_v2(_IFDv2Base):
                 return b""
             # Data no larger than the IFD entry pointing to it can safely be shared
             if size > (20 if self._bigtiff else 12):
-                for frame, tag_offsets in self._frame_tag_offsets.items():
-                    for next_tag, next_offset in tag_offsets.items():
-                        if frame == self._frame and next_tag == tag:
-                            continue
-                        if next_offset >= offset and next_offset - offset < size:
-                            warnings.warn(f"Overlapping tag data. Skipping tag {tag}")
-                            return b""
+                if self._sorted_tag_offsets is None:
+                    self._sorted_tag_offsets = sorted(
+                        next_offset
+                        for tag_offsets in self._frame_tag_offsets.values()
+                        for next_offset in tag_offsets.values()
+                    )
+                # Count the tag offsets of all frames within this tag's data
+                overlaps = bisect.bisect_left(
+                    self._sorted_tag_offsets, offset + size
+                ) - bisect.bisect_left(self._sorted_tag_offsets, offset)
+                own_offset = self._frame_tag_offsets.get(self._frame, {}).get(tag)
+                if own_offset is not None and offset <= own_offset < offset + size:
+                    overlaps -= 1
+                if overlaps:
+                    warnings.warn(f"Overlapping tag data. Skipping tag {tag}")
+                    return b""
             fp.seek(offset)
             data = ImageFile._safe_read(fp, size)
             if len(data) != size:

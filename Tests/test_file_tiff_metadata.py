@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import struct
+import warnings
 
 import pytest
 
@@ -549,6 +550,52 @@ def test_overlapping_tag_offsets(tmp_path: Path) -> None:
         exif = reloaded.getexif()
         with pytest.warns(UserWarning, match="Overlapping tag data. Skipping tag 269"):
             exif.get(269)
+
+        # Seeking back uses the tag offsets of both frames
+        reloaded.seek(0)
+        reloaded.seek(1)
+        exif = reloaded.getexif()
+        with pytest.warns(UserWarning, match="Overlapping tag data. Skipping tag 269"):
+            exif.get(269)
+
+
+def _tiff_with_undefined_tags(offsets: list[int], size: int) -> bytes:
+    base = [(256, 3, 1), (257, 3, 1), (258, 3, 8), (262, 3, 1), (277, 3, 1)]
+    count = len(base) + len(offsets) + 2
+    data_start = 8 + 2 + 12 * count + 4
+    entries = [struct.pack("<HHLL", tag, typ, 1, value) for tag, typ, value in base]
+    entries += [
+        struct.pack("<HHLL", 273, 4, 1, data_start),
+        struct.pack("<HHLL", 279, 4, 1, 1),
+    ]
+    entries += [
+        struct.pack("<HHLL", 40000 + i, 7, size, data_start + 1 + offset)
+        for i, offset in enumerate(offsets)
+    ]
+    data = b"\x00" + b"A" * (max(offsets) + size)
+    return (
+        b"II*\x00"
+        + struct.pack("<LH", 8, count)
+        + b"".join(entries)
+        + struct.pack("<L", 0)
+        + data
+    )
+
+
+def test_adjacent_tag_data() -> None:
+    data = _tiff_with_undefined_tags([0, 13, 26], 13)
+    with Image.open(io.BytesIO(data)) as im:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            assert im.tag_v2[40001] == b"A" * 13
+
+
+def test_overlapping_tag_data_in_one_ifd() -> None:
+    data = _tiff_with_undefined_tags([0, 12], 13)
+    with Image.open(io.BytesIO(data)) as im:
+        with pytest.warns(UserWarning, match="Skipping tag 40000"):
+            assert im.tag_v2[40000] == b""
+        assert im.tag_v2[40001] == b"A" * 13
 
 
 def test_tag_group_data() -> None:
