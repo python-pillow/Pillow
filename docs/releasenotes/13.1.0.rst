@@ -183,6 +183,13 @@ memory-mapped image files, or modify the buffer behind an image created by
 As a further safeguard, the C decoder and ImageCms transform layers now raise a
 :py:exc:`ValueError` if asked to write into a read-only image directly.
 
+Appending images to a multipage TIFF
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Saving a multipage TIFF now restores the current frame of each image in
+``append_images``. If saving fails, temporary save options such as ``dpi`` no
+longer affect subsequent saves of the appended image.
+
 Saving TIFF images with libtiff geometry tags
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
