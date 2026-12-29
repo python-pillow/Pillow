@@ -190,6 +190,13 @@ memory-mapped image files, or modify the buffer behind an image created by
 As a further safeguard, the C decoder and ImageCms transform layers now raise a
 :py:exc:`ValueError` if asked to write into a read-only image directly.
 
+Saving MPO images at a nonzero stream position
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When saving a multi-frame MPO image after other data in a stream,
+:py:meth:`~PIL.Image.Image.save` could overwrite that data and write incorrect
+frame offsets. The MPO writer now accounts for the starting position of the image.
+
 Saving TIFF images with libtiff geometry tags
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

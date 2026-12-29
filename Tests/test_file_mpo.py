@@ -428,6 +428,23 @@ def test_save_all() -> None:
     assert "mp" not in jpg.info
 
 
+def test_save_all_at_offset() -> None:
+    first = Image.new("L", (1, 1))
+    second = Image.new("L", (1, 1), 255)
+    prefix = b"x" * 128
+    out = BytesIO()
+    out.write(prefix)
+    first.save(out, "MPO", save_all=True, append_images=[second])
+
+    data = out.getvalue()
+    assert data.startswith(prefix)
+    with Image.open(BytesIO(data[len(prefix) :]), formats=["JPEG"]) as reloaded:
+        assert isinstance(reloaded, MpoImagePlugin.MpoImageFile)
+        assert_image_equal(reloaded, first)
+        reloaded.seek(1)
+        assert_image_equal(reloaded, second)
+
+
 def test_save_all_cmyk() -> None:
     first = Image.new("CMYK", (1, 1))
     second = Image.new("CMYK", (1, 1), (255, 255, 255, 255))
