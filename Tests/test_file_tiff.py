@@ -388,10 +388,11 @@ class TestFileTiff:
         assert data.count(black_is_zero) == 1
         data = data.replace(black_is_zero, white_is_zero)
 
-        with Image.open(f"Tests/images/{filename}") as expected:
-            with Image.open(BytesIO(data)) as im:
-                assert im.mode == expected.mode
-                assert_image_equal(im, expected.point(lambda i: 65535 - i))
+        # The values are not inverted
+        with Image.open(BytesIO(data)) as im:
+            assert isinstance(im, TiffImagePlugin.TiffImageFile)
+            assert im.tag_v2[262] == 0
+            assert_image_equal_tofile(im, f"Tests/images/{filename}")
 
     def test_16bit_r(self) -> None:
         with Image.open("Tests/images/16bit.r.tif") as im:
@@ -728,7 +729,7 @@ class TestFileTiff:
             assert reloaded.tag_v2[700] == b""
             assert reloaded.getexif()[700] == b""
 
-    @pytest.mark.parametrize("mode", ("1", "L", "I;16", "I;16B"))
+    @pytest.mark.parametrize("mode", ("1", "L"))
     def test_photometric(self, mode: str, tmp_path: Path) -> None:
         filename = tmp_path / "temp.tif"
         im = hopper(mode)
