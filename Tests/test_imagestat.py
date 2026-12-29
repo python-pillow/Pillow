@@ -44,6 +44,13 @@ def test_hopper() -> None:
     assert st.sum[2] == 1563008
 
 
+def test_extrema_per_band() -> None:
+    im = Image.new("RGBA", (2, 1), (0, 42, 254, 255))
+    im.putpixel((1, 0), (12, 42, 8, 255))
+
+    assert ImageStat.Stat(im).extrema == [(0, 12), (42, 42), (8, 254), (255, 255)]
+
+
 def test_constant() -> None:
     im = Image.new("L", (128, 128), 128)
 
