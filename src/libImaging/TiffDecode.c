@@ -552,10 +552,9 @@ _checkByteCounts(TIFF *tiff) {
         return 0;
     }
 
-    // Shared data is expected to be highly compressed
     uint64_t total = 0;
     uint64_t file_size = TIFFGetSizeProc(tiff)(TIFFClientdata(tiff));
-    uint64_t limit = file_size + (uint64_t)blocks * block_size / 8;
+    uint64_t limit = file_size + (uint64_t)blocks * block_size;
     for (uint32_t i = 0; i < blocks; i++) {
         total += byte_counts[i];
         if (total > limit) {
