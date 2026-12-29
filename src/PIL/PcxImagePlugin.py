@@ -189,7 +189,7 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
     dpi = tuple(round(d) for d in im.encoderinfo.get("dpi", (100, 100)))
 
     # PCX header
-    fp.write(
+    header = (
         o8(10)
         + o8(version)
         + o8(1)
@@ -211,7 +211,8 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
         + b"\0" * 54
     )
 
-    assert fp.tell() == 128
+    assert len(header) == 128
+    fp.write(header)
 
     ImageFile._save(im, fp, [ImageFile._Tile("pcx", args=(rawmode, bits * planes))])
 
