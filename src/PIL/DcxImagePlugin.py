@@ -76,14 +76,20 @@ class DcxImageFile(PcxImageFile, ImageFile.SeekableImageFile):
         PcxImageFile._open(self)
 
     def _seek_to_palette(self) -> None:
-        # The palette is at the end of this PCX image, not at the end of the file
+        # Palette is at the end of this PCX image, not at the end of the file
         start = self._offset[self.frame]
-        end = min((offset for offset in self._offset if offset > start), default=None)
-        if end is None:
-            super()._seek_to_palette()
-        else:
+        if end := min(
+            (offset for offset in self._offset if offset > start), default=None
+        ):
+            pos = end - 769
+            if start + 128 > pos:
+                # Palette doesn't fit after header, before the end of the file
+                msg = "Truncated frame"
+                raise ValueError(msg)
             assert self.fp is not None
-            self.fp.seek(max(start + 128, end - 769))
+            self.fp.seek(pos)
+        else:
+            super()._seek_to_palette()
 
     def tell(self) -> int:
         return self.frame
