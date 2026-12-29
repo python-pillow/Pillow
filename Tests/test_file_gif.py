@@ -1248,18 +1248,11 @@ def test_version(tmp_path: Path) -> None:
 
 def test_gif89a_header_at_offset() -> None:
     out = BytesIO()
-    prefix = b"metadata:"
+    prefix = b"prefix"
     out.write(prefix)
 
-    # Only the second frame requires GIF89a.
-    im = Image.new("L", (2, 2))
-    im.save(
-        out,
-        "GIF",
-        append_images=[Image.new("L", (2, 2), 255)],
-        duration=[0, 100],
-        optimize=False,
-    )
+    im = Image.new("L", (1, 1))
+    im.save(out, "GIF", append_images=[Image.new("L", (1, 1), 255)], duration=[0, 100])
 
     assert out.getvalue().startswith(prefix + b"GIF89a")
     assert out.tell() == len(out.getvalue())

@@ -190,13 +190,6 @@ memory-mapped image files, or modify the buffer behind an image created by
 As a further safeguard, the C decoder and ImageCms transform layers now raise a
 :py:exc:`ValueError` if asked to write into a read-only image directly.
 
-Saving MPO images at a nonzero stream position
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-When saving a multi-frame MPO image after other data in a stream,
-:py:meth:`~PIL.Image.Image.save` could overwrite that data and write incorrect
-frame offsets. The MPO writer now accounts for the starting position of the image.
-
 Saving TIFF images with libtiff geometry tags
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -406,10 +399,3 @@ When opening a QOI image with an sRGB colorspace, ``colorspace`` is now set to
 ``"sRGB"`` in :py:attr:`~PIL.Image.Image.info`. When saving a QOI image without
 specifying a colorspace, the colorspace of the original QOI image will now be
 preserved, instead of always being written as all channels being linear.
-
-Saving animated GIFs
-^^^^^^^^^^^^^^^^^^^^
-
-When a later frame requires GIF89a, Pillow now updates the version relative to
-the start of the GIF and returns to the end of the image. This preserves any
-data written to the file object before the GIF.

@@ -29,6 +29,7 @@ __lazy_modules__ = {"PIL._binary", "PIL._util", "itertools", "math"}
 
 import itertools
 import math
+import os
 from enum import IntEnum
 from functools import cached_property
 from typing import NamedTuple, cast
@@ -636,7 +637,6 @@ class _Frame(NamedTuple):
 def _write_multiple_frames(
     im: Image.Image, fp: IO[bytes], palette: _Palette | None
 ) -> bool:
-    header_pos = fp.tell()
     num_frames = 0
     previous_frame: _Frame | None = None
     gif89a: bool | None = False
@@ -659,6 +659,7 @@ def _write_multiple_frames(
     duration = im.encoderinfo.get("duration")
     disposal = im.encoderinfo.get("disposal")
 
+    header_pos = fp.tell()
     first_palette: ImagePalette.ImagePalette | None = None
     previous_im: Image.Image | None = None
     frame_count = 0
@@ -773,10 +774,9 @@ def _write_multiple_frames(
     fp.write(b";")  # end of file
 
     if gif89a is True:
-        end_pos = fp.tell()
         fp.seek(header_pos + 3)
         fp.write(b"89a")
-        fp.seek(end_pos)
+        fp.seek(0, os.SEEK_END)
     return True
 
 
