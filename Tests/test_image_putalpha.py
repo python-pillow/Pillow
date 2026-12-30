@@ -66,11 +66,11 @@ def test_putalpha_from_same_image(mode: str, pixels: tuple[int, ...]) -> None:
         (Image.new("RGB", (1, 1)), ValueError),
         (0.5, TypeError),
         (2**40, OverflowError),
-        (-2**40, OverflowError),
+        (-(2**40), OverflowError),
     ],
 )
 def test_putalpha_invalid_no_mutation(
-    mode: str, readonly: int, alpha: Image.Image | float | int, error: type[Exception]
+    mode: str, readonly: int, alpha: Image.Image | float, error: type[Exception]
 ) -> None:
     im = Image.new(mode, (1, 1), 2)
     im.readonly = readonly
@@ -84,7 +84,9 @@ def test_putalpha_invalid_no_mutation(
     assert im.readonly == readonly
 
 
-@pytest.mark.parametrize("alpha, expected", [(-1, 0), (256, 255), (False, 0), (True, 1)])
+@pytest.mark.parametrize(
+    "alpha, expected", [(-1, 0), (256, 255), (False, 0), (True, 1)]
+)
 def test_putalpha_constant_clipping(alpha: int, expected: int) -> None:
     im = Image.new("L", (1, 1), 42)
     im.putalpha(alpha)
