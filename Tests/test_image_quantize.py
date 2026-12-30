@@ -104,6 +104,17 @@ def test_quantize_grayscale_palette() -> None:
     assert quantized.get_flattened_data() == (0, 1)
 
 
+def test_quantize_grayscale_colored_palette() -> None:
+    im = Image.new("L", (16, 16), 128)
+    palette = Image.new("P", (1, 1))
+    palette.putpalette((255, 0, 0, 0, 255, 255))
+
+    quantized = im.quantize(palette=palette)
+
+    # Red and cyan have to be mixed in equal parts
+    assert abs(quantized.histogram()[0] - 128) < 8
+
+
 def test_quantize_grayscale_ramp() -> None:
     im = Image.new("L", (1, 1), 255)
     palette = im.convert("P")
