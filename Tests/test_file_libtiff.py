@@ -1595,6 +1595,32 @@ class TestFileLibTiff(LibTiffTestCase):
         with pytest.raises(Image.DecompressionBombError):
             Image.open(infile)
 
+    @pytest.mark.parametrize(
+        "tag", (TiffImagePlugin.TILEWIDTH, TiffImagePlugin.TILELENGTH)
+    )
+    def test_missing_tile_dimension(self, tag: int) -> None:
+        # If only one tile dimension is present,
+        # libtiff takes the other from ImageWidth or RowsPerStrip
+        data = zlib.compress(bytes(16 * 16))
+
+        ifd = TiffImagePlugin.ImageFileDirectory_v2()
+        ifd[TiffImagePlugin.IMAGEWIDTH] = 16
+        ifd[TiffImagePlugin.IMAGELENGTH] = 16
+        ifd[TiffImagePlugin.BITSPERSAMPLE] = 8
+        ifd[TiffImagePlugin.COMPRESSION] = 8  # Deflate
+        ifd[TiffImagePlugin.PHOTOMETRIC_INTERPRETATION] = 1  # BlackIsZero
+        ifd[TiffImagePlugin.STRIPOFFSETS] = 0  # Updated by tobytes()
+        ifd[TiffImagePlugin.ROWSPERSTRIP] = 16
+        ifd[TiffImagePlugin.STRIPBYTECOUNTS] = len(data)
+        ifd[tag] = 16
+
+        b = io.BytesIO()
+        ifd.save(b)
+        b.write(data)
+        with Image.open(b) as im:
+            with pytest.raises(OSError):
+                im.load()
+
     @pytest.mark.parametrize("compression", ("tiff_adobe_deflate", "jpeg"))
     def test_save_multistrip(self, compression: str, tmp_path: Path) -> None:
         im = hopper("RGB").resize((256, 256))
