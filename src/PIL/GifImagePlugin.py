@@ -111,9 +111,10 @@ class GifImageFile(ImageFile.SeekableImageFile):
         flags = s[10]
         bits = (flags & 7) + 1
 
+        self._initial_background = None
         if flags & 128:
             # get global palette
-            self.info["background"] = s[11]
+            self._initial_background = s[11]
             # check if palette contains colour indices
             p = self.fp.read(3 << bits)
             if self._is_palette_needed(p):
@@ -162,6 +163,26 @@ class GifImageFile(ImageFile.SeekableImageFile):
 
         for f in range(self.__frame + 1, frame + 1):
             self._seek(f)
+
+    def _rgb(self, color: int, global_palette: bool = False) -> tuple[int, int, int]:
+        palette = self.global_palette if global_palette else self._frame_palette
+        if palette:
+            if color * 3 + 3 > len(palette.palette):
+                color = 0
+            return cast(
+                "tuple[int, int, int]",
+                tuple(palette.palette[color * 3 : color * 3 + 3]),
+            )
+        else:
+            return (color, color, color)
+
+    def _convert_background(self) -> None:
+        if "background" in self.info:
+            self.info["background"] = self._rgb(self.info["background"], True)
+            if self.mode == "RGBA":
+                self.info["background"] += (
+                    0 if self.info["background"] == self._frame_transparency else 255,
+                )
 
     def _seek(self, frame: int, update_image: bool = True) -> None:
         if isinstance(self._fp, DeferredError):
@@ -317,9 +338,12 @@ class GifImageFile(ImageFile.SeekableImageFile):
         self._frame_transparency = frame_transparency
         if frame == 0:
             self.palette = None
+            if self._initial_background is not None:
+                self.info["background"] = self._initial_background
             if self._frame_palette:
                 if LOADING_STRATEGY == LoadingStrategy.RGB_ALWAYS:
                     self._mode = "RGBA" if frame_transparency is not None else "RGB"
+                    self._convert_background()
                 else:
                     self._mode = "P"
                     if palette:
@@ -342,18 +366,8 @@ class GifImageFile(ImageFile.SeekableImageFile):
             else:
                 self._mode = "RGB"
                 self.im = self.im.convert("RGB", Image.Dither.FLOYDSTEINBERG)
+            self._convert_background()
             self.palette = None
-
-        def _rgb(color: int) -> tuple[int, int, int]:
-            if self._frame_palette:
-                if color * 3 + 3 > len(self._frame_palette.palette):
-                    color = 0
-                return cast(
-                    "tuple[int, int, int]",
-                    tuple(self._frame_palette.palette[color * 3 : color * 3 + 3]),
-                )
-            else:
-                return (color, color, color)
 
         self.dispose = None
         self.dispose_extent: tuple[int, int, int, int] | None = frame_dispose_extent
@@ -374,12 +388,13 @@ class GifImageFile(ImageFile.SeekableImageFile):
                     if color is not None:
                         if self.mode in {"RGB", "RGBA"}:
                             dispose_mode = "RGBA"
-                            color = _rgb(color) + (0,)
+                            color = self._rgb(color) + (0,)
                     else:
-                        color = self.info.get("background", 0)
+                        color = self.info.get("background")
                         if self.mode in {"RGB", "RGBA"}:
                             dispose_mode = "RGB"
-                            color = _rgb(color)
+                            if color is None:
+                                color = self._rgb(0)
                     self.dispose = Image.core.fill(dispose_mode, dispose_size, color)
                 else:
                     # replace with previous contents
@@ -395,7 +410,7 @@ class GifImageFile(ImageFile.SeekableImageFile):
                         color = frame_transparency
                         if self.mode in {"RGB", "RGBA"}:
                             dispose_mode = "RGBA"
-                            color = _rgb(frame_transparency) + (0,)
+                            color = self._rgb(frame_transparency) + (0,)
                         self.dispose = Image.core.fill(
                             dispose_mode, dispose_size, color
                         )

@@ -209,16 +209,22 @@ def _save_all(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
     if "background" in encoderinfo:
         background = encoderinfo["background"]
     elif "background" in im.info:
-        background = im.info["background"]
-        if isinstance(background, int):
+        if isinstance(im.info["background"], int):
             # GifImagePlugin stores a global color table index in
             # info["background"]. So it must be converted to an RGBA value
+            background_index = im.info["background"]
             palette = im.getpalette()
             if palette:
-                r, g, b = palette[background * 3 : (background + 1) * 3]
-                background = (r, g, b, 255)
+                if len(palette) >= (background_index + 1) * 3:
+                    background = tuple(
+                        palette[background_index * 3 : (background_index + 1) * 3]
+                    )
             else:
-                background = (background, background, background, 255)
+                background = background_index, background_index, background_index
+        else:
+            background = im.info["background"]
+        if isinstance(background, tuple) and len(background) == 3:
+            background += (255,)
 
     duration = im.encoderinfo.get("duration")
     loop = im.encoderinfo.get("loop", im.info.get("loop", 0))

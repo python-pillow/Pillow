@@ -1105,6 +1105,14 @@ def test_background(tmp_path: Path) -> None:
     with Image.open(out) as reread:
         assert reread.info["background"] == im.info["background"]
 
+    with Image.open("Tests/images/dispose_bgnd_rgba.gif") as im:
+        assert im.mode == "P"
+        assert im.info["background"] == 0
+
+        im.seek(1)
+        assert im.mode == "RGBA"
+        assert im.info["background"] == (30, 144, 255, 255)
+
 
 def test_webp_background(tmp_path: Path) -> None:
     out = tmp_path / "temp.gif"
@@ -1385,7 +1393,7 @@ def test_rgba_transparency(tmp_path: Path) -> None:
 def test_background_outside_palettte() -> None:
     with Image.open("Tests/images/background_outside_palette.gif") as im:
         im.seek(1)
-        assert im.info["background"] == 255
+        assert im.info["background"] == (0, 0, 0)
 
 
 def test_bbox(tmp_path: Path) -> None:
