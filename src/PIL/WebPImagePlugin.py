@@ -205,25 +205,14 @@ def _save_all(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
         _save(im, fp, filename)
         return
 
-    background: int | tuple[int, ...] = (0, 0, 0, 0)
+    background = (0, 0, 0, 0)
     if "background" in encoderinfo:
         background = encoderinfo["background"]
     elif "background" in im.info:
-        if isinstance(im.info["background"], int):
-            # GifImagePlugin stores a global color table index in
-            # info["background"]. So it must be converted to an RGBA value
-            background_index = im.info["background"]
-            palette = im.getpalette()
-            if palette:
-                if len(palette) >= (background_index + 1) * 3:
-                    background = tuple(
-                        palette[background_index * 3 : (background_index + 1) * 3]
-                    )
-            else:
-                background = background_index, background_index, background_index
-        else:
-            background = im.info["background"]
-        if isinstance(background, tuple) and len(background) == 3:
+        background = im.info["background"]
+        if len(background) == 3:
+            # GifImagePlugin stores an RGB tuple in info["background"]
+            # It must be converted to an RGBA value
             background += (255,)
 
     duration = im.encoderinfo.get("duration")
@@ -262,12 +251,11 @@ def _save_all(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
 
     # Convert to packed uint
     bg_r, bg_g, bg_b, bg_a = background
-    background = (bg_a << 24) | (bg_r << 16) | (bg_g << 8) | (bg_b << 0)
 
     # Setup the WebP animation encoder
     enc = _webp.WebPAnimEncoder(
         im.size,
-        background,
+        (bg_a << 24) | (bg_r << 16) | (bg_g << 8) | (bg_b << 0),
         loop,
         minimize_size,
         kmin,

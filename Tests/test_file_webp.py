@@ -269,8 +269,8 @@ class TestFileWebp:
         assert difference < 5
 
         with Image.open("Tests/images/background_outside_palette.gif") as im:
+            assert "background" not in im.info
             im.save(out_webp, save_all=True)
-            assert im.info["background"] == 255
 
         with Image.open(out_webp) as reloaded:
             assert reloaded.info["background"] == (0, 0, 0, 0)

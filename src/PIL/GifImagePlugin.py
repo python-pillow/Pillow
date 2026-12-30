@@ -111,15 +111,20 @@ class GifImageFile(ImageFile.SeekableImageFile):
         flags = s[10]
         bits = (flags & 7) + 1
 
-        self._initial_background = None
         if flags & 128:
             # get global palette
-            self._initial_background = s[11]
+            background = s[11]
             # check if palette contains colour indices
             p = self.fp.read(3 << bits)
             if self._is_palette_needed(p):
                 palette = ImagePalette.raw("RGB", p)
                 self.global_palette = palette
+                if len(p) >= (background + 1) * 3:
+                    self.info["background"] = tuple(
+                        p[background * 3 : (background + 1) * 3]
+                    )
+            else:
+                self.info["background"] = background, background, background
 
         self._fp = self.fp  # FIXME: hack
         self.__rewind = self.fp.tell()
@@ -164,25 +169,16 @@ class GifImageFile(ImageFile.SeekableImageFile):
         for f in range(self.__frame + 1, frame + 1):
             self._seek(f)
 
-    def _rgb(self, color: int, global_palette: bool = False) -> tuple[int, int, int]:
-        palette = self.global_palette if global_palette else self._frame_palette
-        if palette:
-            if color * 3 + 3 > len(palette.palette):
+    def _rgb(self, color: int) -> tuple[int, int, int]:
+        if self._frame_palette:
+            if color * 3 + 3 > len(self._frame_palette.palette):
                 color = 0
             return cast(
                 "tuple[int, int, int]",
-                tuple(palette.palette[color * 3 : color * 3 + 3]),
+                tuple(self._frame_palette.palette[color * 3 : color * 3 + 3]),
             )
         else:
-            return (color, color, color)
-
-    def _convert_background(self) -> None:
-        if "background" in self.info:
-            self.info["background"] = self._rgb(self.info["background"], True)
-            if self.mode == "RGBA":
-                self.info["background"] += (
-                    0 if self.info["background"] == self._frame_transparency else 255,
-                )
+            return color, color, color
 
     def _seek(self, frame: int, update_image: bool = True) -> None:
         if isinstance(self._fp, DeferredError):
@@ -338,12 +334,9 @@ class GifImageFile(ImageFile.SeekableImageFile):
         self._frame_transparency = frame_transparency
         if frame == 0:
             self.palette = None
-            if self._initial_background is not None:
-                self.info["background"] = self._initial_background
             if self._frame_palette:
                 if LOADING_STRATEGY == LoadingStrategy.RGB_ALWAYS:
                     self._mode = "RGBA" if frame_transparency is not None else "RGB"
-                    self._convert_background()
                 else:
                     self._mode = "P"
                     if palette:
@@ -366,7 +359,6 @@ class GifImageFile(ImageFile.SeekableImageFile):
             else:
                 self._mode = "RGB"
                 self.im = self.im.convert("RGB", Image.Dither.FLOYDSTEINBERG)
-            self._convert_background()
             self.palette = None
 
         self.dispose = None
@@ -390,11 +382,16 @@ class GifImageFile(ImageFile.SeekableImageFile):
                             dispose_mode = "RGBA"
                             color = self._rgb(color) + (0,)
                     else:
-                        color = self.info.get("background")
+                        color = self.info.get("background", 0)
                         if self.mode in {"RGB", "RGBA"}:
                             dispose_mode = "RGB"
-                            if color is None:
-                                color = self._rgb(0)
+                        elif color:
+                            if self.mode == "P":
+                                if self.palette and color in self.palette.colors:
+                                    color = self.palette.colors[color]
+                            elif self.mode == "L":
+                                if len(color) == 3 and len(set(color)) == 1:
+                                    color = color[0]
                     self.dispose = Image.core.fill(dispose_mode, dispose_size, color)
                 else:
                     # replace with previous contents
@@ -984,27 +981,30 @@ def _get_background(
     im: Image.Image,
     info_background: int | tuple[int, int, int] | tuple[int, int, int, int] | None,
 ) -> int:
-    background = 0
-    if info_background:
-        if isinstance(info_background, tuple):
-            # WebPImagePlugin stores an RGBA value in info["background"]
-            # So it must be converted to the same format as GifImagePlugin's
-            # info["background"] - a global color table index
-            assert im.palette is not None
-            try:
-                background = im.palette.getcolor(info_background, im)
-            except ValueError as e:
-                if str(e) not in (
-                    # If all 256 colors are in use,
-                    # then there is no need for the background color
-                    "cannot allocate more than 256 colors",
-                    # Ignore non-opaque WebP background
-                    "cannot add non-opaque RGBA color to RGB palette",
-                ):
-                    raise
-        else:
-            background = info_background
-    return background
+    if isinstance(info_background, tuple):
+        if im.mode == "L":
+            if len(info_background) == 3 and len(set(info_background)) == 1:
+                return info_background[0]
+            else:
+                return 0
+
+        # WebPImagePlugin stores an RGBA value in info["background"]
+        # It must be converted to a global color table index
+        assert im.palette is not None
+        try:
+            return im.palette.getcolor(info_background, im)
+        except ValueError as e:
+            if str(e) not in (
+                # If all 256 colors are in use,
+                # then there is no need for the background color
+                "cannot allocate more than 256 colors",
+                # Ignore non-opaque WebP background
+                "cannot add non-opaque RGBA color to RGB palette",
+            ):
+                raise
+    elif info_background:
+        return info_background
+    return 0
 
 
 def _get_global_header(im: Image.Image, info: dict[str, Any]) -> list[bytes]:
