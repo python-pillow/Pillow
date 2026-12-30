@@ -44,7 +44,14 @@ logger = logging.getLogger(__name__)
 
 
 def _accept(prefix: bytes) -> bool:
-    return len(prefix) >= 2 and prefix[0] == 10 and prefix[1] in [0, 2, 3, 5]
+    return (
+        len(prefix) >= 3
+        and prefix[0] == 10
+        and prefix[1] in [0, 2, 3, 5]
+        # TGA images with an ID of 10 characters start in the same way,
+        # but the next byte is their image type
+        and prefix[2] not in [2, 3, 10, 11]
+    )
 
 
 ##
