@@ -619,7 +619,7 @@ class ImageFileDirectory_v2(_IFDv2Base):
         self.tagtype: dict[int, int] = {}
         """ Dictionary of tag types """
         self.reset()
-        self._frame: int = 0
+        self._frame: tuple[int, bool] = 0, True
         self._frame_tags: dict[tuple[int, int], tuple[int, int]] = {}
         self._frame_overlapping_tags: dict[int, set[int]] = {0: set()}
         self.next = (
@@ -669,8 +669,8 @@ class ImageFileDirectory_v2(_IFDv2Base):
     def __len__(self) -> int:
         return len(set(self._tagdata) | set(self._tag_offsets) | set(self._tags_v2))
 
-    def _mark_as_frame(self, frame: int, update_overlaps: bool = False) -> None:
-        self._frame = frame
+    def _process_offsets(self) -> None:
+        frame, update_overlaps = self._frame
         for tag, offset_size in self._tag_offsets.items():
             self._frame_tags[frame, tag] = offset_size
         if not update_overlaps:
@@ -706,7 +706,7 @@ class ImageFileDirectory_v2(_IFDv2Base):
             if offset + size > fp_length:
                 warnings.warn(f"Tag data larger than file. Skipping tag {tag}")
                 return b""
-            if tag in self._frame_overlapping_tags[self._frame]:
+            if tag in self._frame_overlapping_tags[self._frame[0]]:
                 warnings.warn(f"Overlapping tag data. Skipping tag {tag}")
                 return b""
             fp.seek(offset)
@@ -1032,7 +1032,8 @@ class ImageFileDirectory_v2(_IFDv2Base):
             )
         except OSError as msg:
             warnings.warn(str(msg))
-            return
+        finally:
+            self._process_offsets()
 
     def _get_ifh(self) -> bytes:
         ifh = self._prefix + self._pack("H", 43 if self._bigtiff else 42)
@@ -1349,10 +1350,10 @@ class TiffImageFile(ImageFile.SeekableImageFile):
                 raise ValueError(msg)
             self.fp.seek(self.__next)
             self._frame_pos[self.__next] = None
+            new_frame = len(self._frame_pos) - 1
+            self.tag_v2._frame = new_frame, False
             logger.debug("Loading tags, location: %s", self.fp.tell())
             self.tag_v2.load(self.fp)
-            new_frame = len(self._frame_pos) - 1
-            self.tag_v2._mark_as_frame(new_frame)
             if self.tag_v2.next in self._frame_pos:
                 # This IFD has already been processed
                 # Declare this to be the end of the image
@@ -1367,8 +1368,8 @@ class TiffImageFile(ImageFile.SeekableImageFile):
         if not update_image:
             return
         self.fp.seek(tuple(self._frame_pos.keys())[frame])
+        self.tag_v2._frame = frame, True
         self.tag_v2.load(self.fp)
-        self.tag_v2._mark_as_frame(frame, True)
         if XMP in self.tag_v2:
             xmp = self.tag_v2[XMP]
             if isinstance(xmp, tuple) and len(xmp) == 1:
