@@ -1323,8 +1323,8 @@ class Image:
         :param kmeans: Integer greater than or equal to zero.
         :param palette: Quantize to the palette of given
                         :py:class:`PIL.Image.Image`.
-        :param dither: Dithering method, used when converting from
-           mode "RGB" to "P" or from "RGB" or "L" to "1".
+        :param dither: Dithering method when quantizing an "RGB" or "L"
+           image to a supplied palette.
            Available methods are :data:`Dither.NONE` or :data:`Dither.FLOYDSTEINBERG`
            (default).
         :returns: A new image
@@ -1370,6 +1370,16 @@ class Image:
             new_im = im._new(im_p)
             assert palette.palette is not None
             new_im.palette = palette.palette.copy()
+            if im.mode == "L" and "transparency" in new_im.info:
+                # A single index must cover exactly the transparent pixels.
+                gray = new_im.info.pop("transparency")
+                mask = im.point([255 if i == gray else 0 for i in range(256)])
+                counts = new_im.histogram(mask)
+                indices = [i for i, count in enumerate(counts) if count]
+                if len(indices) == 1:
+                    index = indices[0]
+                    if counts[index] == new_im.histogram()[index]:
+                        new_im.info["transparency"] = index
             return new_im
 
         if kmeans < 0:

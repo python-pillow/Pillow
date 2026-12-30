@@ -94,8 +94,49 @@ def test_quantize_no_dither2() -> None:
         assert px[x, 0] == (0 if x < 5 else 1)
 
 
-def test_quantize_dither_diff() -> None:
-    image = hopper()
+def test_quantize_grayscale_palette() -> None:
+    im = Image.frombytes("L", (2, 1), bytes([0, 255]))
+    palette = Image.new("P", (1, 1))
+    palette.putpalette((0, 0, 0, 255, 255, 255))
+
+    quantized = im.quantize(palette=palette)
+
+    assert quantized.get_flattened_data() == (0, 1)
+
+
+def test_quantize_grayscale_colored_palette() -> None:
+    im = Image.new("L", (16, 16), 128)
+    palette = Image.new("P", (1, 1))
+    palette.putpalette((255, 0, 0, 0, 255, 255))
+
+    quantized = im.quantize(palette=palette)
+
+    # Red and cyan have to be mixed in equal parts
+    assert abs(quantized.histogram()[0] - 128) < 8
+
+
+def test_quantize_grayscale_ramp() -> None:
+    im = Image.new("L", (1, 1), 255)
+    palette = im.convert("P")
+
+    assert im.quantize(palette=palette).getpixel((0, 0)) == 255
+
+
+def test_quantize_grayscale_transparency() -> None:
+    im = Image.frombytes("L", (3, 1), bytes([0, 1, 250]))
+    im.info["transparency"] = 1
+    palette = Image.new("P", (1, 1))
+    palette.putpalette((0, 0, 0, 255, 255, 255, 1, 1, 1))
+
+    quantized = im.quantize(palette=palette, dither=Image.Dither.NONE)
+
+    assert quantized.get_flattened_data() == (0, 2, 1)
+    assert quantized.info["transparency"] == 2
+
+
+@pytest.mark.parametrize("mode", ("RGB", "L"))
+def test_quantize_dither_diff(mode: str) -> None:
+    image = hopper(mode)
     with Image.open("Tests/images/caption_6_33_22.png") as palette:
         palette_p = palette.convert("P")
 

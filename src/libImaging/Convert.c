@@ -1178,6 +1178,70 @@ frompalette(Imaging imIn, const ModeID mode, ImagingAllocator new_image) {
     return imOut;
 }
 
+/* Keep all 256 gray levels distinct when matching a supplied palette. */
+static void
+grayscale_palette_map(ImagingPalette palette, INT16 map[256]) {
+    for (int gray = 0; gray < 256; gray++) {
+        int best = 3 * 255 * 255 + 1;
+        for (int i = 0; i < palette->size; i++) {
+            int r = gray - palette->palette[i * 4];
+            int g = gray - palette->palette[i * 4 + 1];
+            int b = gray - palette->palette[i * 4 + 2];
+            int distance = r * r + g * g + b * b;
+            if (distance < best) {
+                best = distance;
+                map[gray] = (INT16)i;
+            }
+        }
+    }
+}
+
+/* Floyd-Steinberg, one error per channel because the palette can be colored. */
+static int
+dither_grayscale(Imaging imOut, Imaging imIn, ImagingPalette palette, INT16 map[256]) {
+    ImagingSectionCookie cookie;
+    if (ImagingPaletteCachePrepare(palette) < 0) {
+        return -1;
+    }
+    int *errors = calloc(imIn->xsize + 1, sizeof(int) * 3);
+    if (!errors) {
+        return -1;
+    }
+
+    ImagingSectionEnter(&cookie);
+    for (int y = 0; y < imIn->ysize; y++) {
+        int right[3] = {0}, below[3] = {0}, below_right[3] = {0};
+        int *e = errors;
+        for (int x = 0; x < imIn->xsize; x++, e += 3) {
+            int v[3];
+            for (int i = 0; i < 3; i++) {
+                v[i] = CLIP8(imIn->image8[y][x] + (right[i] + e[3 + i]) / 16);
+            }
+
+            INT16 *cache = &map[v[0]];
+            if (v[0] != v[1] || v[1] != v[2]) {
+                cache = &ImagingPaletteCache(palette, v[0], v[1], v[2]);
+                if (cache[0] == 0x100) {
+                    ImagingPaletteCacheUpdate(palette, v[0], v[1], v[2]);
+                }
+            }
+            imOut->image8[y][x] = (UINT8)cache[0];
+
+            for (int i = 0; i < 3; i++) {
+                int error = v[i] - palette->palette[cache[0] * 4 + i];
+                e[i] = below[i] + error * 3;
+                below[i] = below_right[i] + error * 5;
+                below_right[i] = error;
+                right[i] = error * 7;
+            }
+        }
+        memcpy(e, below, sizeof(below));
+    }
+    ImagingSectionLeave(&cookie);
+    free(errors);
+    return 0;
+}
+
 #if defined(_MSC_VER)
 #pragma optimize("", off)
 #endif
@@ -1238,7 +1302,22 @@ topalette(
     ImagingPaletteDelete(imOut->palette);
     imOut->palette = ImagingPaletteDuplicate(palette);
 
-    if (imIn->bands < 3) {
+    if (imIn->mode == IMAGING_MODE_L && inpalette && !alpha) {
+        INT16 gray_map[256];
+        grayscale_palette_map(palette, gray_map);
+        if (dither == IMAGING_DITHER_NONE) {
+            ImagingSectionEnter(&cookie);
+            for (y = 0; y < imIn->ysize; y++) {
+                for (x = 0; x < imIn->xsize; x++) {
+                    imOut->image8[y][x] = (UINT8)gray_map[imIn->image8[y][x]];
+                }
+            }
+            ImagingSectionLeave(&cookie);
+        } else if (dither_grayscale(imOut, imIn, palette, gray_map) < 0) {
+            ImagingDelete(imOut);
+            return ImagingError_MemoryError();
+        }
+    } else if (imIn->bands < 3) {
         /* grayscale image */
 
         /* Grayscale palette: copy data as is */
