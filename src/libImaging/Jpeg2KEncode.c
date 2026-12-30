@@ -76,7 +76,11 @@ j2k_skip(OPJ_OFF_T p_nb_bytes, void *p_user_data) {
 static OPJ_BOOL
 j2k_seek(OPJ_OFF_T p_nb_bytes, void *p_user_data) {
     ImagingCodecState state = (ImagingCodecState)p_user_data;
+    JPEG2KENCODESTATE *context = (JPEG2KENCODESTATE *)state->context;
     off_t pos = 0;
+
+    /* OpenJPEG seeks relative to the start of the image */
+    p_nb_bytes += context->start;
 
     _imaging_seek_pyFd(state->fd, p_nb_bytes, SEEK_SET);
     pos = _imaging_tell_pyFd(state->fd);
@@ -306,6 +310,13 @@ j2k_encode_entry(Imaging im, ImagingCodecState state) {
 
     unsigned prec = 8;
     unsigned _overflow_scale_factor;
+
+    context->start = _imaging_tell_pyFd(state->fd);
+    if (context->start < 0) {
+        /* A J2K codestream can still be written if fp is not seekable */
+        PyErr_Clear();
+        context->start = 0;
+    }
 
     stream = opj_stream_create(BUFFER_SIZE, OPJ_FALSE);
 
