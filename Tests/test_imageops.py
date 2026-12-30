@@ -330,6 +330,19 @@ def test_rgba_palette() -> None:
     assert expanded_im.convert("RGBA").getpixel((0, 0)) == translucent_black
 
 
+@pytest.mark.parametrize("alpha", (0, 128))
+def test_expand_palette_transparency_bytes(alpha: int) -> None:
+    im = Image.new("P", (1, 1))
+    im.putpalette([i for i in range(256) for _ in range(3)])
+    # Only index 254 is opaque. Index 255 is unused but has its own alpha.
+    im.info["transparency"] = bytes([64] * 254 + [255, alpha])
+
+    expanded = ImageOps.expand(im, 1, fill="red").convert("RGBA")
+
+    assert expanded.getpixel((0, 0)) == (255, 0, 0, 255)
+    assert expanded.getpixel((1, 1)) == (0, 0, 0, 64)
+
+
 def test_info() -> None:
     im = Image.new("P", (1, 1))
     im.info["transparency"] = 0

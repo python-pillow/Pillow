@@ -137,12 +137,18 @@ class ImagePalette:
         if not isinstance(self.palette, bytearray):
             self._palette = bytearray(self.palette)
         index = len(self.palette) // len(self.mode)
-        special_colors: tuple[int | tuple[int, ...] | None, ...] = ()
+        special_colors: set[int] = set()
         if image:
-            special_colors = (
-                image.info.get("background"),
-                image.info.get("transparency"),
-            )
+            background = image.info.get("background")
+            if isinstance(background, int):
+                special_colors.add(background)
+            transparency = image.info.get("transparency")
+            if isinstance(transparency, int):
+                special_colors.add(transparency)
+            elif isinstance(transparency, bytes):
+                special_colors.update(
+                    i for i, alpha in enumerate(transparency) if alpha != 255
+                )
             assert isinstance(self._palette, bytearray)
             while index in special_colors:
                 # Background or transparency index points past the end of the palette.

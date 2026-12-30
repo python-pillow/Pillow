@@ -399,3 +399,10 @@ When opening a QOI image with an sRGB colorspace, ``colorspace`` is now set to
 ``"sRGB"`` in :py:attr:`~PIL.Image.Image.info`. When saving a QOI image without
 specifying a colorspace, the colorspace of the original QOI image will now be
 preserved, instead of always being written as all channels being linear.
+
+Palette allocation with per-entry transparency
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When an image specifies transparency as a byte string, new palette colors now
+skip entries with an alpha value below 255. This prevents an opaque border added
+by :py:func:`~PIL.ImageOps.expand` from inheriting an unused entry's transparency.
