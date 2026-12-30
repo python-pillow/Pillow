@@ -399,3 +399,11 @@ When opening a QOI image with an sRGB colorspace, ``colorspace`` is now set to
 ``"sRGB"`` in :py:attr:`~PIL.Image.Image.info`. When saving a QOI image without
 specifying a colorspace, the colorspace of the original QOI image will now be
 preserved, instead of always being written as all channels being linear.
+
+Saving ICO images at a nonzero stream offset
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When saving an ICO image to a stream that already contained data, the image
+offsets written to the ICO directory included the length of that preceding
+data, producing an invalid ICO file. The offsets are now relative to the start
+of the ICO data, and the stream is left positioned after the saved image.
