@@ -108,6 +108,12 @@ def _string_length_check(text: str | bytes) -> None:
 # --------------------------------------------------------------------
 
 
+class _JustifiedText(str):
+    # Carry the extra width through getbbox() and getmask2() without
+    # changing their signatures or requiring font subclasses to accept it.
+    extra_width: int
+
+
 class BaseImageFont(abc.ABC):
     """Used by ImageDraw and ImageText"""
 
@@ -500,7 +506,13 @@ class FreeTypeFont(BaseImageFont):
             msg = "can't measure bounding box of multiline text with Raqm"
             raise ValueError(msg)
         size, offset = self.font.getsize(
-            text, mode, direction, features, language, anchor
+            text,
+            mode,
+            direction,
+            features,
+            language,
+            anchor,
+            text.extra_width if isinstance(text, _JustifiedText) else 0,
         )
         left, top = offset[0] - stroke_width, offset[1] - stroke_width
         width, height = size[0] + 2 * stroke_width, size[1] + 2 * stroke_width
@@ -700,6 +712,7 @@ class FreeTypeFont(BaseImageFont):
             anchor,
             ink,
             start,
+            text.extra_width if isinstance(text, _JustifiedText) else 0,
         )
 
     def font_variant(

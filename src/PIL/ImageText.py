@@ -20,6 +20,17 @@ class _Line(NamedTuple):
     text: str | bytes
 
 
+def _has_rtl(text: str) -> bool:
+    if text.isascii():
+        return False
+    import unicodedata
+
+    return any(
+        unicodedata.bidirectional(c) in ("R", "AL", "AN", "RLE", "RLO", "RLI")
+        for c in text
+    )
+
+
 class _Wrap(Generic[AnyStr]):
     lines: list[AnyStr] = []
     position = 0
@@ -434,6 +445,29 @@ class Text(Generic[AnyStr]):
                     and width_difference != 0
                     and idx != len(lines) - 1
                 ):
+                    # Keep bidirectional runs together. Raqm positions the glyphs
+                    # in visual order before we widen the spaces between words.
+                    if (
+                        isinstance(font, ImageFont.FreeTypeFont)
+                        and font.layout_engine == ImageFont.Layout.RAQM
+                        # Overrides can rebuild the string and lose its extra width.
+                        and type(font).getbbox is ImageFont.FreeTypeFont.getbbox
+                        and type(font).getmask2 is ImageFont.FreeTypeFont.getmask2
+                    ):
+                        decoded = (
+                            line
+                            if isinstance(line, str)
+                            else line.decode("utf-8", "replace")
+                        )
+                        if " " in decoded and (
+                            self.direction == "rtl" or _has_rtl(decoded)
+                        ):
+                            justified = ImageFont._JustifiedText(decoded)
+                            justified.extra_width = round(width_difference * 64)
+                            parts.append(_Line(left, top, anchor, justified))
+                            top += line_spacing
+                            continue
+
                     words = (
                         line.split(" ") if isinstance(line, str) else line.split(b" ")
                     )

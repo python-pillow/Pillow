@@ -468,6 +468,15 @@ text_layout_fallback(
     return count;
 }
 
+#ifdef HAVE_RAQM
+static int
+is_space(PyObject *text, GlyphInfo *glyphs, size_t i, size_t count) {
+    /* Apply spacing once per cluster, after its last glyph. */
+    return (i + 1 == count || glyphs[i].cluster != glyphs[i + 1].cluster) &&
+           PyUnicode_ReadChar(text, glyphs[i].cluster) == ' ';
+}
+#endif
+
 static size_t
 text_layout(
     PyObject *string,
@@ -477,12 +486,29 @@ text_layout(
     const char *lang,
     GlyphInfo **glyph_info,
     int mask,
-    int color
+    int color,
+    int extra_width
 ) {
     size_t count;
 #ifdef HAVE_RAQM
     if (have_raqm && self->layout_engine == LAYOUT_RAQM) {
         count = text_layout_raqm(string, self, dir, features, lang, glyph_info);
+        if (extra_width && PyUnicode_Check(string)) {
+            /* Distribute the remaining width in 26.6 units, so rounding
+               does not accumulate across the line. */
+            Py_ssize_t spaces = 0;
+            for (size_t i = 0; i < count; i++) {
+                spaces += is_space(string, *glyph_info, i, count);
+            }
+            for (size_t i = 0; i < count && spaces; i++) {
+                if (is_space(string, *glyph_info, i, count)) {
+                    int spacing = (int)(extra_width / spaces);
+                    (*glyph_info)[i].x_advance += spacing;
+                    extra_width -= spacing;
+                    spaces--;
+                }
+            }
+        }
     } else
 #endif
     {
@@ -536,7 +562,7 @@ font_getlength_impl(FontObject *self, PyObject *args) {
     mask = mode == IMAGING_MODE_1;
     color = mode == IMAGING_MODE_RGBA;
 
-    count = text_layout(string, self, dir, features, lang, &glyph_info, mask, color);
+    count = text_layout(string, self, dir, features, lang, &glyph_info, mask, color, 0);
     int error = PyErr_Occurred() != NULL;
 
     if (!error) {
@@ -775,18 +801,20 @@ font_getsize_impl(FontObject *self, PyObject *args) {
     const char *dir = NULL;
     const char *lang = NULL;
     const char *anchor = NULL;
+    int extra_width = 0;
     PyObject *features = Py_None;
     PyObject *string;
 
     if (!PyArg_ParseTuple(
             args,
-            "O|zzOzz:getsize",
+            "O|zzOzzi:getsize",
             &string,
             &mode_name,
             &dir,
             &features,
             &lang,
-            &anchor
+            &anchor,
+            &extra_width
         )) {
         return NULL;
     }
@@ -797,7 +825,9 @@ font_getsize_impl(FontObject *self, PyObject *args) {
     mask = mode == IMAGING_MODE_1;
     color = mode == IMAGING_MODE_RGBA;
 
-    count = text_layout(string, self, dir, features, lang, &glyph_info, mask, color);
+    count = text_layout(
+        string, self, dir, features, lang, &glyph_info, mask, color, extra_width
+    );
     int error = PyErr_Occurred() != NULL;
 
     if (!error) {
@@ -895,6 +925,7 @@ font_render_impl(FontObject *self, PyObject *args) {
     const char *dir = NULL;
     const char *lang = NULL;
     const char *anchor = NULL;
+    int extra_width = 0;
     PyObject *features = Py_None;
     PyObject *string;
     PyObject *fill;
@@ -909,7 +940,7 @@ font_render_impl(FontObject *self, PyObject *args) {
 
     if (!PyArg_ParseTuple(
             args,
-            "OO|zzOzfpzL(ff):render",
+            "OO|zzOzfpzL(ff)i:render",
             &string,
             &fill,
             &mode_name,
@@ -921,7 +952,8 @@ font_render_impl(FontObject *self, PyObject *args) {
             &anchor,
             &foreground_ink_long,
             &x_start,
-            &y_start
+            &y_start,
+            &extra_width
         )) {
         return NULL;
     }
@@ -945,7 +977,9 @@ font_render_impl(FontObject *self, PyObject *args) {
     }
 #endif
 
-    count = text_layout(string, self, dir, features, lang, &glyph_info, mask, color);
+    count = text_layout(
+        string, self, dir, features, lang, &glyph_info, mask, color, extra_width
+    );
     if (PyErr_Occurred() != NULL) {
         goto glyph_error;
     }

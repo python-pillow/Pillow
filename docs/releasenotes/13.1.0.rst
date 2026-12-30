@@ -370,6 +370,13 @@ When drawing text on an RGB image in ``RGBA`` mode, the alpha of the ``fill``
 color was ignored and the text was drawn fully opaque. The text is now blended
 according to the alpha.
 
+Justified right-to-left text
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+With Raqm, :py:meth:`.ImageDraw.multiline_text` now preserves word order when
+using ``align="justify"`` with ``direction="rtl"`` or on lines containing right-to-left
+text. Previously, each word was drawn separately from left to right.
+
 ICC profiles without a model
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
