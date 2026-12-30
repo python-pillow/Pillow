@@ -241,6 +241,13 @@ Serializing a deeply nested value with ``PIL.PdfParser`` could exhaust the call
 stack and raise ``RecursionError``. It is now limited by ``PdfParser.MAX_NESTING``
 and raises ``PdfFormatError`` instead.
 
+Updating PDF metadata
+^^^^^^^^^^^^^^^^^^^^^
+
+When appending pages to a PDF with :py:meth:`.Image.save`, updating metadata
+such as the title now replaces the existing entry in the new document information
+dictionary. Previously, the dictionary could contain both values under the same key.
+
 APNG frames with previous disposal
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

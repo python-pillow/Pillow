@@ -316,6 +316,21 @@ def test_pdf_append(tmp_path: Path) -> None:
         check_pdf_pages_consistency(pdf)
 
 
+def test_pdf_append_update_info() -> None:
+    im = Image.new("RGB", (1, 1))
+    f = io.BytesIO()
+    im.save(f, "PDF", title="Original", author="Author")
+    initial_size = len(f.getvalue())
+
+    im.save(f, "PDF", append=True, title="Updated")
+
+    # Reading the dictionary alone would hide duplicate keys.
+    assert f.getvalue()[initial_size:].count(b"/Title ") == 1
+    with PdfParser.PdfParser(buf=f.getvalue()) as pdf:
+        assert pdf.info.Title == "Updated"
+        assert pdf.info.Author == "Author"
+
+
 def test_pdf_info(tmp_path: Path) -> None:
     # make a PDF file
     pdf_filename = helper_save_as_pdf(
