@@ -620,7 +620,8 @@ class ImageFileDirectory_v2(_IFDv2Base):
         """ Dictionary of tag types """
         self.reset()
         self._frame: int = 0
-        self._frame_tag_offsets: dict[int, dict[int, int]] = {}
+        self._frame_tags: dict[tuple[int, int], tuple[int, int]] = {}
+        self._frame_overlapping_tags: dict[int, set[int]] = {0: set()}
         self.next = (
             self._unpack("Q", ifh[8:])[0]
             if self._bigtiff
@@ -668,11 +669,29 @@ class ImageFileDirectory_v2(_IFDv2Base):
     def __len__(self) -> int:
         return len(set(self._tagdata) | set(self._tag_offsets) | set(self._tags_v2))
 
-    def _mark_as_frame(self, frame: int) -> None:
+    def _mark_as_frame(self, frame: int, update_overlaps: bool = False) -> None:
         self._frame = frame
-        self._frame_tag_offsets[frame] = {
-            tag: offset_size[0] for tag, offset_size in self._tag_offsets.items()
+        for tag, offset_size in self._tag_offsets.items():
+            self._frame_tags[frame, tag] = offset_size
+        if not update_overlaps:
+            return
+
+        self._frame_overlapping_tags = {
+            frame_number: set() for frame_number in range(frame + 1)
         }
+        prev = None
+        for (frame, tag), (offset, size) in sorted(
+            self._frame_tags.items(), key=lambda item: item[1]
+        ):
+            if prev is not None:
+                prev_tag, prev_offset, prev_size = prev
+                # Data no larger than the IFD entry pointing to it can safely be shared
+                if (
+                    prev_size > (20 if self._bigtiff else 12)
+                    and offset - prev_offset < prev_size
+                ):
+                    self._frame_overlapping_tags[frame].add(prev_tag)
+            prev = tag, offset, size
 
     def _get_tag_data(self, tag: int) -> bytes:
         if offset_size := self._tag_offsets.get(tag):
@@ -687,15 +706,9 @@ class ImageFileDirectory_v2(_IFDv2Base):
             if offset + size > fp_length:
                 warnings.warn(f"Tag data larger than file. Skipping tag {tag}")
                 return b""
-            # Data no larger than the IFD entry pointing to it can safely be shared
-            if size > (20 if self._bigtiff else 12):
-                for frame, tag_offsets in self._frame_tag_offsets.items():
-                    for next_tag, next_offset in tag_offsets.items():
-                        if frame == self._frame and next_tag == tag:
-                            continue
-                        if next_offset >= offset and next_offset - offset < size:
-                            warnings.warn(f"Overlapping tag data. Skipping tag {tag}")
-                            return b""
+            if tag in self._frame_overlapping_tags[self._frame]:
+                warnings.warn(f"Overlapping tag data. Skipping tag {tag}")
+                return b""
             fp.seek(offset)
             data = ImageFile._safe_read(fp, size)
             if len(data) != size:
@@ -1355,7 +1368,7 @@ class TiffImageFile(ImageFile.SeekableImageFile):
             return
         self.fp.seek(tuple(self._frame_pos.keys())[frame])
         self.tag_v2.load(self.fp)
-        self.tag_v2._mark_as_frame(frame)
+        self.tag_v2._mark_as_frame(frame, True)
         if XMP in self.tag_v2:
             xmp = self.tag_v2[XMP]
             if isinstance(xmp, tuple) and len(xmp) == 1:

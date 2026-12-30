@@ -4291,7 +4291,8 @@ class Exif(_ExifBase):
 
         assert self._info is not None
         self._info._frame = tag_v2._frame
-        self._info._frame_tag_offsets = tag_v2._frame_tag_offsets
+        self._info._frame_tags = tag_v2._frame_tags
+        self._info._frame_overlapping_tags = tag_v2._frame_overlapping_tags
 
     def _get_merged_dict(self) -> dict[int, Any]:
         merged_dict = dict(self)
