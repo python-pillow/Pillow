@@ -87,6 +87,16 @@ def test_large_factor_value(
     assert im.reduce(factor).getpixel((0, 0)) == im.getpixel((0, 0))
 
 
+@pytest.mark.parametrize("factor", ((3, 1), (1, 3), (3, 3), (5, 5), (3, 2), (6, 1)))
+def test_rounding(factor: tuple[int, int]) -> None:
+    pixels = factor[0] * factor[1]
+    for brighter in range(pixels):
+        im = Image.new("L", factor, 100)
+        im.putdata([101] * brighter + [100] * (pixels - brighter))
+        expected = 100 if brighter / pixels < 0.5 else 101
+        assert im.reduce(factor).getpixel((0, 0)) == expected
+
+
 @pytest.mark.parametrize(
     "size, expected_error", ((0, ValueError), (2.0, TypeError), ((0, 10), ValueError))
 )
