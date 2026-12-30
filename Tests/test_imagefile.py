@@ -150,6 +150,23 @@ class TestImageFile:
         with Image.open(path) as expected:
             assert_image_equal(p.image, expected)
 
+    @pytest.mark.parametrize(
+        "header, data",
+        (
+            (b"P4\n8 12\n", bytes(range(12))),
+            (b"P5\n2 12\n255\n", bytes(range(24))),
+        ),
+    )
+    def test_parser_split_header(self, header: bytes, data: bytes) -> None:
+        with Image.open(BytesIO(header + data)) as expected:
+            for split in range(2, len(header) + 1):
+                with ImageFile.Parser() as p:
+                    p.feed((header + data)[:split])
+                    p.feed((header + data)[split:])
+
+                assert p.image is not None
+                assert_image_equal(p.image, expected)
+
     def test_parser_cleanup(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(Image, "ID", ["MOCK"])
         monkeypatch.setattr(Image, "OPEN", {"MOCK": (MockImageFile, None)})
