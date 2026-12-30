@@ -40,6 +40,49 @@ def test_sanity(tmp_path: Path) -> None:
         im.save(f)
 
 
+@pytest.mark.parametrize("split_palette", (False, True))
+def test_incremental_palette(split_palette: bool) -> None:
+    im = Image.new("P", (1, 1))
+    im.putpalette((255, 0, 0))
+    out = io.BytesIO()
+    im.save(out, "PCX")
+    data = out.getvalue()
+
+    with ImageFile.Parser() as parser:
+        parser.feed(data[:128])  # header
+        if split_palette:
+            parser.feed(data[128:-769])  # pixels
+            parser.feed(data[-769:-512])
+            parser.feed(data[-512:])
+        else:
+            parser.feed(data[128:])
+        assert parser.finished
+
+    assert parser.image is not None
+    assert parser.image.mode == "P"
+    assert_image_equal(parser.image.convert("RGB"), im.convert("RGB"))
+
+
+def test_incremental_grayscale() -> None:
+    # A pixel can look like the palette marker at the end of a partial file.
+    im = Image.frombytes("L", (1600, 1), b"\x0c\x01" * 800)
+    out = io.BytesIO()
+    im.save(out, "PCX")
+    data = out.getvalue()
+
+    with ImageFile.Parser() as parser:
+        parser.feed(data[: 128 + 769])
+        parser.feed(data[128 + 769 : 128 + 1024])
+        assert parser.data is not None
+        assert len(parser.data) <= 769
+        parser.feed(data[128 + 1024 : -769])
+        assert parser.finished
+        parser.feed(data[-769:])
+
+    assert parser.image is not None
+    assert_image_equal(parser.image, im)
+
+
 def test_dpi(tmp_path: Path) -> None:
     f = tmp_path / "temp.pcx"
     im = hopper()

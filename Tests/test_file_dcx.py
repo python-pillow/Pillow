@@ -5,7 +5,7 @@ from io import BytesIO
 
 import pytest
 
-from PIL import DcxImagePlugin, Image
+from PIL import DcxImagePlugin, Image, ImageFile
 from PIL._binary import o16le as o16
 from PIL._binary import o32le as o32
 
@@ -111,6 +111,11 @@ def test_seek_palette() -> None:
         for i, color in enumerate(colors):
             im.seek(i)
             assert im.convert("RGB").getpixel((0, 0)) == color
+
+    with ImageFile.Parser() as parser:
+        parser.feed(data)
+    assert parser.image is not None
+    assert parser.image.convert("RGB").getpixel((0, 0)) == colors[0]
 
     data = o32(DcxImagePlugin.MAGIC)
     offset = 4 + 4 * (len(frames) + 1)

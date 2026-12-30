@@ -101,17 +101,12 @@ class PcxImageFile(ImageFile.ImageFile):
 
         elif version == 5 and bits == 8 and planes == 1:
             mode = rawmode = "L"
-            # FIXME: hey, this doesn't work with the incremental loader !!!
-            self._seek_to_palette()
-            s = self.fp.read(769)
-            if len(s) == 769 and s[0] == 12:
-                # check if the palette is linear grayscale
-                for i in range(256):
-                    if s[i * 3 + 1 : i * 3 + 4] != o8(i) * 3:
-                        mode = rawmode = "P"
-                        break
-                if mode == "P":
-                    self.palette = ImagePalette.raw("RGB", s[1:])
+            if self.format == "PCX" and isinstance(self.fp, ImageFile._ParserFile):
+                # Decode the indices as L until we have the trailing palette.
+                self._load_end_bytes = 769
+            elif palette := self._read_palette():
+                mode = rawmode = "P"
+                self.palette = ImagePalette.raw("RGB", palette)
 
         elif version == 5 and bits == 8 and planes == 3:
             mode = "RGB"
@@ -140,6 +135,21 @@ class PcxImageFile(ImageFile.ImageFile):
     def _seek_to_palette(self) -> None:
         assert self.fp is not None
         self.fp.seek(-769, io.SEEK_END)
+
+    def _read_palette(self) -> bytes | None:
+        assert self.fp is not None
+        self._seek_to_palette()
+        s = self.fp.read(769)
+        if len(s) == 769 and s[0] == 12:
+            # Keep linear grayscale images in L mode.
+            for i in range(256):
+                if s[i * 3 + 1 : i * 3 + 4] != o8(i) * 3:
+                    return s[1:]
+        return None
+
+    def load_end(self) -> None:
+        if self._load_end_bytes and (palette := self._read_palette()):
+            self.putpalette(palette)
 
 
 # --------------------------------------------------------------------

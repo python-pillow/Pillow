@@ -143,6 +143,9 @@ class _Tile(NamedTuple):
 class ImageFile(Image.Image, metaclass=abc.ABCMeta):
     """Base class for image file format handlers."""
 
+    # If nonzero, keep this many trailing bytes for load_end() at Parser.close().
+    _load_end_bytes = 0
+
     def __init__(
         self, fp: StrOrBytesPath | IO[bytes], filename: str | bytes | None = None
     ) -> None:
@@ -616,6 +619,10 @@ class StubImageFile(ImageFile):
         return image.load()
 
 
+class _ParserFile(io.BytesIO):
+    """A partial file passed to Image.open() by Parser.feed()."""
+
+
 class Parser:
     """
     Incremental image parser.  This class implements the standard
@@ -637,6 +644,17 @@ class Parser:
         """
         assert self.data is None, "cannot reuse parsers"
 
+    def _load_end(self) -> None:
+        assert self.image is not None
+        assert self.data is not None
+        with io.BytesIO(self.data) as fp:
+            self.data = None
+            self.image.fp = fp
+            try:
+                self.image.load_end()
+            finally:
+                self.image.fp = None
+
     def feed(self, data: bytes) -> None:
         """
         (Consumer) Feed data to the parser.
@@ -647,6 +665,11 @@ class Parser:
         # collect data
 
         if self.finished:
+            if self.data is not None and self.image is not None:
+                # Pixel decoding has finished, but the trailer may still arrive.
+                keep = self.image._load_end_bytes
+                self.data += data[-keep:]
+                del self.data[:-keep]
             return
 
         if self.data is None:
@@ -658,6 +681,7 @@ class Parser:
             if self.offset >= len(self.data):
                 return
 
+            keep = self.image._load_end_bytes
             n, e = self.decoder.decode(self.data[self.offset :])
             if n < 0:
                 # end of stream
@@ -667,25 +691,26 @@ class Parser:
                     # decoding error
                     self.data = self.image = None
                     raise _get_oserror(e, encoder=False)
-                # end of image
-                with io.BytesIO(self.data) as fp:
-                    self.image.fp = fp
-                    self.image.load_end()
-                self.image.fp = None
-                self.data = None
+                if keep:
+                    del self.data[:-keep]
+                else:
+                    self._load_end()
                 return
             self.offset += n
+            if keep and len(self.data) > keep:
+                # Do not discard any bytes the decoder has not consumed yet.
+                discard = min(self.offset, len(self.data) - keep)
+                del self.data[:discard]
+                self.offset -= discard
 
         elif self.image:
-            # if we end up here with no decoder, this file cannot
-            # be incrementally parsed, due to load_seek, load_read, load, or pulls_fd
-            # wait until we've gotten all available data
+            # Wait for all data before reopening the file in close().
             pass
 
         else:
             # attempt to open this file
             try:
-                with io.BytesIO(self.data) as fp:
+                with _ParserFile(self.data) as fp:
                     im = Image.open(fp)
             except OSError:
                 pass  # not enough data
@@ -734,13 +759,15 @@ class Parser:
         if self.decoder:
             # get rid of what's left in the buffers
             self.feed(b"")
-            self.data = None
             if not self.finished:
+                self.data = None
                 self.decoder.cleanup()
             self.decoder = None
             if not self.finished:
                 msg = "image was incomplete"
                 raise OSError(msg)
+            if self.data is not None:
+                self._load_end()
         if not self.image:
             msg = "cannot parse this image"
             raise OSError(msg)
