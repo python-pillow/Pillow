@@ -1071,6 +1071,18 @@ def test_floodfill(bbox: Coords) -> None:
     assert_image_equal(im, Image.new("RGB", (1, 1), red))
 
 
+@pytest.mark.parametrize("value", (250, 255))
+def test_floodfill_thresh_similar_color(value: int) -> None:
+    # The fill color is within the threshold of the seed color
+    im = Image.new("L", (3, 1), 250)
+    im.putpixel((1, 0), 245)
+    im.putpixel((2, 0), 0)
+
+    ImageDraw.floodfill(im, (0, 0), value, thresh=10)
+
+    assert [im.getpixel((x, 0)) for x in range(3)] == [value, value, 0]
+
+
 @pytest.mark.parametrize("bbox", BBOX)
 def test_floodfill_border(bbox: Coords) -> None:
     # floodfill() is experimental
