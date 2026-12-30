@@ -873,6 +873,46 @@ class TestFileTiff:
         with Image.open("Tests/images/tiff_strip_planar_la.tif") as im:
             assert im.get_flattened_data() == ((30, 60), (120, 220))
 
+    @pytest.mark.parametrize(
+        "libtiff", (pytest.param(True, marks=skip_unless_feature("libtiff")), False)
+    )
+    def test_planar_extra_samples(
+        self, monkeypatch: pytest.MonkeyPatch, libtiff: bool
+    ) -> None:
+        monkeypatch.setattr(TiffImagePlugin, "READ_LIBTIFF", libtiff)
+        # Hand-built 1x3 frames with one strip per row and the last plane first.
+        infile = "Tests/images/tiff_planar_extra_samples.tif"
+        with Image.open(infile, formats=["TIFF"]) as im:
+            # 16-bit premultiplied alpha, stored before the color planes
+            assert im.mode == "RGBA"
+            assert im.get_flattened_data() == (
+                (127, 63, 31, 128),
+                (0, 0, 0, 0),
+                (12, 34, 56, 255),
+            )
+            # Straight alpha followed by an unspecified plane
+            im.seek(1)
+            assert im.getpixel((0, 0)) == (64, 32, 16, 128)
+            # Unspecified plane only
+            im.seek(2)
+            assert im.mode == "RGB"
+            assert im.getpixel((0, 2)) == (12, 34, 56)
+
+    def test_planar_extra_samples_bits_per_sample(self) -> None:
+        infile = "Tests/images/tiff_planar_extra_samples.tif"
+        with Image.open(infile, formats=["TIFF"]) as im:
+            assert isinstance(im, TiffImagePlugin.TiffImageFile)
+            im.seek(1)
+            # A partial list of bit depths is ambiguous.
+            im.tag_v2[TiffImagePlugin.BITSPERSAMPLE] = (8, 8)
+            with pytest.raises(SyntaxError, match="unknown data organization"):
+                im._setup()
+
+            # Some writers specify the bit depth only once for all five planes.
+            im.tag_v2[TiffImagePlugin.BITSPERSAMPLE] = (8,)
+            im._setup()
+            assert im.getpixel((0, 0)) == (64, 32, 16, 128)
+
     def test_strip_planar_16bit_RGB_raw(self) -> None:
         # tiffcp -c none tiff_strip_planar_16bit_RGB.tiff \
         # tiff_strip_planar_16bit_RGB_raw.tiff
