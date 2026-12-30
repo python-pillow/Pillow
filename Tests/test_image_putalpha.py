@@ -45,6 +45,16 @@ def test_promote() -> None:
         im.im.setalpha()
 
 
+@pytest.mark.parametrize("mode", ("RGB", "RGBX"))
+@pytest.mark.parametrize("use_image", (False, True))
+def test_promote_rgb(mode: str, use_image: bool) -> None:
+    im = Image.new(mode, (1, 1), (1, 2, 3, 0))
+
+    im.putalpha(Image.new("L", im.size, 4) if use_image else 4)
+    assert im.mode == "RGBA"
+    assert im.getpixel((0, 0)) == (1, 2, 3, 4)
+
+
 @pytest.mark.parametrize("mode", ("1", "L"))
 @pytest.mark.parametrize("color", (0, 255))
 def test_putalpha_from_same_image(mode: str, color: int) -> None:

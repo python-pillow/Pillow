@@ -2120,7 +2120,7 @@ class Image:
         """
 
         self.load()
-        if self.mode not in {"LA", "PA", "RGBA"}:
+        if self.mode not in {"LA", "PA", "RGB", "RGBA", "RGBX"}:
             try:
                 # do things the hard way
                 mode = getmodebase(self.mode) + "A"
