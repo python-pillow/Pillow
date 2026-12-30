@@ -399,3 +399,13 @@ When opening a QOI image with an sRGB colorspace, ``colorspace`` is now set to
 ``"sRGB"`` in :py:attr:`~PIL.Image.Image.info`. When saving a QOI image without
 specifying a colorspace, the colorspace of the original QOI image will now be
 preserved, instead of always being written as all channels being linear.
+
+Quantizing grayscale images
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When given a ``palette``, :py:meth:`.Image.quantize` now maps pixels in
+``L`` images to colors in that palette. Previously, it used the gray levels
+as palette indices, even when those indices had no corresponding color.
+
+Transparency is now removed when the palette cannot keep the transparent pixels
+apart from the opaque ones.
