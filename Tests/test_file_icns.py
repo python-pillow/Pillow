@@ -102,6 +102,45 @@ def test_sizes() -> None:
             assert im.size == (w * r, h * r)
 
 
+@pytest.mark.parametrize(
+    "size, expected_size",
+    (
+        ((16, 16), (16, 16, 1)),
+        # Only available as 32x32@2x
+        ((64, 64), (32, 32, 2)),
+        # Available as both 256x256 and 128x128@2x
+        ((256, 256), (256, 256, 1)),
+    ),
+)
+def test_load_size_without_scale(
+    size: tuple[int, int], expected_size: tuple[int, int, int]
+) -> None:
+    with Image.open(TEST_FILE) as im:
+        assert isinstance(im, IcnsImagePlugin.IcnsImageFile)
+        expected = im.icns.getimage(expected_size)
+
+        im.size = size
+        im.load()
+        assert im.size == size
+        assert_image_equal(im, expected)
+
+        # Change the size again, now that an image has been loaded
+        im.size = (1024, 1024)
+        im.load()
+        assert im.size == (1024, 1024)
+        assert_image_equal(im, im.icns.getimage())
+
+
+def test_load_unavailable_size_without_scale() -> None:
+    # There is no 8x8 icon, so the largest icon is used
+    with Image.open(TEST_FILE) as im:
+        assert isinstance(im, IcnsImagePlugin.IcnsImageFile)
+        im.size = (8, 8)
+        copy = im.copy()
+        assert copy.size == (1024, 1024)
+        assert_image_equal(copy, im.icns.getimage())
+
+
 def test_older_icon() -> None:
     # This icon was made with Icon Composer rather than iconutil; it still
     # uses PNG rather than JP2, however (since it was made on 10.9).

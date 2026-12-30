@@ -392,6 +392,13 @@ With a mode ``L`` mask, :py:meth:`.Image.paste` now blends whole 16-bit samples
 instead of individual bytes. Masks in modes ``LA``, ``RGBA`` and ``RGBa`` now raise
 :py:exc:`ValueError` for 16-bit destinations.
 
+ICNS size
+^^^^^^^^^
+
+If the size of an ICNS image is set before calling
+:py:meth:`~PIL.Image.Image.load` without a ``scale``, the icon with that size is now
+loaded, instead of the largest icon.
+
 QOI colorspace
 ^^^^^^^^^^^^^^
 

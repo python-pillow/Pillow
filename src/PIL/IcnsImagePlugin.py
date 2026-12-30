@@ -294,6 +294,14 @@ class IcnsImageFile(ImageFile.ImageFile):
                     if self._size != value:
                         self._im = None
                         self._size = value
+                        self.best_size = max(
+                            (
+                                (width, height, scale)
+                                for width, height, scale in self.info["sizes"]
+                                if (width * scale, height * scale) == value
+                            ),
+                            default=self.icns.bestsize(),
+                        )
                     return
         msg = "This is not one of the allowed sizes of this image"
         raise ValueError(msg)
@@ -314,9 +322,10 @@ class IcnsImageFile(ImageFile.ImageFile):
         # If this is a PNG or JPEG 2000, it won't be loaded yet
         px = im.load()
 
+        # Setting the size clears the core image, so do it first
+        self.size = im.size
         self.im = im.im
         self._mode = im.mode
-        self.size = im.size
 
         return px
 
