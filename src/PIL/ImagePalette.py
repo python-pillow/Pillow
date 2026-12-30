@@ -17,11 +17,13 @@
 #
 from __future__ import annotations
 
-__lazy_modules__ = {"array"}
+__lazy_modules__ = {"PIL._util", "array"}
 
 import array
+from typing import cast
 
 from . import GimpGradientFile, GimpPaletteFile, ImageColor, PaletteFile
+from ._util import is_path
 
 TYPE_CHECKING = False
 if TYPE_CHECKING:
@@ -29,6 +31,7 @@ if TYPE_CHECKING:
     from typing import IO
 
     from . import Image
+    from ._typing import StrOrBytesPath
 
 
 class ImagePalette:
@@ -219,7 +222,7 @@ class ImagePalette:
         palette_index = self.getcolor(color, image)
         return (palette_index, alpha) if image.mode == "PA" else palette_index
 
-    def save(self, fp: str | IO[str]) -> None:
+    def save(self, fp: StrOrBytesPath | IO[str]) -> None:
         """Save palette to text file.
 
         .. warning:: This method is experimental.
@@ -228,9 +231,11 @@ class ImagePalette:
             msg = "palette contains raw palette data"
             raise ValueError(msg)
         open_fp = False
-        if isinstance(fp, str):
+        if is_path(fp):
             fp = open(fp, "w")
             open_fp = True
+        else:
+            fp = cast("IO[str]", fp)
         try:
             fp.write("# Palette\n")
             fp.write(f"# Mode: {self.mode}\n")
@@ -297,7 +302,7 @@ def wedge(mode: str = "RGB") -> ImagePalette:
     return ImagePalette(mode, [i // len(mode) for i in palette])
 
 
-def load(filename: str) -> tuple[bytes, str]:
+def load(filename: StrOrBytesPath) -> tuple[bytes, str]:
     # FIXME: supports GIMP gradients only
 
     with open(filename, "rb") as fp:
