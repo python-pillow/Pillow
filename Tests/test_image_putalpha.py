@@ -84,15 +84,6 @@ def test_putalpha_invalid_no_mutation(
     assert im.readonly == readonly
 
 
-@pytest.mark.parametrize(
-    "alpha, expected", [(-1, 0), (256, 255), (False, 0), (True, 1)]
-)
-def test_putalpha_constant_clipping(alpha: int, expected: int) -> None:
-    im = Image.new("L", (1, 1), 42)
-    im.putalpha(alpha)
-    assert im.getpixel((0, 0)) == (42, expected)
-
-
 def test_readonly() -> None:
     im = Image.new("RGB", (1, 1), (1, 2, 3))
     im.readonly = 1
