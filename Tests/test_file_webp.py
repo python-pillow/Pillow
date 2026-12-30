@@ -268,6 +268,13 @@ class TestFileWebp:
         difference = sum(abs(original_value[i] - reread_value[i]) for i in range(3))
         assert difference < 5
 
+        with Image.open("Tests/images/background_outside_palette.gif") as im:
+            im.save(out_webp, save_all=True)
+            assert im.info["background"] == 255
+
+        with Image.open(out_webp) as reloaded:
+            assert reloaded.info["background"] == (0, 0, 0, 0)
+
     def test_duration(self, tmp_path: Path) -> None:
         out_webp = tmp_path / "temp.webp"
 
