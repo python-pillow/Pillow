@@ -133,15 +133,17 @@ class Sharpness(_Enhance):
             # Rescale the smoothed colors to the original alpha. Leave unchanged
             # alpha alone to avoid rounding during the round trip.
             alpha = image.getchannel("a")
-            changed = ImageChops.difference(alpha, self.degenerate.getchannel("a"))
+            smoothed_alpha = self.degenerate.getchannel("a")
+            changed = ImageChops.difference(alpha, smoothed_alpha)
             if changed.getbbox():
                 straight = self.degenerate.convert(
                     "LA" if image.mode == "La" else "RGBA"
                 )
                 straight.putalpha(alpha)
-                self.degenerate.paste(
-                    straight.convert(image.mode), mask=changed.point(bool, "1")
-                )
+                rescaled = straight.convert(image.mode)
+                # If alpha rounded to zero, the smoothed color was lost too.
+                rescaled.paste(image, mask=smoothed_alpha.point(lambda a: a == 0, "1"))
+                self.degenerate.paste(rescaled, mask=changed.point(bool, "1"))
 
     def enhance(self, factor: float) -> Image.Image:
         result = super().enhance(factor)

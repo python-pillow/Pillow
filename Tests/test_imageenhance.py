@@ -115,6 +115,15 @@ def test_sharpness_premultiplied_alpha(mode: str) -> None:
     assert_image_equal(enhancer.enhance(0), im.filter(ImageFilter.SMOOTH))
 
 
+@pytest.mark.parametrize("mode", ("La", "RGBa"))
+def test_sharpness_alpha_rounds_to_zero(mode: str) -> None:
+    im = Image.new(mode, (3, 3))
+    im.putpixel((1, 1), (1,) * len(mode))
+    enhancer = ImageEnhance.Sharpness(im)
+    for factor in (0, 0.5, 1, 2):
+        assert_image_equal(enhancer.enhance(factor), im)
+
+
 def test_sharpness_lab() -> None:
     im = hopper("LAB")
     enhancer = ImageEnhance.Sharpness(im)
