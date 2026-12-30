@@ -21,12 +21,13 @@
 ##
 from __future__ import annotations
 
-__lazy_modules__ = {"io", "math"}
+__lazy_modules__ = {"io", "math", "zlib"}
 
 import io
 import math
 import os
 import time
+import zlib
 
 from . import Image, ImageFile, ImageSequence, PdfParser, features
 
@@ -135,6 +136,33 @@ def _write_image(
     else:
         msg = f"cannot save mode {im.mode}"
         raise ValueError(msg)
+
+    # A 16-bit PNG can retain a key outside the decoded image's range.
+    transparency = im.info.get("transparency")
+    if (
+        im.mode in {"1", "L"}
+        and isinstance(transparency, int)
+        and 0 <= transparency <= 255
+    ) or (
+        im.mode == "RGB"
+        and isinstance(transparency, (tuple, list))
+        and len(transparency) == 3
+        and all(isinstance(v, int) and 0 <= v <= 255 for v in transparency)
+    ):
+        # Match the transparent color before lossy JPEG encoding can change it.
+        # Keep the mask lossless so that its edges stay fully clear or opaque.
+        alpha = im.convert("LA").getchannel("A")
+        dict_obj["SMask"] = existing_pdf.write_obj(
+            None,
+            stream=zlib.compress(alpha.tobytes()),
+            Type=PdfParser.PdfName("XObject"),
+            Subtype=PdfParser.PdfName("Image"),
+            Width=width,
+            Height=height,
+            ColorSpace=PdfParser.PdfName("DeviceGray"),
+            BitsPerComponent=8,
+            Filter=PdfParser.PdfName("FlateDecode"),
+        )
 
     #
     # image
