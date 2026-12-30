@@ -1673,10 +1673,10 @@ class Image:
                 return element.text
             return value
 
-        if "xmp" not in self.info:
-            return {}
-        root = ElementTree.fromstring(self.info["xmp"].rstrip(b"\x00 "))
-        return {get_name(root.tag): get_value(root)}
+        if xmp := self.info.get("xmp", b"").rstrip(b"\x00 "):
+            root = ElementTree.fromstring(xmp)
+            return {get_name(root.tag): get_value(root)}
+        return {}
 
     def getexif(self) -> Exif:
         """
