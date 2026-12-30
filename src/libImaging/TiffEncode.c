@@ -530,9 +530,7 @@ ImagingLibTiffWriteTags(TIFFSTATE *clientstate, PyObject *tags, PyObject *types)
 }
 
 int
-ImagingLibTiffEncodeInit(
-    ImagingCodecState state, char *filename, int fp, int bigtiff
-) {
+ImagingLibTiffEncodeInit(ImagingCodecState state, char *filename, int fp, int bigtiff) {
     // Open the FD or the pointer as a tiff file, for writing.
     // We may have to do some monkeying around to make this really work.
     // If we have a fp, then we're good.
