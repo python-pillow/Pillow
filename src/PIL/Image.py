@@ -41,7 +41,6 @@ import atexit
 import builtins
 import io
 import math
-import operator
 import os
 import re
 import struct
@@ -2107,69 +2106,55 @@ class Image:
 
     def putalpha(self, alpha: Image | int) -> None:
         """
-        Adds or replaces the alpha layer in this image.  If the image
+        Adds or replaces the alpha layer in this image. If the image
         does not have an alpha layer, it's converted to "LA" or "RGBA".
-        The new layer must be either "L" or "1".
+        The new layer must be either "1" or "L".
 
         :param alpha: The new alpha layer.  This can either be an "L" or "1"
            image having the same size as this image, or an integer.
         """
 
-        alpha_band = None
-        if isinstance(alpha, Image):
-            if alpha.mode not in ("1", "L"):
+        self.load()
+        if self.mode not in {"LA", "PA", "RGBA"}:
+            try:
+                # do things the hard way
+                mode = getmodebase(self.mode) + "A"
+                if mode not in {"LA", "PA", "RGBA"}:
+                    msg = "alpha channel could not be added"
+                    raise ValueError(msg)  # sanity check
+                im = self.im.convert(mode)
+            except KeyError as e:
                 msg = "illegal image mode"
-                raise ValueError(msg)
-            if alpha.size != self.size:
-                msg = "images must have the same type and size"
+                raise ValueError(msg) from e
+        else:
+            im = self.im.copy()
+            if self.mode in {"RGB", "RGBX"}:
+                # promote to RGBA
+                im.setalpha()
+
+        band = 1 if im.mode in {"LA", "PA"} else 3
+
+        if isinstance(alpha, Image):
+            # alpha layer
+            if alpha.mode not in {"1", "L"}:
+                msg = "illegal image mode"
                 raise ValueError(msg)
             alpha.load()
             if alpha.mode == "1":
                 alpha = alpha.convert("L")
-            # Keep the original band if the destination is also the mask.
-            alpha_band = alpha.im
         else:
-            # Validate the C int accepted by fillband before modifying self.
-            alpha = operator.index(alpha)
-            alpha.to_bytes(struct.calcsize("i"), "little", signed=True)
-
-        self._ensure_mutable()
-
-        if self.mode in ("RGB", "RGBX"):
-            # promote self to RGBA
-            self.im.setalpha()
-            self._mode = "RGBA"
-        elif self.mode not in ("LA", "PA", "RGBA"):
-            try:
-                # do things the hard way
-                mode = getmodebase(self.mode) + "A"
-                im = self.im.convert(mode)
-                if im.mode not in ("LA", "PA", "RGBA"):
-                    msg = "alpha channel could not be added"
-                    raise ValueError(msg)  # sanity check
-                self.im = im
-                self._mode = self.im.mode
-            except KeyError as e:
-                msg = "illegal image mode"
-                raise ValueError(msg) from e
-
-        if self.mode in ("LA", "PA"):
-            band = 1
-        else:
-            band = 3
-
-        if not isinstance(alpha, Image):
             # constant alpha
             try:
-                self.im.fillband(band, alpha)
+                im.fillband(band, alpha)
             except (AttributeError, ValueError):
                 # do things the hard way
-                alpha_band = new("L", self.size, alpha).im
-            else:
-                return
+                alpha = new("L", self.size, alpha)
 
-        assert alpha_band is not None
-        self.im.putband(alpha_band, band)
+        if isinstance(alpha, Image):
+            im.putband(alpha.im, band)
+        self.im = im
+        self.readonly = 0
+        self._mode = self.im.mode
 
     def putdata(
         self,
