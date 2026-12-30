@@ -52,6 +52,10 @@ class Color(_Enhance):
         self.image = image
         if image.mode.startswith("I;16"):
             self.intermediate_mode = image.mode
+        elif image.mode == "LAB":
+            self.intermediate_mode = image.mode
+            # Preserve lightness and set both chromatic channels to neutral.
+            image = image.point(list(range(256)) + [128] * 512)
         else:
             self.intermediate_mode = "LA" if "A" in image.getbands() else "L"
 
@@ -78,6 +82,10 @@ class Contrast(_Enhance):
                 assert isinstance(pixel, (int, float))
                 mean = round(pixel)
             self.degenerate = Image.new(image.mode, image.size, mean)
+        elif image.mode == "LAB":
+            mean = int(ImageStat.Stat(image.getchannel("L")).mean[0] + 0.5)
+            self.degenerate = Image.new("LAB", image.size, (mean, 128, 128))
+            self.degenerate.info = image._copy_info()
         else:
             if image.mode != "L":
                 image = image.convert("L")
