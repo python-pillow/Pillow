@@ -596,9 +596,12 @@ def _write_single_frame(
 ) -> None:
     im_out = _normalize_mode(im)
     for k, v in im_out.info.items():
-        if isinstance(k, str):
+        if isinstance(k, str) and k != "transparency":
             im.encoderinfo.setdefault(k, v)
+    explicit_transparency = "transparency" in im.encoderinfo
     im_out = _normalize_palette(im_out, palette, im.encoderinfo)
+    if "transparency" in im_out.info and not explicit_transparency:
+        im.encoderinfo["transparency"] = im_out.info["transparency"]
 
     fp.write(b"".join(_get_global_header(im_out, im.encoderinfo)))
 
@@ -661,6 +664,7 @@ def _write_multiple_frames(
 
     header_pos = fp.tell()
     first_palette: ImagePalette.ImagePalette | None = None
+    first_transparency: int | None = None
     previous_im: Image.Image | None = None
     frame_count = 0
     background_im = None
@@ -676,9 +680,9 @@ def _write_multiple_frames(
                         im.encoderinfo.setdefault(k, v)
 
             encoderinfo = im.encoderinfo.copy()
-            if "transparency" in im_frame.info:
-                encoderinfo.setdefault("transparency", im_frame.info["transparency"])
             im_frame = _normalize_palette(im_frame, palette, encoderinfo)
+            if "transparency" in im_frame.info and "transparency" not in im.encoderinfo:
+                encoderinfo["transparency"] = im_frame.info["transparency"]
             if isinstance(duration, (list, tuple)):
                 encoderinfo["duration"] = duration[frame_count]
             elif duration is None and "duration" in im_frame.info:
@@ -706,6 +710,9 @@ def _write_multiple_frames(
                     color = im.encoderinfo.get(
                         "transparency", im.info.get("transparency")
                     )
+                    if palette and color is not None:
+                        # The index may have changed when the palette was remapped
+                        color = first_transparency
                     if color is not None:
                         if background_im is None:
                             background = _get_background(im_frame, color)
@@ -756,6 +763,7 @@ def _write_multiple_frames(
             frame_im = diff_frame or im_frame
             if previous_frame is None:
                 first_palette = frame_im.palette
+                first_transparency = encoderinfo.get("transparency")
             previous_frame = _Frame(frame_im, offset, encoderinfo)
 
             num_frames += 1
