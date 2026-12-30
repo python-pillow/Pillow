@@ -1196,6 +1196,52 @@ grayscale_palette_map(ImagingPalette palette, INT16 map[256]) {
     }
 }
 
+/* Floyd-Steinberg, one error per channel because the palette can be colored. */
+static int
+dither_grayscale(Imaging imOut, Imaging imIn, ImagingPalette palette, INT16 map[256]) {
+    ImagingSectionCookie cookie;
+    if (ImagingPaletteCachePrepare(palette) < 0) {
+        return -1;
+    }
+    int *errors = calloc(imIn->xsize + 1, sizeof(int) * 3);
+    if (!errors) {
+        return -1;
+    }
+
+    ImagingSectionEnter(&cookie);
+    for (int y = 0; y < imIn->ysize; y++) {
+        int right[3] = {0}, below[3] = {0}, below_right[3] = {0};
+        int *e = errors;
+        for (int x = 0; x < imIn->xsize; x++, e += 3) {
+            int v[3];
+            for (int i = 0; i < 3; i++) {
+                v[i] = CLIP8(imIn->image8[y][x] + (right[i] + e[3 + i]) / 16);
+            }
+
+            INT16 *cache = &map[v[0]];
+            if (v[0] != v[1] || v[1] != v[2]) {
+                cache = &ImagingPaletteCache(palette, v[0], v[1], v[2]);
+                if (cache[0] == 0x100) {
+                    ImagingPaletteCacheUpdate(palette, v[0], v[1], v[2]);
+                }
+            }
+            imOut->image8[y][x] = (UINT8)cache[0];
+
+            for (int i = 0; i < 3; i++) {
+                int error = v[i] - palette->palette[cache[0] * 4 + i];
+                e[i] = below[i] + error * 3;
+                below[i] = below_right[i] + error * 5;
+                below_right[i] = error;
+                right[i] = error * 7;
+            }
+        }
+        memcpy(e, below, sizeof(below));
+    }
+    ImagingSectionLeave(&cookie);
+    free(errors);
+    return 0;
+}
+
 #if defined(_MSC_VER)
 #pragma optimize("", off)
 #endif
@@ -1256,13 +1302,25 @@ topalette(
     ImagingPaletteDelete(imOut->palette);
     imOut->palette = ImagingPaletteDuplicate(palette);
 
-    int map_gray = imIn->mode == IMAGING_MODE_L && inpalette && !alpha;
-    INT16 gray_map[256];
-    if (map_gray) {
+    if (imIn->mode == IMAGING_MODE_L && inpalette && !alpha) {
+        INT16 gray_map[256];
         grayscale_palette_map(palette, gray_map);
-    }
-    if (imIn->bands < 3 && (!map_gray || dither == IMAGING_DITHER_NONE)) {
-        /* Grayscale input without color dithering */
+        if (dither == IMAGING_DITHER_NONE) {
+            ImagingSectionEnter(&cookie);
+            for (y = 0; y < imIn->ysize; y++) {
+                for (x = 0; x < imIn->xsize; x++) {
+                    imOut->image8[y][x] = (UINT8)gray_map[imIn->image8[y][x]];
+                }
+            }
+            ImagingSectionLeave(&cookie);
+        } else if (dither_grayscale(imOut, imIn, palette, gray_map) < 0) {
+            ImagingDelete(imOut);
+            return ImagingError_MemoryError();
+        }
+    } else if (imIn->bands < 3) {
+        /* grayscale image */
+
+        /* Grayscale palette: copy data as is */
         ImagingSectionEnter(&cookie);
         for (y = 0; y < imIn->ysize; y++) {
             if (alpha) {
@@ -1280,10 +1338,6 @@ topalette(
                     la2l(
                         (UINT8 *)imOut->image[y], (UINT8 *)imIn->image[y], imIn->xsize
                     );
-                } else if (map_gray) {
-                    for (x = 0; x < imIn->xsize; x++) {
-                        imOut->image8[y][x] = (UINT8)gray_map[imIn->image8[y][x]];
-                    }
                 } else {
                     memcpy(imOut->image[y], imIn->image[y], imIn->linesize);
                 }
@@ -1327,22 +1381,18 @@ topalette(
                 g = g0 = g1 = 0;
                 b = b0 = b1 = b2 = 0;
 
-                for (x = 0; x < imIn->xsize; x++, in += map_gray ? 1 : 4) {
+                for (x = 0; x < imIn->xsize; x++, in += 4) {
                     int d2;
                     INT16 *cache;
 
                     r = CLIP8(in[0] + (r + e[3 + 0]) / 16);
-                    g = CLIP8(in[map_gray ? 0 : 1] + (g + e[3 + 1]) / 16);
-                    b = CLIP8(in[map_gray ? 0 : 2] + (b + e[3 + 2]) / 16);
+                    g = CLIP8(in[1] + (g + e[3 + 1]) / 16);
+                    b = CLIP8(in[2] + (b + e[3 + 2]) / 16);
 
-                    /* A colored palette can diffuse different errors per channel. */
-                    if (map_gray && r == g && g == b) {
-                        cache = &gray_map[r];
-                    } else {
-                        cache = &ImagingPaletteCache(palette, r, g, b);
-                        if (cache[0] == 0x100) {
-                            ImagingPaletteCacheUpdate(palette, r, g, b);
-                        }
+                    /* get closest colour */
+                    cache = &ImagingPaletteCache(palette, r, g, b);
+                    if (cache[0] == 0x100) {
+                        ImagingPaletteCacheUpdate(palette, r, g, b);
                     }
                     if (alpha) {
                         out[x * 4] = out[x * 4 + 1] = out[x * 4 + 2] = (UINT8)cache[0];
