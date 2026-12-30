@@ -198,6 +198,13 @@ WebP encoding errors now include a description
 When libwebp fails to encode an image, the raised :py:exc:`ValueError` now
 consistently describes the error rather than only reporting a numeric code.
 
+Big-endian 12-bit grayscale TIFF images
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Pillow now opens big-endian TIFF images with unsigned 12-bit BlackIsZero
+grayscale samples. As with little-endian files, Pillow preserves the original
+sample values in ``I;16`` mode.
+
 Saving TIFF images with libtiff geometry tags
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
