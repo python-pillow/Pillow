@@ -1207,11 +1207,13 @@ class Image:
                 t = self.info["transparency"]
                 delete_trns = True
 
+                im = im.copy()
+                if im.getpalettemode() == "CMYK":
+                    # Convert the ink values before replacing K with alpha.
+                    im.putpalette("RGB", "CMYK", im.getpalette())
                 if isinstance(t, bytes):
-                    im = im.copy()
                     im.putpalettealphas(t)
                 elif isinstance(t, int):
-                    im = im.copy()
                     im.putpalettealpha(t, 0)
                 else:
                     msg = "Transparency for P mode should be bytes or int"
@@ -2288,8 +2290,6 @@ class Image:
         :returns:  An :py:class:`~PIL.Image.Image` object.
 
         """
-        from . import ImagePalette
-
         if self.mode not in ("L", "P"):
             msg = "illegal image mode"
             raise ValueError(msg)
@@ -2304,8 +2304,7 @@ class Image:
             if self.mode == "P":
                 self.load()
                 palette_mode = self.im.getpalettemode()
-                if palette_mode == "RGBA":
-                    bands = 4
+                bands = len(palette_mode)
                 source_palette = self.im.getpalette()
             else:  # L-mode
                 source_palette = bytearray(i // 3 for i in range(768))
@@ -2341,19 +2340,9 @@ class Image:
         # perf reference, 9500x4000 gif, w/~135 colors
         # 14 sec prepatch, 1 sec postpatch with optimization forced.
 
-        mapping_palette = bytearray(new_positions)
-
+        # The mapping is grayscale, even when the destination palette is CMYK.
         m_im = self.copy()
-        m_im._mode = "P"
-
-        m_im.palette = ImagePalette.ImagePalette(
-            palette_mode, palette=mapping_palette * bands
-        )
-        # possibly set palette dirty, then
-        # m_im.putpalette(mapping_palette, 'L')  # converts to 'P'
-        # or just force it.
-        # UNDONE -- this is part of the general issue with palettes
-        m_im.im.putpalette(palette_mode, palette_mode + ";L", m_im.palette.tobytes())
+        m_im.putpalette(bytearray(new_positions) * 3, "RGB;L")
 
         m_im = m_im.convert("L")
 
