@@ -1331,7 +1331,10 @@ class Image:
         """
 
         im = self
-        if "transparency" in im.info and im.mode in {"L", "P", "RGB"} and not palette:
+        if not palette and (
+            (im.mode in {"L", "P", "RGB"} and "transparency" in im.info)
+            or (im.mode == "P" and any(a < 255 for a in im.getpalette("A") or ()))
+        ):
             if method not in {None, Quantize.FASTOCTREE, Quantize.LIBIMAGEQUANT}:
                 msg = (
                     "Fast Octree (method == 2) and libimagequant (method == 3) are "
