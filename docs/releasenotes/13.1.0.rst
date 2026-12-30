@@ -465,3 +465,11 @@ ICC profiles without a model
 
 When an ICC profile has a manufacturer but no model,
 :py:func:`~PIL.ImageCms.getProfileName` now returns the manufacturer name alone.
+
+IPTC extended dataset lengths
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+IPTC datasets using the extended length form, for values longer than 32767
+bytes, are now read correctly. Previously, the length descriptor was
+misinterpreted, causing the following datasets to be read from the wrong
+offset.
