@@ -61,6 +61,7 @@ _MAGIC = b"\0\0\1\0"
 
 
 def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
+    start = fp.tell()
     fp.write(_MAGIC)  # (2+2)
     bmp = im.encoderinfo.get("bitmap_format") == "bmp"
     if "sizes" in im.encoderinfo:
@@ -113,7 +114,7 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
         msg = "All sizes too large for image"
         raise ValueError(msg)
     fp.write(o16(len(frames)))  # idCount(2)
-    offset = fp.tell() + len(frames) * 16
+    offset = 6 + len(frames) * 16
     for frame in frames:
         width, height = frame.size
         # 0 means 256
@@ -147,10 +148,11 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
         fp.write(o32(bytes_len))  # dwBytesInRes(4)
         fp.write(o32(offset))  # dwImageOffset(4)
         current = fp.tell()
-        fp.seek(offset)
+        fp.seek(start + offset)
         fp.write(image_bytes)
         offset = offset + bytes_len
         fp.seek(current)
+    fp.seek(start + offset)
 
 
 def _accept(prefix: bytes) -> bool:

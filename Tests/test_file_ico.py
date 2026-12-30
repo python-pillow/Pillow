@@ -126,6 +126,21 @@ def test_save_to_bytes() -> None:
         )
 
 
+def test_save_at_nonzero_offset() -> None:
+    output = io.BytesIO(b"prefix")
+    output.seek(0, io.SEEK_END)
+    hopper().save(output, "ico", sizes=[(32, 32), (64, 64)])
+    output.write(b"suffix")
+
+    data = output.getvalue()
+    assert data.startswith(b"prefix")
+    assert data.endswith(b"suffix")
+    with Image.open(io.BytesIO(data[6:-6])) as reloaded:
+        assert reloaded.info["sizes"] == {(32, 32), (64, 64)}
+        reloaded.load()
+        assert reloaded.size == (64, 64)
+
+
 def test_getpixel(tmp_path: Path) -> None:
     temp_file = tmp_path / "temp.ico"
 
