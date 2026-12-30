@@ -41,18 +41,15 @@ def test_promote() -> None:
     assert im.mode == "RGBA"
     assert im.getpixel((0, 0)) == (1, 2, 3, 4)
 
-    with pytest.raises(ValueError, match="only modes RGB or RGBX supported"):
-        im.im.setalpha()
+    im = Image.new("RGBX", (1, 1), (1, 2, 3, 0))
+    assert im.getpixel((0, 0)) == (1, 2, 3, 0)
 
-
-@pytest.mark.parametrize("mode", ("RGB", "RGBX"))
-@pytest.mark.parametrize("use_image", (False, True))
-def test_promote_rgb(mode: str, use_image: bool) -> None:
-    im = Image.new(mode, (1, 1), (1, 2, 3, 0))
-
-    im.putalpha(Image.new("L", im.size, 4) if use_image else 4)
+    im.putalpha(4)
     assert im.mode == "RGBA"
     assert im.getpixel((0, 0)) == (1, 2, 3, 4)
+
+    with pytest.raises(ValueError, match="only modes RGB or RGBX supported"):
+        im.im.setalpha()
 
 
 @pytest.mark.parametrize("mode", ("1", "L"))

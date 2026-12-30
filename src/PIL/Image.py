@@ -2115,12 +2115,16 @@ class Image:
         does not have an alpha layer, it's converted to "LA" or "RGBA".
         The new layer must be either "1" or "L".
 
-        :param alpha: The new alpha layer.  This can either be an "L" or "1"
+        :param alpha: The new alpha layer.  This can either be an "1" or "L"
            image having the same size as this image, or an integer.
         """
 
         self.load()
-        if self.mode not in {"LA", "PA", "RGB", "RGBA", "RGBX"}:
+        if self.mode in {"RGB", "RGBX"}:
+            # promote to RGBA
+            im = self.im.copy()
+            im.setalpha()
+        elif self.mode not in {"LA", "PA", "RGBA"}:
             try:
                 # do things the hard way
                 mode = getmodebase(self.mode) + "A"
@@ -2133,9 +2137,6 @@ class Image:
                 raise ValueError(msg) from e
         else:
             im = self.im.copy()
-            if self.mode in {"RGB", "RGBX"}:
-                # promote to RGBA
-                im.setalpha()
 
         band = 1 if im.mode in {"LA", "PA"} else 3
 
