@@ -500,6 +500,20 @@ def test_save_dxt3(tmp_path: Path) -> None:
     assert_image_similar_tofile(im_la.convert("RGBA"), out, 8.44)
 
 
+@pytest.mark.parametrize("pixel_format", ("DXT3", "BC2"))
+def test_save_dxt3_alpha(pixel_format: str, tmp_path: Path) -> None:
+    # BC2/DXT3 alpha is stored as a 4-bit value. An alpha of 128
+    # should quantize to the nearest nibble, 8, which decodes as 136,
+    # rather than wrapping around to 0.
+    out = tmp_path / "temp.dds"
+    im = Image.new("RGBA", (4, 4), (200, 100, 50, 128))
+    im.save(out, pixel_format=pixel_format)
+    with Image.open(out) as reloaded:
+        pixel = reloaded.getpixel((0, 0))
+        assert isinstance(pixel, tuple)
+        assert pixel[3] == 136
+
+
 def test_save_dxt5(tmp_path: Path) -> None:
     # RGB
     out = tmp_path / "temp.dds"

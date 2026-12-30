@@ -399,3 +399,11 @@ When opening a QOI image with an sRGB colorspace, ``colorspace`` is now set to
 ``"sRGB"`` in :py:attr:`~PIL.Image.Image.info`. When saving a QOI image without
 specifying a colorspace, the colorspace of the original QOI image will now be
 preserved, instead of always being written as all channels being linear.
+
+DXT3 and BC2 alpha encoding
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When saving DDS images with the DXT3 or BC2 pixel format, alpha values are
+now quantized to the 4-bit values stored in the format. Previously, the full
+8-bit alpha value was shifted into the 4-bit field, so only its low four bits
+were kept and, for example, an alpha of 128 was written as fully transparent.
