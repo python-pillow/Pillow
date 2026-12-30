@@ -399,3 +399,10 @@ When opening a QOI image with an sRGB colorspace, ``colorspace`` is now set to
 ``"sRGB"`` in :py:attr:`~PIL.Image.Image.info`. When saving a QOI image without
 specifying a colorspace, the colorspace of the original QOI image will now be
 preserved, instead of always being written as all channels being linear.
+
+Sharpness with premultiplied alpha
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+:py:class:`~PIL.ImageEnhance.Sharpness` now preserves the alpha channel of
+``La`` and ``RGBa`` images. Previously, adjusting sharpness could change
+opacity at the edges of transparent regions.

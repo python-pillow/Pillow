@@ -19,7 +19,7 @@
 #
 from __future__ import annotations
 
-from . import Image, ImageFilter, ImageStat
+from . import Image, ImageChops, ImageFilter, ImageStat
 
 
 class _Enhance:
@@ -129,3 +129,25 @@ class Sharpness(_Enhance):
 
         if image.mode in {"LA", "PA", "RGBA"}:
             self.degenerate.putalpha(image.getchannel("A"))
+        elif image.mode in {"La", "RGBa"}:
+            # Rescale the smoothed colors to the original alpha. Leave unchanged
+            # alpha alone to avoid rounding during the round trip.
+            alpha = image.getchannel("a")
+            changed = ImageChops.difference(alpha, self.degenerate.getchannel("a"))
+            if changed.getbbox():
+                straight = self.degenerate.convert(
+                    "LA" if image.mode == "La" else "RGBA"
+                )
+                straight.putalpha(alpha)
+                self.degenerate.paste(
+                    straight.convert(image.mode), mask=changed.point(bool, "1")
+                )
+
+    def enhance(self, factor: float) -> Image.Image:
+        result = super().enhance(factor)
+        if result.mode in {"La", "RGBa"} and not 0 <= factor <= 1:
+            # Extrapolation must not raise a premultiplied color above its alpha.
+            alpha = result.getchannel("a")
+            limit = Image.merge(result.mode, (alpha,) * len(result.getbands()))
+            return ImageChops.darker(result, limit)
+        return result

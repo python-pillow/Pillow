@@ -98,6 +98,23 @@ def test_brightness_premultiplied_alpha(mode: str) -> None:
         _check_alpha(original, "Brightness", amount)
 
 
+@pytest.mark.parametrize("mode", ("La", "RGBa"))
+def test_sharpness_premultiplied_alpha(mode: str) -> None:
+    # A white square should stay white even where smoothing crosses its edge.
+    im = Image.new(mode, (7, 7))
+    im.paste((128,) * len(mode), (2, 2, 5, 5))
+    enhancer = ImageEnhance.Sharpness(im)
+    for factor in (0, 0.5, 1, 2):
+        assert_image_equal(enhancer.enhance(factor), im)
+
+    # Extrapolation can push a bright sample above its alpha.
+    im.paste((0,) * (len(mode) - 1) + (128,), (0, 0, 7, 7))
+    im.putpixel((3, 3), (128,) * len(mode))
+    enhancer = ImageEnhance.Sharpness(im)
+    assert_image_equal(enhancer.enhance(2), im)
+    assert_image_equal(enhancer.enhance(0), im.filter(ImageFilter.SMOOTH))
+
+
 def test_sharpness_lab() -> None:
     im = hopper("LAB")
     enhancer = ImageEnhance.Sharpness(im)
