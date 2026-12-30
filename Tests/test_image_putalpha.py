@@ -45,6 +45,26 @@ def test_promote() -> None:
         im.im.setalpha()
 
 
+@pytest.mark.parametrize("mode", ("1", "L"))
+@pytest.mark.parametrize("color", (0, 255))
+def test_putalpha_from_same_image(mode: str, color: int) -> None:
+    im = Image.new(mode, (1, 1), color)
+    im.putalpha(im)
+
+    assert im.mode == "LA"
+    assert im.getpixel((0, 0)) == (color, color)
+
+
+def test_putalpha_no_change_after_error() -> None:
+    im = Image.new("L", (1, 1), 1)
+
+    with pytest.raises(TypeError):
+        im.putalpha(None)  # type: ignore[arg-type]
+
+    assert im.mode == "L"
+    assert im.getpixel((0, 0)) == 1
+
+
 def test_readonly() -> None:
     im = Image.new("RGB", (1, 1), (1, 2, 3))
     im.readonly = 1
