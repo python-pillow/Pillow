@@ -1618,7 +1618,7 @@ class TestFileLibTiff(LibTiffTestCase):
         ifd.save(b)
         b.write(data)
         with Image.open(b) as im:
-            with pytest.raises(OSError):
+            with pytest.raises(OSError, match="broken data stream"):
                 im.load()
 
     @pytest.mark.parametrize("compression", ("tiff_adobe_deflate", "jpeg"))
