@@ -399,3 +399,10 @@ When opening a QOI image with an sRGB colorspace, ``colorspace`` is now set to
 ``"sRGB"`` in :py:attr:`~PIL.Image.Image.info`. When saving a QOI image without
 specifying a colorspace, the colorspace of the original QOI image will now be
 preserved, instead of always being written as all channels being linear.
+
+EXIF data in animated WebP images
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When saving an animated WebP image, the ``b"Exif\x00\x00"`` prefix is now removed from
+the EXIF data, as already happens when saving a single frame. After reopening the image,
+``info["exif"]`` no longer starts with the prefix.
