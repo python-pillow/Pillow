@@ -765,6 +765,11 @@ decode_bc6_block(rgba *col, const UINT8 *src, int sign) {
             endpoints[i] = (endpoints[i] + endpoints[0]) & mask;
             endpoints[i + 1] = (endpoints[i + 1] + endpoints[1]) & mask;
             endpoints[i + 2] = (endpoints[i + 2] + endpoints[2]) & mask;
+            if (sign) {
+                bc6_sign_extend(&endpoints[i], info->epb);
+                bc6_sign_extend(&endpoints[i + 1], info->epb);
+                bc6_sign_extend(&endpoints[i + 2], info->epb);
+            }
         }
     }
     for (i = 0; i < numep; i++) {
