@@ -263,7 +263,7 @@ def _save(
             for frame in ImageSequence.Iterator(ims):
                 # Make sure image mode is supported
                 rawmode = frame.mode
-                if alpha or frame.has_transparency_data:
+                if alpha:
                     rawmode = "RGBA"
                 elif frame.mode not in supported_modes:
                     if frame.mode in grayscale_modes and "L" in supported_modes:
