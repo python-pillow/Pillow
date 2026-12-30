@@ -48,6 +48,50 @@ def test_field_length() -> None:
             pass
 
 
+def extended_field(
+    tag: tuple[int, int], value: bytes, descriptor_length: int = 4
+) -> bytes:
+    return (
+        bytes((0x1C,) + tag)
+        + _binary.o16be(0x8000 | descriptor_length)
+        + len(value).to_bytes(descriptor_length, "big")
+        + value
+    )
+
+
+@pytest.mark.parametrize("descriptor_length", (1, 2, 4))
+def test_extended_field_length(descriptor_length: int) -> None:
+    f = create_iptc_image(image=b"\x05")
+    data = extended_field((2, 5), b"HELLO", descriptor_length) + f.read()
+    with Image.open(BytesIO(data)) as im:
+        assert im.info[(2, 5)] == b"HELLO"
+        assert im.getpixel((0, 0)) == 5
+
+
+def test_extended_field_length_large_value() -> None:
+    # Extended datasets are used for values longer than 32767 bytes
+    value = b"A" * 40000
+    f = create_iptc_image(image=b"\x05")
+    data = extended_field((2, 120), value) + f.read()
+    with Image.open(BytesIO(data)) as im:
+        assert im.info[(2, 120)] == value
+        assert im.getpixel((0, 0)) == 5
+
+
+def test_extended_image_data_length() -> None:
+    f = create_iptc_image()
+    data = f.read()[:-6] + extended_field((8, 10), b"\x05")
+    with Image.open(BytesIO(data)) as im:
+        assert im.getpixel((0, 0)) == 5
+
+
+def test_extended_field_length_truncated_descriptor() -> None:
+    data = bytes((0x1C, 2, 5)) + _binary.o16be(0x8004) + b"\x00\x00"
+    with pytest.raises(OSError, match="illegal field length in IPTC/NAA file"):
+        with Image.open(BytesIO(data)):
+            pass
+
+
 @pytest.mark.parametrize("layers, mode", ((3, "RGB"), (4, "CMYK")))
 def test_layers(layers: int, mode: str) -> None:
     for band in range(-1, layers):
