@@ -676,13 +676,23 @@ class TestAvifAnimation:
                     im.seek(frame)
                     assert_image_similar(im, original, 2.54)
 
-    def test_write_animation_RGB_RGBA(self) -> None:
-        rgb = Image.new("RGB", (1, 1))
-        rgba = Image.new("RGBA", (1, 1))
+    @pytest.mark.parametrize(
+        "modes",
+        (
+            ("RGB", "RGBA"),
+            ("RGBA", "RGB"),
+            ("RGB", "RGBA", "RGB"),
+            ("RGBA", "L"),
+        ),
+    )
+    def test_write_animation_mixed_alpha(self, modes: tuple[str, ...]) -> None:
+        # If any frame has alpha, libavif requires every frame to have it
+        ims = [Image.new(mode, (1, 1)) for mode in modes]
 
-        reloaded = roundtrip(rgb, save_all=True, append_images=[rgba])
-        reloaded.seek(1)
-        assert reloaded.mode == "RGBA"
+        reloaded = roundtrip(ims[0], save_all=True, append_images=ims[1:])
+        for frame in range(len(modes)):
+            reloaded.seek(frame)
+            assert reloaded.mode == "RGBA"
 
     def test_write_animation_RGBA(self, tmp_path: Path) -> None:
         """
