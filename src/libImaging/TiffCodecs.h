@@ -70,7 +70,9 @@ ImagingLibTiffInit(
     uint32_t expected_tile_length
 );
 extern int
-ImagingLibTiffEncodeInit(ImagingCodecState state, char *filename, int fp);
+ImagingLibTiffEncodeInit(
+    ImagingCodecState state, char *filename, int fp, int bigtiff
+);
 extern void
 ImagingLibTiffEncodeCleanup(ImagingCodecState state);
 extern int
