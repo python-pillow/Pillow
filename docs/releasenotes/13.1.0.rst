@@ -123,6 +123,14 @@ Reading trailing chunks now stops at an invalid chunk identifier, including when
 :py:data:`.ImageFile.LOAD_TRUNCATED_IMAGES` is enabled. This avoids parsing long
 runs of zero padding as individual chunks after the image data.
 
+Histogram bin boundaries
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+For ``I``, 16-bit grayscale and ``F`` images, :py:meth:`~PIL.Image.Image.histogram`
+could count a pixel on a bin boundary in the preceding bin. For example, the
+maximum value in an image ranging from 0 to 326 now falls in bin 255 instead
+of 254. This also corrects :py:meth:`~PIL.Image.Image.entropy` for these images.
+
 Reducing by large factors
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 
