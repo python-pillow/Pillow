@@ -73,6 +73,19 @@ static char *test[] = {
         assert im.convert("RGB").getpixel((0, 0)) == expected
 
 
+def test_transparency_last_palette_entry() -> None:
+    colours = [b'"%02x c #%06x",' % (i, i) for i in range(255)]
+    data = (
+        b'/* XPM */\nstatic char *test[] = {\n"3 1 256 2",\n'
+        + b"\n".join(colours)
+        + b'\n"ff c None",\n"00feff"};\n'
+    )
+    with Image.open(BytesIO(data), formats=["XPM"]) as im:
+        assert im.mode == "P"
+        assert im.info["transparency"] == 255
+        assert im.tobytes() == bytes((0, 254, 255))
+
+
 def test_transparency_rgba() -> None:
     # With more than 256 colours and a transparent colour,
     # the image is opened as RGBA
