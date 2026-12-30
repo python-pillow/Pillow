@@ -118,23 +118,29 @@ class TgaImageFile(ImageFile.ImageFile):
             self.info["id_section"] = self.fp.read(id_len)
 
         if colormaptype:
-            start, size, mapdepth = i16(s, 3), i16(s, 5), s[7] // 8
+            start, size, mapdepth = i16(s, 3), i16(s, 5), s[7]
+            # TGA 2.0, field 4.3: 15-bit entries occupy two bytes, ignoring bit 15.
+            entry_size = 2 if mapdepth == 15 else mapdepth // 8
             if self.mode == "P":
                 # read palette
                 try:
-                    rawmode = {2: "BGRA;15Z", 3: "BGR", 4: "BGRA"}[mapdepth]
+                    rawmode = (
+                        "BGR;15"
+                        if mapdepth == 15
+                        else {2: "BGRA;15Z", 3: "BGR", 4: "BGRA"}[entry_size]
+                    )
                 except KeyError:
                     msg = "unknown TGA map depth"
                     raise SyntaxError(msg)
                 self.palette = ImagePalette.raw(
                     rawmode,
-                    bytes(mapdepth * start)
-                    + ImageFile._safe_read(self.fp, mapdepth * size),
+                    bytes(entry_size * start)
+                    + ImageFile._safe_read(self.fp, entry_size * size),
                 )
                 if "A" in rawmode:
                     self.palette.mode = "RGBA"
             else:
-                self.fp.seek(mapdepth * size, os.SEEK_CUR)
+                self.fp.seek(entry_size * size, os.SEEK_CUR)
 
         # setup tile descriptor
         try:
