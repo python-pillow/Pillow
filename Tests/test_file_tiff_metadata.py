@@ -627,6 +627,49 @@ def test_overlapping_tag_offsets_nested_ifd() -> None:
     assert not ifd[60001]
 
 
+def test_overlapping_tag_offsets_frames_exif() -> None:
+    # Two frames, each with an Exif IFD pointing at the same data
+    shared = 8
+    first_exif = shared + 100
+    exif_size = 2 + 12 + 4
+    first_frame = first_exif + 2 * exif_size
+    entries = (
+        (256, 4, 1, 1),
+        (257, 4, 1, 1),
+        (258, 3, 1, 8),
+        (259, 3, 1, 1),
+        (262, 3, 1, 1),
+        (273, 4, 1, shared),
+        (278, 4, 1, 1),
+        (279, 4, 1, 1),
+    )
+    frame_size = 2 + (len(entries) + 1) * 12 + 4
+
+    data = b"II*\x00" + struct.pack("<L", first_frame) + b"a" * 100
+    for _ in range(2):
+        data += struct.pack("<HHHLLL", 1, 37500, 7, 100, shared, 0)
+    for i in range(2):
+        next_frame = first_frame + frame_size if i == 0 else 0
+        frame_entries = entries + ((0x8769, 4, 1, first_exif + i * exif_size),)
+        data += (
+            struct.pack("<H", len(frame_entries))
+            + b"".join(struct.pack("<HHLL", *entry) for entry in frame_entries)
+            + struct.pack("<L", next_frame)
+        )
+
+    def read_frames(im: Image.Image) -> list[bytes]:
+        returned = []
+        for frame in range(2):
+            im.seek(frame)
+            returned.append(im.getexif().get_ifd(ExifTags.IFD.Exif).get(37500))
+        return returned
+
+    with Image.open(io.BytesIO(data)) as im:
+        with pytest.warns(UserWarning, match="Overlapping tag data"):
+            returned = read_frames(im)
+    assert sum(1 for value in returned if value) <= 1
+
+
 def test_overlapping_tag_offsets_child_images() -> None:
     def ifd(*extra: tuple[int, int, int, int]) -> bytes:
         entries = (
