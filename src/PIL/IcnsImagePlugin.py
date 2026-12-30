@@ -316,6 +316,11 @@ class IcnsImageFile(ImageFile.ImageFile):
 
         self.im = im.im
         self._mode = im.mode
+        self.palette = im.palette
+        if "transparency" in im.info:
+            self.info["transparency"] = im.info["transparency"]
+        else:
+            self.info.pop("transparency", None)
         self.size = im.size
 
         return px
