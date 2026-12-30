@@ -26,6 +26,15 @@ def test_histogram() -> None:
     assert histogram("YCbCr") == (768, 0, 1908)
 
 
+@pytest.mark.parametrize("mode", ("I", "I;16", "I;16L", "I;16B", "I;16N", "F"))
+def test_histogram_bin_boundaries(mode: str) -> None:
+    im = Image.new(mode, (6, 1))
+    im.putdata((0, 157, 158, 316, 473, 474))
+
+    histogram = im.histogram()
+    assert [i for i, count in enumerate(histogram) if count] == [0, 84, 85, 170, 254, 255]
+
+
 def test_histogram_i_full_range() -> None:
     # The difference between the extrema does not fit in a signed 32-bit integer
     im = Image.new("I", (4, 1))
