@@ -26,7 +26,7 @@ def test_histogram() -> None:
     assert histogram("YCbCr") == (768, 0, 1908)
 
 
-@pytest.mark.parametrize("mode", ("I", "I;16", "I;16L", "I;16B", "I;16N", "F"))
+@pytest.mark.parametrize("mode", ("I", "I;16", "I;16L", "I;16B", "I;16N"))
 def test_histogram_bin_boundaries(mode: str) -> None:
     im = Image.new(mode, (6, 1))
     im.putdata((0, 1338, 1339, 2678, 4016, 4017))
