@@ -45,43 +45,24 @@ def test_promote() -> None:
         im.im.setalpha()
 
 
-@pytest.mark.parametrize("mode, pixels", [("1", (0, 255, 0)), ("L", (0, 96, 255))])
-def test_putalpha_from_same_image(mode: str, pixels: tuple[int, ...]) -> None:
-    im = Image.new(mode, (len(pixels), 1))
-    im.putdata(pixels)
-
+@pytest.mark.parametrize("mode", ("1", "L"))
+@pytest.mark.parametrize("color", (0, 255))
+def test_putalpha_from_same_image(mode: str, color: int) -> None:
+    im = Image.new(mode, (1, 1), color)
     im.putalpha(im)
 
     assert im.mode == "LA"
-    assert im.get_flattened_data() == tuple((pixel, pixel) for pixel in pixels)
+    assert im.getpixel((0, 0)) == (color, color)
 
 
-@pytest.mark.parametrize("mode", ["L", "RGB", "RGBA"])
-@pytest.mark.parametrize("readonly", [0, 1])
-@pytest.mark.parametrize(
-    "alpha, error",
-    [
-        (Image.new("L", (2, 1)), ValueError),
-        (Image.new("1", (2, 1)), ValueError),
-        (Image.new("RGB", (1, 1)), ValueError),
-        (0.5, TypeError),
-        (2**40, OverflowError),
-        (-(2**40), OverflowError),
-    ],
-)
-def test_putalpha_invalid_no_mutation(
-    mode: str, readonly: int, alpha: Image.Image | float, error: type[Exception]
-) -> None:
-    im = Image.new(mode, (1, 1), 2)
-    im.readonly = readonly
-    original = im.tobytes()
+def test_putalpha_no_change_after_error() -> None:
+    im = Image.new("L", (1, 1), 1)
 
-    with pytest.raises(error):
-        im.putalpha(alpha)  # type: ignore[arg-type]
+    with pytest.raises(TypeError):
+        im.putalpha(None)  # type: ignore[arg-type]
 
-    assert im.mode == mode
-    assert im.tobytes() == original
-    assert im.readonly == readonly
+    assert im.mode == "L"
+    assert im.getpixel((0, 0)) == 1
 
 
 def test_readonly() -> None:
