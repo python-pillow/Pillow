@@ -104,6 +104,14 @@ On Windows, Pillow no longer searches the current directory for Ghostscript, and
 ``EpsImagePlugin.gs_windows_binary`` stores the full path of the executable found,
 rather than just its name.
 
+Converting images with CMYK palettes
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+:py:meth:`~PIL.Image.Image.convert` now uses all four ink components when
+converting images with CMYK palettes, such as some JPEG 2000 images. Previously,
+it treated cyan, magenta and yellow as red, green and blue, and could use the
+black component as alpha.
+
 Repeated PNG transparency chunks
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

@@ -334,6 +334,39 @@ def test_p_la() -> None:
     assert_image_similar(alpha, comparable, 5)
 
 
+def test_cmyk_palette() -> None:
+    im = Image.new("P", (2, 1))
+    im.putpixel((1, 0), 1)
+    palette = (0, 0, 0, 0, 0, 100, 150, 200)
+    im.putpalette(palette, "CMYK")
+
+    assert im.convert("RGB").get_flattened_data() == ((255, 255, 255), (55, 33, 23))
+    assert im.convert("RGBA").getchannel("A").getextrema() == (255, 255)
+    assert im.convert("PA").getchannel("A").getextrema() == (255, 255)
+    assert im.convert().get_flattened_data() == ((0, 0, 0, 0), (0, 100, 150, 200))
+    assert im.getpalette(None) == list(palette)
+
+
+def test_cmyk_palette_transparency() -> None:
+    im = Image.new("P", (2, 1))
+    im.putpixel((1, 0), 1)
+    im.putpalette((0, 0, 0, 0, 0, 100, 150, 200), "CMYK")
+    im.info["transparency"] = 1
+
+    assert im.convert("RGBA").get_flattened_data() == (
+        (255, 255, 255, 255),
+        (55, 33, 23, 0),
+    )
+
+
+def test_pa_cmyk_palette() -> None:
+    im = Image.new("PA", (1, 1), (0, 42))
+    im.putpalette((0, 100, 150, 200), "CMYK")
+
+    assert im.convert("CMYK").getpixel((0, 0)) == (0, 100, 150, 200)
+    assert im.convert("RGBA").getpixel((0, 0)) == (55, 33, 23, 42)
+
+
 def test_p2pa_alpha() -> None:
     with Image.open("Tests/images/tiny.png") as im:
         assert im.mode == "P"

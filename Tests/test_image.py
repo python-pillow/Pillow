@@ -816,6 +816,15 @@ class TestImage:
         assert palette.mode == palette_mode
         assert palette.palette == source_palette
 
+    def test_remap_palette_cmyk(self) -> None:
+        im = Image.new("P", (2, 1))
+        im.putpixel((1, 0), 1)
+        im.putpalette((0, 0, 0, 0, 0, 100, 150, 200), "CMYK")
+
+        remapped = im.remap_palette([1, 0])
+        assert remapped.get_flattened_data() == (1, 0)
+        assert remapped.getpalette(None) == [0, 100, 150, 200, 0, 0, 0, 0]
+
     def test_remap_palette_transparency(self) -> None:
         im = Image.new("P", (1, 2), (0, 0, 0))
         im.putpixel((0, 1), (255, 0, 0))

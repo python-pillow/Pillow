@@ -1084,12 +1084,22 @@ pa2rgba(UINT8 *out, const UINT8 *in, int xsize, ImagingPalette palette) {
 
 static void
 p2cmyk(UINT8 *out, const UINT8 *in, int xsize, ImagingPalette palette) {
-    p2rgb(out, in, xsize, palette);
-    rgb2cmyk(out, out, xsize);
+    /* Copy all four components, including K for a CMYK palette. */
+    p2rgba(out, in, xsize, palette);
+    if (palette->mode != IMAGING_MODE_CMYK) {
+        rgb2cmyk(out, out, xsize);
+    }
 }
 
 static void
 pa2cmyk(UINT8 *out, const UINT8 *in, int xsize, ImagingPalette palette) {
+    if (palette->mode == IMAGING_MODE_CMYK) {
+        /* Use the palette's K component, ignoring the pixel's alpha. */
+        for (int x = 0; x < xsize; x++, in += 4, out += 4) {
+            memcpy(out, &palette->palette[in[0] * 4], 4);
+        }
+        return;
+    }
     pa2rgb(out, in, xsize, palette);
     rgb2cmyk(out, out, xsize);
 }
@@ -1164,13 +1174,21 @@ frompalette(Imaging imIn, const ModeID mode, ImagingAllocator new_image) {
         imOut->palette = ImagingPaletteDuplicate(imIn->palette);
     }
 
+    ImagingPalette palette = imIn->palette;
+    struct ImagingPaletteInstance rgb_palette;
+    if (palette->mode == IMAGING_MODE_CMYK && mode != IMAGING_MODE_CMYK) {
+        /* The other converters expect RGB or RGBA. Convert once per palette. */
+        rgb_palette = (struct ImagingPaletteInstance){
+            .mode = IMAGING_MODE_RGB, .size = palette->size
+        };
+        cmyk2rgb(rgb_palette.palette, palette->palette, 256);
+        palette = &rgb_palette;
+    }
+
     ImagingSectionEnter(&cookie);
     for (y = 0; y < imIn->ysize; y++) {
         (*convert)(
-            (UINT8 *)imOut->image[y],
-            (UINT8 *)imIn->image[y],
-            imIn->xsize,
-            imIn->palette
+            (UINT8 *)imOut->image[y], (UINT8 *)imIn->image[y], imIn->xsize, palette
         );
     }
     ImagingSectionLeave(&cookie);
