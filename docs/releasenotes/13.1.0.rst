@@ -399,3 +399,12 @@ ICC profiles without a model
 
 When an ICC profile has a manufacturer but no model,
 :py:func:`~PIL.ImageCms.getProfileName` now returns the manufacturer name alone.
+
+EXIF IFD handling
+^^^^^^^^^^^^^^^^^
+
+Reading a missing IFD with :py:meth:`~PIL.Image.Exif.get_ifd` no longer causes
+:py:meth:`~PIL.Image.Exif.tobytes` to write an empty IFD tag when converting EXIF
+to bytes, even if :py:meth:`~PIL.Image.Exif.get_ifd` is called after deleting the
+tag. :py:meth:`~PIL.Image.Exif.get_ifd` now also returns IFD dictionaries assigned
+directly to an ``Image.Exif`` entry instead of raising an error or ignoring them.

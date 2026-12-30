@@ -4316,7 +4316,11 @@ class Exif(_ExifBase):
         head = self._get_head()
         ifd = TiffImagePlugin.ImageFileDirectory_v2(ifh=head)
         for tag, ifd_dict in self._ifds.items():
-            if tag in {ExifTags.IFD.Exif, ExifTags.IFD.GPSInfo} and tag not in self:
+            if (
+                tag in {ExifTags.IFD.Exif, ExifTags.IFD.GPSInfo}
+                and tag not in self
+                and ifd_dict
+            ):
                 ifd[tag] = ifd_dict
         for tag, value in self.items():
             if tag in [
@@ -4344,9 +4348,11 @@ class Exif(_ExifBase):
                     if ifd is not None:
                         self._ifds[tag] = self._fixup_dict(ifd)
             elif tag in [ExifTags.IFD.Exif, ExifTags.IFD.GPSInfo]:
-                offset = self._hidden_data.get(tag, self.get(tag))
-                if offset is not None:
-                    ifd = self._get_ifd(offset, tag)
+                value = self._hidden_data.get(tag, self.get(tag))
+                if isinstance(value, dict):
+                    self._ifds[tag] = value
+                elif value is not None:
+                    ifd = self._get_ifd(value, tag)
                     if ifd is not None:
                         self._ifds[tag] = self._fixup_dict(ifd)
             elif tag in [ExifTags.IFD.Interop, ExifTags.IFD.MakerNote]:
@@ -4355,6 +4361,8 @@ class Exif(_ExifBase):
                 tag_data = self._ifds[ExifTags.IFD.Exif].get(tag)
                 if tag_data is None:
                     pass
+                elif isinstance(tag_data, dict):
+                    self._ifds[tag] = tag_data
                 elif tag == ExifTags.IFD.MakerNote:
                     from .TiffImagePlugin import ImageFileDirectory_v2
 
@@ -4492,6 +4500,8 @@ class Exif(_ExifBase):
         if self._info is not None and tag in self._info:
             del self._info[tag]
         self._data[tag] = value
+        if tag in self._ifds:
+            del self._ifds[tag]
 
     def __delitem__(self, tag: int) -> None:
         if self._info is not None and tag in self._info:

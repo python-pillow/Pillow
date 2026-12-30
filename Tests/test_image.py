@@ -962,6 +962,48 @@ class TestImage:
         reloaded_exif.load(exif.tobytes())
         assert reloaded_exif.get_ifd(0x8769) == {36864: b"0220"}
 
+    @pytest.mark.parametrize("tag", (ExifTags.IFD.Exif, ExifTags.IFD.GPSInfo))
+    def test_missing_get_ifd_does_not_add_tag(self, tag: int) -> None:
+        exif = Image.Exif()
+        exif[271] = "Maker"
+        before = exif.tobytes()
+
+        # Reading a missing IFD must not cause tobytes() to add it
+        assert exif.get_ifd(tag) == {}
+        assert tag not in exif
+        assert exif.tobytes() == before
+
+    def test_deleted_ifd_after_get_ifd_not_restored(self) -> None:
+        with Image.open("Tests/images/flower.jpg") as im:
+            exif = im.getexif()
+        assert ExifTags.IFD.Exif in exif
+        exif.get_ifd(ExifTags.IFD.Exif)
+        del exif[ExifTags.IFD.Exif]
+
+        # Checking the deleted IFD must not write an empty IFD to tobytes()
+        assert exif.get_ifd(ExifTags.IFD.Exif) == {}
+        reloaded_exif = Image.Exif()
+        reloaded_exif.load(exif.tobytes())
+        assert ExifTags.IFD.Exif not in reloaded_exif
+
+    def test_get_ifd_from_dict(self) -> None:
+        exif = Image.Exif()
+        assert exif.get_ifd(ExifTags.IFD.Exif) == {}
+        exif[ExifTags.IFD.Exif] = {36864: b"0220"}
+        exif[ExifTags.IFD.GPSInfo] = {1: "N"}
+
+        assert exif.get_ifd(ExifTags.IFD.Exif) == {36864: b"0220"}
+        assert exif.get_ifd(ExifTags.IFD.GPSInfo) == {1: "N"}
+
+        exif.get_ifd(ExifTags.IFD.Exif)[ExifTags.IFD.Interop] = {1: "R98"}
+        assert exif.get_ifd(ExifTags.IFD.Interop) == {1: "R98"}
+
+        reloaded_exif = Image.Exif()
+        reloaded_exif.load(exif.tobytes())
+        assert reloaded_exif.get_ifd(ExifTags.IFD.Exif)[36864] == b"0220"
+        assert reloaded_exif.get_ifd(ExifTags.IFD.GPSInfo) == {1: "N"}
+        assert reloaded_exif.get_ifd(ExifTags.IFD.Interop) == {1: "R98"}
+
     @pytest.mark.parametrize("tag", (ExifTags.IFD.Interop, ExifTags.IFD.MakerNote))
     def test_get_ifd_missing_from_exif_ifd(self, tag: int) -> None:
         # Without an Exif IFD
