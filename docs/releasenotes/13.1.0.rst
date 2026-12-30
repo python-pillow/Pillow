@@ -97,14 +97,6 @@ Two new image processing operations are available in ImageOps.
 Other changes
 =============
 
-Use a grayscale image as its own alpha layer
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-:py:meth:`~PIL.Image.Image.putalpha` now accepts the image itself as the alpha
-layer for ``L`` and ``1`` images. The original pixel values are used for both
-channels of the resulting ``LA`` image. Invalid alpha arguments no longer leave
-the destination image partially modified.
-
 Repeated PNG transparency chunks
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
