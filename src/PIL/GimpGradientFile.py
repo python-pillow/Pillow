@@ -53,7 +53,7 @@ def linear(middle: float, pos: float) -> float:
 
 
 def curved(middle: float, pos: float) -> float:
-    return pos ** (log(0.5) / log(max(middle, EPSILON)))
+    return pos ** (log(0.5) / log(min(max(middle, EPSILON), 1.0 - EPSILON)))
 
 
 def sine(middle: float, pos: float) -> float:
@@ -96,13 +96,16 @@ class GradientFile:
         assert self.gradient is not None
         palette = bytearray()
 
+        if entries <= 0:
+            return bytes(palette), "RGBA"
+
         ix = 0
         x0, x1, xm, rgb0, rgb1, segment, cspace = self.gradient[ix]
 
         for i in range(entries):
-            x = i / (entries - 1)
+            x = i / (entries - 1) if entries > 1 else 0.0
 
-            while x1 < x:
+            while x1 < x and ix + 1 < len(self.gradient):
                 ix += 1
                 x0, x1, xm, rgb0, rgb1, segment, cspace = self.gradient[ix]
 
@@ -111,7 +114,8 @@ class GradientFile:
             if w < EPSILON:
                 scale = segment(0.5, 0.5)
             else:
-                scale = segment((xm - x0) / w, (x - x0) / w)
+                pos = min(max((x - x0) / w, 0.0), 1.0)
+                scale = segment((xm - x0) / w, pos)
 
             if cspace == 0:
                 rgb = tuple((rgb1[j] - rgb0[j]) * scale + rgb0[j] for j in range(3))

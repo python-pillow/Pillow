@@ -206,3 +206,24 @@ def test_load_1_3_via_imagepalette() -> None:
     # load returns raw palette information
     assert len(palette[0]) == 1024
     assert palette[1] == "RGBA"
+
+
+def test_curved_middle_at_bounds() -> None:
+    assert GimpGradientFile.curved(0.0, 0.5) == pytest.approx(0.97935, abs=1e-4)
+    assert GimpGradientFile.curved(1.0, 0.5) == 0.0
+    assert GimpGradientFile.curved(1.0, 1.0) == 1.0
+
+
+def test_getpalette_single_and_empty_entries() -> None:
+    assert get_colours(gradient(RED, BLUE, 0, 0), 1) == ["ff0000"]
+    assert get_colours(gradient(RED, BLUE, 0, 0), 0) == []
+
+
+@pytest.mark.parametrize("segment_type", [0, 1, 2, 3, 4, 5])
+def test_getpalette_segment_bounds_outside_unit_interval(segment_type: int) -> None:
+    fp = BytesIO(
+        b"GIMP Gradient\n1\n0.1 0.5 0.9 %s %s %d 0\n" % (RED, BLUE, segment_type)
+    )
+    colours = get_colours(fp, 5)
+    assert colours[0] == "ff0000"
+    assert colours[-1] == "0000ff"
