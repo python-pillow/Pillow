@@ -586,6 +586,7 @@ class ImageFileDirectory_v2(_IFDv2Base):
 
     _load_dispatch: dict[int, tuple[int, _LoaderFunc]] = {}
     _write_dispatch: dict[int, Callable[..., Any]] = {}
+    __offset_id = 0
 
     def __init__(
         self,
@@ -620,7 +621,9 @@ class ImageFileDirectory_v2(_IFDv2Base):
         """ Dictionary of tag types """
         self.reset()
         self._frame: tuple[int, bool] = 0, True
-        self._frame_tags: dict[tuple[int, int], tuple[int, int]] = {}
+        self._offset_id = ImageFileDirectory_v2.__offset_id
+        ImageFileDirectory_v2.__offset_id += 1
+        self._shared_offsets: dict[tuple[int, int, int], tuple[int, int]] = {}
         self._overlapping_offsets: set[int] = set()
         self.next = (
             self._unpack("Q", ifh[8:])[0]
@@ -640,6 +643,19 @@ class ImageFileDirectory_v2(_IFDv2Base):
     def legacy_api(self, value: bool) -> NoReturn:
         msg = "Not allowing setting of legacy api"
         raise Exception(msg)
+
+    def _copy(self, other: ImageFileDirectory_v2) -> None:
+        # This is based on 'other'
+        # e.g. from Image.Exif or ImageFileDirectory_v1
+        self._offset_id = other._offset_id
+        self._frame = other._frame
+        self._share(other)
+
+    def _share(self, other: ImageFileDirectory_v2) -> None:
+        # This is a child of 'other'
+        # e.g. from Image.Exif.get_ifd() or ImageFile.get_child_images()
+        self._shared_offsets = other._shared_offsets
+        self._overlapping_offsets = other._overlapping_offsets
 
     def reset(self) -> None:
         self._tags_v1: dict[int, Any] = {}  # will remain empty if legacy_api is false
@@ -672,12 +688,12 @@ class ImageFileDirectory_v2(_IFDv2Base):
     def _process_offsets(self) -> None:
         frame, update_overlaps = self._frame
         for tag, offset_size in self._tag_offsets.items():
-            self._frame_tags[frame, tag] = offset_size
+            self._shared_offsets[self._offset_id, frame, tag] = offset_size
         if not update_overlaps:
             return
 
         prev = None
-        for offset, size in sorted(self._frame_tags.values(), key=lambda item: item[1]):
+        for offset, size in sorted(self._shared_offsets.values()):
             if prev is not None:
                 prev_offset, prev_size = prev
                 # Data no larger than the IFD entry pointing to it can safely be shared
@@ -1209,6 +1225,7 @@ class ImageFileDirectory_v1(ImageFileDirectory_v2):
         ifd._tagdata = original._tagdata
         ifd._tag_offset_fp = original._tag_offset_fp
         ifd._tag_offsets = original._tag_offsets
+        ifd._copy(original)
         ifd.tagtype = original.tagtype
         ifd.next = original.next  # an indicator for multipage tiffs
         return ifd
@@ -1228,6 +1245,7 @@ class ImageFileDirectory_v1(ImageFileDirectory_v2):
         ifd._tagdata = dict(self._tagdata)
         ifd._tag_offset_fp = self._tag_offset_fp
         ifd._tag_offsets = self._tag_offsets
+        ifd._copy(self)
         ifd.tagtype = dict(self.tagtype)
         ifd._tags_v2 = dict(self._tags_v2)
         return ifd
