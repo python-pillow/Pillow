@@ -894,6 +894,8 @@ def test_variation_set_by_axes(font: ImageFont.FreeTypeFont) -> None:
         font.set_variation_by_axes([500, 50])
 
     font = ImageFont.truetype("Tests/fonts/AdobeVFPrototype.ttf", 36)
+    with pytest.raises(OverflowError):
+        font.set_variation_by_axes([2**100, 50])
     font.set_variation_by_axes([500, 50])
     _check_text(font, "Tests/images/variation_adobe_axes.png", 11.05)
 

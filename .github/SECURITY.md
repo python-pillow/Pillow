@@ -12,7 +12,8 @@ Pillow is released quarterly on January 2nd, April 1st, July 1st and October 15t
 Use the latest version of Pillow. Security fixes are not backported to earlier versions.
 
 Fixes for critical/high vulnerabilities are merged just prior to release. All other
-security fixes may be merged at any time between releases.
+security fixes may be merged at any time between releases. Pull requests for fixes
+merged before an advisory is published describe the change, not how to exploit it.
 
 ## Threat model
 

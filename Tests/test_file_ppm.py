@@ -104,13 +104,11 @@ def test_p4_save(tmp_path: Path) -> None:
         assert_image_equal_tofile(im, filename)
 
 
-def test_16bit_pgm_write(tmp_path: Path) -> None:
+@pytest.mark.parametrize("mode", ("I", "I;16", "I;16B"))
+def test_16bit_pgm_write(tmp_path: Path, mode: str) -> None:
     with Image.open("Tests/images/16_bit_binary.pgm") as im:
         filename = tmp_path / "temp.pgm"
-        im.save(filename, "PPM")
-        assert_image_equal_tofile(im, filename)
-
-        im.convert("I;16").save(filename, "PPM")
+        im.convert(mode).save(filename, "PPM")
         assert_image_equal_tofile(im, filename)
 
 
