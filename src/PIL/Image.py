@@ -1020,10 +1020,15 @@ class Image:
         """
         Verifies the contents of a file. For data read from a file, this
         method attempts to determine if the file is broken, without
-        actually decoding the image data.  If this method finds any
-        problems, it raises suitable exceptions.  If you need to load
+        actually decoding the image data. If this method finds any
+        problems, it raises suitable exceptions. If you need to load
         the image after using this method, you must reopen the image
         file.
+
+        :exception OSError: May be raised by a plugin.
+        :exception SyntaxError: May be raised by a plugin.
+        :exception RuntimeError: May be raised by a plugin if not called
+           immediately after :py:meth:`~PIL.Image.open`.
         """
         pass
 
@@ -2106,42 +2111,38 @@ class Image:
 
     def putalpha(self, alpha: Image | int) -> None:
         """
-        Adds or replaces the alpha layer in this image.  If the image
+        Adds or replaces the alpha layer in this image. If the image
         does not have an alpha layer, it's converted to "LA" or "RGBA".
-        The new layer must be either "L" or "1".
+        The new layer must be either "1" or "L".
 
-        :param alpha: The new alpha layer.  This can either be an "L" or "1"
+        :param alpha: The new alpha layer.  This can either be an "1" or "L"
            image having the same size as this image, or an integer.
         """
 
-        self._ensure_mutable()
-
-        if self.mode in ("RGB", "RGBX"):
-            # promote self to RGBA
-            self.im.setalpha()
-            self._mode = "RGBA"
-        elif self.mode not in ("LA", "PA", "RGBA"):
+        self.load()
+        if self.mode in {"RGB", "RGBX"}:
+            # promote to RGBA
+            im = self.im.copy()
+            im.setalpha()
+        elif self.mode not in {"LA", "PA", "RGBA"}:
             try:
                 # do things the hard way
                 mode = getmodebase(self.mode) + "A"
-                im = self.im.convert(mode)
-                if im.mode not in ("LA", "PA", "RGBA"):
+                if mode not in {"LA", "PA", "RGBA"}:
                     msg = "alpha channel could not be added"
                     raise ValueError(msg)  # sanity check
-                self.im = im
-                self._mode = self.im.mode
+                im = self.im.convert(mode)
             except KeyError as e:
                 msg = "illegal image mode"
                 raise ValueError(msg) from e
-
-        if self.mode in ("LA", "PA"):
-            band = 1
         else:
-            band = 3
+            im = self.im.copy()
+
+        band = 1 if im.mode in {"LA", "PA"} else 3
 
         if isinstance(alpha, Image):
             # alpha layer
-            if alpha.mode not in ("1", "L"):
+            if alpha.mode not in {"1", "L"}:
                 msg = "illegal image mode"
                 raise ValueError(msg)
             alpha.load()
@@ -2150,14 +2151,16 @@ class Image:
         else:
             # constant alpha
             try:
-                self.im.fillband(band, alpha)
+                im.fillband(band, alpha)
             except (AttributeError, ValueError):
                 # do things the hard way
                 alpha = new("L", self.size, alpha)
-            else:
-                return
 
-        self.im.putband(alpha.im, band)
+        if isinstance(alpha, Image):
+            im.putband(alpha.im, band)
+        self.im = im
+        self.readonly = 0
+        self._mode = self.im.mode
 
     def putdata(
         self,

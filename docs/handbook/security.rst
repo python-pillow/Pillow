@@ -215,7 +215,8 @@ passing files to Pillow; if EPS must be supported, run Ghostscript in a fully
 isolated sandbox with no network and no sensitive mounts. Pillow does not
 provide a stable public API for unregistering individual format plugins, so do
 not rely on mutating internal registries such as ``Image.OPEN`` as a security
-control.
+control. Ghostscript use in identified EPS images can be prevented with
+``EpsImagePlugin.gs_binary = False``, raising an error when loading.
 
 
 **E-3 — ImageMath.unsafe_eval() code injection**
