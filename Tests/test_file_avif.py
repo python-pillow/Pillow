@@ -820,7 +820,7 @@ class TestAvifAnimation:
                     ):
                         im.save(BytesIO(), "AVIF", save_all=True, duration=[100])
                     assert im.tell() == 1
-        
+
         def test_seeking(self, tmp_path: Path) -> None:
         """
         Create an animated AVIF file, and then try seeking through frames in
