@@ -228,6 +228,26 @@ class TestImagingPaste:
             ],
         )
 
+    @pytest.mark.parametrize("mode", ["I;16", "I;16B"])
+    @pytest.mark.parametrize("dst, src, alpha", [(255, 256, 128), (0, 65535, 255)])
+    def test_mask_L_I16_rounding(
+        self, mode: str, dst: int, src: int, alpha: int
+    ) -> None:
+        mask = Image.new("L", (1, 1), alpha)
+        for source in (src, Image.new(mode, mask.size, src)):
+            im = Image.new(mode, mask.size, dst)
+            im.paste(source, mask)
+            assert im.getpixel((0, 0)) == src
+
+    @pytest.mark.parametrize("mask_mode", ["LA", "RGBA", "RGBa"])
+    def test_unsupported_mask_I16(self, mask_mode: str) -> None:
+        im = Image.new("I;16", (1, 1))
+        mask = Image.new(mask_mode, im.size)
+        with pytest.raises(ValueError, match="bad transparency mask"):
+            im.paste(im.copy(), mask)
+        with pytest.raises(ValueError, match="bad transparency mask"):
+            im.paste(0, mask)
+
     @pytest.mark.parametrize("mode", ["RGBA", "RGB", "L"])
     def test_image_mask_LA(self, mode: str) -> None:
         im = Image.new(mode, (200, 200), "white")
@@ -324,6 +344,14 @@ class TestImagingPaste:
                 (50, 60, 70, 80),
             ],
         )
+
+    @pytest.mark.parametrize("mode", ["I;16", "I;16L", "I;16B", "I;16N"])
+    @pytest.mark.parametrize("masked", [False, True])
+    def test_color_I16_byte_order(self, mode: str, masked: bool) -> None:
+        im = Image.new(mode, (1, 1))
+        mask = Image.new("1", im.size, 1) if masked else None
+        im.paste(0x1234, (0, 0, 1, 1), mask)
+        assert im.getpixel((0, 0)) == 0x1234
 
     def test_color_mask_1_I16(self) -> None:
         im = Image.new("I;16", (200, 200), 50)

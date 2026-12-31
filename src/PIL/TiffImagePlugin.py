@@ -194,6 +194,7 @@ OPEN_INFO = {
     (MM, 1, (1,), 2, (8,), ()): ("L", "L;R"),
     (II, 1, (1,), 1, (12,), ()): ("I;16", "I;12"),
     (II, 0, (1,), 1, (16,), ()): ("I;16", "I;16"),
+    (MM, 0, (1,), 1, (16,), ()): ("I;16B", "I;16B"),
     (II, 1, (1,), 1, (16,), ()): ("I;16", "I;16"),
     (MM, 1, (1,), 1, (16,), ()): ("I;16B", "I;16B"),
     (II, 1, (1,), 2, (16,), ()): ("I;16", "I;16R"),
@@ -686,13 +687,15 @@ class ImageFileDirectory_v2(_IFDv2Base):
             if offset + size > fp_length:
                 warnings.warn(f"Tag data larger than file. Skipping tag {tag}")
                 return b""
-            for frame, tag_offsets in self._frame_tag_offsets.items():
-                for next_tag, next_offset in tag_offsets.items():
-                    if frame == self._frame and next_tag == tag:
-                        continue
-                    if next_offset >= offset and next_offset - offset < size:
-                        warnings.warn(f"Overlapping tag data. Skipping tag {tag}")
-                        return b""
+            # Data no larger than the IFD entry pointing to it can safely be shared
+            if size > (20 if self._bigtiff else 12):
+                for frame, tag_offsets in self._frame_tag_offsets.items():
+                    for next_tag, next_offset in tag_offsets.items():
+                        if frame == self._frame and next_tag == tag:
+                            continue
+                        if next_offset >= offset and next_offset - offset < size:
+                            warnings.warn(f"Overlapping tag data. Skipping tag {tag}")
+                            return b""
             fp.seek(offset)
             data = ImageFile._safe_read(fp, size)
             if len(data) != size:
