@@ -1673,10 +1673,10 @@ class Image:
                 return element.text
             return value
 
-        if "xmp" not in self.info:
-            return {}
-        root = ElementTree.fromstring(self.info["xmp"].rstrip(b"\x00 "))
-        return {get_name(root.tag): get_value(root)}
+        if xmp := self.info.get("xmp", b"").rstrip(b"\x00 "):
+            root = ElementTree.fromstring(xmp)
+            return {get_name(root.tag): get_value(root)}
+        return {}
 
     def getexif(self) -> Exif:
         """
@@ -2115,12 +2115,16 @@ class Image:
         does not have an alpha layer, it's converted to "LA" or "RGBA".
         The new layer must be either "1" or "L".
 
-        :param alpha: The new alpha layer.  This can either be an "L" or "1"
+        :param alpha: The new alpha layer.  This can either be an "1" or "L"
            image having the same size as this image, or an integer.
         """
 
         self.load()
-        if self.mode not in {"LA", "PA", "RGBA"}:
+        if self.mode in {"RGB", "RGBX"}:
+            # promote to RGBA
+            im = self.im.copy()
+            im.setalpha()
+        elif self.mode not in {"LA", "PA", "RGBA"}:
             try:
                 # do things the hard way
                 mode = getmodebase(self.mode) + "A"
@@ -2133,9 +2137,6 @@ class Image:
                 raise ValueError(msg) from e
         else:
             im = self.im.copy()
-            if self.mode in {"RGB", "RGBX"}:
-                # promote to RGBA
-                im.setalpha()
 
         band = 1 if im.mode in {"LA", "PA"} else 3
 
@@ -4215,7 +4216,9 @@ class Exif(_ExifBase):
         else:
             from . import TiffImagePlugin
 
+            assert self._info is not None
             info = TiffImagePlugin.ImageFileDirectory_v2(self.head, group=group)
+            info._share(self._info)
             info.load(self.fp)
             return info
 
@@ -4290,8 +4293,7 @@ class Exif(_ExifBase):
         self.load_from_fp(fp, tag_v2._offset)
 
         assert self._info is not None
-        self._info._frame = tag_v2._frame
-        self._info._frame_tag_offsets = tag_v2._frame_tag_offsets
+        self._info._copy(tag_v2)
 
     def _get_merged_dict(self) -> dict[int, Any]:
         merged_dict = dict(self)
@@ -4461,7 +4463,7 @@ class Exif(_ExifBase):
         for tag in (ExifTags.IFD.Exif, ExifTags.IFD.GPSInfo):
             if tag in self:
                 self._hidden_data[tag] = self[tag]
-                del self[tag]
+                del self._data[tag]
 
     def __str__(self) -> str:
         if self._info is not None:
