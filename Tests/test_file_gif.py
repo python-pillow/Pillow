@@ -1392,6 +1392,34 @@ def test_rgba_palette_transparency(tmp_path: Path) -> None:
         assert reloaded.convert("RGBA").getchannel("A").tobytes() == b"\x00\xff\x00\xff"
 
 
+@pytest.mark.parametrize("save_all", (False, True))
+def test_rgba_palette_explicit_transparency(tmp_path: Path, save_all: bool) -> None:
+    im = Image.new("P", (4, 1))
+    im.putpalette(
+        (255, 0, 0, 255) + (0, 255, 0, 0) + (0, 0, 255, 128) + (9, 9, 9, 0), "RGBA"
+    )
+    im.putdata((0, 1, 2, 3))
+
+    out = tmp_path / "temp.gif"
+    im.save(
+        out,
+        save_all=save_all,
+        append_images=[im.rotate(180)],
+        disposal=2,
+        transparency=3,
+    )
+
+    with Image.open(out) as reloaded:
+        assert reloaded.convert("RGBA").getchannel("A").tobytes() == b"\xff\xff\xff\x00"
+
+        if save_all:
+            reloaded.seek(1)
+            assert (
+                reloaded.convert("RGBA").getchannel("A").tobytes()
+                == b"\x00\xff\xff\xff"
+            )
+
+
 def test_png_palette_transparency(tmp_path: Path) -> None:
     out = tmp_path / "temp.gif"
     with Image.open("Tests/images/pil123p.png") as im:
