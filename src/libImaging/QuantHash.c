@@ -19,7 +19,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <math.h>
 
 #include "QuantHash.h"
 
@@ -65,23 +64,26 @@ hashtable_new(HashFunc hf, HashCmpFunc cf) {
     return h;
 }
 
+static int
+_isPrime(uint32_t n) {
+    uint32_t t;
+    if (n < 2) {
+        return 0;
+    }
+    if (n % 2 == 0) {
+        return n == 2;
+    }
+    for (t = 3; (uint64_t)t * t <= n; t += 2) {
+        if (n % t == 0) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 static uint32_t
 _findPrime(uint32_t start, int dir) {
-    static int unit[] = {0, 1, 0, 1, 0, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0};
-    uint32_t t;
-    while (start > 1) {
-        if (!unit[start & 0x0f]) {
-            start += dir;
-            continue;
-        }
-        for (t = 2; t < sqrt((double)start); t++) {
-            if (!start % t) {
-                break;
-            }
-        }
-        if (t >= sqrt((double)start)) {
-            break;
-        }
+    while (start > 1 && !_isPrime(start)) {
         start += dir;
     }
     return start;

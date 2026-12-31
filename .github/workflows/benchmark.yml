@@ -88,7 +88,7 @@ jobs:
         GHA_LIBWEBP_CACHE_HIT: ${{ steps.cache-libwebp.outputs.cache-hit }}
 
     - name: Run CodSpeed benchmarks
-      uses: CodSpeedHQ/action@v5.6.0
+      uses: CodSpeedHQ/action@v5.8.0
       with:
         mode: simulation
         run: |

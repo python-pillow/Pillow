@@ -432,7 +432,7 @@ def test_seek() -> None:
     with Image.open("Tests/images/dispose_none.gif") as img:
         assert isinstance(img, GifImagePlugin.GifImageFile)
         frame_count = 0
-        with pytest.raises(EOFError):
+        with pytest.raises(EOFError, match="no more images in GIF file"):
             while True:
                 frame_count += 1
                 img.seek(img.tell() + 1)
@@ -461,6 +461,22 @@ def test_seek_rewind() -> None:
         with Image.open("Tests/images/iss634.gif") as expected:
             expected.seek(1)
             assert_image_equal(im, expected)
+
+
+def test_seek_after_putalpha() -> None:
+    mask = Image.new("L", (100, 100), 128)
+    with Image.open("Tests/images/dispose_none.gif") as im:
+        expected = ImageSequence.all_frames(im)
+        for frame in expected:
+            frame.putalpha(mask)
+    with Image.open("Tests/images/dispose_none.gif") as im:
+        for i, frame in enumerate(ImageSequence.Iterator(im)):
+            frame.putalpha(mask)
+
+            bbox = (67, 0, 100, 30)
+            assert_image_equal(
+                frame.crop(bbox).convert("RGBA"), expected[i].crop(bbox).convert("RGBA")
+            )
 
 
 @pytest.mark.parametrize(
@@ -820,6 +836,21 @@ def test_dispose2_without_transparency(tmp_path: Path) -> None:
     with Image.open(out) as reloaded:
         reloaded.seek(1)
         assert reloaded.tile[0].extents == (0, 0, 100, 100)
+
+
+def test_no_duplicate_header() -> None:
+    out = BytesIO()
+    im = Image.new("L", (1, 2))
+    im.putpixel((0, 0), 1)
+    im.save(
+        out,
+        "GIF",
+        save_all=True,
+        append_images=[Image.new("L", (1, 2))],
+        transparency=0,
+        disposal=2,
+    )
+    assert out.getvalue().count(b"GIF89a") == 1
 
 
 def test_transparency_in_second_frame(tmp_path: Path) -> None:
@@ -1189,16 +1220,21 @@ def test_version(tmp_path: Path) -> None:
             assert reread.info["version"] == version
 
     # Test that GIF87a is used by default
-    im = Image.new("L", (100, 100), "#000")
+    im = Image.new("L", (100, 100))
     assert_version_after_save(im, b"GIF87a")
 
     # Test setting the version to 89a
-    im = Image.new("L", (100, 100), "#000")
-    im.info["version"] = b"89a"
+    im = Image.new("L", (100, 100))
+    im.info["version"] = b"GIF89a"
     assert_version_after_save(im, b"GIF89a")
 
     # Test that adding a GIF89a feature changes the version
-    im.info["transparency"] = 1
+    im = Image.new("L", (100, 100))
+    im.info["transparency"] = 0
+    assert_version_after_save(im, b"GIF89a")
+
+    im = Image.new("L", (100, 100))
+    im.info["disposal"] = 1
     assert_version_after_save(im, b"GIF89a")
 
     # Test that a GIF87a image is also saved in that format
@@ -1207,7 +1243,19 @@ def test_version(tmp_path: Path) -> None:
 
         # Test that a GIF89a image is also saved in that format
         im.info["version"] = b"GIF89a"
-        assert_version_after_save(im, b"GIF87a")
+        assert_version_after_save(im, b"GIF89a")
+
+
+def test_gif89a_header_at_offset() -> None:
+    out = BytesIO()
+    prefix = b"prefix"
+    out.write(prefix)
+
+    im = Image.new("L", (1, 1))
+    im.save(out, "GIF", append_images=[Image.new("L", (1, 1), 255)], duration=[0, 100])
+
+    assert out.getvalue().startswith(prefix + b"GIF89a")
+    assert out.tell() == len(out.getvalue())
 
 
 def test_append_images(tmp_path: Path) -> None:
@@ -1526,6 +1574,16 @@ def test_extents(
         im.seek(1)
         assert im.size == (150, 150)
         assert im.im.size == (150, 150)
+
+
+def test_extents_transparency() -> None:
+    with Image.open("Tests/images/test_extents_transparency.gif") as im:
+        im.seek(1)
+
+        # Neither frame covers this corner of the expanded image
+        # Assert that it is transparent
+        assert im.mode == "RGBA"
+        assert im.getchannel("A").getpixel((im.width - 1, 0)) == 0
 
 
 def test_missing_background() -> None:

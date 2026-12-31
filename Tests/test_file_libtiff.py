@@ -5,7 +5,9 @@ import io
 import itertools
 import os
 import re
+import struct
 import sys
+import zlib
 from typing import NamedTuple
 
 import pytest
@@ -192,7 +194,7 @@ class TestFileLibTiff(LibTiffTestCase):
         for tag, value in itertools.chain(reloaded.items(), original.items()):
             if tag not in ignored:
                 val = original[tag]
-                if tag.endswith("Resolution"):
+                if tag in {"XResolution", "YResolution"}:
                     if legacy_api:
                         assert val[0][0] / val[0][1] == (
                             4294967295 / 113653537
@@ -454,6 +456,18 @@ class TestFileLibTiff(LibTiffTestCase):
             assert isinstance(reloaded, TiffImagePlugin.TiffImageFile)
             assert reloaded.tag_v2[50740] == b"private"
             assert reloaded.tag_v2[50829] == (0, 0, 1, 1)
+
+    def test_documentname(self, tmp_path: Path) -> None:
+        # DocumentName is read by libtiff as a string, regardless of the tag type
+        ifd = TiffImagePlugin.ImageFileDirectory_v2()
+        ifd[269] = 1
+        ifd.tagtype[269] = TiffTags.LONG
+
+        im = Image.new("L", (1, 1))
+        with pytest.raises(
+            ValueError, match="Tag value does not match libtiff field definition"
+        ):
+            im.save(tmp_path / "temp2.tif", tiffinfo=ifd, compression="tiff_lzw")
 
     def test_transferfunction_not_saved(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
@@ -781,7 +795,7 @@ class TestFileLibTiff(LibTiffTestCase):
         fn = im.fp.fileno()
 
         os.fstat(fn)
-        im.load()  # this should close it.
+        im.close()  # this should close it.
         with pytest.raises(OSError):
             os.fstat(fn)
         im = None  # this should force even more closed.
@@ -983,6 +997,17 @@ class TestFileLibTiff(LibTiffTestCase):
             assert isinstance(reloaded, TiffImagePlugin.TiffImageFile)
             assert reloaded.tag_v2[34665] == 125456
 
+    def test_exif_ifd_dict(self) -> None:
+        out = io.BytesIO()
+        exif_ifd_dict = {34855: (400, 0)}
+        with Image.open("Tests/images/tiff_adobe_deflate.tif") as im:
+            assert isinstance(im, TiffImagePlugin.TiffImageFile)
+            im.save(out, "TIFF", tiffinfo={34665: exif_ifd_dict})
+
+        with Image.open(out) as reloaded:
+            assert isinstance(reloaded, TiffImagePlugin.TiffImageFile)
+            assert reloaded.getexif().get_ifd(34665) == exif_ifd_dict
+
     def test_crashing_metadata(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
@@ -1119,7 +1144,9 @@ class TestFileLibTiff(LibTiffTestCase):
         with Image.open(filename) as im:
             assert im.mode == "RGB"
             assert im.size == (256, 256)
-            assert im.tile == [("libtiff", (0, 0, 256, 256), 0, ("RGB", False, 5122))]
+            assert im.tile == [
+                ("libtiff", (0, 0, 256, 256), 0, ("RGB", False, 5122, 0, 0))
+            ]
             im.load()
 
             assert_image_equal_tofile(im, "Tests/images/pil168.png")
@@ -1129,7 +1156,8 @@ class TestFileLibTiff(LibTiffTestCase):
         with Image.open("Tests/images/copyleft.tiff") as im:
             assert im.mode == "RGB"
 
-            assert_image_equal_tofile(im, "Tests/images/copyleft.png", mode="RGB")
+            with Image.open("Tests/images/copyleft.png") as im2:
+                assert_image_equal(im, im2.convert("RGB"))
 
     def test_sampleformat_write(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
@@ -1342,7 +1370,7 @@ class TestFileLibTiff(LibTiffTestCase):
                 "tiff_wrong_bits_per_sample_3.tiff",
                 "RGBA",
                 (512, 256),
-                [("libtiff", (0, 0, 512, 256), 0, ("RGBA", False, 48782))],
+                [("libtiff", (0, 0, 512, 256), 0, ("RGBA", False, 48782, 0, 0))],
             ),
         ],
     )
@@ -1480,7 +1508,7 @@ class TestFileLibTiff(LibTiffTestCase):
         monkeypatch.setattr(TiffImagePlugin, "READ_LIBTIFF", True)
         with Image.open("Tests/images/tiff_overflow_rows_per_strip.tif") as im:
             # Assert that the error code is IMAGING_CODEC_MEMORY
-            with pytest.raises(OSError, match="decoder error -9"):
+            with pytest.raises(OSError, match="out of memory when reading image file"):
                 im.load()
 
     def test_rgba_rows_per_strip_greater_than_height(self) -> None:
@@ -1554,6 +1582,44 @@ class TestFileLibTiff(LibTiffTestCase):
         # the end of its buffer
         with pytest.raises(SyntaxError, match="unknown pixel mode"):
             TiffImagePlugin.TiffImageFile(io.BytesIO(base64.b64decode(data)))
+
+    def test_tile_decompression_bomb(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        infile = "Tests/images/tiff_16bit_RGB.tiff"
+
+        monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 256 * 256 - 1)
+        with pytest.warns(Image.DecompressionBombWarning):
+            with Image.open(infile) as im:
+                assert_image_equal_tofile(im, "Tests/images/tiff_16bit_RGB_target.png")
+
+        monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 128 * 256 - 1)
+        with pytest.raises(Image.DecompressionBombError):
+            Image.open(infile)
+
+    @pytest.mark.parametrize(
+        "tag", (TiffImagePlugin.TILEWIDTH, TiffImagePlugin.TILELENGTH)
+    )
+    def test_missing_tile_dimension(self, tag: int) -> None:
+        # If only one tile dimension is present,
+        # libtiff takes the other from ImageWidth or RowsPerStrip
+        data = zlib.compress(bytes(16 * 16))
+
+        ifd = TiffImagePlugin.ImageFileDirectory_v2()
+        ifd[TiffImagePlugin.IMAGEWIDTH] = 16
+        ifd[TiffImagePlugin.IMAGELENGTH] = 16
+        ifd[TiffImagePlugin.BITSPERSAMPLE] = 8
+        ifd[TiffImagePlugin.COMPRESSION] = 8  # Deflate
+        ifd[TiffImagePlugin.PHOTOMETRIC_INTERPRETATION] = 1  # BlackIsZero
+        ifd[TiffImagePlugin.STRIPOFFSETS] = 0  # Updated by tobytes()
+        ifd[TiffImagePlugin.ROWSPERSTRIP] = 16
+        ifd[TiffImagePlugin.STRIPBYTECOUNTS] = len(data)
+        ifd[tag] = 16
+
+        b = io.BytesIO()
+        ifd.save(b)
+        b.write(data)
+        with Image.open(b) as im:
+            with pytest.raises(OSError, match="broken data stream"):
+                im.load()
 
     @pytest.mark.parametrize("compression", ("tiff_adobe_deflate", "jpeg"))
     def test_save_multistrip(self, compression: str, tmp_path: Path) -> None:
@@ -1637,3 +1703,32 @@ class TestFileLibTiff(LibTiffTestCase):
 
             ims = im.get_child_images()
         assert len(ims) == 1
+
+    @pytest.mark.parametrize("tiled", (True, False))
+    @pytest.mark.parametrize("padding", (0, 5000))
+    def test_shared_data(self, tiled: bool, padding: int) -> None:
+        # 100 blank strips or tiles, all using the same data
+        blank_count = 100
+        data = zlib.compress(bytes(256)) + bytes(padding)
+        tags = {256: 16, 257: 16 * blank_count, 258: 8, 259: 8, 262: 1, 277: 1}
+        tags.update({322: 16, 323: 16} if tiled else {278: 16})
+
+        offsets = 14 + 12 * (len(tags) + 2)
+        byte_counts = offsets + 4 * blank_count
+        tags[324 if tiled else 273] = offsets
+        tags[325 if tiled else 279] = byte_counts
+
+        contents = b"II*\x00" + struct.pack("<LH", 8, len(tags))
+        for tag, value in sorted(tags.items()):
+            length = blank_count if value in {offsets, byte_counts} else 1
+            contents += struct.pack("<HHLL", tag, 4, length, value)
+        contents += struct.pack("<L", 0)
+        contents += struct.pack("<L", byte_counts + 4 * blank_count) * blank_count
+        contents += struct.pack("<L", len(data)) * blank_count + data
+
+        with Image.open(io.BytesIO(contents)) as im:
+            if padding:
+                with pytest.raises(OSError, match="broken data stream"):
+                    im.load()
+            else:
+                assert im.getextrema() == (0, 0)

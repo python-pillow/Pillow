@@ -1,9 +1,14 @@
 Security
 ========
 
-Pillow's primary attack surface is **parsing untrusted image data**. This page
-documents the threat model for developers integrating Pillow into applications
-that handle images from untrusted sources, along with recommended mitigations.
+Pillow's primary attack surface is **parsing untrusted image data**.
+
+Pillow is released quarterly on January 2nd, April 1st, July 1st and October
+15th. Use the latest version of Pillow. Security fixes are not backported to
+earlier versions.
+
+Fixes for critical/high vulnerabilities are merged just prior to release. All
+other security fixes may be merged at any time between releases.
 
 To report a vulnerability see :ref:`security-reporting`.
 
@@ -66,8 +71,10 @@ Tampering
 
 **T-1 — Malicious metadata propagation**
 
-Pillow preserves EXIF, XMP, IPTC, ICC profiles, and comments when
-round-tripping images. Applications that store or render metadata without
+Pillow reads EXIF, XMP, IPTC, ICC profiles, comments and text chunks from
+images, and some of this metadata is written again when re-saving, depending on
+the format and save options (for example, PNG and TIFF keep ICC profiles, and JPEG
+keeps comments). Applications that store or render metadata without
 sanitisation are vulnerable to second-order injection (SQLi, XSS, command
 injection).
 
@@ -77,8 +84,8 @@ or rendering; strip metadata when it is not required.
 
 **T-2 — Covert data channel (steganography)**
 
-Pillow does not remove hidden data (JPEG comments, PNG text chunks) when
-re-saving. An attacker can embed data that survives the
+Pillow does not guarantee that hidden data is removed when re-saving. Depending
+on the format and save options, data such as JPEG comments can survive the
 encode-decode cycle invisibly.
 
 *Mitigations:* to guarantee a clean output when saving, create a new image instance via
@@ -199,7 +206,7 @@ container).
 
 **E-2 — Ghostscript exploitation via EPS (RCE)**
 
-Opening an EPS file invokes the system Ghostscript binary (``gs``) via
+Loading an EPS image invokes the system Ghostscript binary (``gs``) via
 ``subprocess``. Ghostscript has a long history of sandbox-escape CVEs
 permitting arbitrary code execution from malicious PostScript.
 
@@ -208,7 +215,8 @@ passing files to Pillow; if EPS must be supported, run Ghostscript in a fully
 isolated sandbox with no network and no sensitive mounts. Pillow does not
 provide a stable public API for unregistering individual format plugins, so do
 not rely on mutating internal registries such as ``Image.OPEN`` as a security
-control.
+control. Ghostscript use in identified EPS images can be prevented with
+``EpsImagePlugin.gs_binary = False``, raising an error when loading.
 
 
 **E-3 — ImageMath.unsafe_eval() code injection**
@@ -259,7 +267,7 @@ The following mitigations are listed in priority order.
    uploads to publicly served images.
 8. **Sanitise all metadata** returned by Pillow before using it downstream.
 9. **Pin dependencies with hash verification** — use
-   ``pip install --require-hashes`` and lockfiles.
+   ``python3 -m pip install --require-hashes`` and lockfiles.
 10. **Log and alert** on ``Image.DecompressionBombWarning``,
     ``Image.DecompressionBombError``, ``PIL.UnidentifiedImageError``,
     and all exceptions from ``Image.open()``.
@@ -271,10 +279,6 @@ Reporting a vulnerability
 
 To report sensitive vulnerability information, report it `privately on GitHub
 <https://github.com/python-pillow/Pillow/security/advisories/new>`_.
-
-If you cannot use GitHub, use the `Tidelift security contact
-<https://tidelift.com/docs/security>`_. Tidelift will coordinate the fix and
-disclosure.
 
 **Do not report sensitive vulnerability information in public.**
 
@@ -323,10 +327,10 @@ What to include and how to structure a vulnerability report
   collapsed section using ``<details></details>`` for better readability.
 
 * Ensure that your issue is reproducible in ``main``. We only
-  support the latest version. The one exception -- if your issue is
-  exploitable in the latest public release, but not in ``main``, and the
-  pull request does not mention a security implication this may be an
-  unknown security issue that was inadvertently fixed.
+  support the latest version. The one exception is if your issue is
+  exploitable in the latest public release but not in ``main``, and the pull
+  request that fixed it does not mention a security implication. Then it may be
+  an unknown security issue that was inadvertently fixed, so please report it.
 
 * Demonstrating a memory overflow is enough. Do not weaponize
   the reproducer to do remote code execution.

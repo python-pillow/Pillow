@@ -126,8 +126,14 @@ ImagingRankFilter(Imaging im, int size, int rank) {
     ImagingSectionCookie cookie;
     int margin, size2;
 
-    if (!im || im->bands != 1) {
-        return (Imaging)ImagingError_ModeError();
+    if (!im) {
+        return (Imaging)ImagingError_ValueError(NULL);
+    }
+
+    if (im->bands != 1 || im->mode == IMAGING_MODE_P) {
+        return (Imaging)ImagingError_ModeError(
+            "only modes 1, L, I, F or I;16 variants supported"
+        );
     }
 
     if (!(size & 1)) {
@@ -187,7 +193,7 @@ ImagingRankFilter(Imaging im, int size, int rank) {
     } else {
         /* safety net (we shouldn't end up here) */
         ImagingDelete(imOut);
-        return (Imaging)ImagingError_ModeError();
+        return (Imaging)ImagingError_ModeError("mode not supported");
     }
 
     ImagingCopyPalette(imOut, im);

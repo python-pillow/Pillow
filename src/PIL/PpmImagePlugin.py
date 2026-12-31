@@ -18,6 +18,7 @@ from __future__ import annotations
 __lazy_modules__ = {"PIL._binary", "math"}
 
 import math
+import re
 
 from . import Image, ImageFile
 from ._binary import i16be as i16
@@ -32,6 +33,7 @@ if TYPE_CHECKING:
 # --------------------------------------------------------------------
 
 b_whitespace = b"\x20\x09\x0a\x0b\x0c\x0d"
+comment_end = re.compile(rb"[\r\n]")
 
 MODES = {
     # standard
@@ -173,10 +175,9 @@ class PpmPlainDecoder(ImageFile.PyDecoder):
         return self.fd.read(ImageFile.SAFEBLOCK)
 
     def _find_comment_end(self, block: bytes, start: int = 0) -> int:
-        a = block.find(b"\n", start)
-        b = block.find(b"\r", start)
-        # lowest nonnegative index (or -1)
-        return max(a, b) if -1 in {a, b} else min(a, b)
+        # Stop at the first line ending
+        m = comment_end.search(block, start)
+        return m.start() if m else -1  # lowest nonnegative index (or -1)
 
     def _ignore_comments(self, block: bytes) -> bytes:
         if self._comment_spans:
@@ -185,8 +186,8 @@ class PpmPlainDecoder(ImageFile.PyDecoder):
                 comment_end = self._find_comment_end(block)
                 if comment_end != -1:
                     # Comment ends in this block
-                    # Delete tail of comment
-                    block = block[comment_end + 1 :]
+                    # Delete tail of comment, but leaving the line ending
+                    block = block[comment_end:]
                     break
                 else:
                     # Comment spans whole block
@@ -195,22 +196,25 @@ class PpmPlainDecoder(ImageFile.PyDecoder):
 
         # Search for any further comments
         self._comment_spans = False
+        data: list[bytes] = []
+        data_start = 0
         while True:
-            comment_start = block.find(b"#")
+            comment_start = block.find(b"#", data_start)
             if comment_start == -1:
                 # No comment found
+                data.append(block[data_start:])
                 break
+            data.append(block[data_start:comment_start])
             comment_end = self._find_comment_end(block, comment_start)
             if comment_end != -1:
                 # Comment ends in this block
-                # Delete comment
-                block = block[:comment_start] + block[comment_end + 1 :]
+                # Skip comment, apart from the line ending
+                data_start = comment_end
             else:
                 # Comment continues to next block(s)
-                block = block[:comment_start]
                 self._comment_spans = True
                 break
-        return block
+        return b"".join(data)
 
     def _decode_bitonal(self) -> bytearray:
         """
@@ -233,7 +237,7 @@ class PpmPlainDecoder(ImageFile.PyDecoder):
                 if token not in (48, 49):
                     msg = b"Invalid token for this mode: %s" % bytes([token])
                     raise ValueError(msg)
-            data = (data + tokens)[:total_bytes]
+            data += tokens[: total_bytes - len(data)]
         invert = bytes.maketrans(b"01", b"\xff\x00")
         return data.translate(invert)
 
@@ -339,9 +343,9 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
         rawmode, head = "1;I", b"P4"
     elif im.mode == "L":
         rawmode, head = "L", b"P5"
-    elif im.mode in ("I", "I;16"):
+    elif im.mode in {"I", "I;16", "I;16B"}:
         rawmode, head = "I;16B", b"P5"
-    elif im.mode in ("RGB", "RGBA"):
+    elif im.mode in {"RGB", "RGBA"}:
         rawmode, head = "RGB", b"P6"
     elif im.mode == "F":
         rawmode, head = "F;32F", b"Pf"

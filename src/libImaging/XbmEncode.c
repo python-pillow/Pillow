@@ -24,7 +24,7 @@ ImagingXbmEncode(Imaging im, ImagingCodecState state, UINT8 *buf, int bytes) {
 
     if (!state->state) {
         /* 8 pixels are stored in no more than 6 bytes */
-        state->bytes = 6 * (state->xsize + 7) / 8;
+        state->bytes = (state->xsize + 7) / 8 * 6;
 
         state->state = 1;
     }

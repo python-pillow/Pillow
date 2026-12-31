@@ -70,7 +70,7 @@ def read_32(
     if length == sizesq * 3:
         # uncompressed ("RGBRGBGB")
         indata = fobj.read(length)
-        im = Image.frombuffer("RGB", pixel_size, indata, "raw", "RGB", 0, 1)
+        im = Image.frombuffer("RGB", pixel_size, indata)
     else:
         # decode image
         im = Image.new("RGB", pixel_size, None)
@@ -95,7 +95,7 @@ def read_32(
             if bytesleft != 0:
                 msg = f"Error reading channel [{repr(bytesleft)} left]"
                 raise SyntaxError(msg)
-            band = Image.frombuffer("L", pixel_size, b"".join(data), "raw", "L", 0, 1)
+            band = Image.frombuffer("L", pixel_size, b"".join(data))
             im.im.putband(band.im, band_ix)
     return {"RGB": im}
 
@@ -108,7 +108,7 @@ def read_mk(
     fobj.seek(start)
     pixel_size = (size[0] * size[2], size[1] * size[2])
     sizesq = pixel_size[0] * pixel_size[1]
-    band = Image.frombuffer("L", pixel_size, fobj.read(sizesq), "raw", "L", 0, 1)
+    band = Image.frombuffer("L", pixel_size, fobj.read(sizesq))
     return {"A": band}
 
 
@@ -137,7 +137,7 @@ def read_png_or_jpeg2000(
             raise ValueError(msg)
         # j2k, jpc or j2c
         fobj.seek(start)
-        jp2kstream = fobj.read(length)
+        jp2kstream = ImageFile._safe_read(fobj, length)
         f = io.BytesIO(jp2kstream)
         im = Jpeg2KImagePlugin.Jpeg2KImageFile(f)
         Image._decompression_bomb_check(im.size)
@@ -191,7 +191,7 @@ class IcnsFile:
         i = HEADERSIZE
         while i < filesize:
             sig, blocksize = nextheader(fobj)
-            if blocksize <= 0:
+            if blocksize < HEADERSIZE:
                 msg = "invalid block header"
                 raise SyntaxError(msg)
             i += HEADERSIZE
@@ -238,8 +238,7 @@ class IcnsFile:
             size = (size[0], size[1], 1)
         channels = self.dataforsize(size)
 
-        im = channels.get("RGBA")
-        if im:
+        if im := channels.get("RGBA"):
             return im
 
         im = channels["RGB"].copy()
@@ -287,12 +286,15 @@ class IcnsImageFile(ImageFile.ImageFile):
     def size(self, value: tuple[int, int]) -> None:
         # Check that a matching size exists,
         # or that there is a scale that would create a size that matches
-        for size in self.info["sizes"]:
-            simple_size = size[0] * size[2], size[1] * size[2]
-            scale = simple_size[0] // value[0]
-            if simple_size[1] / value[1] == scale:
-                self._size = value
-                return
+        if value[0] > 0 and value[1] > 0:
+            for size in self.info["sizes"]:
+                simple_size = size[0] * size[2], size[1] * size[2]
+                scale = simple_size[0] / value[0]
+                if simple_size[1] / value[1] == scale:
+                    if self._size != value:
+                        self._im = None
+                        self._size = value
+                    return
         msg = "This is not one of the allowed sizes of this image"
         raise ValueError(msg)
 
@@ -302,11 +304,10 @@ class IcnsImageFile(ImageFile.ImageFile):
             self.size = width * scale, height * scale
             self.best_size = width, height, scale
 
-        px = Image.Image.load(self)
-        if self._im is not None and self.im.size == self.size:
+        if self._im is not None:
             # Already loaded
-            return px
-        self.load_prepare()
+            return Image.Image.load(self)
+
         # This is likely NOT the best way to do it, but whatever.
         im = self.icns.getimage(self.best_size)
 

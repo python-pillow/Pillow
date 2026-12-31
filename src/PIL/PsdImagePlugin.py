@@ -68,7 +68,7 @@ def _accept(prefix: bytes) -> bool:
 # Image plugin for Photoshop images.
 
 
-class PsdImageFile(ImageFile.ImageFile):
+class PsdImageFile(ImageFile.SeekableImageFile):
     format = "PSD"
     format_description = "Adobe Photoshop"
     _close_exclusive_fp_after_loading = False
@@ -104,19 +104,18 @@ class PsdImageFile(ImageFile.ImageFile):
         #
         # color mode data
 
-        size = i32(read(4))
-        if size:
-            data = read(size)
+        if size := i32(read(4)):
             if mode == "P" and size == 768:
-                self.palette = ImagePalette.raw("RGB;L", data)
+                self.palette = ImagePalette.raw("RGB;L", read(768))
+            else:
+                self.fp.seek(size, io.SEEK_CUR)
 
         #
         # image resources
 
         self.resources = []
 
-        size = i32(read(4))
-        if size:
+        if size := i32(read(4)):
             # load resources
             end = self.fp.tell() + size
             while self.fp.tell() < end:
@@ -125,7 +124,7 @@ class PsdImageFile(ImageFile.ImageFile):
                 name = read(i8(read(1)))
                 if not (len(name) & 1):
                     read(1)  # padding
-                data = read(i32(read(4)))
+                data = ImageFile._safe_read(self.fp, i32(read(4)))
                 if len(data) & 1:
                     read(1)  # padding
                 self.resources.append((id, name, data))
@@ -137,8 +136,7 @@ class PsdImageFile(ImageFile.ImageFile):
 
         self._layers_position = None
 
-        size = i32(read(4))
-        if size:
+        if size := i32(read(4)):
             end = self.fp.tell() + size
             size = i32(read(4))
             if size:
@@ -178,9 +176,7 @@ class PsdImageFile(ImageFile.ImageFile):
     def is_animated(self) -> bool:
         return len(self.layers) != 0
 
-    def seek(self, layer: int) -> None:
-        if not self._seek_check(layer):
-            return
+    def _seek_to(self, layer: int) -> None:
         if isinstance(self._fp, DeferredError):
             raise self._fp.ex
 
@@ -194,7 +190,6 @@ class PsdImageFile(ImageFile.ImageFile):
             _, self._mode, _, self.tile = self.layers[layer - 1]
         self.frame = layer
         self.fp = self._fp
-        Image.Image.seek(self, layer)
 
     def tell(self) -> int:
         # return layer number (0=image, 1..max=layers)
@@ -230,7 +225,7 @@ def _layerinfo(fp: IO[bytes], ct_bytes: int) -> list[_Layer]:
             fp.seek(size, io.SEEK_CUR)
             continue
 
-        bands = set()
+        channels = []
         for _ in range(ct_types):
             channel_id = si16(read(2))
 
@@ -241,10 +236,11 @@ def _layerinfo(fp: IO[bytes], ct_bytes: int) -> list[_Layer]:
             else:
                 b = ""
 
-            bands.add(b)
+            channels.append(b)
             read(4)  # size
 
         # figure out the image mode
+        bands = set(channels)
         if bands == {"R"}:
             mode = "L"
         elif bands == {"R", "G", "B"}:
@@ -276,17 +272,22 @@ def _layerinfo(fp: IO[bytes], ct_bytes: int) -> list[_Layer]:
                 name = read(length).decode("latin-1", "replace")
 
             fp.seek(data_end)
-        layers.append((name, mode, (x0, y0, x1, y1)))
+        layers.append((name, mode, channels, (x0, y0, x1, y1)))
 
     # get tiles
     layerinfo = []
-    for name, mode, bbox in layers:
-        tile = []
-        for m in mode:
-            t = _maketile(fp, m, bbox, 1)
-            if t:
-                tile.extend(t)
-        layerinfo.append(_Layer(name, mode, bbox, tile))
+    for name, mode, channels, bbox in layers:
+        layer_tiles = []
+        if mode:
+            xsize = bbox[2] - bbox[0]
+            ysize = bbox[3] - bbox[1]
+            if xsize < 0 or ysize < 0:
+                msg = "negative tile size"
+                raise ValueError(msg)
+            for b in channels:
+                if tiles := _maketile(fp, b, bbox, 1):
+                    layer_tiles.extend(tiles)
+        layerinfo.append(_Layer(name, mode, bbox, layer_tiles))
 
     return layerinfo
 
@@ -294,18 +295,14 @@ def _layerinfo(fp: IO[bytes], ct_bytes: int) -> list[_Layer]:
 def _maketile(
     file: IO[bytes], mode: str, bbox: tuple[int, int, int, int], channels: int
 ) -> list[ImageFile._Tile]:
-    xsize = bbox[2] - bbox[0]
     ysize = bbox[3] - bbox[1]
-    if xsize < 0 or ysize < 0:
-        msg = "negative tile size"
-        raise ValueError(msg)
-
     tiles = []
     compression = i16(file.read(2))
     offset = file.tell()
     if compression == 0:
         #
         # raw compression
+        xsize = bbox[2] - bbox[0]
         for channel in range(channels):
             layer = mode[channel]
             if mode == "CMYK":

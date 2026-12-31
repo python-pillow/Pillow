@@ -68,7 +68,6 @@ This plan covers:
 | **Patch Owner** | Writes and tests the fix (may be the same person as Incident Lead). |
 | **Release Manager** | Cuts the point release following [RELEASING.md](../RELEASING.md). |
 | **Communications Owner** | Drafts the GitHub Security Advisory, announces on Mastodon, notifies distros. |
-| **Tidelift Contact** | For reports that arrive via Tidelift, coordinate through the Tidelift security portal. |
 
 One person may fill multiple roles.
 
@@ -97,11 +96,10 @@ Supply-chain and CI/CD incidents are always treated as **Critical** regardless o
 Vulnerabilities and incidents may be reported or discovered through:
 
 1. **GitHub private security advisory** — preferred channel; see [SECURITY.md](SECURITY.md)
-2. **Tidelift security contact** — <https://tidelift.com/docs/security>
-3. **External researcher / coordinated disclosure** — e.g. Google Project Zero, vendor PSIRT
-4. **Automated scanning** — Dependabot, GitHub code-scanning (CodeQL), CI fuzzing
-5. **Distro security teams** — Debian, Red Hat, Ubuntu, Alpine may report upstream
-6. **User bug report** — public issue (reassess if it has security implications and convert to a private advisory if needed)
+1. **External researcher / coordinated disclosure** — e.g. Google Project Zero, vendor PSIRT
+1. **Automated scanning** — Dependabot, GitHub code-scanning (CodeQL), CI fuzzing
+1. **Distro security teams** — Debian, Red Hat, Ubuntu, Alpine may report upstream
+1. **User bug report** — public issue (reassess if it has security implications and convert to a private advisory if needed)
 
 ---
 
@@ -202,7 +200,6 @@ After the fix is released and the advisory is public:
 | General users | [GitHub Security Advisory](https://github.com/python-pillow/Pillow/security/advisories) | At release |
 | PyPI ecosystem | CVE published via advisory | At release |
 | Downstream distros | Direct email or linux-distros list | Before embargo date (embargoed) |
-| Tidelift subscribers | Tidelift security portal | At release (or coordinated) |
 | Community | [Mastodon @pillow](https://fosstodon.org/@pillow) | At release |
 
 **Advisory content should include:**
@@ -304,7 +301,6 @@ warrant proactive notification.
 | [Plone](https://plone.org/) | CMS image handling |
 | [Jupyter / IPython](https://jupyter.org/) | Inline image display |
 | [ReportLab](https://www.reportlab.com/) | PDF image embedding |
-| [Tidelift subscribers](https://tidelift.com/) | Enterprise consumers (coordinated via Tidelift) |
 
 #### Pillow ecosystem plugins
 
@@ -326,7 +322,6 @@ This document is a living record. It should be kept current so it is useful when
 - [Security Policy](SECURITY.md)
 - [Release Checklist](../RELEASING.md)
 - [Contributing Guide](CONTRIBUTING.md)
-- [Tidelift Security Contact](https://tidelift.com/docs/security)
 - [GitHub: Privately reporting a security vulnerability](https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing/privately-reporting-a-security-vulnerability)
 - [GitHub as a CVE Numbering Authority (CNA)](https://docs.github.com/en/code-security/security-advisories/working-with-repository-security-advisories/about-repository-security-advisories)
 - [FIRST CVSS 4.0 Calculator](https://www.first.org/cvss/calculator/4.0)

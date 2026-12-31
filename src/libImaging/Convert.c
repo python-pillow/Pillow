@@ -1122,7 +1122,7 @@ frompalette(Imaging imIn, const ModeID mode, ImagingAllocator new_image) {
     void (*convert)(UINT8 *, const UINT8 *, int, ImagingPalette);
 
     if (!imIn->palette) {
-        return (Imaging)ImagingError_ValueError("no palette");
+        return (Imaging)ImagingError_ValueError("image has no palette");
     }
 
     alpha = imIn->mode == IMAGING_MODE_PA;
@@ -1709,25 +1709,16 @@ ImagingConvertUsingAllocator(
     Imaging imOut;
 
     if (!imIn) {
-        return (Imaging)ImagingError_ModeError();
+        return (Imaging)ImagingError_ValueError(NULL);
     }
 
-    if (mode == IMAGING_MODE_UNKNOWN) {
-        /* Map palette image to full depth */
-        if (!imIn->palette) {
-            return (Imaging)ImagingError_ModeError();
+    if (imIn->mode == mode) {
+        imOut = new_image(mode, imIn->xsize, imIn->ysize);
+        if (imOut && !ImagingCopyInto(imOut, imIn)) {
+            ImagingDelete(imOut);
+            return NULL;
         }
-        mode = imIn->palette->mode;
-    } else {
-        /* Same mode? */
-        if (imIn->mode == mode) {
-            imOut = new_image(mode, imIn->xsize, imIn->ysize);
-            if (imOut && !ImagingCopyInto(imOut, imIn)) {
-                ImagingDelete(imOut);
-                return NULL;
-            }
-            return imOut;
-        }
+        return imOut;
     }
 
     /* test for special conversions */
@@ -1791,7 +1782,7 @@ ImagingConvertTransparent(Imaging imIn, const ModeID mode, int r, int g, int b) 
     int y;
 
     if (!imIn) {
-        return (Imaging)ImagingError_ModeError();
+        return (Imaging)ImagingError_ValueError(NULL);
     }
 
     if (imIn->mode == IMAGING_MODE_RGB &&

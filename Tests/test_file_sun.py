@@ -35,7 +35,10 @@ def test_im1() -> None:
 
 
 def _sun_header(
-    depth: int = 0, file_type: int = 0, palette_length: int = 0
+    depth: int = 8,
+    file_type: int = 0,
+    palette_type: int = 1,
+    palette_length: int = 1024,
 ) -> io.BytesIO:
     return io.BytesIO(
         _binary.o32be(0x59A66A95)
@@ -43,33 +46,34 @@ def _sun_header(
         + _binary.o32be(depth)
         + b"\x00" * 4
         + _binary.o32be(file_type)
-        + b"\x00" * 4
+        + _binary.o32be(palette_type)
         + _binary.o32be(palette_length)
     )
 
 
 def test_unsupported_mode_bit_depth() -> None:
     with pytest.raises(SyntaxError, match="Unsupported Mode/Bit Depth"):
-        with SunImagePlugin.SunImageFile(_sun_header()):
-            pass
+        SunImagePlugin.SunImageFile(_sun_header(depth=0))
 
 
 def test_unsupported_color_palette_length() -> None:
     with pytest.raises(SyntaxError, match="Unsupported Color Palette Length"):
-        with SunImagePlugin.SunImageFile(_sun_header(depth=1, palette_length=1025)):
-            pass
+        SunImagePlugin.SunImageFile(_sun_header(palette_length=1025))
 
 
 def test_unsupported_palette_type() -> None:
     with pytest.raises(SyntaxError, match="Unsupported Palette Type"):
-        with SunImagePlugin.SunImageFile(_sun_header(depth=1, palette_length=1)):
-            pass
+        SunImagePlugin.SunImageFile(_sun_header(palette_type=0))
+
+
+def test_truncated_palette() -> None:
+    with pytest.raises(OSError, match="Truncated File Read"):
+        SunImagePlugin.SunImageFile(_sun_header())
 
 
 def test_unsupported_file_type() -> None:
     with pytest.raises(SyntaxError, match="Unsupported Sun Raster file type"):
-        with SunImagePlugin.SunImageFile(_sun_header(depth=1, file_type=6)):
-            pass
+        SunImagePlugin.SunImageFile(_sun_header(file_type=6, palette_length=0))
 
 
 @pytest.mark.skipif(

@@ -827,7 +827,8 @@ class Image:
 
     def __getstate__(self) -> list[Any]:
         im_data = self.tobytes()  # load image first
-        return [self.info, self.mode, self.size, self.getpalette(), im_data]
+        palette = self.palette.getdata() if self.palette else None
+        return [self.info, self.mode, self.size, palette, im_data]
 
     def __setstate__(self, state: list[Any]) -> None:
         Image.__init__(self)
@@ -836,8 +837,13 @@ class Image:
         self._mode = mode
         self._size = size
         self.im = core.new(mode, size)
-        if mode in ("L", "LA", "P", "PA") and palette:
-            self.putpalette(palette)
+        if mode in {"L", "LA", "P", "PA"} and palette:
+            if isinstance(palette, tuple):
+                rawmode, palette = palette
+            else:
+                # Before Pillow 13.1.0, pickles stored palette without mode
+                rawmode = "RGBA" if len(palette) > 768 else "RGB"
+            self.putpalette(palette, rawmode)
         self.frombytes(data)
 
     def tobytes(self, encoder_name: str = "raw", *args: Any) -> bytes:
@@ -913,8 +919,8 @@ class Image:
         .. note:: This method only works for mode "1" images.
 
         :param name: The name prefix to use for the bitmap variables.
-        :returns: A string containing an X11 bitmap.
-        :raises ValueError: If the mode is not "1"
+        :returns: A bytes object containing an X11 bitmap.
+        :exception ValueError: If the mode is not "1"
         """
 
         self.load()
@@ -995,7 +1001,7 @@ class Image:
             self.im.putpalette(self.palette.mode, mode, arr)
             self.palette.dirty = 0
             self.palette.rawmode = None
-            if "transparency" in self.info and mode in ("LA", "PA"):
+            if "transparency" in self.info and mode in {"LA", "PA"}:
                 if isinstance(self.info["transparency"], int):
                     self.im.putpalettealpha(self.info["transparency"], 0)
                 else:
@@ -1014,10 +1020,15 @@ class Image:
         """
         Verifies the contents of a file. For data read from a file, this
         method attempts to determine if the file is broken, without
-        actually decoding the image data.  If this method finds any
-        problems, it raises suitable exceptions.  If you need to load
+        actually decoding the image data. If this method finds any
+        problems, it raises suitable exceptions. If you need to load
         the image after using this method, you must reopen the image
         file.
+
+        :exception OSError: May be raised by a plugin.
+        :exception SyntaxError: May be raised by a plugin.
+        :exception RuntimeError: May be raised by a plugin if not called
+           immediately after :py:meth:`~PIL.Image.open`.
         """
         pass
 
@@ -1046,13 +1057,13 @@ class Image:
         The default method of converting a grayscale ("L") or "RGB"
         image into a bilevel (mode "1") image uses Floyd-Steinberg
         dither to approximate the original image luminosity levels. If
-        dither is ``None``, all values larger than 127 are set to 255 (white),
-        all other values to 0 (black). To use other thresholds, use the
+        dither is :data:`Dither.NONE`, all values larger than 127 are set to 255
+        (white), all other values to 0 (black). To use other thresholds, use the
         :py:meth:`~PIL.Image.Image.point` method.
 
-        When converting from "RGBA" to "P" without a ``matrix`` argument,
-        this passes the operation to :py:meth:`~PIL.Image.Image.quantize`,
-        and ``dither`` and ``palette`` are ignored.
+        When converting from "RGBA" to "P", this passes the operation to
+        :py:meth:`~PIL.Image.Image.quantize`, and ``dither`` and ``palette`` are
+        ignored.
 
         When converting from "PA", if an "RGBA" palette is present, the alpha
         channel from the image will be used instead of the values from the palette.
@@ -1064,7 +1075,7 @@ class Image:
         :param dither: Dithering method, used when converting from
            mode "RGB" to "P" or from "RGB" or "L" to "1".
            Available methods are :data:`Dither.NONE` or :data:`Dither.FLOYDSTEINBERG`
-           (default). Note that this is not used when ``matrix`` is supplied.
+           (default).
         :param palette: Palette to use when converting from mode "RGB"
            to "P".  Available palettes are :data:`Palette.WEB` or
            :data:`Palette.ADAPTIVE`.
@@ -1100,22 +1111,9 @@ class Image:
             im = self.im.convert_matrix(mode, matrix)
             new_im = self._new(im)
             if has_transparency and self.im.bands == 3:
-                transparency = new_im.info["transparency"]
-
-                def convert_transparency(
-                    m: list[float] | tuple[float, ...], v: tuple[int, int, int]
-                ) -> int:
-                    value = m[0] * v[0] + m[1] * v[1] + m[2] * v[2] + m[3] + 0.5
-                    return max(0, min(255, int(value)))
-
-                if mode == "L":
-                    transparency = convert_transparency(matrix, transparency)
-                elif len(mode) == 3:
-                    transparency = tuple(
-                        convert_transparency(matrix[i * 4 : i * 4 + 4], transparency)
-                        for i in range(len(transparency))
-                    )
-                new_im.info["transparency"] = transparency
+                trns_im = core.fill(self.mode, (1, 1), self.info["transparency"])
+                trns_im = trns_im.convert_matrix(mode, matrix)
+                new_im.info["transparency"] = trns_im.getpixel((0, 0))
             return new_im
 
         if self.mode == "RGBA":
@@ -1127,7 +1125,7 @@ class Image:
                 p = rgb.quantize(colors)
                 return merge("PA", (p, a))
 
-        if "LAB" in (self.mode, mode):
+        if "LAB" in {self.mode, mode}:
             im = self
             if mode == "LAB":
                 if im.mode not in {"RGB", "RGBA", "RGBX"}:
@@ -1259,9 +1257,12 @@ class Image:
         except ValueError:
             try:
                 # normalize source image and try again
-                modebase = getmodebase(self.mode)
-                if modebase == self.mode:
-                    raise
+                if self.mode in {"La", "RGBa"}:
+                    modebase = self.mode.replace("a", "A")
+                else:
+                    modebase = getmodebase(self.mode)
+                    if modebase == self.mode:
+                        raise
                 im = im.convert(modebase)
                 im = im.convert(mode, dither)
             except KeyError as e:
@@ -1269,7 +1270,7 @@ class Image:
                 raise ValueError(msg) from e
 
         new_im = self._new(im)
-        if mode in ("P", "PA") and palette != Palette.ADAPTIVE:
+        if mode in {"P", "PA"} and palette != Palette.ADAPTIVE:
             from . import ImagePalette
 
             new_im.palette = ImagePalette.raw("RGB", im.getpalette("RGB"))
@@ -1315,11 +1316,10 @@ class Image:
                        using :py:func:`PIL.features.check_feature` with
                        ``feature="libimagequant"``).
 
-                       By default, :data:`Quantize.MEDIANCUT` will be used.
+                       By default, :data:`Quantize.FASTOCTREE` will be used.
 
-                       The exception to this is RGBA images. :data:`Quantize.MEDIANCUT`
-                       and :data:`Quantize.MAXCOVERAGE` do not support RGBA images, so
-                       :data:`Quantize.FASTOCTREE` is used by default instead.
+                       :data:`Quantize.MEDIANCUT` and :data:`Quantize.MAXCOVERAGE` do
+                       not support RGBA images.
         :param kmeans: Integer greater than or equal to zero.
         :param palette: Quantize to the palette of given
                         :py:class:`PIL.Image.Image`.
@@ -1330,24 +1330,32 @@ class Image:
         :returns: A new image
         """
 
-        self.load()
+        im = self
+        if "transparency" in im.info and im.mode in {"L", "P", "RGB"} and not palette:
+            if method not in {None, Quantize.FASTOCTREE, Quantize.LIBIMAGEQUANT}:
+                msg = (
+                    "Fast Octree (method == 2) and libimagequant (method == 3) are "
+                    "the only valid methods for quantizing images with transparency"
+                )
+                raise ValueError(msg)
+            im = im.convert("RGBA")
 
         if method is None:
             # defaults:
-            method = Quantize.MEDIANCUT
-            if self.mode == "RGBA":
-                method = Quantize.FASTOCTREE
+            method = Quantize.FASTOCTREE
 
-        if self.mode == "RGBA" and method not in (
+        elif im.mode == "RGBA" and method not in {
             Quantize.FASTOCTREE,
             Quantize.LIBIMAGEQUANT,
-        ):
+        }:
             # Caller specified an invalid mode.
             msg = (
-                "Fast Octree (method == 2) and libimagequant (method == 3) "
-                "are the only valid methods for quantizing RGBA images"
+                "Fast Octree (method == 2) and libimagequant (method == 3) are "
+                "the only valid methods for quantizing RGBA images"
             )
             raise ValueError(msg)
+
+        im.load()
 
         if palette:
             # use palette from reference image
@@ -1355,11 +1363,11 @@ class Image:
             if palette.mode != "P":
                 msg = "bad mode for palette image"
                 raise ValueError(msg)
-            if self.mode not in {"RGB", "L"}:
+            if im.mode not in {"RGB", "L"}:
                 msg = "only RGB or L mode images can be quantized to a palette"
                 raise ValueError(msg)
-            im = self.im.convert("P", dither, palette.im)
-            new_im = self._new(im)
+            im_p = im.im.convert("P", dither, palette.im)
+            new_im = im._new(im_p)
             assert palette.palette is not None
             new_im.palette = palette.palette.copy()
             return new_im
@@ -1368,7 +1376,7 @@ class Image:
             msg = "kmeans must not be negative"
             raise ValueError(msg)
 
-        im = self._new(self.im.quantize(colors, method, kmeans))
+        im = im._new(im.im.quantize(colors, method, kmeans))
 
         from . import ImagePalette
 
@@ -1441,7 +1449,7 @@ class Image:
                 if isinstance(v, int)
                 else int(
                     decimal.Decimal(v).quantize(
-                        0, decimal.ROUND_HALF_UP if v < 0 else decimal.ROUND_HALF_DOWN
+                        0, decimal.ROUND_HALF_DOWN if v < 0 else decimal.ROUND_HALF_UP
                     )
                 )
             )
@@ -1568,8 +1576,10 @@ class Image:
 
         Note that the sequence object returned by this method is an
         internal PIL data type, which only supports certain sequence
-        operations.  To convert it to an ordinary sequence (e.g. for
-        printing), use ``list(im.getdata())``.
+        operations.
+
+        .. deprecated:: 12.1.0
+           Use :py:meth:`~PIL.Image.Image.get_flattened_data` instead.
 
         :param band: What band to return.  The default is to return
            all bands.  To return a single band, pass in the index
@@ -1690,11 +1700,11 @@ class Image:
                 from . import TiffImagePlugin
 
                 assert isinstance(self, TiffImagePlugin.TiffImageFile)
-                self._exif.bigtiff = self.tag_v2._bigtiff
-                self._exif.endian = self.tag_v2._endian
 
                 assert self.fp is not None
-                self._exif.load_from_fp(self.fp, self.tag_v2._offset)
+                self._exif._load_from_tiff(self.fp, self.tag_v2)
+            else:
+                exif_info = b""
         if exif_info is not None:
             self._exif.load(exif_info)
 
@@ -1705,8 +1715,7 @@ class Image:
             if not xmp_tags and (xmp_tags := self.info.get("xmp")):
                 pattern = rb'tiff:Orientation(="|>)([0-9])'
             if xmp_tags:
-                match = re.search(pattern, xmp_tags)
-                if match:
+                if match := re.search(pattern, xmp_tags):
                     self._exif[ExifTags.Base.Orientation] = int(match[2])
 
         return self._exif
@@ -1764,7 +1773,7 @@ class Image:
         :returns: A boolean.
         """
         if (
-            self.mode in ("LA", "La", "PA", "RGBA", "RGBa")
+            self.mode in {"LA", "La", "PA", "RGBA", "RGBa"}
             or "transparency" in self.info
         ):
             return True
@@ -2081,7 +2090,7 @@ class Image:
 
         if callable(lut):
             # if it isn't a list, it should be a function
-            if self.mode in ("I", "I;16", "I;16L", "I;16B", "I;16N", "F"):
+            if self.mode in {"I", "I;16", "I;16L", "I;16B", "I;16N", "F"}:
                 # check if the function can be used with point_transform
                 # UNDONE wiredfool -- I think this prevents us from ever doing
                 # a gamma function point transform on > 8bit images.
@@ -2092,8 +2101,7 @@ class Image:
         else:
             flatLut = lut
 
-        if self.mode == "F":
-            # FIXME: _imaging returns a confusing error message for this case
+        if self.mode in {"I;16", "I;16L", "I;16B", "I;16N", "F"}:
             msg = "point operation not supported for this mode"
             raise ValueError(msg)
 
@@ -2103,42 +2111,38 @@ class Image:
 
     def putalpha(self, alpha: Image | int) -> None:
         """
-        Adds or replaces the alpha layer in this image.  If the image
+        Adds or replaces the alpha layer in this image. If the image
         does not have an alpha layer, it's converted to "LA" or "RGBA".
-        The new layer must be either "L" or "1".
+        The new layer must be either "1" or "L".
 
-        :param alpha: The new alpha layer.  This can either be an "L" or "1"
+        :param alpha: The new alpha layer.  This can either be an "1" or "L"
            image having the same size as this image, or an integer.
         """
 
-        self._ensure_mutable()
-
-        if self.mode in ("RGB", "RGBX"):
-            # promote self to RGBA
-            self.im.setalpha()
-            self._mode = "RGBA"
-        elif self.mode not in ("LA", "PA", "RGBA"):
+        self.load()
+        if self.mode in {"RGB", "RGBX"}:
+            # promote to RGBA
+            im = self.im.copy()
+            im.setalpha()
+        elif self.mode not in {"LA", "PA", "RGBA"}:
             try:
                 # do things the hard way
                 mode = getmodebase(self.mode) + "A"
-                im = self.im.convert(mode)
-                if im.mode not in ("LA", "PA", "RGBA"):
+                if mode not in {"LA", "PA", "RGBA"}:
                     msg = "alpha channel could not be added"
                     raise ValueError(msg)  # sanity check
-                self.im = im
-                self._mode = self.im.mode
+                im = self.im.convert(mode)
             except KeyError as e:
                 msg = "illegal image mode"
                 raise ValueError(msg) from e
-
-        if self.mode in ("LA", "PA"):
-            band = 1
         else:
-            band = 3
+            im = self.im.copy()
+
+        band = 1 if im.mode in {"LA", "PA"} else 3
 
         if isinstance(alpha, Image):
             # alpha layer
-            if alpha.mode not in ("1", "L"):
+            if alpha.mode not in {"1", "L"}:
                 msg = "illegal image mode"
                 raise ValueError(msg)
             alpha.load()
@@ -2147,14 +2151,16 @@ class Image:
         else:
             # constant alpha
             try:
-                self.im.fillband(band, alpha)
+                im.fillband(band, alpha)
             except (AttributeError, ValueError):
                 # do things the hard way
                 alpha = new("L", self.size, alpha)
-            else:
-                return
 
-        self.im.putband(alpha.im, band)
+        if isinstance(alpha, Image):
+            im.putband(alpha.im, band)
+        self.im = im
+        self.readonly = 0
+        self._mode = self.im.mode
 
     def putdata(
         self,
@@ -2206,7 +2212,7 @@ class Image:
         """
         from . import ImagePalette
 
-        if self.mode not in ("L", "LA", "P", "PA"):
+        if self.mode not in {"L", "LA", "P", "PA"}:
             msg = "illegal image mode"
             raise ValueError(msg)
         if isinstance(data, ImagePalette.ImagePalette):
@@ -2229,16 +2235,8 @@ class Image:
             # or the core image needs its mode updated
             self.load()
 
-    def _get_palette_color(self, value: tuple[int, ...]) -> tuple[int, ...] | int:
-        if len(value) in {3, 4}:
-            # RGB or RGBA value for a P or PA image
-            if self.mode == "PA":
-                alpha = value[3] if len(value) == 4 else 255
-                value = value[:3]
-            assert self.palette is not None
-            palette_index = self.palette.getcolor(value, self)
-            return (palette_index, alpha) if self.mode == "PA" else palette_index
-        return value
+    def _get_palette_color(self, value: tuple[int, ...]) -> int | tuple[int, ...]:
+        return self.palette._get_fill(value, self) if self.palette else value
 
     def putpixel(
         self,
@@ -2528,7 +2526,7 @@ class Image:
         if box is None:
             box = (0, 0, *self.size)
 
-        if self.mode in ["LA", "RGBA"]:
+        if self.mode in {"LA", "RGBA"}:
             im = self.convert({"LA": "La", "RGBA": "RGBa"}[self.mode])
             im = im.reduce(factor, box)
             return im.convert(self.mode)
@@ -2698,6 +2696,7 @@ class Image:
         :returns: None
         :exception ValueError: If the output format could not be determined
            from the file name.  Use the format option to solve this.
+        :exception KeyError: If the ``format`` is not supported for saving.
         :exception OSError: If the file could not be written.  The file
            may have been created, and may contain partial data.
         """
@@ -2738,18 +2737,19 @@ class Image:
         from . import ImageFile
 
         # may mutate self!
-        if isinstance(self, ImageFile.ImageFile) and os.path.abspath(
-            filename
-        ) == os.path.abspath(self.filename):
+        same_file = False
+        if isinstance(self, ImageFile.ImageFile):
+            try:
+                same_file = os.path.samefile(filename, self.filename)
+            except FileNotFoundError:
+                pass
+
+        if same_file:
             self._ensure_mutable()
         else:
             self.load()
 
         save_all = params.pop("save_all", None)
-        self._default_encoderinfo = params
-        encoderinfo = getattr(self, "encoderinfo", {})
-        self._attach_default_encoderinfo(self)
-        self.encoderconfig: tuple[Any, ...] = ()
 
         if format.upper() not in SAVE:
             init()
@@ -2774,6 +2774,10 @@ class Image:
         else:
             fp = cast("IO[bytes]", fp)
 
+        self._default_encoderinfo = params
+        encoderinfo = getattr(self, "encoderinfo", {})
+        self._attach_default_encoderinfo(self)
+        self.encoderconfig: tuple[Any, ...] = ()
         try:
             save_handler(self, fp, filename)
         except Exception:
@@ -2787,6 +2791,7 @@ class Image:
             raise
         finally:
             self.encoderinfo = encoderinfo
+            self._default_encoderinfo = {}
         if open_fp:
             fp.close()
 
@@ -2824,6 +2829,9 @@ class Image:
             # If there is an unloaded tile, then drop the current read-only core image
             or (getattr(self, "tile", None) and self.readonly)
         ):
+            deprecate(
+                "Clearing core image in Image.Image.seek()", 15, "SeekableImageFile"
+            )
             self._im = None
 
     def show(self, title: str | None = None) -> None:
@@ -2930,7 +2938,8 @@ class Image:
            :py:data:`Resampling.MKS2013`, or :py:data:`Resampling.MKS2021`.
            If omitted, it defaults to :py:data:`Resampling.BICUBIC`.
            (was :py:data:`Resampling.NEAREST` prior to version 2.5.0).
-           See: :ref:`concept-filters`.
+           If the image has mode "1", "P" or "PA", it is always set to
+           :py:data:`Resampling.NEAREST`. See: :ref:`concept-filters`.
         :param reducing_gap: Apply optimization by resizing the image
            in two steps. First, reducing the image by integer times
            using :py:meth:`~PIL.Image.Image.reduce` or
@@ -2998,8 +3007,6 @@ class Image:
 
         self.readonly = 0
 
-    # FIXME: the different transform methods need further explanation
-    # instead of bloating the method docs, add a separate chapter.
     def transform(
         self,
         size: tuple[int, int],
@@ -3028,7 +3035,7 @@ class Image:
           object::
 
             class Example(Image.ImageTransformHandler):
-                def transform(self, size, data, resample, fill=1):
+                def transform(self, size, image, resample, fill):
                     # Return result
 
           Implementations of :py:class:`~PIL.Image.ImageTransformHandler`
@@ -3087,7 +3094,7 @@ class Image:
             if isinstance(fillcolor, tuple) and all(
                 isinstance(i, int) for i in fillcolor
             ):
-                fillcolor = palette.getcolor(cast("tuple[int, ...]", fillcolor), self)
+                fillcolor = palette._get_fill(cast("tuple[int, ...]", fillcolor), self)
 
         im = new(self.mode, size, fillcolor)
         im.info = self._copy_info()
@@ -3411,19 +3418,14 @@ def frombuffer(
     If you have an entire image file in a string, wrap it in a
     :py:class:`~io.BytesIO` object, and use :py:func:`~PIL.Image.open` to load it.
 
-    The default parameters used for the "raw" decoder differs from that used for
-    :py:func:`~PIL.Image.frombytes`. This is a bug, and will probably be fixed in a
-    future release. The current release issues a warning if you do this; to disable
-    the warning, you should provide the full set of parameters. See below for details.
-
     :param mode: The image mode. See: :ref:`concept-modes`.
     :param size: The image size.
     :param data: A bytes or other buffer object containing raw
         data for the given mode.
     :param decoder_name: What decoder to use.
     :param args: Additional parameters for the given decoder.  For the
-        default encoder ("raw"), it's recommended that you provide the
-        full set of parameters::
+        default decoder ("raw"), if no parameters are given, the following
+        are used::
 
             frombuffer(mode, size, data, "raw", mode, 0, 1)
 
@@ -3492,7 +3494,8 @@ def fromarray(obj: SupportsArrayInterface, mode: str | None = None) -> Image:
 
     In the case of NumPy, be aware that Pillow modes do not always correspond
     to NumPy dtypes. Pillow modes only offer 1-bit pixels, 8-bit pixels,
-    32-bit signed integer pixels, and 32-bit floating point pixels.
+    16-bit unsigned integer pixels, 32-bit signed integer pixels, and 32-bit
+    floating point pixels.
 
     Pillow images can also be converted to arrays::
 
@@ -3719,6 +3722,8 @@ def open(
     :exception ValueError: If the ``mode`` is not "r", or if a ``StringIO``
        instance is used for ``fp``.
     :exception TypeError: If ``formats`` is not ``None``, a list or a tuple.
+    :exception OSError: May be raised by a plugin after the image format has been
+       identified.
     """
 
     if mode != "r":
@@ -4082,7 +4087,7 @@ def linear_gradient(mode: str) -> Image:
     """
     Generate 256x256 linear gradient from black to white, top to bottom.
 
-    :param mode: Input mode.
+    :param mode: The output mode. Must be "1", "L", "P", "I" or "F".
     """
     return Image()._new(core.linear_gradient(mode))
 
@@ -4091,7 +4096,7 @@ def radial_gradient(mode: str) -> Image:
     """
     Generate 256x256 radial gradient from black to white, centre to edge.
 
-    :param mode: Input mode.
+    :param mode: The output mode. Must be "1", "L", "P", "I" or "F".
     """
     return Image()._new(core.radial_gradient(mode))
 
@@ -4194,14 +4199,14 @@ class Exif(_ExifBase):
             pass
         return value
 
-    def _fixup_dict(self, src_dict: dict[int, Any]) -> dict[int, Any]:
+    def _fixup_dict(self, src_dict: MutableMapping[int, Any]) -> dict[int, Any]:
         # Helper function
         # returns a dict with any single item tuples/lists as individual values
         return {k: self._fixup(v) for k, v in src_dict.items()}
 
-    def _get_ifd_dict(
+    def _get_ifd(
         self, offset: int, group: int | None = None
-    ) -> dict[int, Any] | None:
+    ) -> TiffImagePlugin.ImageFileDirectory_v2 | None:
         try:
             # an offset pointer to the location of the nested embedded IFD.
             # It should be a long, but may be corrupted.
@@ -4213,7 +4218,7 @@ class Exif(_ExifBase):
 
             info = TiffImagePlugin.ImageFileDirectory_v2(self.head, group=group)
             info.load(self.fp)
-            return self._fixup_dict(dict(info))
+            return info
 
     def _get_head(self) -> bytes:
         version = b"\x2b" if self.bigtiff else b"\x2a"
@@ -4226,6 +4231,11 @@ class Exif(_ExifBase):
             head += b"\x00\x00\x00\x00"
         return head
 
+    def _reset(self) -> None:
+        self._data.clear()
+        self._hidden_data.clear()
+        self._ifds.clear()
+
     def load(self, data: bytes) -> None:
         # Extract EXIF information.  This is highly experimental,
         # and is likely to be replaced with something better in a future
@@ -4236,9 +4246,7 @@ class Exif(_ExifBase):
         if data == self._loaded_exif:
             return
         self._loaded_exif = data
-        self._data.clear()
-        self._hidden_data.clear()
-        self._ifds.clear()
+        self._reset()
         data = re.sub(b"^(Exif\x00\x00){1,2}", b"", data)
         if not data:
             self._info = None
@@ -4256,9 +4264,7 @@ class Exif(_ExifBase):
 
     def load_from_fp(self, fp: IO[bytes], offset: int | None = None) -> None:
         self._loaded_exif = None
-        self._data.clear()
-        self._hidden_data.clear()
-        self._ifds.clear()
+        self._reset()
 
         # process dictionary
         from . import TiffImagePlugin
@@ -4277,20 +4283,29 @@ class Exif(_ExifBase):
         self.fp.seek(offset)
         self._info.load(self.fp)
 
+    def _load_from_tiff(
+        self, fp: IO[bytes], tag_v2: TiffImagePlugin.ImageFileDirectory_v2
+    ) -> None:
+        self.bigtiff = tag_v2._bigtiff
+        self.endian = tag_v2._endian
+        self.load_from_fp(fp, tag_v2._offset)
+
+        assert self._info is not None
+        self._info._frame = tag_v2._frame
+        self._info._frame_tag_offsets = tag_v2._frame_tag_offsets
+
     def _get_merged_dict(self) -> dict[int, Any]:
         merged_dict = dict(self)
 
         # get EXIF extension
         if ExifTags.IFD.Exif in self:
-            ifd = self._get_ifd_dict(self[ExifTags.IFD.Exif], ExifTags.IFD.Exif)
-            if ifd:
-                merged_dict.update(ifd)
+            if ifd := self._get_ifd(self[ExifTags.IFD.Exif], ExifTags.IFD.Exif):
+                merged_dict.update(self._fixup_dict(ifd))
 
         # GPS
         if ExifTags.IFD.GPSInfo in self:
-            merged_dict[ExifTags.IFD.GPSInfo] = self._get_ifd_dict(
-                self[ExifTags.IFD.GPSInfo], ExifTags.IFD.GPSInfo
-            )
+            if ifd := self._get_ifd(self[ExifTags.IFD.GPSInfo], ExifTags.IFD.GPSInfo):
+                merged_dict[ExifTags.IFD.GPSInfo] = self._fixup_dict(ifd)
 
         return merged_dict
 
@@ -4322,15 +4337,17 @@ class Exif(_ExifBase):
         if tag not in self._ifds:
             if tag == ExifTags.IFD.IFD1:
                 if self._info is not None and self._info.next != 0:
-                    ifd = self._get_ifd_dict(self._info.next)
+                    ifd: MutableMapping[int, Any] | None = self._get_ifd(
+                        self._info.next
+                    )
                     if ifd is not None:
-                        self._ifds[tag] = ifd
+                        self._ifds[tag] = self._fixup_dict(ifd)
             elif tag in [ExifTags.IFD.Exif, ExifTags.IFD.GPSInfo]:
                 offset = self._hidden_data.get(tag, self.get(tag))
                 if offset is not None:
-                    ifd = self._get_ifd_dict(offset, tag)
+                    ifd = self._get_ifd(offset, tag)
                     if ifd is not None:
-                        self._ifds[tag] = ifd
+                        self._ifds[tag] = self._fixup_dict(ifd)
             elif tag in [ExifTags.IFD.Interop, ExifTags.IFD.MakerNote]:
                 if ExifTags.IFD.Exif not in self._ifds:
                     self.get_ifd(ExifTags.IFD.Exif)
@@ -4429,9 +4446,9 @@ class Exif(_ExifBase):
                         pass
                 else:
                     # Interop
-                    ifd = self._get_ifd_dict(tag_data, tag)
+                    ifd = self._get_ifd(tag_data, tag)
                     if ifd is not None:
-                        self._ifds[tag] = ifd
+                        self._ifds[tag] = self._fixup_dict(ifd)
         ifd = self._ifds.setdefault(tag, {})
         if tag == ExifTags.IFD.Exif and self._hidden_data:
             ifd = {

@@ -65,6 +65,10 @@ def pytest_configure(config: pytest.Config) -> None:
             "markers",
             "valgrind_known_error: Tests that have known issues with valgrind",
         )
+        config.addinivalue_line(
+            "markers",
+            "valgrind_known_leak: Tests that have known leak with valgrind",
+        )
     except Exception:
         # valgrind is already installed
         pass

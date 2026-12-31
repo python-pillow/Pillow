@@ -359,14 +359,14 @@ ImagingError_MemoryError(void) {
 }
 
 void *
-ImagingError_Mismatch(void) {
-    PyErr_SetString(PyExc_ValueError, "images do not match");
+ImagingError_Mismatch(const char *message) {
+    PyErr_SetString(PyExc_ValueError, message);
     return NULL;
 }
 
 void *
-ImagingError_ModeError(void) {
-    PyErr_SetString(PyExc_ValueError, "image has wrong mode");
+ImagingError_ModeError(const char *message) {
+    PyErr_SetString(PyExc_ValueError, message);
     return NULL;
 }
 
@@ -1061,6 +1061,9 @@ _convert_impl(ImagingObject *self, PyObject *args) {
     }
 
     const ModeID mode = findModeID(mode_name);
+    if (mode == IMAGING_MODE_UNKNOWN) {
+        return ImagingError_ValueError(wrong_mode);
+    }
 
     return PyImagingNew(ImagingConvertUsingAllocator(
         self->image,
@@ -1090,7 +1093,7 @@ _convert_block(ImagingObject *self, PyObject *args) {
 
     const ModeID mode = findModeID(mode_name);
     if (mode == IMAGING_MODE_UNKNOWN) {
-        return ImagingError_ValueError("unrecognized image mode");
+        return ImagingError_ValueError(wrong_mode);
     }
 
     Py_BEGIN_CRITICAL_SECTION(self);
@@ -1371,55 +1374,46 @@ _getpalettemode(ImagingObject *self, PyObject *args) {
     return result;
 }
 
+static int
+_get_coord(PyObject *value, int *coord) {
+    if (PyLong_Check(value)) {
+        long result = PyLong_AsLong(value);
+        if (result == -1 && PyErr_Occurred()) {
+            return -1;
+        }
+        *coord = (int)result;
+    } else if (PyFloat_Check(value)) {
+        *coord = (int)PyFloat_AS_DOUBLE(value);
+    } else {
+        PyObject *int_value = PyObject_CallMethod(value, "__int__", NULL);
+        if (int_value != NULL && PyLong_Check(int_value)) {
+            long result = PyLong_AsLong(int_value);
+            Py_DECREF(int_value);
+            if (result == -1 && PyErr_Occurred()) {
+                return -1;
+            }
+            *coord = (int)result;
+        } else {
+            Py_XDECREF(int_value);
+            PyErr_SetString(PyExc_TypeError, "an integer is required");
+            return -1;
+        }
+    }
+    return 0;
+}
+
 static inline int
 _getxy(PyObject *xy, int *x, int *y) {
-    PyObject *value;
-
     if (!PyTuple_Check(xy) || PyTuple_GET_SIZE(xy) != 2) {
-        goto badarg;
+        PyErr_SetString(PyExc_TypeError, "argument must be sequence of length 2");
+        return -1;
     }
 
-    value = PyTuple_GET_ITEM(xy, 0);
-    if (PyLong_Check(value)) {
-        *x = PyLong_AsLong(value);
-    } else if (PyFloat_Check(value)) {
-        *x = (int)PyFloat_AS_DOUBLE(value);
-    } else {
-        PyObject *int_value = PyObject_CallMethod(value, "__int__", NULL);
-        if (int_value != NULL && PyLong_Check(int_value)) {
-            *x = PyLong_AsLong(int_value);
-            Py_DECREF(int_value);
-        } else {
-            Py_XDECREF(int_value);
-            goto badval;
-        }
+    if (_get_coord(PyTuple_GET_ITEM(xy, 0), x) < 0 ||
+        _get_coord(PyTuple_GET_ITEM(xy, 1), y) < 0) {
+        return -1;
     }
-
-    value = PyTuple_GET_ITEM(xy, 1);
-    if (PyLong_Check(value)) {
-        *y = PyLong_AsLong(value);
-    } else if (PyFloat_Check(value)) {
-        *y = (int)PyFloat_AS_DOUBLE(value);
-    } else {
-        PyObject *int_value = PyObject_CallMethod(value, "__int__", NULL);
-        if (int_value != NULL && PyLong_Check(int_value)) {
-            *y = PyLong_AsLong(int_value);
-            Py_DECREF(int_value);
-        } else {
-            Py_XDECREF(int_value);
-            goto badval;
-        }
-    }
-
     return 0;
-
-badarg:
-    PyErr_SetString(PyExc_TypeError, "argument must be sequence of length 2");
-    return -1;
-
-badval:
-    PyErr_SetString(PyExc_TypeError, "an integer is required");
-    return -1;
 }
 
 static PyObject *
@@ -1690,7 +1684,7 @@ _paste_impl(ImagingObject *self, PyObject *args) {
             return NULL;
         }
         status = ImagingFill2(
-            self->image, ink, (maskp) ? maskp->image : NULL, x0, y0, x1, y1
+            self->image, ink, (maskp) ? maskp->image : NULL, x0, y0, x1, y1, 0
         );
     }
 
@@ -2043,7 +2037,7 @@ _putpalette_impl(ImagingObject *self, PyObject *args) {
 
     if (self->image->mode != IMAGING_MODE_L && self->image->mode != IMAGING_MODE_LA &&
         self->image->mode != IMAGING_MODE_P && self->image->mode != IMAGING_MODE_PA) {
-        PyErr_SetString(PyExc_ValueError, wrong_mode);
+        PyErr_SetString(PyExc_ValueError, "illegal image mode");
         return NULL;
     }
 
@@ -2377,7 +2371,7 @@ static PyObject *
 im_setalpha_impl(ImagingObject *self, PyObject *args) {
     Imaging im = self->image;
     if (im->mode != IMAGING_MODE_RGB && im->mode != IMAGING_MODE_RGBX) {
-        return ImagingError_ModeError();
+        return ImagingError_ModeError("only modes RGB or RGBX supported");
     }
     im->mode = IMAGING_MODE_RGBA;
     im->bands = 4;
@@ -3393,10 +3387,22 @@ _font_getmask_impl(ImagingFontObject *self, PyObject *args) {
     b = self->baseline;
     for (x = 0; text[i]; i++) {
         glyph = &self->glyphs[text[i]];
+        int w = glyph->dx1 - glyph->dx0;
+        int h = glyph->dy1 - glyph->dy0;
+        if (w != glyph->sx1 - glyph->sx0 || h != glyph->sy1 - glyph->sy0) {
+            // Raising an error from ImagingPaste() early
+            return ImagingError_Mismatch("box must match image size");
+        }
         if (i == 0 || text[i] != text[i - 1]) {
             ImagingDelete(bitmap);
+            if (glyph->dx0 + x + w > im->xsize) {
+                w = im->xsize - (glyph->dx0 + x);
+            }
+            if (glyph->dy0 + b + h > im->ysize) {
+                h = im->ysize - (glyph->dy0 + b);
+            }
             bitmap = ImagingCrop(
-                self->bitmap, glyph->sx0, glyph->sy0, glyph->sx1, glyph->sy1
+                self->bitmap, glyph->sx0, glyph->sy0, glyph->sx0 + w, glyph->sy0 + h
             );
             if (!bitmap) {
                 goto failed;
@@ -3408,8 +3414,8 @@ _font_getmask_impl(ImagingFontObject *self, PyObject *args) {
             NULL,
             glyph->dx0 + x,
             glyph->dy0 + b,
-            glyph->dx1 + x,
-            glyph->dy1 + b
+            glyph->dx0 + x + w,
+            glyph->dy0 + b + h
         );
         if (status < 0) {
             goto failed;
@@ -3430,7 +3436,7 @@ failed:
 static PyObject *
 _font_getmask(ImagingFontObject *self, PyObject *args) {
     PyObject *result;
-    Py_BEGIN_CRITICAL_SECTION2(self, self->bitmap);
+    Py_BEGIN_CRITICAL_SECTION2(self, self->ref);
     result = _font_getmask_impl(self, args);
     Py_END_CRITICAL_SECTION2();
     return result;
@@ -5010,11 +5016,11 @@ PyImaging_GrabScreenX11(PyObject *self, PyObject *args);
 
 /* Experimental path stuff (in path.c) */
 extern PyObject *
-PyPath_Create(ImagingObject *self, PyObject *args);
+PyPath_Create(PyObject *self, PyObject *args);
 
 /* Experimental outline stuff (in outline.c) */
 extern PyObject *
-PyOutline_Create(ImagingObject *self, PyObject *args);
+PyOutline_Create(PyObject *self, PyObject *args);
 
 extern PyObject *
 PyImaging_MapBuffer(PyObject *self, PyObject *args);

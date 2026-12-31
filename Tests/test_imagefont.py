@@ -4,6 +4,7 @@ import copy
 import os
 import re
 import shutil
+import struct
 import sys
 import tempfile
 from io import BytesIO
@@ -818,6 +819,34 @@ def test_variation_duplicates() -> None:
     ]
 
 
+def test_variation_missing_name() -> None:
+    with open("Tests/fonts/AdobeVFPrototype.ttf", "rb") as fp:
+        data = bytearray(fp.read())
+
+    num_tables = struct.unpack_from(">H", data, 4)[0]
+    for i in range(num_tables):
+        offset = 12 + 16 * i
+        tag = data[offset : offset + 4]
+        if tag == b"fvar":
+            fvar = struct.unpack_from(">I", data, offset + 8)[0]
+            break
+    axes_offset, _, axis_count, axis_size = struct.unpack_from(">4H", data, fvar + 4)
+    struct.pack_into(">H", data, fvar + axes_offset + axis_count * axis_size, 0xFFFF)
+
+    font = ImageFont.truetype(BytesIO(data))
+    assert font.get_variation_names() == [
+        b"",
+        b"Light",
+        b"Regular",
+        b"Semibold",
+        b"Bold",
+        b"Black",
+        b"Black Medium Contrast",
+        b"Black High Contrast",
+        b"Default",
+    ]
+
+
 def _check_text(font: ImageFont.FreeTypeFont, path: str, epsilon: float) -> None:
     im = Image.new("RGB", (100, 75), "white")
     d = ImageDraw.Draw(im)
@@ -865,6 +894,8 @@ def test_variation_set_by_axes(font: ImageFont.FreeTypeFont) -> None:
         font.set_variation_by_axes([500, 50])
 
     font = ImageFont.truetype("Tests/fonts/AdobeVFPrototype.ttf", 36)
+    with pytest.raises(OverflowError):
+        font.set_variation_by_axes([2**100, 50])
     font.set_variation_by_axes([500, 50])
     _check_text(font, "Tests/images/variation_adobe_axes.png", 11.05)
 

@@ -18,23 +18,7 @@
 #include <unistd.h> /* lseek */
 #endif
 
-#ifndef uint
-#define uint uint32
-#endif
-
-#include "TiffDecode.h"
-
-/* Convert C file descriptor to WinApi HFILE if LibTiff was compiled with tif_win32.c
- *
- * This cast is safe, as the top 32-bits of HFILE are guaranteed to be zero,
- * see
- * https://learn.microsoft.com/en-us/windows/win32/winprog64/interprocess-communication
- */
-#ifndef USE_WIN32_FILEIO
-#define fd_to_tiff_fd(fd) (fd)
-#else
-#define fd_to_tiff_fd(fd) ((int)_get_osfhandle(fd))
-#endif
+#include "TiffCodecs.h"
 
 /*
   procs for TIFFOpenClient
@@ -162,7 +146,13 @@ _tiffUnmapProc(thandle_t hdata, tdata_t base, toff_t size) {
 }
 
 int
-ImagingLibTiffInit(ImagingCodecState state, int fp, uint32_t offset) {
+ImagingLibTiffInit(
+    ImagingCodecState state,
+    int fp,
+    uint32_t offset,
+    uint32_t expected_tile_width,
+    uint32_t expected_tile_length
+) {
     TIFFSTATE *clientstate = (TIFFSTATE *)state->context;
 
     clientstate->loc = 0;
@@ -170,6 +160,8 @@ ImagingLibTiffInit(ImagingCodecState state, int fp, uint32_t offset) {
     clientstate->data = 0;
     clientstate->fp = fp;
     clientstate->ifd = offset;
+    clientstate->expected_tile_width = expected_tile_width;
+    clientstate->expected_tile_length = expected_tile_length;
     clientstate->eof = 0;
 
     return 1;
@@ -201,17 +193,19 @@ _pickUnpackers(
             bits_per_sample == 16 ? IMAGING_RAWMODE_R_16N : IMAGING_RAWMODE_R,
             NULL
         );
-        unpackers[1] = ImagingFindUnpacker(
-            IMAGING_MODE_RGBA,
-            bits_per_sample == 16 ? IMAGING_RAWMODE_G_16N : IMAGING_RAWMODE_G,
-            NULL
-        );
-        unpackers[2] = ImagingFindUnpacker(
-            IMAGING_MODE_RGBA,
-            bits_per_sample == 16 ? IMAGING_RAWMODE_B_16N : IMAGING_RAWMODE_B,
-            NULL
-        );
-        unpackers[3] = ImagingFindUnpacker(
+        if (im->bands != 2) {
+            unpackers[1] = ImagingFindUnpacker(
+                IMAGING_MODE_RGBA,
+                bits_per_sample == 16 ? IMAGING_RAWMODE_G_16N : IMAGING_RAWMODE_G,
+                NULL
+            );
+            unpackers[2] = ImagingFindUnpacker(
+                IMAGING_MODE_RGBA,
+                bits_per_sample == 16 ? IMAGING_RAWMODE_B_16N : IMAGING_RAWMODE_B,
+                NULL
+            );
+        }
+        unpackers[im->bands == 2 ? 1 : 3] = ImagingFindUnpacker(
             IMAGING_MODE_RGBA,
             bits_per_sample == 16 ? IMAGING_RAWMODE_A_16N : IMAGING_RAWMODE_A,
             NULL
@@ -532,6 +526,44 @@ _decodeStrip(
     return 0;
 }
 
+static int
+_checkByteCounts(TIFF *tiff) {
+    // Strips or tiles may share the same data, for example if they are blank,
+    // but libtiff decodes that data again for each of them.
+    // Limit the total, so that a small file cannot request a large amount of work.
+    uint32_t blocks;
+    tmsize_t block_size;
+    int tiled = TIFFIsTiled(tiff);
+    if (tiled) {
+        blocks = TIFFNumberOfTiles(tiff);
+        block_size = TIFFTileSize(tiff);
+    } else {
+        blocks = TIFFNumberOfStrips(tiff);
+        block_size = TIFFStripSize(tiff);
+    }
+    if (block_size <= 0 || block_size > INT_MAX) {
+        return 0;
+    }
+
+    uint64_t *byte_counts;
+    if (!TIFFGetField(
+            tiff, tiled ? TIFFTAG_TILEBYTECOUNTS : TIFFTAG_STRIPBYTECOUNTS, &byte_counts
+        )) {
+        return 0;
+    }
+
+    uint64_t total = 0;
+    uint64_t file_size = TIFFGetSizeProc(tiff)(TIFFClientdata(tiff));
+    uint64_t limit = file_size + (uint64_t)blocks * block_size;
+    for (uint32_t i = 0; i < blocks; i++) {
+        total += byte_counts[i];
+        if (total > limit) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 int
 ImagingLibTiffDecode(
     Imaging im, ImagingCodecState state, UINT8 *buffer, Py_ssize_t bytes
@@ -599,6 +631,25 @@ ImagingLibTiffDecode(
     TIFFGetField(tiff, TIFFTAG_IMAGELENGTH, &img_height);
 
     if (state->xsize != img_width || state->ysize != img_height) {
+        state->errcode = IMAGING_CODEC_BROKEN;
+        goto decode_err;
+    }
+
+    if (TIFFIsTiled(tiff)) {
+        // If Python did not read both tile dimensions, the expected values are zero,
+        // and libtiff may have filled in a missing dimension, so the image is rejected
+        uint32_t tile_width = 0;
+        uint32_t tile_length = 0;
+        TIFFGetField(tiff, TIFFTAG_TILEWIDTH, &tile_width);
+        TIFFGetField(tiff, TIFFTAG_TILELENGTH, &tile_length);
+        if (tile_width != clientstate->expected_tile_width ||
+            tile_length != clientstate->expected_tile_length) {
+            state->errcode = IMAGING_CODEC_BROKEN;
+            goto decode_err;
+        }
+    }
+
+    if (!_checkByteCounts(tiff)) {
         state->errcode = IMAGING_CODEC_BROKEN;
         goto decode_err;
     }
@@ -676,226 +727,6 @@ decode_err:
     // Returning -1 here to force ImageFile.load to break, rather than
     // even think about looping back around.
     return -1;
-}
-
-int
-ImagingLibTiffEncodeInit(ImagingCodecState state, char *filename, int fp) {
-    // Open the FD or the pointer as a tiff file, for writing.
-    // We may have to do some monkeying around to make this really work.
-    // If we have a fp, then we're good.
-    // If we have a memory string, we're probably going to have to malloc, then
-    // shuffle bytes into the writescanline process.
-    // Going to have to deal with the directory as well.
-
-    TIFFSTATE *clientstate = (TIFFSTATE *)state->context;
-    int bufsize = 64 * 1024;
-    char *mode = "w";
-
-    clientstate->loc = 0;
-    clientstate->size = 0;
-    clientstate->eof = 0;
-    clientstate->data = 0;
-    clientstate->flrealloc = 0;
-    clientstate->fp = fp;
-
-    state->state = 0;
-
-    if (fp) {
-        // Open using fd for writing
-        clientstate->tiff = TIFFFdOpen(fd_to_tiff_fd(clientstate->fp), filename, mode);
-    } else {
-        // Open a buffer for writing
-        // calloc a buffer to write the tif, we're going to need to realloc or something
-        // if we need bigger.
-        // calloc check ok, small constant allocation
-        clientstate->data = calloc(bufsize, 1);
-        clientstate->size = bufsize;
-        clientstate->flrealloc = 1;
-
-        if (!clientstate->data) {
-            return 0;
-        }
-
-        clientstate->tiff = TIFFClientOpen(
-            filename,
-            mode,
-            (thandle_t)clientstate,
-            _tiffReadProc,
-            _tiffWriteProc,
-            _tiffSeekProc,
-            _tiffCloseProc,
-            _tiffSizeProc,
-            _tiffNullMapProc,
-            _tiffUnmapProc
-        ); /*force no mmap*/
-    }
-
-    if (!clientstate->tiff) {
-        return 0;
-    }
-
-    return 1;
-}
-
-int
-ImagingLibTiffMergeFieldInfo(
-    ImagingCodecState state, TIFFDataType field_type, int key, int is_var_length
-) {
-    // Refer to libtiff docs (http://www.simplesystems.org/libtiff/addingtags.html)
-    TIFFSTATE *clientstate = (TIFFSTATE *)state->context;
-    uint32_t n;
-
-    // custom fields added with ImagingLibTiffMergeFieldInfo are only used for
-    // decoding, ignore readcount;
-    int readcount = is_var_length ? TIFF_VARIABLE : 1;
-    // we support writing a single value, or a variable number of values
-    int writecount = is_var_length ? TIFF_VARIABLE : 1;
-    // whether the first value should encode the number of values.
-    int passcount = (is_var_length && field_type != TIFF_ASCII) ? 1 : 0;
-
-    TIFFFieldInfo info[] = {
-        {key,
-         readcount,
-         writecount,
-         field_type,
-         FIELD_CUSTOM,
-         1,
-         passcount,
-         "CustomField"}
-    };
-
-    n = sizeof(info) / sizeof(info[0]);
-
-    return TIFFMergeFieldInfo(clientstate->tiff, info, n);
-}
-
-int
-ImagingLibTiffFindField(
-    ImagingCodecState state,
-    int key,
-    TIFFDataType *field_type,
-    int *passcount,
-    int *writecount
-) {
-    // Look up libtiff's own definition of a tag. TIFFMergeFieldInfo does not
-    // replace the definition of a tag that libtiff already knows, so this is
-    // what TIFFSetField will use for such tags.
-    TIFFSTATE *clientstate = (TIFFSTATE *)state->context;
-    const TIFFField *fip = TIFFFindField(clientstate->tiff, (ttag_t)key, TIFF_ANY);
-
-    if (!fip) {
-        return 0;
-    }
-    *field_type = TIFFFieldDataType(fip);
-    *passcount = TIFFFieldPassCount(fip);
-    *writecount = TIFFFieldWriteCount(fip);
-    return 1;
-}
-
-int
-ImagingLibTiffSetField(ImagingCodecState state, ttag_t tag, ...) {
-    // after tif_dir.c->TIFFSetField.
-    TIFFSTATE *clientstate = (TIFFSTATE *)state->context;
-    va_list ap;
-    int status;
-
-    va_start(ap, tag);
-    status = TIFFVSetField(clientstate->tiff, tag, ap);
-    va_end(ap);
-    return status;
-}
-
-void
-ImagingLibTiffEncodeCleanup(ImagingCodecState state) {
-    TIFFSTATE *clientstate = (TIFFSTATE *)state->context;
-    TIFF *tiff = clientstate->tiff;
-
-    if (tiff) {
-        // TIFFClose in libtiff calls tif_closeproc and TIFFCleanup
-        if (clientstate->fp) {
-            // Python will manage the closing of the file rather than libtiff
-            // So only call TIFFCleanup
-            TIFFCleanup(tiff);
-        } else {
-            // When tif_closeproc refers to our custom _tiffCloseProc though,
-            // that is fine, as it does not close the file
-            TIFFClose(tiff);
-        }
-        clientstate->tiff = NULL;
-    }
-    if (clientstate->data) {
-        free(clientstate->data);
-        clientstate->data = 0;
-    }
-}
-
-int
-ImagingLibTiffEncode(Imaging im, ImagingCodecState state, UINT8 *buffer, int bytes) {
-    /* One shot encoder. Encode everything to the tiff in the clientstate.
-       If we're running off of a FD, then run once, we're good, everything
-       ends up in the file, we close and we're done.
-
-       If we're going to memory, then we need to write the whole file into memory, then
-       parcel it back out to the pystring buffer bytes at a time.
-
-    */
-
-    TIFFSTATE *clientstate = (TIFFSTATE *)state->context;
-    TIFF *tiff = clientstate->tiff;
-
-    if (state->state == 0) {
-        // state->buffer holds one row of the image, but TIFFWriteScanline reads
-        // a scanline of the size described by the IMAGEWIDTH, SAMPLESPERPIXEL
-        // and BITSPERSAMPLE tags, so these must not describe a larger row.
-        if (TIFFScanlineSize64(tiff) > (uint64_t)state->bytes) {
-            state->errcode = IMAGING_CODEC_CONFIG;
-            return -1;
-        }
-
-        // Encoding line by line
-        while (state->y < state->ysize) {
-            state->shuffle(
-                state->buffer,
-                (UINT8 *)im->image[state->y + state->yoff] +
-                    state->xoff * im->pixelsize,
-                state->xsize
-            );
-
-            if (TIFFWriteScanline(
-                    tiff, (tdata_t)(state->buffer), (uint32_t)state->y, 0
-                ) == -1) {
-                state->errcode = IMAGING_CODEC_BROKEN;
-                return -1;
-            }
-            state->y++;
-        }
-
-        if (state->y == state->ysize) {
-            state->state = 1;
-
-            if (!TIFFFlush(tiff)) {
-                // likely reason is memory.
-                state->errcode = IMAGING_CODEC_MEMORY;
-                return -1;
-            }
-            // reset the clientstate metadata to use it to read out the buffer.
-            clientstate->loc = 0;
-            clientstate->size = clientstate->eof;  // redundant?
-        }
-    }
-
-    if (state->state == 1 && !clientstate->fp) {
-        int read =
-            (int)_tiffReadProc((thandle_t)clientstate, (tdata_t)buffer, (tsize_t)bytes);
-
-        if (clientstate->loc == clientstate->eof) {
-            state->errcode = IMAGING_CODEC_END;
-        }
-        return read;
-    }
-
-    state->errcode = IMAGING_CODEC_END;
-    return 0;
 }
 
 const char *

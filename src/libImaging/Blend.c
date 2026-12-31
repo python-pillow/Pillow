@@ -17,6 +17,8 @@
 
 #include "Imaging.h"
 
+#define ROUND_UP(f) ((int)((f) + 0.5F))
+
 /**
  * Interpolate (or, for alpha outside [0, 1], extrapolate) between imIn1 and
  * imIn2 by `alpha`, returning a newly allocated result.
@@ -29,15 +31,18 @@ ImagingBlend(Imaging imIn1, Imaging imIn2, float alpha) {
     int x, y;
 
     /* Check arguments */
-    if (!imIn1 || !imIn2 ||
-        (imIn1->type != IMAGING_TYPE_UINT8 && imIn1->type != IMAGING_TYPE_I16) ||
+    if (!imIn1 || !imIn2) {
+        return ImagingError_ValueError(NULL);
+    }
+
+    if ((imIn1->type != IMAGING_TYPE_UINT8 && imIn1->type != IMAGING_TYPE_I16) ||
         imIn1->palette || imIn1->mode == IMAGING_MODE_1) {
-        return ImagingError_ModeError();
+        return ImagingError_ModeError("modes 1, P, PA, I and F not supported");
     }
 
     if (imIn1->mode != imIn2->mode || imIn1->xsize != imIn2->xsize ||
         imIn1->ysize != imIn2->ysize) {
-        return ImagingError_Mismatch();
+        return ImagingError_Mismatch("images must have the same mode and size");
     }
 
     /* Shortcuts */
@@ -64,7 +69,7 @@ ImagingBlend(Imaging imIn1, Imaging imIn2, float alpha) {
                 UINT8 *restrict in2 = (UINT8 *)imIn2->image[y];
                 UINT8 *restrict out = (UINT8 *)imOut->image[y];
                 for (x = 0; x < linesize; x++) {
-                    out[x] = (UINT8)roundf(
+                    out[x] = (UINT8)ROUND_UP(
                         (int)in1[x] + alpha * ((int)in2[x] - (int)in1[x])
                     );
                 }
@@ -79,7 +84,7 @@ ImagingBlend(Imaging imIn1, Imaging imIn2, float alpha) {
                 UINT8 *restrict out = (UINT8 *)imOut->image[y];
                 for (x = 0; x < linesize; x++) {
                     out[x] = (UINT8)CLIP8(
-                        roundf((int)in1[x] + alpha * ((int)in2[x] - (int)in1[x]))
+                        ROUND_UP((int)in1[x] + alpha * ((int)in2[x] - (int)in1[x]))
                     );
                 }
             }
@@ -98,7 +103,7 @@ ImagingBlend(Imaging imIn1, Imaging imIn2, float alpha) {
                                ((int)in1[x * 2 + (bigendian ? 0 : 1)] << 8);
                     float v2 = (int)in2[x * 2 + (bigendian ? 1 : 0)] +
                                ((int)in2[x * 2 + (bigendian ? 0 : 1)] << 8);
-                    UINT16 v = roundf(v1 + alpha * (v2 - v1));
+                    UINT16 v = ROUND_UP(v1 + alpha * (v2 - v1));
                     out[x * 2 + (bigendian ? 1 : 0)] = (UINT8)(v & 0xff);
                     out[x * 2 + (bigendian ? 0 : 1)] = (UINT8)(v >> 8);
                 }
@@ -114,7 +119,7 @@ ImagingBlend(Imaging imIn1, Imaging imIn2, float alpha) {
                                ((int)in1[x * 2 + (bigendian ? 0 : 1)] << 8);
                     float v2 = (int)in2[x * 2 + (bigendian ? 1 : 0)] +
                                ((int)in2[x * 2 + (bigendian ? 0 : 1)] << 8);
-                    UINT16 v = CLIP16(roundf(v1 + alpha * (v2 - v1)));
+                    UINT16 v = CLIP16(ROUND_UP(v1 + alpha * (v2 - v1)));
                     out[x * 2 + (bigendian ? 1 : 0)] = (UINT8)(v & 0xff);
                     out[x * 2 + (bigendian ? 0 : 1)] = (UINT8)(v >> 8);
                 }

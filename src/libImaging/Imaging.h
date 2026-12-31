@@ -272,9 +272,9 @@ ImagingSectionLeave(ImagingSectionCookie *cookie);
 extern void *
 ImagingError_MemoryError(void);
 extern void *
-ImagingError_ModeError(void); /* maps to ValueError by default */
+ImagingError_ModeError(const char *message); /* maps to ValueError */
 extern void *
-ImagingError_Mismatch(void); /* maps to ValueError by default */
+ImagingError_Mismatch(const char *message); /* maps to ValueError */
 extern void *
 ImagingError_ValueError(const char *message);
 
@@ -341,7 +341,14 @@ extern Imaging
 ImagingFill(Imaging im, const void *ink);
 extern int
 ImagingFill2(
-    Imaging into, const void *ink, Imaging mask, int x0, int y0, int x1, int y1
+    Imaging into,
+    const void *ink,
+    Imaging mask,
+    int x0,
+    int y0,
+    int x1,
+    int y1,
+    int blend
 );
 extern Imaging
 ImagingFillBand(Imaging im, int band, int color);
@@ -620,15 +627,6 @@ ImagingEffectNoise(int xsize, int ysize, float sigma);
 extern Imaging
 ImagingEffectMandelbrot(int xsize, int ysize, double extent[4], int quality);
 
-/* File I/O */
-/* -------- */
-
-/* Built-in drivers */
-extern Imaging
-ImagingOpenPPM(const char *filename);
-extern int
-ImagingSavePPM(Imaging im, const char *filename);
-
 /* Codecs */
 typedef struct ImagingCodecStateInstance *ImagingCodecState;
 typedef int (*ImagingCodec)(
@@ -661,6 +659,8 @@ ImagingJpegUseJCSExtensions(void);
 
 extern int
 ImagingJpegEncode(Imaging im, ImagingCodecState state, UINT8 *buffer, int bytes);
+extern void
+ImagingJpegEncodeCleanup(ImagingCodecState state);
 #endif
 #ifdef HAVE_OPENJPEG
 extern int
@@ -682,8 +682,6 @@ ImagingLibTiffDecode(
 extern int
 ImagingLibTiffEncode(Imaging im, ImagingCodecState state, UINT8 *buffer, int bytes);
 #endif
-extern int
-ImagingMspDecode(Imaging im, ImagingCodecState state, UINT8 *buffer, Py_ssize_t bytes);
 extern int
 ImagingPackbitsDecode(
     Imaging im, ImagingCodecState state, UINT8 *buffer, Py_ssize_t bytes

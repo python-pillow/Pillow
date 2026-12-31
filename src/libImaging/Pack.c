@@ -33,11 +33,6 @@
 #define X 3
 #define A 3
 
-#define C 0
-#define M 1
-#define Y 2
-#define K 3
-
 /* byte swapping macros */
 
 #define C16N (out[0] = tmp[0], out[1] = tmp[1]);

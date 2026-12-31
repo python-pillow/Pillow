@@ -96,13 +96,10 @@ def test_sizes() -> None:
         for w, h, r in im.info["sizes"]:
             # Test using load() with scale
             im.size = (w, h)
+            assert im._im is None
             im.load(scale=r)
             assert im.mode == "RGBA"
             assert im.size == (w * r, h * r)
-
-        # Check that we cannot load an incorrect size
-        with pytest.raises(ValueError):
-            im.size = (1, 2)
 
 
 def test_older_icon() -> None:
@@ -155,6 +152,23 @@ def test_not_an_icns_file() -> None:
     with io.BytesIO(b"invalid\n") as fp:
         with pytest.raises(SyntaxError):
             IcnsImagePlugin.IcnsFile(fp)
+
+
+def test_invalid_block_header_size() -> None:
+    data = b"icns" + _binary.o32be(16) + b"is32" + _binary.o32be(7)
+    with io.BytesIO(data) as fp:
+        with pytest.raises(SyntaxError, match="invalid block header"):
+            IcnsImagePlugin.IcnsFile(fp)
+
+
+@pytest.mark.parametrize("invalid_size", ((0, 0), (0, 16), (16, 0), (1023, 1024)))
+def test_invalid_sizes(invalid_size: tuple[int, int]) -> None:
+    with Image.open(TEST_FILE) as im:
+        assert isinstance(im, IcnsImagePlugin.IcnsImageFile)
+        with pytest.raises(
+            ValueError, match="This is not one of the allowed sizes of this image"
+        ):
+            im.size = invalid_size
 
 
 @skip_unless_feature("jpg_2000")

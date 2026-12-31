@@ -124,10 +124,11 @@ def number(s: Any) -> float:
 # Image plugin for the IFUNC IM file format.
 
 
-class ImImageFile(ImageFile.ImageFile):
+class ImImageFile(ImageFile.SeekableImageFile):
     format = "IM"
     format_description = "IFUNC Image Memory"
     _close_exclusive_fp_after_loading = False
+    _constant_mode_and_size = True
 
     def _open(self) -> None:
         # Quick rejection: if there's not an LF among the first
@@ -293,9 +294,7 @@ class ImImageFile(ImageFile.ImageFile):
     def is_animated(self) -> bool:
         return self.info[FRAMES] > 1
 
-    def seek(self, frame: int) -> None:
-        if not self._seek_check(frame):
-            return
+    def _seek_to(self, frame: int) -> None:
         if isinstance(self._fp, DeferredError):
             raise self._fp.ex
 
@@ -369,9 +368,9 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
     if im.mode in ["P", "PA"]:
         fp.write(b"Lut: 1\r\n")
     fp.write(b"\000" * (511 - fp.tell()) + b"\032")
-    if im.mode in ["P", "PA"]:
-        im_palette = im.im.getpalette("RGB;L")
-        colors = len(im_palette) // 3
+    if im.mode in {"P", "PA"} and im.palette:
+        im_palette = im.im.getpalette("RGB;L" if im.palette.mode == "RGB" else "RGBA;L")
+        colors = len(im_palette) // len(im.palette.mode)
         palette = b""
         for i in range(3):
             palette += im_palette[colors * i : colors * (i + 1)]

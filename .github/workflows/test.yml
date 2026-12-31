@@ -37,7 +37,6 @@ jobs:
         ]
         python-version: [
           "pypy3.12",
-          "pypy3.11",
           "3.15t",
           "3.15",
           "3.14t",

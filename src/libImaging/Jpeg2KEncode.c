@@ -109,7 +109,7 @@ j2k_pack_i16(Imaging im, UINT8 *buf, unsigned x0, unsigned y0, unsigned w, unsig
     UINT8 *ptr = buf;
     unsigned x, y;
     for (y = 0; y < h; ++y) {
-        UINT8 *data = (UINT8 *)(im->image[y + y0] + x0);
+        UINT8 *data = (UINT8 *)(im->image[y + y0] + 2 * x0);
         for (x = 0; x < w; ++x) {
 #ifdef WORDS_BIGENDIAN
             ptr[0] = data[1];
@@ -117,6 +117,28 @@ j2k_pack_i16(Imaging im, UINT8 *buf, unsigned x0, unsigned y0, unsigned w, unsig
 #else
             ptr[0] = data[0];
             ptr[1] = data[1];
+#endif
+            ptr += 2;
+            data += 2;
+        }
+    }
+}
+
+static void
+j2k_pack_i16b(
+    Imaging im, UINT8 *buf, unsigned x0, unsigned y0, unsigned w, unsigned h
+) {
+    UINT8 *ptr = buf;
+    unsigned x, y;
+    for (y = 0; y < h; ++y) {
+        UINT8 *data = (UINT8 *)(im->image[y + y0] + 2 * x0);
+        for (x = 0; x < w; ++x) {
+#ifdef WORDS_BIGENDIAN
+            ptr[0] = data[0];
+            ptr[1] = data[1];
+#else
+            ptr[0] = data[1];
+            ptr[1] = data[0];
 #endif
             ptr += 2;
             data += 2;
@@ -312,7 +334,7 @@ j2k_encode_entry(Imaging im, ImagingCodecState state) {
     } else if (im->mode == IMAGING_MODE_I_16 || im->mode == IMAGING_MODE_I_16B) {
         components = 1;
         color_space = OPJ_CLRSPC_GRAY;
-        pack = j2k_pack_i16;
+        pack = im->mode == IMAGING_MODE_I_16 ? j2k_pack_i16 : j2k_pack_i16b;
         prec = 16;
     } else if (im->mode == IMAGING_MODE_LA) {
         components = 2;
@@ -379,8 +401,9 @@ j2k_encode_entry(Imaging im, ImagingCodecState state) {
         tile_width = params.cp_tdx;
         tile_height = params.cp_tdy;
     } else {
-        params.cp_tx0 = 0;
-        params.cp_ty0 = 0;
+        /* Single tile covering exactly the image area. */
+        params.cp_tx0 = params.image_offset_x0;
+        params.cp_ty0 = params.image_offset_y0;
         params.cp_tdx = 1;
         params.cp_tdy = 1;
 
@@ -577,6 +600,12 @@ j2k_encode_entry(Imaging im, ImagingCodecState state) {
             }
             if (tx1 > xsiz) {
                 tx1 = xsiz;
+            }
+
+            if (tx1 <= (unsigned)tx0 || ty1 <= (unsigned)ty0) {
+                state->errcode = IMAGING_CODEC_BROKEN;
+                state->state = J2K_STATE_FAILED;
+                goto quick_exit;
             }
 
             pixx = tx0 - params.image_offset_x0;

@@ -5,6 +5,7 @@ import pytest
 from PIL import Image, ImageDraw, ImageFont, ImageText, features
 
 from .helper import (
+    assert_image_equal,
     assert_image_equal_tofile,
     assert_image_similar_tofile,
     skip_unless_feature,
@@ -135,6 +136,43 @@ def test_stroke() -> None:
         )
 
 
+@skip_unless_feature("raqm")
+@pytest.mark.parametrize(
+    "text, direction, features, language",
+    [
+        ("Test", "ttb", None, None),
+        ("Test", None, ["-kern"], None),
+        ("б", None, None, "sr"),
+    ],
+)
+def test_draw_features(
+    text: str, direction: str | None, features: list[str] | None, language: str | None
+) -> None:
+    xy = (0, 0)
+    font = ImageFont.truetype("Tests/fonts/NotoSans-Regular.ttf", 32)
+    image_text = ImageText.Text(
+        text, font, direction=direction, features=features, language=language
+    )
+
+    im = Image.new("L", (80, 180))
+    draw = ImageDraw.Draw(im)
+    draw.text(xy, image_text, 255)
+
+    expected = Image.new("L", im.size)
+    draw = ImageDraw.Draw(expected)
+    draw.text(
+        xy,
+        image_text,
+        255,
+        font,
+        direction=direction,
+        features=features,
+        language=language,
+    )
+
+    assert_image_equal(im, expected)
+
+
 @pytest.mark.parametrize(
     "data, width, expected",
     (
@@ -143,6 +181,8 @@ def test_stroke() -> None:
         # Keep multiple spaces within a line
         ("Keep  multiple spaces", 90, "Keep  multiple\nspaces"),
         (" Keep\n leading space", 100, " Keep\n leading space"),
+        # Remove trailing space at the end of a line
+        ("Hello \nWorld!", 100, "Hello\nWorld!"),
     ),
 )
 @pytest.mark.parametrize("string", (True, False))
@@ -297,6 +337,17 @@ def test_wrap_grow() -> None:
     assert text.wrap(50, 50, ("grow", 18)) is None
     assert isinstance(text.font, ImageFont.FreeTypeFont)
     assert text.font.size == 16
+
+
+@skip_unless_feature("freetype2")
+def test_wrap_grow_fractional_size(layout_engine: ImageFont.Layout) -> None:
+    font = ImageFont.truetype(FONT_PATH, 20.25, layout_engine=layout_engine)
+    text = ImageText.Text("Hello", font)
+
+    # The original size fits, but the next whole size does not
+    assert text.wrap(62, 100, "grow") is None
+    assert isinstance(text.font, ImageFont.FreeTypeFont)
+    assert text.font.size == 20.25
 
 
 @skip_unless_feature("freetype2")

@@ -87,6 +87,17 @@ def test_pickle_jpeg() -> None:
     assert unpickled_image.layers == 3
 
 
+def test_pickle_rgba_palette() -> None:
+    im = Image.new("P", (2, 1))
+    im.putpalette((255, 0, 0, 0, 0, 255, 0, 128), "RGBA")
+    im.putdata((0, 1))
+
+    unpickled_image = pickle.loads(pickle.dumps(im))
+
+    assert unpickled_image.getpalette(None) == im.getpalette(None)
+    assert_image_equal(unpickled_image.convert("RGBA"), im.convert("RGBA"))
+
+
 def test_pickle_la_mode_with_palette(tmp_path: Path) -> None:
     # Arrange
     filename = tmp_path / "temp.pkl"

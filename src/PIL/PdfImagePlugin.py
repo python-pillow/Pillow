@@ -113,7 +113,7 @@ def _write_image(
         ]
         procset = "ImageI"  # indexed color
 
-        if "transparency" in im.info:
+        if im.has_transparency_data:
             smask = im.convert("LA").getchannel("A")
             smask.encoderinfo = {}
 
@@ -234,40 +234,31 @@ def _save(
     # pages
     ims = [im]
     if save_all:
-        append_images = im.encoderinfo.get("append_images", [])
-        for append_im in append_images:
-            append_im.encoderinfo = im.encoderinfo.copy()
-            ims.append(append_im)
-    number_of_pages = 0
-    page_refs = []
-    contents_refs = []
-    for im in ims:
-        im_number_of_pages = 1
-        if save_all:
-            im_number_of_pages = getattr(im, "n_frames", 1)
-        number_of_pages += im_number_of_pages
-        for i in range(im_number_of_pages):
-            page_refs.append(existing_pdf.next_object_id(0))
-            contents_refs.append(existing_pdf.next_object_id(0))
-            existing_pdf.pages.append(page_refs[-1])
+        ims.extend(im.encoderinfo.get("append_images", []))
 
     #
-    # catalog and list of pages
-    existing_pdf.write_catalog()
+    # list of pages and catalog
+    existing_pdf._start_catalog()
 
     page_number = 0
     for im_sequence in ims:
         im_pages: ImageSequence.Iterator | list[Image.Image] = (
             ImageSequence.Iterator(im_sequence) if save_all else [im_sequence]
         )
-        for im in im_pages:
-            image_ref, procset = _write_image(im, filename, existing_pdf)
+        for im_page in im_pages:
+            encoderinfo = im_page._attach_default_encoderinfo(im)
+            try:
+                image_ref, procset = _write_image(im_page, filename, existing_pdf)
+            finally:
+                im_page.encoderinfo = encoderinfo
 
             #
             # page
 
+            page_ref = existing_pdf.next_object_id(0)
+            contents_ref = existing_pdf.next_object_id(0)
             existing_pdf.write_page(
-                page_refs[page_number],
+                page_ref,
                 Resources=PdfParser.PdfDict(
                     ProcSet=[PdfParser.PdfName("PDF"), PdfParser.PdfName(procset)],
                     XObject=PdfParser.PdfDict(image=image_ref),
@@ -275,23 +266,26 @@ def _save(
                 MediaBox=[
                     0,
                     0,
-                    im.width * 72.0 / x_resolution,
-                    im.height * 72.0 / y_resolution,
+                    im_page.width * 72.0 / x_resolution,
+                    im_page.height * 72.0 / y_resolution,
                 ],
-                Contents=contents_refs[page_number],
+                Contents=contents_ref,
             )
+            existing_pdf.pages.append(page_ref)
 
             #
             # page contents
 
             page_contents = b"q %f 0 0 %f 0 0 cm /image Do Q\n" % (
-                im.width * 72.0 / x_resolution,
-                im.height * 72.0 / y_resolution,
+                im_page.width * 72.0 / x_resolution,
+                im_page.height * 72.0 / y_resolution,
             )
 
-            existing_pdf.write_obj(contents_refs[page_number], stream=page_contents)
+            existing_pdf.write_obj(contents_ref, stream=page_contents)
 
             page_number += 1
+
+    existing_pdf._end_catalog()
 
     #
     # trailer

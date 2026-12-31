@@ -66,7 +66,8 @@ def test_p_alpha(tmp_path: Path) -> None:
     outfile = tmp_path / "temp.pdf"
     with Image.open("Tests/images/pil123p.png") as im:
         assert im.mode == "P"
-        assert isinstance(im.info["transparency"], bytes)
+        assert im.palette is not None
+        assert im.palette.mode == "RGBA"
 
         # Act
         im.save(outfile)
@@ -342,6 +343,15 @@ def test_pdf_info(tmp_path: Path) -> None:
         assert pdf.info.CreationDate == time.strptime("2000", "%Y")
         assert pdf.info.ModDate == time.strptime("2001", "%Y")
         check_pdf_pages_consistency(pdf)
+
+
+def test_pdf_info_carriage_return(tmp_path: Path) -> None:
+    text = "不"
+    assert b"\r" in PdfParser.encode_text(text)
+    pdf_filename = helper_save_as_pdf(tmp_path, "RGB", title=text)
+
+    with PdfParser.PdfParser(pdf_filename) as pdf:
+        assert pdf.info.Title == text
 
 
 def test_pdf_append_to_bytesio() -> None:

@@ -138,6 +138,18 @@ def test_tiled_offset_too_small(card: ImageFile.ImageFile) -> None:
         roundtrip(card, tile_size=(128, 128), tile_offset=(0, 0), offset=(128, 32))
 
 
+@pytest.mark.parametrize("offset", ((2**100, 0), (0, 2**100)))
+def test_offset_overflow(card: ImageFile.ImageFile, offset: tuple[int, int]) -> None:
+    with pytest.raises(OverflowError):
+        roundtrip(card, offset=offset)
+
+
+@pytest.mark.parametrize("offset", ((32, 32), (0, 481), (641, 0), (641, 481)))
+def test_offset_rt(card: ImageFile.ImageFile, offset: tuple[int, int]) -> None:
+    im = roundtrip(card, offset=offset)
+    assert_image_equal(im, card)
+
+
 def test_irreversible_rt(card: ImageFile.ImageFile) -> None:
     im = roundtrip(card, irreversible=True, quality_layers=[20])
     assert_image_similar(im, card, 2.0)
@@ -434,8 +446,12 @@ def test_16bit_monochrome(ext: str) -> None:
 
 def test_16bit_j2k_roundtrips() -> None:
     with Image.open("Tests/images/16bit.cropped.j2k") as j2k:
-        im = roundtrip(j2k)
-        assert_image_equal(im, j2k)
+        for im in (
+            roundtrip(j2k),
+            roundtrip(j2k, tile_size=(32, 32)),
+            roundtrip(j2k.convert("I;16B")),
+        ):
+            assert_image_equal(im, j2k)
 
 
 def test_16bit_jp2_roundtrips() -> None:
@@ -447,6 +463,19 @@ def test_16bit_jp2_roundtrips() -> None:
 def test_issue_6194() -> None:
     with Image.open("Tests/images/issue_6194.j2k") as im:
         assert im.getpixel((5, 5)) == 31
+
+
+def test_precision_above_16_bits(tmp_path: Path) -> None:
+    out = BytesIO()
+    Image.new("RGBA", (16, 16)).save(out, "JPEG2000", no_jp2=True)
+    data = bytearray(out.getvalue())
+
+    # Set first component in the SIZ marker to 24-bit precision
+    data[42] = 24 - 1
+
+    with Image.open(BytesIO(data)) as im:
+        with pytest.raises(OSError, match="broken data stream"):
+            im.load()
 
 
 def test_unknown_j2k_mode() -> None:
@@ -468,8 +497,8 @@ def test_parser_feed() -> None:
         data = f.read()
 
     # Act
-    p = ImageFile.Parser()
-    p.feed(data)
+    with ImageFile.Parser() as p:
+        p.feed(data)
 
     # Assert
     assert p.image is not None

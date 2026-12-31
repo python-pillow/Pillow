@@ -88,7 +88,7 @@ class Stat:
                     break
             return res_min, res_max
 
-        return [minmax(self.h[i:]) for i in range(0, len(self.h), 256)]
+        return [minmax(self.h[i : i + 256]) for i in range(0, len(self.h), 256)]
 
     @cached_property
     def count(self) -> list[int]:
@@ -109,7 +109,7 @@ class Stat:
 
     @cached_property
     def sum2(self) -> list[int]:
-        """Squared sum of all pixels for each band in the image."""
+        """Sum of squared pixel values for each band in the image."""
 
         v = []
         for i in range(0, len(self.h), 256):
@@ -153,7 +153,7 @@ class Stat:
         """Variance for each band in the image."""
         return [
             (
-                (self.sum2[i] - (self.sum[i] ** 2) / self.count[i]) / self.count[i]
+                (self.sum2[i] * self.count[i] - self.sum[i] ** 2) / self.count[i] ** 2
                 if self.count[i]
                 else 0
             )

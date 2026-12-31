@@ -72,10 +72,19 @@ def test_photoimage(mode: str) -> None:
     reloaded = ImageTk.getimage(im_tk)
     assert_image_equal(reloaded, im.convert("RGBA"))
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Image is required"):
         ImageTk.PhotoImage()
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="If first argument is mode, size is required"):
         ImageTk.PhotoImage(mode)
+
+
+def test_photoimage_paste() -> None:
+    im = hopper()
+    im_tk = ImageTk.PhotoImage(im)
+
+    im1 = Image.new("RGB", (1, 1))
+    with pytest.raises(ValueError, match="Image size does not match"):
+        im_tk.paste(im1)
 
 
 def test_photoimage_apply_transparency() -> None:

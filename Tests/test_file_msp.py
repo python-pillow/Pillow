@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import os
+import struct
+from io import BytesIO
 
 import pytest
 
 from PIL import Image, MspImagePlugin
+from PIL._binary import o16le as o16
 
 from .helper import assert_image_equal, assert_image_equal_tofile, hopper
 
@@ -82,6 +85,23 @@ def test_msp_v2() -> None:
             continue
         path = os.path.join(YA_EXTRA_DIR, f)
         _assert_file_image_equal(path, path.replace(".MSP", ".png"))
+
+
+def test_rle_row_width() -> None:
+    # A run longer than the packed row width should not continue into the next row
+    width = height = 16
+    header = bytearray(b"LinS" + o16(width) + o16(height) + b"\x00" * 24)
+    checksum = 0
+    for i in range(0, 32, 2):
+        checksum ^= struct.unpack_from("<H", header, i)[0]
+    struct.pack_into("<H", header, 24, checksum)
+
+    rows = [b"\x00" + bytes([width]) + b"\x00"] + [b"\x00\x02\xff"] * (height - 1)
+    rowmap = b"".join(struct.pack("<H", len(row)) for row in rows)
+
+    with Image.open(BytesIO(bytes(header) + rowmap + b"".join(rows))) as im:
+        assert im.getpixel((0, 0)) == 0
+        assert im.getpixel((0, 1)) == 255
 
 
 def test_cannot_save_wrong_mode(tmp_path: Path) -> None:

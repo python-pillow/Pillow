@@ -32,7 +32,7 @@ from ._binary import i32be as i32
 
 
 def _accept(prefix: bytes) -> bool:
-    return len(prefix) >= 8 and i32(prefix, 0) >= 20 and i32(prefix, 4) in (1, 2)
+    return len(prefix) >= 8 and i32(prefix) >= 20 and i32(prefix, 4) in {1, 2}
 
 
 ##
@@ -46,43 +46,35 @@ class GbrImageFile(ImageFile.ImageFile):
     def _open(self) -> None:
         assert self.fp is not None
         header_size = i32(self.fp.read(4))
-        if header_size < 20:
-            msg = "not a GIMP brush"
-            raise SyntaxError(msg)
         version = i32(self.fp.read(4))
-        if version not in (1, 2):
+        try:
+            minimum_header_size = {1: 20, 2: 28}[version]
+        except KeyError:
             msg = f"Unsupported GIMP brush version: {version}"
             raise SyntaxError(msg)
-
-        width = i32(self.fp.read(4))
-        height = i32(self.fp.read(4))
-        if width == 0 or height == 0:
+        if header_size < minimum_header_size:
             msg = "not a GIMP brush"
             raise SyntaxError(msg)
-        self._size = width, height
 
-        # Image might not be small
-        Image._decompression_bomb_check(self.size)
+        self._size = i32(self.fp.read(4)), i32(self.fp.read(4))
 
         color_depth = i32(self.fp.read(4))
-        if color_depth not in (1, 4):
+        if color_depth not in {1, 4}:
             msg = f"Unsupported GIMP brush color depth: {color_depth}"
             raise SyntaxError(msg)
         self._mode = "L" if color_depth == 1 else "RGBA"
 
-        if version == 1:
-            comment_length = header_size - 20
-        else:
-            comment_length = header_size - 28
-            magic_number = self.fp.read(4)
-            if magic_number != b"GIMP":
+        if version == 2:
+            if self.fp.read(4) != b"GIMP":
                 msg = "not a GIMP brush, bad magic number"
                 raise SyntaxError(msg)
             self.info["spacing"] = i32(self.fp.read(4))
 
-        self.info["comment"] = self.fp.read(comment_length)[:-1]
+        self.info["comment"] = ImageFile._safe_read(
+            self.fp, header_size - minimum_header_size - 1
+        )
 
-        self.tile = [ImageFile._Tile("raw", None, self.fp.tell(), self.mode)]
+        self.tile = [ImageFile._Tile("raw", None, self.fp.tell() + 1, self.mode)]
 
 
 #

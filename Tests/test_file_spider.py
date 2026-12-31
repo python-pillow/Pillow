@@ -169,12 +169,6 @@ def test_image_within_stack_without_stack_header() -> None:
         SpiderImagePlugin.SpiderImageFile(b)
 
 
-def test_nonstack_file() -> None:
-    with Image.open(TEST_FILE) as im:
-        with pytest.raises(EOFError):
-            im.seek(0)
-
-
 # for issue #4093
 def test_odd_size() -> None:
     data = BytesIO()
@@ -187,7 +181,7 @@ def test_odd_size() -> None:
         assert_image_equal(im, im2)
 
 
-def test_seek_decompression_bomb() -> None:
+def generate_two_frames(size: int) -> BytesIO:
     with open(TEST_FILE, "rb") as fp:
         data = fp.read()
     # istack
@@ -196,11 +190,28 @@ def test_seek_decompression_bomb() -> None:
     first_frame = first_frame[: 25 * 4] + struct.pack("<f", 2) + first_frame[26 * 4 :]
 
     # width
-    second_frame = data[: 11 * 4] + struct.pack("<f", 65535) + data[12 * 4 :]
+    second_frame = data[: 11 * 4] + struct.pack("<f", size) + data[12 * 4 :]
     # height
     second_frame = (
-        second_frame[: 1 * 4] + struct.pack("<f", 65535) + second_frame[2 * 4 :]
+        second_frame[: 1 * 4] + struct.pack("<f", size) + second_frame[2 * 4 :]
     )
-    with Image.open(BytesIO(first_frame + b"\x00" * 1024 + second_frame)) as im:
-        with pytest.raises(Image.DecompressionBombError):
+    return BytesIO(first_frame + b"\x00" * 1024 + second_frame)
+
+
+def test_seek() -> None:
+    with Image.open(generate_two_frames(128)) as im:
+        assert isinstance(im, SpiderImagePlugin.SpiderImageFile)
+
+        im.seek(1)
+        assert im.tell() == 1
+        assert im.imgnumber == 0
+
+        im.seek(0)
+
+
+def test_seek_decompression_bomb() -> None:
+    with Image.open(generate_two_frames(65535)) as im:
+        size = im.size
+        with pytest.raises(ValueError, match="size changed during seek"):
             im.seek(1)
+        assert im.size == size

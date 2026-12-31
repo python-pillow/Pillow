@@ -7,14 +7,17 @@ from io import BytesIO
 import pytest
 
 from PIL.PdfParser import (
+    MAX_NESTING,
     IndirectObjectDef,
     IndirectReference,
+    PdfArray,
     PdfBinary,
     PdfDict,
     PdfFormatError,
     PdfName,
     PdfParser,
     PdfStream,
+    XrefTable,
     decode_text,
     encode_text,
     pdf_repr,
@@ -25,6 +28,21 @@ from .helper import timeout_unless_slower_valgrind
 TYPE_CHECKING = False
 if TYPE_CHECKING:
     from pathlib import Path
+
+
+def test_xref_table_delete() -> None:
+    table = XrefTable()
+    table[5] = (0, 1)
+    assert 5 in table
+    assert table[5] == (0, 1)
+    assert len(table) == 1
+
+    del table[5]
+
+    assert 5 not in table
+    with pytest.raises(KeyError):
+        table[5]
+    assert len(table) == 0
 
 
 def test_text_encode_decode() -> None:
@@ -88,6 +106,8 @@ def test_parsing() -> None:
     s = PdfParser.get_value(
         b"<</Name (value) /Length 5>>\nstream\nabcde\nendstream<<...", 0
     )[0]
+    with pytest.raises(PdfFormatError, match="bad or missing Length in stream dict"):
+        PdfParser.get_value(b"<</Name (value) /Length -1>>\nstream\n", 0)
     assert isinstance(s, PdfStream)
     assert s.dictionary.Name == "value"
     assert s.decode() == b"abcde"
@@ -160,6 +180,7 @@ def test_pdf_repr() -> None:
     assert pdf_repr(False) == b"false"
     assert pdf_repr(None) == b"null"
     assert pdf_repr(b"a)/b\\(c") == rb"(a\)/b\\\(c)"
+    assert pdf_repr(b"\r") == b"(\\r)"
     assert pdf_repr([123, True, {"a": PdfName(b"b")}]) == b"[ 123 true <<\n/a /b\n>> ]"
     assert pdf_repr(PdfBinary(b"\x90\x1f\xa0")) == b"<901FA0>"
 
@@ -292,3 +313,49 @@ def test_long_trailer_chain(tmp_path: Path) -> None:
 
     with PdfParser(f=b) as pdf:
         pass
+
+
+def test_pdf_repr_max_nesting() -> None:
+    x = PdfArray([0])
+    for _ in range(MAX_NESTING - 2):
+        x = PdfArray([x])
+    pdf_repr(x)
+
+    x = PdfArray([x])
+    with pytest.raises(PdfFormatError, match="maximum nesting depth exceeded"):
+        pdf_repr(x)
+
+
+def test_read_indirect_missing_object() -> None:
+    b = BytesIO()
+    with PdfParser(f=b, mode="wb") as pdf:
+        pdf.start_writing()
+        pdf.write_header()
+
+        pdf.write_catalog()
+        pdf.write_xref_and_trailer()
+
+    with PdfParser(f=b) as pdf:
+        with pytest.raises(
+            PdfFormatError, match="object ID 999 not found in xref table"
+        ):
+            pdf.read_indirect(IndirectReference(999, 0))
+
+
+def test_write_catalog_missing_parent() -> None:
+    b = BytesIO()
+    with PdfParser(f=b, mode="wb") as pdf:
+        pdf.start_writing()
+        pdf.write_header()
+
+        page_id = pdf.next_object_id(0)
+        pdf.write_page(page_id, Parent=IndirectReference(999, 0))
+        pdf.pages = [page_id]
+        pdf.write_catalog()
+        pdf.write_xref_and_trailer()
+
+    with PdfParser(f=b) as pdf:
+        pdf.start_writing()
+        pdf.write_header()
+        pdf.write_catalog()
+        pdf.write_xref_and_trailer()

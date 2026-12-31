@@ -46,14 +46,13 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
 
 
 def _save_all(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
-    append_images = im.encoderinfo.get("append_images", [])
-    if not append_images and not getattr(im, "is_animated", False):
+    im_sequences = [im, *im.encoderinfo.get("append_images", [])]
+    if len(im_sequences) == 1 and not getattr(im, "is_animated", False):
         _save(im, fp, filename)
         return
 
-    prev_offset = 0
+    start_offset = prev_offset = fp.tell()
     offsets: list[int] = []
-    im_sequences = [im, *append_images]
     total = sum(getattr(seq, "n_frames", 1) for seq in im_sequences)
     for im_sequence in im_sequences:
         for im_frame in ImageSequence.Iterator(im_sequence):
@@ -79,8 +78,10 @@ def _save_all(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
                 mpf_offset = first_frame_data.index(extra) + 8
             else:
                 encoderinfo = im_frame._attach_default_encoderinfo(im)
-                im_frame.save(fp, "JPEG")
-                im_frame.encoderinfo = encoderinfo
+                try:
+                    im_frame.save(fp, "JPEG")
+                finally:
+                    im_frame.encoderinfo = encoderinfo
             offset = fp.tell()
             offsets.append(offset - prev_offset)
             prev_offset = offset
@@ -102,7 +103,7 @@ def _save_all(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
         data_offset += size
     ifd[0xB002] = mpentries
 
-    fp.seek(mpf_offset)
+    fp.seek(start_offset + mpf_offset)
     fp.write(b"II\x2a\x00" + o32le(8) + ifd.tobytes(8))
     fp.seek(0, os.SEEK_END)
 
@@ -111,7 +112,7 @@ def _save_all(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
 # Image plugin for MPO images.
 
 
-class MpoImageFile(JpegImagePlugin.JpegImageFile):
+class MpoImageFile(JpegImagePlugin.JpegImageFile, ImageFile.SeekableImageFile):
     format = "MPO"
     format_description = "MPO (CIPA DC-007)"
     _close_exclusive_fp_after_loading = False
@@ -150,31 +151,29 @@ class MpoImageFile(JpegImagePlugin.JpegImageFile):
             raise self._fp.ex
         self._fp.seek(pos)
 
-    def seek(self, frame: int) -> None:
-        if not self._seek_check(frame):
-            return
+    def _seek_to(self, frame: int) -> None:
         if isinstance(self._fp, DeferredError):
             raise self._fp.ex
         self.fp = self._fp
         self.offset = self.__mpoffsets[frame]
-
-        original_exif = self.info.get("exif")
-        if "exif" in self.info:
-            del self.info["exif"]
 
         self.fp.seek(self.offset + 2)  # skip SOI marker
         if not self.fp.read(2):
             msg = "No data found for frame"
             raise ValueError(msg)
         self.fp.seek(self.offset)
+
+        original_exif = self.info.get("exif")
+        self.info.clear()
+        self.tile = []
+
         JpegImagePlugin.JpegImageFile._open(self)
-        Image._decompression_bomb_check(self.size)
         if self.info.get("exif") != original_exif:
             self._reload_exif()
 
-        self.tile = [ImageFile._Tile("jpeg", None, self.offset, self.tile[0].args)]
+        if self.tile:
+            self.tile = [self.tile[0]._replace(offset=self.offset)]
         self.__frame = frame
-        Image.Image.seek(self, frame)
 
     def tell(self) -> int:
         return self.__frame

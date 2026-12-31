@@ -107,12 +107,7 @@ class SgiImageFile(ImageFile.ImageFile):
             pagesize = xsize * ysize * bpc
             if bpc == 2:
                 self.tile = [
-                    ImageFile._Tile(
-                        "SGI16",
-                        None,
-                        headlen,
-                        (self.mode, 0, orientation),
-                    )
+                    ImageFile._Tile("SGI16", None, headlen, (self.mode, 0, orientation))
                 ]
             else:
                 self.tile = []

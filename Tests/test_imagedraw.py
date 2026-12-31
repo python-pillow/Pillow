@@ -244,6 +244,20 @@ def test_bitmap() -> None:
     assert_image_equal_tofile(im, "Tests/images/imagedraw_bitmap.png")
 
 
+@pytest.mark.parametrize("mode", ("1", "L"))
+def test_bitmap_translucent(mode: str) -> None:
+    # Arrange
+    im = Image.new("RGB", (1, 1))
+    draw = ImageDraw.Draw(im, "RGBA")
+    mask = Image.new(mode, (1, 1), 255)
+
+    # Act
+    draw.bitmap((0, 0), mask, fill=(255, 255, 255, 128))
+
+    # Assert
+    assert im.getpixel((0, 0)) == (128, 128, 128)
+
+
 @pytest.mark.parametrize("mode", ("RGB", "L"))
 @pytest.mark.parametrize("bbox", BBOX)
 def test_chord(mode: str, bbox: Coords) -> None:
@@ -482,6 +496,31 @@ def test_line(points: Coords) -> None:
     assert_image_equal_tofile(im, "Tests/images/imagedraw_line.png")
 
 
+@pytest.mark.parametrize(
+    "far, near",
+    (
+        (((0, 0), (2**31 - 1, 2**31 - 1)), ((0, 0), (9, 9))),
+        (((-(2**31), -(2**31)), (2**31 - 1, 2**31 - 1)), ((0, 0), (9, 9))),
+        (((2**31 - 1, 2**31 - 1), (-(2**31), -(2**31))), ((9, 9), (0, 0))),
+        (((-(2**31), 5), (2**31 - 1, 5)), ((0, 5), (9, 5))),
+        (((5, 2**31 - 1), (5, -(2**31))), ((5, 9), (5, 0))),
+    ),
+)
+@timeout_unless_slower_valgrind(1)
+def test_line_far_outside_image(far: Coords, near: Coords) -> None:
+    # Arrange
+    expected = Image.new("RGB", (10, 10))
+    ImageDraw.Draw(expected).line(near, fill="yellow")
+    im = Image.new("RGB", (10, 10))
+    draw = ImageDraw.Draw(im)
+
+    # Act
+    draw.line(far, fill="yellow")
+
+    # Assert
+    assert_image_equal(im, expected)
+
+
 def test_shape1() -> None:
     # Arrange
     im = Image.new("RGB", (100, 100), "white")
@@ -530,9 +569,11 @@ def test_transform() -> None:
     expected = im.copy()
     draw = ImageDraw.Draw(im)
 
-    # Act
     s = ImageDraw.Outline()
     s.line(0, 0)
+    ImageDraw.Draw(expected).shape(s, fill=1)
+
+    # Act
     s.transform((0, 0, 0, 0, 0, 0))
 
     draw.shape(s, fill=1)
@@ -1816,6 +1857,15 @@ def test_dash_line() -> None:
     assert_image_equal_tofile(im, "Tests/images/imagedraw_dash_line.png")
 
 
+def test_dash_line_odd() -> None:
+    im = Image.new("1", (2, 1))
+    draw = ImageDraw.Draw(im)
+
+    draw.line((0, 0, 2, 0), fill=1, dash=(1,))
+
+    assert im.get_flattened_data() == (1, 0)
+
+
 def test_dash_polygon() -> None:
     # Arrange
     im = Image.new("RGB", (W, H))
@@ -1851,15 +1901,22 @@ def test_dash_rectangle() -> None:
     assert_image_equal_tofile(im, "Tests/images/imagedraw_dash_rectangle.png")
 
 
-def test_dash_empty() -> None:
+@pytest.mark.parametrize("dash", ((), (0,), (0, -1), [1]))
+def test_dash_invalid(dash: Sequence[int]) -> None:
     im = Image.new("RGB", (W, H))
     draw = ImageDraw.Draw(im)
 
-    with pytest.raises(ValueError, match="dash must be a non-empty tuple of ints"):
-        draw.line([(10, 50), (90, 50)], dash=())
+    with pytest.raises(
+        ValueError, match="dash must be a non-empty tuple of positive ints"
+    ):
+        draw.line([(10, 50), (90, 50)], dash=dash)  # type: ignore[arg-type]
 
-    with pytest.raises(ValueError, match="dash must be a non-empty tuple of ints"):
-        draw.polygon([(10, 10), (90, 10), (90, 90)], dash=())
+    with pytest.raises(
+        ValueError, match="dash must be a non-empty tuple of positive ints"
+    ):
+        draw.polygon([(10, 10), (90, 10), (90, 90)], dash=dash)  # type: ignore[arg-type]
 
-    with pytest.raises(ValueError, match="dash must be a non-empty tuple of ints"):
-        draw.rectangle([10, 10, 90, 90], dash=())
+    with pytest.raises(
+        ValueError, match="dash must be a non-empty tuple of positive ints"
+    ):
+        draw.rectangle([10, 10, 90, 90], dash=dash)  # type: ignore[arg-type]

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from io import BytesIO
+
 import pytest
 
 from PIL import GimpGradientFile, ImagePalette
@@ -99,6 +101,84 @@ def test_sphere_decreasing() -> None:
 
     # Assert
     assert ret == 0.3385621722338523
+
+
+def test_step() -> None:
+    assert GimpGradientFile.step(0.5, 0.25) == 0.0
+    assert GimpGradientFile.step(0.5, 0.5) == 1.0
+    assert GimpGradientFile.step(0.5, 0.75) == 1.0
+
+
+RED = b"1 0 0 1"
+BLUE = b"0 0 1 1"
+
+
+def gradient(left: bytes, right: bytes, segment_type: int, cspace: int) -> BytesIO:
+    return BytesIO(
+        b"GIMP Gradient\n1\n0 0.5 1 %s %s %d %d\n" % (left, right, segment_type, cspace)
+    )
+
+
+def get_colours(fp: BytesIO, entries: int) -> list[str]:
+    palette, rawmode = GimpGradientFile.GimpGradientFile(fp).getpalette(entries)
+    assert rawmode == "RGBA"
+    colours = []
+    for i in range(0, len(palette), 4):
+        assert palette[i + 3] == 255  # alpha
+        colours.append(palette[i : i + 3].hex())
+    return colours
+
+
+def test_step_segment() -> None:
+    assert get_colours(gradient(RED, BLUE, 5, 0), 3) == ["ff0000", "0000ff", "0000ff"]
+
+
+@pytest.mark.parametrize(
+    "left, right, cspace, middle",
+    (
+        # Counter-clockwise from red to blue is through green
+        (RED, BLUE, 1, "00ff00"),
+        (BLUE, RED, 1, "ff00ff"),
+        # Clockwise from red to blue is through magenta
+        (RED, BLUE, 2, "ff00ff"),
+        (BLUE, RED, 2, "00ff00"),
+    ),
+)
+def test_hsv(left: bytes, right: bytes, cspace: int, middle: str) -> None:
+    assert get_colours(gradient(left, right, 0, cspace), 3)[1] == middle
+
+
+def test_hsv_wraps_hue() -> None:
+    # Clockwise from red to blue may wrap the hue below 0
+    assert get_colours(gradient(RED, BLUE, 0, 2), 9) == [
+        "ff0000",
+        "ff0040",
+        "ff0080",
+        "ff00bf",
+        "ff00ff",
+        "bf00ff",
+        "8000ff",
+        "4000ff",
+        "0000ff",
+    ]
+
+
+@pytest.mark.parametrize(
+    "cspace, expected",
+    (
+        (1, ["ff0000", "ffff00", "00ff00", "00ffff", "0000ff", "ff00ff", "ff0000"]),
+        (2, ["ff0000", "ff00ff", "0000ff", "00ffff", "00ff00", "ffff00", "ff0000"]),
+    ),
+)
+def test_hsv_same_hue(cspace: int, expected: tuple[str, ...]) -> None:
+    # Like GIMP's "Full saturation spectrum" gradients,
+    # going from a hue to itself goes all the way around
+    assert get_colours(gradient(RED, RED, 0, cspace), 7) == expected
+
+
+def test_unknown_colour_space() -> None:
+    with pytest.raises(OSError, match="unknown colour space"):
+        GimpGradientFile.GimpGradientFile(gradient(RED, BLUE, 0, 3))
 
 
 def test_load_via_imagepalette() -> None:

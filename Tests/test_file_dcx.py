@@ -91,6 +91,43 @@ def test_seek_mode_change() -> None:
         assert im._im is None
 
 
+def test_seek_palette() -> None:
+    colors = ((255, 0, 0), (0, 255, 0), (0, 0, 255))
+    frames = []
+    for color in colors:
+        im = Image.new("P", (1, 1))
+        im.putpalette(color)
+        b = BytesIO()
+        im.save(b, "PCX")
+        frames.append(b.getvalue())
+
+    data = o32(DcxImagePlugin.MAGIC)
+    offset = 4 + 4 * (len(frames) + 1)
+    for frame in frames:
+        data += o32(offset)
+        offset += len(frame)
+    data += o32(0) + b"".join(frames)
+    with Image.open(BytesIO(data)) as im:
+        for i, color in enumerate(colors):
+            im.seek(i)
+            assert im.convert("RGB").getpixel((0, 0)) == color
+
+    data = o32(DcxImagePlugin.MAGIC)
+    offset = 4 + 4 * (len(frames) + 1)
+    # First frame
+    data += o32(offset)
+    offset += len(frame)
+    # Second frame
+    data += o32(offset)
+    # Third frame,
+    # with an offset too small for a palette to be after the header in the second frame
+    data += o32(offset + 128 + 769 - 1)
+    data += o32(0) + b"".join(frames)
+    with Image.open(BytesIO(data)) as im:
+        with pytest.raises(ValueError, match="Truncated frame"):
+            im.seek(1)
+
+
 def test_seek_size_change() -> None:
     b = BytesIO()
     Image.new("1", (1, 1)).save(b, "PCX")
@@ -150,5 +187,7 @@ def test_seek_decompression_bomb() -> None:
         + second_frame
     )
     with Image.open(b) as im:
+        size = im.size
         with pytest.raises(Image.DecompressionBombError):
             im.seek(1)
+        assert im.size == size

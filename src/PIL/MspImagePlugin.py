@@ -64,7 +64,7 @@ class MspImageFile(ImageFile.ImageFile):
         # Header checksum
         checksum = 0
         for i in range(0, 32, 2):
-            checksum = checksum ^ i16(s, i)
+            checksum ^= i16(s, i)
         if checksum != 0:
             msg = "bad MSP checksum"
             raise SyntaxError(msg)
@@ -119,7 +119,9 @@ class MspDecoder(ImageFile.PyDecoder):
         assert self.fd is not None
 
         data = bytearray()
-        blank_line = bytearray((0xFF,) * ((self.state.xsize + 7) // 8))
+        # Each row is packed, with 8 pixels per byte
+        row_size = (self.state.xsize + 7) // 8
+        blank_line = bytearray((0xFF,) * row_size)
         try:
             self.fd.seek(32)
             rowmap = struct.unpack_from(
@@ -145,11 +147,11 @@ class MspDecoder(ImageFile.PyDecoder):
                     idx += 1
                     if runtype == 0:
                         runcount, runval = struct.unpack_from("Bc", row, idx)
-                        runcount = min(runcount, self.state.xsize - len(row_data))
+                        runcount = min(runcount, row_size - len(row_data))
                         row_data += runval * runcount
                         idx += 2
                     else:
-                        runcount = min(runtype, self.state.xsize - len(row_data))
+                        runcount = min(runtype, row_size - len(row_data))
                         row_data += row[idx : idx + runcount]
                         idx += runcount
                 data += row_data
@@ -184,10 +186,12 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
     header[6], header[7] = 1, 1
     header[8], header[9] = im.size
 
+    # XOR of the twelve prior header words
+    # See https://www.fileformat.info/format/mspaint/egff.htm
     checksum = 0
     for h in header:
-        checksum = checksum ^ h
-    header[12] = checksum  # FIXME: is this the right field?
+        checksum ^= h
+    header[12] = checksum
 
     # header
     for h in header:

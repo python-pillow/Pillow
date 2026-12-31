@@ -26,6 +26,14 @@ def test_histogram() -> None:
     assert histogram("YCbCr") == (768, 0, 1908)
 
 
+def test_histogram_i_full_range() -> None:
+    # The difference between the extrema does not fit in a signed 32-bit integer
+    im = Image.new("I", (4, 1))
+    im.putdata((-(2**31), -(2**30), 2**30, 2**31 - 1))
+
+    assert sum(im.histogram()) == 4
+
+
 def test_histogram_zero_size() -> None:
     assert Image.new("I", (0, 0)).histogram() == [0] * 256
 
@@ -56,13 +64,19 @@ def test_histogram_masked() -> None:
 @pytest.mark.parametrize("mode", ("I", "I;16", "F"))
 def test_histogram_masked_unsupported_mode(mode: str) -> None:
     mask = Image.new("1", (128, 128))
-    with pytest.raises(ValueError, match="image has wrong mode"):
+    with pytest.raises(
+        ValueError,
+        match=(
+            "only modes 1, L, LA, La, P, PA, RGB, RGBX, RGBA, CMYK, YCbCr, LAB or "
+            "HSV supported"
+        ),
+    ):
         hopper(mode).histogram(mask)
 
 
 def test_histogram_mask_size_mismatch() -> None:
     mask = Image.new("1", (1, 1))
-    with pytest.raises(ValueError, match="images do not match"):
+    with pytest.raises(ValueError, match="mask must have the same size as the image"):
         hopper("L").histogram(mask)
 
 

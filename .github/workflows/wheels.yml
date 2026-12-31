@@ -18,6 +18,7 @@ on:
       - ".github/embed-sbom.py"
       - ".github/generate-sbom.py"
       - ".github/workflows/wheels*"
+      - "patches/**"
       - "pyproject.toml"
       - "setup.py"
       - "wheels/*"
@@ -37,7 +38,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  EXPECTED_DISTS: 83
+  EXPECTED_DISTS: 84
   FORCE_COLOR: 1
 
 jobs:
@@ -60,7 +61,7 @@ jobs:
       - name: Validate SBOM
         run: |
           python3 -m pip install -r .ci/requirements-sbom.txt
-          check-jsonschema --schemafile "https://raw.githubusercontent.com/CycloneDX/specification/1.7/schema/bom-1.7.schema.json" pillow-*.cdx.json
+          check-jsonschema --schemafile "https://cyclonedx.org/schema/bom-1.7.schema.json" pillow-*.cdx.json
 
       - name: Upload SBOM as workflow artifact
         uses: actions/upload-artifact@v7.0.2
@@ -120,6 +121,14 @@ jobs:
             os: ubuntu-24.04-arm
             cibw_arch: aarch64
             build: "*musllinux*"
+          - name: "Android arm64"
+            platform: android
+            os: ubuntu-latest
+            cibw_arch: arm64_v8a
+          - name: "Android x86_64"
+            platform: android
+            os: ubuntu-latest
+            cibw_arch: x86_64
           - name: "iOS arm64 device"
             platform: ios
             os: macos-latest
@@ -260,7 +269,7 @@ jobs:
             -v {project}:C:\pillow
             -v C:\cibw:C:\cibw
             -v %CD%\..\venv-test:%CD%\..\venv-test
-            -e CI -e GITHUB_ACTIONS -e FORCE_COLOR
+            -e CI -e CIBUILDWHEEL -e GITHUB_ACTIONS -e FORCE_COLOR
             mcr.microsoft.com/windows/servercore:ltsc2022
             powershell C:\pillow\.github\workflows\wheels-test.ps1 %CD%\..\venv-test'
         shell: bash
@@ -333,7 +342,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@v10.3.2
+      - uses: astral-sh/setup-uv@v10.4.0
         with:
           enable-cache: false
 

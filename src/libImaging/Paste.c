@@ -124,6 +124,16 @@ paste_mask_1(
 }
 
 static inline void
+blend16(UINT8 *out, const UINT8 *in, int alpha, int out_low, int in_low) {
+    int dst = out[out_low] | (out[1 - out_low] << 8);
+    int src = in[in_low] | (in[1 - in_low] << 8);
+    /* The DIV255 shortcut is only accurate for 8-bit samples. */
+    int value = (dst * (255 - alpha) + src * alpha + 127) / 255;
+    out[out_low] = (UINT8)value;
+    out[1 - out_low] = (UINT8)(value >> 8);
+}
+
+static inline void
 paste_mask_L(
     Imaging imOut,
     Imaging imIn,
@@ -142,44 +152,31 @@ paste_mask_L(
     unsigned int tmp1;
 
     PREPARE_PASTE_LOOP();
-    if (imOut->image8) {
-        int in_i16 = imIn->type == IMAGING_TYPE_I16;
-        int out_i16 = imOut->type == IMAGING_TYPE_I16;
-        if (!in_i16 && !out_i16) {
-            for (; y != y_end; y += offset) {
-                UINT8 *out = imOut->image8[y + dy] + dx;
-                UINT8 *in = imIn->image8[y + sy] + sx;
-                UINT8 *mask = imMask->image8[y + sy] + sx;
-                for (x = 0; x < xsize; x++) {
-                    *out = BLEND(*mask, *out, *in, tmp1);
-                    out++, in++, mask++;
-                }
-            }
-        } else {
-            for (; y != y_end; y += offset) {
-                UINT8 *out = imOut->image8[y + dy] + dx;
-                if (out_i16) {
-                    out += dx;
-                }
-                UINT8 *in = imIn->image8[y + sy] + sx;
-                if (in_i16) {
-                    in += sx;
-                }
-                UINT8 *mask = imMask->image8[y + sy] + sx;
-                for (x = 0; x < xsize; x++) {
-                    *out = BLEND(*mask, *out, *in, tmp1);
-                    if (in_i16) {
-                        in++;
-                    }
-                    if (out_i16) {
-                        out++;
-                        *out = BLEND(*mask, *out, *in, tmp1);
-                    }
-                    out++, in++, mask++;
-                }
+    if (pixelsize == 1) {
+        for (; y != y_end; y += offset) {
+            UINT8 *out = imOut->image8[y + dy] + dx;
+            UINT8 *in = imIn->image8[y + sy] + sx;
+            UINT8 *mask = imMask->image8[y + sy] + sx;
+            for (x = 0; x < xsize; x++) {
+                *out = BLEND(*mask, *out, *in, tmp1);
+                out++, in++, mask++;
             }
         }
-    } else {
+    } else if (imOut->type == IMAGING_TYPE_I16) {
+        int out_low = isImageI16BigEndian(imOut);
+        int in_low = isImageI16BigEndian(imIn);
+        for (; y != y_end; y += offset) {
+            UINT8 *out = imOut->image8[y + dy] + dx * 2;
+            UINT8 *in = imIn->image8[y + sy] + sx * 2;
+            UINT8 *mask = imMask->image8[y + sy] + sx;
+            for (x = 0; x < xsize; x++) {
+                blend16(out, in, *mask, out_low, in_low);
+                out += 2;
+                in += 2;
+                mask++;
+            }
+        }
+    } else if (pixelsize == 4) {
         for (; y != y_end; y += offset) {
             UINT8 *out = (UINT8 *)(imOut->image32[y + dy] + dx);
             UINT8 *in = (UINT8 *)(imIn->image32[y + sy] + sx);
@@ -306,7 +303,7 @@ ImagingPaste(
     ImagingSectionCookie cookie;
 
     if (!imOut || !imIn) {
-        (void)ImagingError_ModeError();
+        (void)ImagingError_ValueError(NULL);
         return -1;
     }
 
@@ -315,13 +312,18 @@ ImagingPaste(
     xsize = (int64_t)dx1 - dx0;
     ysize = (int64_t)dy1 - dy0;
 
-    if (xsize != imIn->xsize || ysize != imIn->ysize || pixelsize != imIn->pixelsize) {
-        (void)ImagingError_Mismatch();
+    if (xsize != imIn->xsize || ysize != imIn->ysize) {
+        (void)ImagingError_Mismatch("box must match image size");
+        return -1;
+    }
+
+    if (pixelsize != imIn->pixelsize) {
+        (void)ImagingError_Mismatch("images must have compatible modes");
         return -1;
     }
 
     if (imMask && (xsize != imMask->xsize || ysize != imMask->ysize)) {
-        (void)ImagingError_Mismatch();
+        (void)ImagingError_Mismatch("mask must have the same size as the image");
         return -1;
     }
 
@@ -356,6 +358,9 @@ ImagingPaste(
         ImagingSectionEnter(&cookie);
         paste_mask_L(imOut, imIn, imMask, dx0, dy0, sx0, sy0, xsize, ysize, pixelsize);
         ImagingSectionLeave(&cookie);
+    } else if (imOut->type == IMAGING_TYPE_I16) {
+        (void)ImagingError_ValueError("bad transparency mask");
+        return -1;
     } else if (imMask->mode == IMAGING_MODE_LA || imMask->mode == IMAGING_MODE_RGBA) {
         ImagingSectionEnter(&cookie);
         paste_mask_RGBA(
@@ -445,7 +450,8 @@ fill_mask_1(
     int sy,
     int xsize,
     int ysize,
-    int pixelsize
+    int pixelsize,
+    int blend
 ) {
     /* fill with mode "1" mask */
 
@@ -470,8 +476,18 @@ fill_mask_1(
             }
         }
     } else {
-        INT32 ink32 = 0L;
-        memcpy(&ink32, ink, pixelsize);
+        INT32 ink32;
+        if (blend) {
+            if (ink[3] < 128) {
+                return;
+            }
+
+            float alpha = (float)ink[3] / 255;
+            ink32 = MAKE_UINT32(ink[0] * alpha, ink[1] * alpha, ink[2] * alpha, 255);
+        } else {
+            ink32 = 0L;
+            memcpy(&ink32, ink, pixelsize);
+        }
         for (y = 0; y < ysize; y++) {
             INT32 *out = imOut->image32[y + dy] + dx;
             UINT8 *mask = imMask->image8[y + sy] + sx;
@@ -496,36 +512,40 @@ fill_mask_L(
     int sy,
     int xsize,
     int ysize,
-    int pixelsize
+    int pixelsize,
+    int blend
 ) {
     /* fill with mode "L" matte */
 
     int x, y, i;
     unsigned int tmp1;
 
-    if (imOut->image8) {
-        int i16 = imOut->type == IMAGING_TYPE_I16;
+    if (pixelsize == 1) {
         for (y = 0; y < ysize; y++) {
             UINT8 *out = imOut->image8[y + dy] + dx;
-            if (i16) {
-                out += dx;
-            }
             UINT8 *mask = imMask->image8[y + sy] + sx;
             for (x = 0; x < xsize; x++) {
                 *out = BLEND(*mask, *out, ink[0], tmp1);
-                if (i16) {
-                    out++;
-                    *out = BLEND(*mask, *out, ink[1], tmp1);
-                }
                 out++, mask++;
             }
         }
-
-    } else {
+    } else if (imOut->type == IMAGING_TYPE_I16) {
+        int low = isImageI16BigEndian(imOut);
+        for (y = 0; y < ysize; y++) {
+            UINT8 *out = imOut->image8[y + dy] + dx * 2;
+            UINT8 *mask = imMask->image8[y + sy] + sx;
+            for (x = 0; x < xsize; x++) {
+                blend16(out, ink, *mask, low, 0);
+                out += 2;
+                mask++;
+            }
+        }
+    } else if (pixelsize == 4) {
         int alpha_channel =
             imOut->mode == IMAGING_MODE_RGBa || imOut->mode == IMAGING_MODE_RGBA ||
             imOut->mode == IMAGING_MODE_La || imOut->mode == IMAGING_MODE_LA ||
             imOut->mode == IMAGING_MODE_PA;
+        float alpha = blend ? (float)ink[3] / 255 : 1;
         for (y = 0; y < ysize; y++) {
             UINT8 *out = (UINT8 *)imOut->image[y + dy] + dx * pixelsize;
             UINT8 *mask = (UINT8 *)imMask->image[y + sy] + sx;
@@ -536,7 +556,7 @@ fill_mask_L(
                         channel_mask =
                             255 - (255 - channel_mask) * (1 - (255 - out[3]) / 255);
                     }
-                    out[i] = BLEND(channel_mask, out[i], ink[i], tmp1);
+                    out[i] = BLEND(channel_mask * alpha, out[i], ink[i], tmp1);
                 }
                 out += pixelsize;
                 mask++;
@@ -639,7 +659,14 @@ fill_mask_RGBa(
 
 int
 ImagingFill2(
-    Imaging imOut, const void *ink, Imaging imMask, int dx0, int dy0, int dx1, int dy1
+    Imaging imOut,
+    const void *ink,
+    Imaging imMask,
+    int dx0,
+    int dy0,
+    int dx1,
+    int dy1,
+    int blend
 ) {
     ImagingSectionCookie cookie;
     int64_t xsize, ysize;
@@ -647,7 +674,7 @@ ImagingFill2(
     int sx0, sy0;
 
     if (!imOut || !ink) {
-        (void)ImagingError_ModeError();
+        (void)ImagingError_ValueError(NULL);
         return -1;
     }
 
@@ -657,7 +684,7 @@ ImagingFill2(
     ysize = (int64_t)dy1 - dy0;
 
     if (imMask && (xsize != imMask->xsize || ysize != imMask->ysize)) {
-        (void)ImagingError_Mismatch();
+        (void)ImagingError_Mismatch("mask must have the same size as the image");
         return -1;
     }
 
@@ -688,18 +715,34 @@ ImagingFill2(
         return 0;
     }
 
+    /* Solid fills and binary masks copy the little-endian ink bytes directly. */
+    UINT8 ink16[2];
+    if (imOut->type == IMAGING_TYPE_I16 && isImageI16BigEndian(imOut) &&
+        (!imMask || imMask->mode == IMAGING_MODE_1)) {
+        ink16[0] = ((const UINT8 *)ink)[1];
+        ink16[1] = ((const UINT8 *)ink)[0];
+        ink = ink16;
+    }
+
     if (!imMask) {
         ImagingSectionEnter(&cookie);
         fill(imOut, ink, dx0, dy0, xsize, ysize, pixelsize);
         ImagingSectionLeave(&cookie);
     } else if (imMask->mode == IMAGING_MODE_1) {
         ImagingSectionEnter(&cookie);
-        fill_mask_1(imOut, ink, imMask, dx0, dy0, sx0, sy0, xsize, ysize, pixelsize);
+        fill_mask_1(
+            imOut, ink, imMask, dx0, dy0, sx0, sy0, xsize, ysize, pixelsize, blend
+        );
         ImagingSectionLeave(&cookie);
     } else if (imMask->mode == IMAGING_MODE_L) {
         ImagingSectionEnter(&cookie);
-        fill_mask_L(imOut, ink, imMask, dx0, dy0, sx0, sy0, xsize, ysize, pixelsize);
+        fill_mask_L(
+            imOut, ink, imMask, dx0, dy0, sx0, sy0, xsize, ysize, pixelsize, blend
+        );
         ImagingSectionLeave(&cookie);
+    } else if (imOut->type == IMAGING_TYPE_I16) {
+        (void)ImagingError_ValueError("bad transparency mask");
+        return -1;
     } else if (imMask->mode == IMAGING_MODE_RGBA) {
         ImagingSectionEnter(&cookie);
         fill_mask_RGBA(imOut, ink, imMask, dx0, dy0, sx0, sy0, xsize, ysize, pixelsize);

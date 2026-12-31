@@ -28,6 +28,7 @@ from .helper import (
     assert_image_similar_tofile,
     assert_not_all_same,
     hopper,
+    is_android,
     is_win32,
     skip_unless_feature,
 )
@@ -220,6 +221,21 @@ class TestImage:
             with pytest.raises(ValueError):
                 im.save(temp_file)
 
+    def test_failed_save_does_not_affect_next_save(self, tmp_path: Path) -> None:
+        im = Image.new("RGB", (1, 1))
+        with pytest.raises(KeyError):
+            im.save(io.BytesIO(), "UNKNOWN", dpi=(72, 72))
+        with pytest.raises(KeyError):
+            im.save(io.BytesIO(), "BMP", save_all=True, dpi=(72, 72))
+        with pytest.raises(FileNotFoundError):
+            im.save(tmp_path / "missing" / "temp.bmp", dpi=(72, 72))
+        assert not hasattr(im, "encoderinfo")
+
+        f = tmp_path / "temp.bmp"
+        im.save(f, dpi=(300, 300))
+        with Image.open(f) as reloaded:
+            assert reloaded.info["dpi"] == pytest.approx((300, 300), abs=0.001)
+
     def test_internals(self) -> None:
         im = Image.new("L", (100, 100))
         im.readonly = 1
@@ -243,6 +259,25 @@ class TestImage:
             assert im.readonly
             im.save(temp_file)
 
+    @pytest.mark.skipif(
+        is_android() or is_win32(), reason="Test requires opening tempfile twice"
+    )
+    def test_save_over_alias(self, tmp_path: Path) -> None:
+        temp_file = tmp_path / "temp.bmp"
+        original = Image.new("L", (1, 1), 1)
+        original.save(temp_file)
+
+        alias = tmp_path / "alias.bmp"
+        os.link(temp_file, alias)
+
+        # Save an opened image to its alias
+        with Image.open(alias) as im:
+            assert im.readonly
+            im.save(temp_file)
+
+        with Image.open(temp_file) as im:
+            assert_image_equal(im, original)
+
     def test_save_without_changing_readonly(self, tmp_path: Path) -> None:
         temp_file = tmp_path / "temp.bmp"
 
@@ -264,21 +299,21 @@ class TestImage:
             assert im._im is not None
 
     def test_seek_with_different_readonly(self, tmp_path: Path) -> None:
-        class MockSeekableImageFile(ImageFile.ImageFile):
+        class MockSeekableImageFile(ImageFile.SeekableImageFile):
             def _open(self) -> None:
                 self.__frame = 0
                 self._mode = "L"
                 self._size = (1, 1)
+                self.n_frames = 2
 
                 # A tile that can be memory mapped
                 self.tile = [ImageFile._Tile("raw", None, 0, self.mode)]
 
-            def seek(self, frame: int) -> None:
+            def _seek_to(self, frame: int) -> None:
                 self.__frame = frame
 
                 # A tile that cannot be memory mapped
                 self.tile = [ImageFile._Tile("mock")]
-                Image.Image.seek(self, frame)
 
             def tell(self) -> int:
                 return self.__frame
@@ -294,6 +329,14 @@ class TestImage:
 
         # seek() has cleared the core image, because the original image was readonly
         assert im._im is None
+
+    def test_deprecation(self) -> None:
+        im = Image.new("1", (1, 1))
+        im._mode = "L"
+        with pytest.warns(
+            DeprecationWarning, match="Clearing core image in Image.Image.seek()"
+        ):
+            im.seek(0)
 
     def test_dump(self, tmp_path: Path) -> None:
         im = Image.new("L", (10, 10))
@@ -602,6 +645,11 @@ class TestImage:
         # Whole pixels are moved, so every value comes from the original image
         im2 = im.effect_spread(2)
         assert set(im2.get_flattened_data()) <= set(im.get_flattened_data())
+
+    @pytest.mark.parametrize("mode", ("I;16", "I;16L", "I;16B", "I;16N"))
+    def test_fill_i16(self, mode: str) -> None:
+        im = Image.new(mode, (5, 3), 0xABCD)
+        assert im.get_flattened_data() == (0xABCD,) * 15
 
     @pytest.mark.parametrize("mode", ("I;16", "I;16L", "I;16B", "I;16N"))
     def test_blend_i16(self, mode: str) -> None:
@@ -1230,13 +1278,15 @@ class TestImage:
         assert im.palette.colors == {(0, 0, 0, 0): 0, (1, 1, 1, 128): 1}
 
         # Test that transparency bytes are applied
-        with Image.open("Tests/images/pil123p.png") as im:
-            assert isinstance(im.info["transparency"], bytes)
-            assert im.palette is not None
-            assert im.palette.colors[(27, 35, 6)] == 24
-            im.apply_transparency()
-            assert im.palette is not None
-            assert im.palette.colors[(27, 35, 6, 214)] == 24
+        im = Image.new("P", (1, 1))
+        im.putpalette((0, 0, 0, 1, 1, 1))
+        assert im.palette is not None
+        assert im.palette.colors == {(0, 0, 0): 0, (1, 1, 1): 1}
+
+        im.info["transparency"] = b"\x00\xff"
+        im.apply_transparency()
+        assert im.palette is not None
+        assert im.palette.colors == {(0, 0, 0, 0): 0, (1, 1, 1, 255): 1}
 
     def test_merge_pa(self) -> None:
         p = hopper("P")
@@ -1247,7 +1297,9 @@ class TestImage:
     def test_merge_i(self) -> None:
         i = Image.new("I", (1, 1))
         a = Image.new("L", (1, 1))
-        with pytest.raises(ValueError, match="image has wrong mode"):
+        with pytest.raises(
+            ValueError, match="only modes 1, L or P can be combined with other images"
+        ):
             Image.merge("PA", (i, a))
 
     def test_constants(self) -> None:
@@ -1297,8 +1349,7 @@ class TestImage:
 
     def test_fli_overrun2(self) -> None:
         with Image.open("Tests/images/fli_overrun2.bin") as im:
-            with pytest.raises(OSError, match="buffer overrun when reading image file"):
-                im.seek(1)
+            im.seek(1)
 
     def test_exit_fp(self) -> None:
         with Image.new("L", (1, 1)) as im:

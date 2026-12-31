@@ -154,6 +154,24 @@ def test_rotate_with_fill_palette(
     assert im.convert("RGB").getpixel((0, 0)) == expected
 
 
+@pytest.mark.parametrize(
+    "fillcolor, expected",
+    (
+        ((255, 0, 0), (255, 0, 0, 255)),
+        ((255, 0, 0, 128), (255, 0, 0, 128)),
+        ((1, 128), (255, 0, 0, 128)),
+    ),
+)
+def test_rotate_with_fill_palette_alpha(
+    fillcolor: str | tuple[int, ...], expected: tuple[int, int, int, int]
+) -> None:
+    im = Image.new("PA", (10, 10))
+    im.putpalette((0, 0, 0, 255, 0, 0))
+    im = im.rotate(45, expand=True, fillcolor=fillcolor)
+
+    assert im.convert("RGBA").getpixel((0, 0)) == expected
+
+
 def test_alpha_rotate_no_fill() -> None:
     # Alpha images are handled differently internally
     im = Image.new("RGBA", (10, 10), "green")
@@ -171,7 +189,7 @@ def test_alpha_rotate_with_fill() -> None:
 
 
 def test_invalid_angle() -> None:
-    im = hopper()
-    for angle in (math.inf, math.nan):
-        with pytest.raises(ValueError, match="invalid angle"):
-            im.rotate(angle)
+    with hopper() as im:
+        for angle in (math.inf, math.nan):
+            with pytest.raises(ValueError, match="invalid angle"):
+                im.rotate(angle)

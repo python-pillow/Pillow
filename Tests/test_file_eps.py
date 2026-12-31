@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import io
+import os
 import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -127,6 +130,29 @@ def test_load_scale_decompression_bomb(
 
         with pytest.raises(Image.DecompressionBombError):
             im.load(scale=2)
+
+
+@pytest.mark.skipif(not is_win32(), reason="Windows only")
+def test_find_windows_binary(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    if not (
+        "NoDefaultCurrentDirectoryInExePath" in os.environ
+        and sys.version_info >= (3, 12)
+    ):
+        cwd = tmp_path / "cwd"
+        cwd.mkdir()
+        (cwd / "gswin64c.exe").touch()
+        monkeypatch.chdir(cwd)
+
+        # Not found in the current directory, or via a relative PATH entry
+        monkeypatch.setenv("PATH", os.pathsep.join([".", ""]))
+        assert EpsImagePlugin._find_windows_binary() is False
+
+    # Found in an absolute PATH entry
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "gswin64c.exe").touch()
+    monkeypatch.setenv("PATH", os.pathsep.join([".", str(bin_dir)]))
+    assert EpsImagePlugin._find_windows_binary() == str(bin_dir / "gswin64c.EXE")
 
 
 def test_binary() -> None:
@@ -317,6 +343,20 @@ def test_image_mode_not_supported(tmp_path: Path) -> None:
     tmpfile = tmp_path / "temp.eps"
     with pytest.raises(ValueError):
         im.save(tmpfile)
+
+
+@pytest.mark.skipif(not HAS_GHOSTSCRIPT, reason="Ghostscript not available")
+def test_filename(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # A file-like object whose name is not its own path
+    # must not cause Ghostscript to render some other file
+    monkeypatch.chdir("Tests/images/eps")
+
+    fp = io.BytesIO(b"%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 1 1\n")
+    fp.name = "zero_bb.eps"
+
+    with Image.open(fp) as im:
+        im.load()
+        assert im.mode == "1"
 
 
 @pytest.mark.skipif(not HAS_GHOSTSCRIPT, reason="Ghostscript not available")

@@ -68,14 +68,14 @@ ImagingGetHistogram(Imaging im, Imaging imMask, void *minmax) {
     ImagingHistogram h;
 
     if (!im) {
-        return ImagingError_ModeError();
+        return ImagingError_ValueError(NULL);
     }
 
     int xsize = im->xsize, ysize = im->ysize;
     if (imMask) {
         /* Validate mask */
         if (xsize != imMask->xsize || ysize != imMask->ysize) {
-            return ImagingError_Mismatch();
+            return ImagingError_Mismatch("mask must have the same size as the image");
         }
         if (imMask->mode != IMAGING_MODE_1 && imMask->mode != IMAGING_MODE_L) {
             return ImagingError_ValueError("bad transparency mask");
@@ -97,7 +97,10 @@ ImagingGetHistogram(Imaging im, Imaging imMask, void *minmax) {
         /* mask */
         if (im->type != IMAGING_TYPE_UINT8) {
             ImagingHistogramDelete(h);
-            return ImagingError_ModeError();
+            return ImagingError_ModeError(
+                "only modes 1, L, LA, La, P, PA, RGB, RGBX, RGBA, CMYK, YCbCr, LAB or "
+                "HSV supported"
+            );
         }
         ImagingSectionEnter(&cookie);
         MUTEX_LOCK(&im->mutex);
@@ -226,11 +229,12 @@ ImagingGetHistogram(Imaging im, Imaging imMask, void *minmax) {
                     }
                     ImagingSectionEnter(&cookie);
                     MUTEX_LOCK(&im->mutex);
-                    scale = 255.0F / (imax - imin);
+                    // Use 64-bit integers, as the differences may not fit in 32 bits
+                    scale = 255.0F / ((int64_t)imax - imin);
                     for (int y = 0; y < ysize; y++) {
                         INT32 *restrict in = im->image32[y];
                         for (int x = 0; x < xsize; x++) {
-                            int i = (int)(((*in++) - imin) * scale);
+                            int i = (int)(((int64_t)(*in++) - imin) * scale);
                             if (i >= 0 && i < 256) {
                                 histogram[i]++;
                             }

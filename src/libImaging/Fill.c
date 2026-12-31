@@ -35,29 +35,21 @@ ImagingFill(Imaging im, const void *colour) {
     int xsize = im->xsize;
     int ysize = im->ysize;
 
+    ImagingSectionEnter(&cookie);
+    MUTEX_LOCK(&im->mutex);
     if (im->type == IMAGING_TYPE_I16) {
-        /* use generic API */
-        ImagingAccess access = ImagingAccessNew(im);
-        if (access) {
-            for (int y = 0; y < ysize; y++) {
-                for (int x = 0; x < xsize; x++) {
-                    // has internal mutex
-                    access->put_pixel(im, x, y, colour);
-                }
-            }
-            ImagingAccessDelete(im, access);
-        } else {
-            /* wipe the image */
-            MUTEX_LOCK(&im->mutex);
-            for (int y = 0; y < ysize; y++) {
-                memset(im->image[y], 0, im->linesize);
-            }
-            MUTEX_UNLOCK(&im->mutex);
+        const UINT8 *ink = colour;
+        int bigendian = isImageI16BigEndian(im);
+        UINT8 *row = im->image8[0];
+        for (int x = 0; x < xsize; x++) {
+            row[2 * x] = ink[bigendian];
+            row[2 * x + 1] = ink[!bigendian];
+        }
+        for (int y = 1; y < ysize; y++) {
+            memcpy(im->image8[y], row, (size_t)xsize * 2);
         }
     } else {
         INT32 c = 0L;
-        ImagingSectionEnter(&cookie);
-        MUTEX_LOCK(&im->mutex);
         memcpy(&c, colour, im->pixelsize);
         if (im->image32 && c != 0L) {
             for (int y = 0; y < ysize; y++) {
@@ -73,9 +65,9 @@ ImagingFill(Imaging im, const void *colour) {
                 memset(im->image[y], cc, im->linesize);
             }
         }
-        MUTEX_UNLOCK(&im->mutex);
-        ImagingSectionLeave(&cookie);
     }
+    MUTEX_UNLOCK(&im->mutex);
+    ImagingSectionLeave(&cookie);
 
     return im;
 }
@@ -84,9 +76,9 @@ Imaging
 ImagingFillLinearGradient(const ModeID mode) {
     Imaging im;
 
-    if (mode != IMAGING_MODE_1 && mode != IMAGING_MODE_F && mode != IMAGING_MODE_I &&
-        mode != IMAGING_MODE_L && mode != IMAGING_MODE_P) {
-        return (Imaging)ImagingError_ModeError();
+    if (mode != IMAGING_MODE_1 && mode != IMAGING_MODE_L && mode != IMAGING_MODE_P &&
+        mode != IMAGING_MODE_I && mode != IMAGING_MODE_F) {
+        return (Imaging)ImagingError_ModeError("only modes 1, L, P, I or F supported");
     }
 
     im = ImagingNewDirty(mode, 256, 256);
@@ -123,9 +115,9 @@ Imaging
 ImagingFillRadialGradient(const ModeID mode) {
     Imaging im;
 
-    if (mode != IMAGING_MODE_1 && mode != IMAGING_MODE_F && mode != IMAGING_MODE_I &&
-        mode != IMAGING_MODE_L && mode != IMAGING_MODE_P) {
-        return (Imaging)ImagingError_ModeError();
+    if (mode != IMAGING_MODE_1 && mode != IMAGING_MODE_L && mode != IMAGING_MODE_P &&
+        mode != IMAGING_MODE_I && mode != IMAGING_MODE_F) {
+        return (Imaging)ImagingError_ModeError("only modes 1, L, P, I or F supported");
     }
 
     im = ImagingNewDirty(mode, 256, 256);
