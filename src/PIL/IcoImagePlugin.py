@@ -60,6 +60,15 @@ if TYPE_CHECKING:
 _MAGIC = b"\0\0\1\0"
 
 
+def _get_bmp_info(mode: str) -> tuple[int, int]:
+    try:
+        _, bits, colors = BmpImagePlugin.SAVE[mode]
+    except KeyError as e:
+        msg = f"cannot write mode {mode} as BMP"
+        raise OSError(msg) from e
+    return bits, colors
+
+
 def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
     fp.write(_MAGIC)  # (2+2)
     bmp = im.encoderinfo.get("bitmap_format") == "bmp"
@@ -82,12 +91,12 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
                 continue
             frames.append(provided_im)
             if bmp:
-                bits = BmpImagePlugin.SAVE[provided_im.mode][1]
+                bits, _ = _get_bmp_info(provided_im.mode)
                 bits_used = [bits]
                 for other_im in provided_ims:
                     if other_im.size != size:
                         continue
-                    bits = BmpImagePlugin.SAVE[other_im.mode][1]
+                    bits, _ = _get_bmp_info(other_im.mode)
                     if bits not in bits_used:
                         # Another image has been supplied for this size
                         # with a different bit depth
@@ -120,7 +129,7 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
         fp.write(o8(width if width < 256 else 0))  # bWidth(1)
         fp.write(o8(height if height < 256 else 0))  # bHeight(1)
 
-        bits, colors = BmpImagePlugin.SAVE[frame.mode][1:] if bmp else (32, 0)
+        bits, colors = _get_bmp_info(frame.mode) if bmp else (32, 0)
         fp.write(o8(colors))  # bColorCount(1)
         fp.write(b"\0")  # bReserved(1)
         fp.write(b"\0\0")  # wPlanes(2)
