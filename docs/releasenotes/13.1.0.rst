@@ -333,11 +333,13 @@ Filtering I images
 
 :py:class:`~PIL.ImageFilter.Kernel` and built-in convolution filters now use
 double precision and apply the scale after summing the products for ``I``
-images. Previously, :py:class:`~PIL.ImageFilter.FIND_EDGES` could miss small
-differences between large pixel values.
+images. Previously, ``ImageFilter.FIND_EDGES`` could miss small differences
+between large pixel values.
 
-A zero scale now raises :py:exc:`ValueError` when filtering an ``I`` image.
-For a kernel whose weights sum to zero, pass an explicit nonzero scale.
+A zero scale now raises :py:exc:`ValueError` when the kernel is applied to an
+``I`` image. If the image is smaller than the kernel, the filter still returns
+an unchanged copy. For a kernel whose weights sum to zero, pass an explicit
+nonzero scale.
 
 ImageEnhance with I;16 images
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

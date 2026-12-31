@@ -329,11 +329,17 @@ def test_i_asymmetric_fractional_kernel(size: int) -> None:
     assert im.filter(kernel).getpixel((size // 2, size // 2)) == 2**25 + 1
 
 
-def test_i_zero_kernel_scale() -> None:
-    im = Image.new("I", (3, 3), 11)
-    kernel = ImageFilter.Kernel((3, 3), [-1] * 4 + [8] + [-1] * 4)
+@pytest.mark.parametrize("size", (3, 5))
+def test_i_zero_kernel_scale(size: int) -> None:
+    weights = [-1] * (size * size)
+    weights[len(weights) // 2] = len(weights) - 1
+    kernel = ImageFilter.Kernel((size, size), weights)
+    im = Image.new("I", (size, size), 11)
     with pytest.raises(ValueError, match="kernel scale"):
         im.filter(kernel)
+
+    small = Image.new("I", (size - 1, size), 11)
+    assert_image_equal(small.filter(kernel), small)
 
 
 def test_i_signed_kernel_scale_and_offset() -> None:
