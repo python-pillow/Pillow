@@ -680,10 +680,16 @@ def _write_multiple_frames(
                 encoderinfo.setdefault("transparency", im_frame.info["transparency"])
             im_frame = _normalize_palette(im_frame, palette, encoderinfo)
             if isinstance(duration, (list, tuple)):
+                if frame_count >= len(duration):
+                    msg = "duration list must contain a value for each frame"
+                    raise ValueError(msg)
                 encoderinfo["duration"] = duration[frame_count]
             elif duration is None and "duration" in im_frame.info:
                 encoderinfo["duration"] = im_frame.info["duration"]
             if isinstance(disposal, (list, tuple)):
+                if frame_count >= len(disposal):
+                    msg = "disposal list must contain a value for each frame"
+                    raise ValueError(msg)
                 encoderinfo["disposal"] = disposal[frame_count]
             frame_count += 1
 
