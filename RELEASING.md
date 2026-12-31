@@ -20,7 +20,7 @@ Released as needed for security, installation or critical bug fixes.
   ```
 * [ ] Cherry pick individual commits from `main` branch to release branch e.g. `5.2.x`, then `git push`.
 * [ ] If this is a security fix: amend commits to include the CVE identifier in the commit message.
-* [ ] Check [GitHub Actions](https://github.com/python-pillow/Pillow/actions) to confirm passing tests in release branch e.g. `5.2.x`.
+* [ ] Check [GitHub Actions](https://github.com/python-pillow/pillow/actions) to confirm passing tests in release branch e.g. `5.2.x`.
 * [ ] In compliance with [PEP 440](https://peps.python.org/pep-0440/), update version identifier in `src/PIL/_version.py`
 * [ ] Run pre-release check via `make release-test`.
 * [ ] Create tag for release e.g.:
@@ -32,14 +32,14 @@ Released as needed for security, installation or critical bug fixes.
   ```bash
   make sdist
   ```
-* [ ] Check the [GitHub Actions "Wheels" workflow](https://github.com/python-pillow/Pillow/actions/workflows/wheels.yml)
+* [ ] Check the [GitHub Actions "Wheels" workflow](https://github.com/python-pillow/pillow/actions/workflows/wheels.yml)
   has passed, including the "Upload release to PyPI" job. This will have been triggered
   by the new tag.
-* [ ] Publish the [release on GitHub](https://github.com/python-pillow/Pillow/releases) and then:
+* [ ] Publish the [release on GitHub](https://github.com/python-pillow/pillow/releases) and then:
   ```bash
   git push
   ```
-* [ ] If this is a security fix: publish the [GitHub Security Advisory or Advisories](https://github.com/python-pillow/Pillow/security/advisories).
+* [ ] If this is a security fix: publish the [GitHub Security Advisory or Advisories](https://github.com/python-pillow/pillow/security/advisories).
 
 ## Embargoed release
 
@@ -57,10 +57,10 @@ Released as needed privately to individual vendors for critical security-related
   git tag 2.5.3
   git push origin --tags
   ```
-* [ ] Check the [GitHub Actions "Wheels" workflow](https://github.com/python-pillow/Pillow/actions/workflows/wheels.yml)
+* [ ] Check the [GitHub Actions "Wheels" workflow](https://github.com/python-pillow/pillow/actions/workflows/wheels.yml)
   has passed, including the "Upload release to PyPI" job. This will have been triggered
   by the new tag.
-* [ ] Publish the [release on GitHub](https://github.com/python-pillow/Pillow/releases) and then:
+* [ ] Publish the [release on GitHub](https://github.com/python-pillow/pillow/releases) and then:
   ```bash
   git push origin 2.5.x
   ```

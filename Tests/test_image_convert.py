@@ -67,7 +67,7 @@ def test_default() -> None:
     assert im.getpalette(None) == original_palette
 
 
-# ref https://github.com/python-pillow/Pillow/issues/274
+# ref https://github.com/python-pillow/pillow/issues/274
 
 
 def _test_float_conversion(im: Image.Image) -> None:
@@ -187,7 +187,7 @@ def test_trns_p(tmp_path: Path) -> None:
     im_rgb.save(f)
 
 
-# ref https://github.com/python-pillow/Pillow/issues/664
+# ref https://github.com/python-pillow/pillow/issues/664
 
 
 @pytest.mark.parametrize("mode", ("LA", "PA", "RGBA"))
@@ -204,7 +204,7 @@ def test_trns_p_transparency(mode: str) -> None:
     if mode == "PA":
         assert converted_im.palette is not None
     else:
-        # https://github.com/python-pillow/Pillow/issues/2702
+        # https://github.com/python-pillow/pillow/issues/2702
         assert converted_im.palette is None
 
 
@@ -312,7 +312,7 @@ def test_l_macro_rounding(convert_mode: str) -> None:
 
 
 def test_gif_with_rgba_palette_to_p() -> None:
-    # See https://github.com/python-pillow/Pillow/issues/2433
+    # See https://github.com/python-pillow/pillow/issues/2433
     with Image.open("Tests/images/hopper.gif") as im:
         im.info["transparency"] = 255
         im.load()

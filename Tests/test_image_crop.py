@@ -56,7 +56,7 @@ def test_negative_crop(box: tuple[int, int, int, int]) -> None:
 
 def test_crop_float() -> None:
     # Check cropping floats are rounded to nearest integer
-    # https://github.com/python-pillow/Pillow/issues/1744
+    # https://github.com/python-pillow/pillow/issues/1744
 
     # Arrange
     im = Image.new("RGB", (10, 10))
@@ -86,7 +86,7 @@ def test_crop_float_half() -> None:
 def test_crop_crash() -> None:
     # Image.crop crashes prepatch with an access violation
     # apparently a use after free on Windows, see
-    # https://github.com/python-pillow/Pillow/issues/1077
+    # https://github.com/python-pillow/pillow/issues/1077
 
     test_img = "Tests/images/bmp/g/pal8-0.bmp"
     extents = (1, 1, 10, 10)

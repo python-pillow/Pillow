@@ -197,7 +197,7 @@ After the fix is released and the advisory is public:
 
 | Audience | Channel | Timing |
 |---|---|---|
-| General users | [GitHub Security Advisory](https://github.com/python-pillow/Pillow/security/advisories) | At release |
+| General users | [GitHub Security Advisory](https://github.com/python-pillow/pillow/security/advisories) | At release |
 | PyPI ecosystem | CVE published via advisory | At release |
 | Downstream distros | Direct email or linux-distros list | Before embargo date (embargoed) |
 | Community | [Mastodon @pillow](https://fosstodon.org/@pillow) | At release |

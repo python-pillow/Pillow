@@ -79,13 +79,13 @@ optional-dependencies.xmp = [
   "defusedxml",
 ]
 urls."Release notes" = "https://pillow.readthedocs.io/en/stable/releasenotes/index.html"
-urls.Changelog = "https://github.com/python-pillow/Pillow/releases"
+urls.Changelog = "https://github.com/python-pillow/pillow/releases"
 urls.Documentation = "https://pillow.readthedocs.io"
 urls.Funding = "https://github.com/sponsors/python-pillow"
 urls.Homepage = "https://python-pillow.org"
 urls.Mastodon = "https://fosstodon.org/@pillow"
 urls.Security = "https://pillow.readthedocs.io/en/stable/handbook/security.html"
-urls.Source = "https://github.com/python-pillow/Pillow"
+urls.Source = "https://github.com/python-pillow/pillow"
 
 [tool.setuptools]
 packages = [

@@ -86,7 +86,7 @@ def test_mode_F() -> None:
 
 def test_array_B() -> None:
     # shouldn't segfault
-    # see https://github.com/python-pillow/Pillow/issues/1008
+    # see https://github.com/python-pillow/pillow/issues/1008
 
     arr = array("B", [0]) * 15000
     im = Image.new("L", (150, 100))
@@ -97,7 +97,7 @@ def test_array_B() -> None:
 
 def test_array_F() -> None:
     # shouldn't segfault
-    # see https://github.com/python-pillow/Pillow/issues/1008
+    # see https://github.com/python-pillow/pillow/issues/1008
 
     im = Image.new("F", (150, 100))
     arr = array("f", [0.0]) * 15000
@@ -114,7 +114,7 @@ def test_too_many_entries() -> None:
 
 def test_overstated_length() -> None:
     # shouldn't segfault
-    # see https://github.com/python-pillow/Pillow/issues/9892
+    # see https://github.com/python-pillow/pillow/issues/9892
 
     class OverstatedLengthSequence:
         def __len__(self) -> int:

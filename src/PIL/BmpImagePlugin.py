@@ -163,7 +163,7 @@ class BmpImageFile(ImageFile.ImageFile):
                     # bitfields masks, ref:
                     # https://msdn.microsoft.com/en-us/library/windows/desktop/dd183376(v=vs.85).aspx
                     # See also
-                    # https://github.com/python-pillow/Pillow/issues/1293
+                    # https://github.com/python-pillow/pillow/issues/1293
                     # There is a 4th component in the RGBQuad, in the alpha
                     # location, but it is listed as a reserved component,
                     # and it is not generally an alpha channel

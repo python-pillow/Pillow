@@ -122,7 +122,7 @@ def test_16bit() -> None:
 
 def test_1bit() -> None:
     # Test that 1-bit arrays convert to numpy and back
-    # See: https://github.com/python-pillow/Pillow/issues/350
+    # See: https://github.com/python-pillow/pillow/issues/350
     arr = numpy.array([[1, 0, 0, 1, 0], [0, 1, 0, 0, 0]], "u1")
     img = Image.fromarray(arr * 255).convert("1")
     assert img.mode == "1"
@@ -172,7 +172,7 @@ def test_to_array(mode: str, dtype: npt.DTypeLike) -> None:
 
 
 def test_point_lut() -> None:
-    # See https://github.com/python-pillow/Pillow/issues/439
+    # See https://github.com/python-pillow/pillow/issues/439
 
     data = list(range(256)) * 3
     lut = numpy.array(data, dtype=numpy.uint8)
@@ -184,7 +184,7 @@ def test_point_lut() -> None:
 
 def test_putdata() -> None:
     # Shouldn't segfault
-    # See https://github.com/python-pillow/Pillow/issues/1008
+    # See https://github.com/python-pillow/pillow/issues/1008
 
     im = Image.new("F", (150, 100))
     arr = numpy.zeros((15000,), numpy.float32)
@@ -225,7 +225,7 @@ def test_roundtrip_eye(dtype: npt.DTypeLike) -> None:
 
 def test_zero_size() -> None:
     # Shouldn't cause floating point exception
-    # See https://github.com/python-pillow/Pillow/issues/2259
+    # See https://github.com/python-pillow/pillow/issues/2259
 
     im = Image.fromarray(numpy.empty((0, 0), dtype=numpy.uint8))
 
@@ -242,7 +242,7 @@ def test_transposed() -> None:
 
 
 def test_bool() -> None:
-    # https://github.com/python-pillow/Pillow/issues/2044
+    # https://github.com/python-pillow/pillow/issues/2044
     a = numpy.zeros((10, 2), dtype=bool)
     a[0][0] = True
 
@@ -251,7 +251,7 @@ def test_bool() -> None:
 
 
 def test_no_resource_warning_for_numpy_array() -> None:
-    # https://github.com/python-pillow/Pillow/issues/835
+    # https://github.com/python-pillow/pillow/issues/835
     # Arrange
     from numpy import array
 

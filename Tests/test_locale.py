@@ -6,7 +6,7 @@ import pytest
 
 from PIL import Image
 
-# ref https://github.com/python-pillow/Pillow/issues/272
+# ref https://github.com/python-pillow/pillow/issues/272
 # on windows, in polish locale:
 
 # import locale

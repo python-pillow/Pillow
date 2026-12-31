@@ -274,7 +274,7 @@ def test_cmyk() -> None:
 
 @pytest.mark.skipif(not HAS_GHOSTSCRIPT, reason="Ghostscript not available")
 def test_showpage() -> None:
-    # See https://github.com/python-pillow/Pillow/issues/2615
+    # See https://github.com/python-pillow/pillow/issues/2615
     with Image.open("Tests/images/eps/reqd_showpage.eps") as plot_image:
         with Image.open("Tests/images/eps/reqd_showpage.png") as target:
             # should not crash/hang
@@ -471,7 +471,7 @@ def test_readline(prefix: bytes, line_ending: bytes) -> None:
     ),
 )
 def test_open_eps(filename: str) -> None:
-    # https://github.com/python-pillow/Pillow/issues/1104
+    # https://github.com/python-pillow/pillow/issues/1104
     with Image.open(filename) as img:
         assert img.mode == "RGB"
 
