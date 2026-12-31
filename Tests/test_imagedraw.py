@@ -111,6 +111,28 @@ def test_pa(fill: str | tuple[int, ...], expected: tuple[int, ...]) -> None:
     assert im.convert("RGBA").getpixel((1, 0)) == (*expected[:3], 64)
 
 
+@pytest.mark.parametrize("mode", ("CMYK", "RGBA", "RGBX"))
+def test_last_band_zero(mode: str) -> None:
+    # Without blending, the ink replaces the pixels, even if the last band is zero
+    ink = (0, 255, 255, 0)
+    im = Image.new(mode, (10, 10), (1, 2, 3, 4))
+    draw = ImageDraw.Draw(im)
+
+    draw.line((0, 0, 9, 0), ink)
+    assert im.getpixel((5, 0)) == ink
+
+    draw.rectangle((0, 2, 9, 9), outline=ink)
+    assert im.getpixel((5, 2)) == ink
+    assert im.getpixel((5, 5)) == (1, 2, 3, 4)
+
+
+def test_blend_transparent_ink() -> None:
+    im = Image.new("RGB", (10, 10), (1, 2, 3))
+    draw = ImageDraw.Draw(im, "RGBA")
+    draw.line((0, 0, 9, 0), (255, 0, 0, 0))
+    assert im.getcolors() == [(100, (1, 2, 3))]
+
+
 def test_mode_mismatch() -> None:
     im = hopper("RGB").copy()
 

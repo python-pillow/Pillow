@@ -149,8 +149,13 @@ class ImageDraw:
                     ink = ImageColor.getcolor(ink, self.mode)
                 if self.mode in {"P", "PA"} and isinstance(ink, tuple):
                     ink = self._image._get_palette_color(ink)
-                if isinstance(ink, tuple) and len(ink) == 4 and ink[3] == 0:
-                    # Do not use transparent ink
+                if (
+                    self.mode != self._image.mode
+                    and isinstance(ink, tuple)
+                    and len(ink) == 4
+                    and ink[3] == 0
+                ):
+                    # Do not blend transparent ink
                     result_ink = None
                 else:
                     result_ink = self.draw.draw_ink(ink)
