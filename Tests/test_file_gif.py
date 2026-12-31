@@ -1258,6 +1258,16 @@ def test_gif89a_header_at_offset() -> None:
     assert out.tell() == len(out.getvalue())
 
 
+def test_short_frame_option_lists() -> None:
+    im = Image.new("L", (1, 1))
+    append_images = [Image.new("L", (1, 1), 255)]
+    for kwargs in ({"duration": [0]}, {"disposal": [0]}):
+        with pytest.raises(
+            ValueError, match="list must contain a value for each frame"
+        ):
+            im.save(BytesIO(), "GIF", append_images=append_images, **kwargs)
+
+
 def test_append_images(tmp_path: Path) -> None:
     out = tmp_path / "temp.gif"
 
