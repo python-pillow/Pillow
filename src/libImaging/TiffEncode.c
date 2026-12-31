@@ -85,6 +85,15 @@ tiff_needs_field_definition(int is_core_tag, int key) {
            key == TIFFTAG_YCBCRSUBSAMPLING || key == TIFFTAG_REFERENCEBLACKWHITE;
 }
 
+/* libtiff reads core tags with its own definition, whatever type the value
+   has, so check that the value is of the same kind: an integer, a float or a
+   string. Otherwise, a pointer to a string could be read as an integer. */
+static int
+tiff_core_field_matches(TIFFDataType field_type, TIFFDataType type) {
+    int field_arg_type = tiff_scalar_arg_type(field_type);
+    return !field_arg_type || field_arg_type == tiff_scalar_arg_type(type);
+}
+
 static int
 tiff_special_field_matches(
     int key, TIFFDataType type, int is_var_length, Py_ssize_t len, long bits_per_sample
@@ -315,6 +324,21 @@ ImagingLibTiffWriteTags(TIFFSTATE *clientstate, PyObject *tags, PyObject *types)
         } else if (type == TIFF_BYTE || type == TIFF_UNDEFINED) {
             is_var_length = 1;
         }
+        if (is_core_tag && !is_known_tag && type != TIFF_NOTYPE) {
+            int core_passcount, core_writecount;
+            if (ImagingLibTiffFindField(
+                    clientstate, key_int, &field_type, &core_passcount, &core_writecount
+                ) &&
+                !tiff_core_field_matches(field_type, type)) {
+                Py_DECREF(item);
+                PyErr_SetString(
+                    PyExc_ValueError,
+                    "Tag value does not match libtiff field definition"
+                );
+                return -1;
+            }
+        }
+
         if (!is_core_tag &&
             ImagingLibTiffMergeFieldInfo(clientstate, type, key_int, is_var_length)) {
             Py_DECREF(item);

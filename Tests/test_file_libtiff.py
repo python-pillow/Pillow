@@ -469,6 +469,27 @@ class TestFileLibTiff(LibTiffTestCase):
         ):
             im.save(tmp_path / "temp2.tif", tiffinfo=ifd, compression="tiff_lzw")
 
+    @pytest.mark.parametrize(
+        "tag, value",
+        (
+            # ImageDepth is a LONG to libtiff
+            (32997, b"\x01"),
+            # Threshholding and YCbCrPositioning are SHORTs to libtiff
+            (263, "hello"),
+            (531, b"1"),
+        ),
+    )
+    def test_libtiff_core_field_type(
+        self, tag: int, value: bytes | str, tmp_path: Path
+    ) -> None:
+        im = Image.new("L", (1, 1))
+        with pytest.raises(
+            ValueError, match="Tag value does not match libtiff field definition"
+        ):
+            im.save(
+                tmp_path / "temp.tif", tiffinfo={tag: value}, compression="packbits"
+            )
+
     def test_transferfunction_not_saved(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
