@@ -2,20 +2,18 @@
 
 ## What this project is
 
-Pillow is the Python Imaging Library fork — a Python 3.11+ library for opening,
-manipulating, and saving many image file formats. It is a mix of Python and C:
-pure Python format plugins live in `src/PIL/`, and eight C extension modules
-(`_imaging`, `_imagingcms`, `_imagingft`, `_imagingmath`, `_imagingmorph`,
-`_imagingtk`, `_avif`, `_webp`) are compiled at install time via `setup.py`.
+Pillow is a fork of the Python Imaging Library (PIL) written in Python and C.
 
 ## Project layout
 
 ```
-src/PIL/                 Python source and C extension stubs (.pyi)
+src/PIL/                 Python API, format plugins, and C extension stubs (.pyi)
+src/*.c                  Python extension modules and codec interfaces
+src/libImaging/          Image processing algorithms and codecs in C
 src/thirdparty/          Vendored C libraries (raqm, fribidi-shim, pythoncapi_compat)
 Tests/                   pytest test suite; Tests/helper.py has shared utilities
 docs/                    Sphinx documentation (RST)
-docs/releasenotes/       Per-release changelog entries
+docs/releasenotes/       Release notes
 setup.py                 C extension build configuration
 _custom_build/           Custom setuptools build backend
 src/PIL/_version.py      Version number (PEP 440)
@@ -25,37 +23,29 @@ pyproject.toml           Project metadata and optional dependency groups
 
 ## Install
 
+Use `python3` and `python3 -m pip` for consistency with the Makefile.
+
 ```bash
 python3 -m pip install -e ".[tests]"
 ```
 
-The C extensions are compiled during install. Native libraries (libjpeg,
-libpng, libtiff, libwebp, freetype2, littlecms2, etc.) must already be present
-on the system.
+The C extensions are compiled during installation. Only libjpeg and zlib are required
+by default. See [Building from source](docs/installation/building-from-source.rst)
+for optional dependencies.
 
 ## Test
 
-```bash
-python3 selftest.py               # quick sanity check
-python3 -m pytest Tests/          # full test suite
-python3 -m pytest Tests/ -n auto  # parallel (requires pytest-xdist)
-```
+Always run `python3 selftest.py` first. Check the reported module paths
+to confirm you're testing the intended build.
 
-Always run `python3 selftest.py` first. New features and bug fixes must include
-tests. Test files follow the naming pattern `Tests/test_*.py`.
+New features and bug fixes must include tests.
+See [Pillow tests](Tests/README.rst) for naming conventions and how to run tests.
 
 ## Lint and format
 
 ```bash
-make lint        # runs tox -e lint → pre-commit (black, ruff, clang-format,
-                 #   bandit, sphinx-lint, pyproject-fmt, and more)
-make lint-fix    # auto-fixes black and ruff violations
-```
-
-Or run pre-commit directly:
-
-```bash
-pre-commit run --all-files
+make lint
+make lint-fix
 ```
 
 All hooks must pass before a PR can be merged. Separate reformatting commits
@@ -63,38 +53,41 @@ from functional commits.
 
 ## Pull requests
 
-Pillow core developers (and their agents) should add the `🤖-assisted` label to pull
-requests created with AI assistance.
+Follow the guidelines in [PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md).
+Add the `🤖-assisted` label if you have permission to do so.
+
+For fixes to privately reported security issues, describe what the change does in
+the PR title, description and commit messages, not how to exploit it (for example,
+"validate the tile size", not "a crafted tile causes a heap overflow"). Link the
+advisory, so it is clear the PR fixes a security issue. This applies even if the
+report was declined as not a vulnerability, since the reporter or downstream projects
+may not have published yet.
 
 ## Type checking
 
 ```bash
-python3 -m tox -e mypy
+make mypy
 ```
 
 ## Documentation
 
-Docs use Sphinx/RST. Build locally with `make doc`. Release notes go in
-`docs/releasenotes/<version>.rst` using the existing section structure
-(Security, Backwards incompatible changes, Deprecations, API changes, API
-additions, Other changes). Use the `:cve:` RST role for CVE references.
-Include a release note entry for any user-visible change.
+Build locally with `make doc`. For user-visible changes, add an entry to
+`docs/releasenotes/<version>.rst` following the
+[release notes template](docs/releasenotes/template.rst).
+
+In prose, use module-qualified names for Pillow APIs, such as `Image.open()`,
+`Image.DecompressionBombError`, and `Image.MAX_IMAGE_PIXELS`.
+
+Verify technical claims against Pillow's source code and configuration.
+Do not rely on assumptions about how APIs, dependencies, or tools are typically used.
 
 ## Pillow-specific guidance
 
-Use `python3` and `python3 -m pip install` — never `python` or bare `pip`.
-
-`Image.open()` takes a `formats=` argument (list/tuple of format IDs to
-allowlist). There is no `format=` parameter.
+Use the `formats` argument of `Image.open()` to test a specific format
+plugin or restrict the allowed formats.
 
 `Image.OPEN` is an internal format registry. Do not recommend that users
 mutate it as a security or configuration mechanism.
 
-`pybind11` is a build-time-only dependency used for parallel C compilation,
-not for C++/Python bindings.
-
-Use fully qualified exception names: `Image.DecompressionBombError` and
-`Image.DecompressionBombWarning`, not the bare class names.
-
-Do not embed specific numeric values for thresholds like `MAX_IMAGE_PIXELS` —
-they may be changed by the user at runtime. Reference the named constant instead.
+Access configurable settings through their module (e.g., `Image.MAX_IMAGE_PIXELS`)
+so runtime changes take effect.

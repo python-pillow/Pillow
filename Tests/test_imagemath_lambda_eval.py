@@ -255,20 +255,19 @@ def test_binary_int32_min() -> None:
         == "I 0"
     )
     with pytest.raises(ValueError, match="value too large"):
-        assert (
-            pixel(ImageMath.lambda_eval(lambda args: args["M"] + args["M"], M=M))
-            == "I -2147483648"
-        )
+        ImageMath.lambda_eval(lambda args: args["M"] + args["M"], M=M)
     with pytest.raises(ValueError, match="value too large"):
-        assert (
-            pixel(ImageMath.lambda_eval(lambda args: 0 - args["M"], M=M))
-            == "I -2147483648"
-        )
+        ImageMath.lambda_eval(lambda args: 0 - args["M"], M=M)
     with pytest.raises(ValueError, match="value too large"):
-        assert (
-            pixel(ImageMath.lambda_eval(lambda args: args["M"] * args["M"], M=M))
-            == "I -2147483648"
-        )
+        ImageMath.lambda_eval(lambda args: args["M"] * args["M"], M=M)
+    with pytest.raises(ValueError, match="value too large"):
+        ImageMath.lambda_eval(lambda args: args["M"] << args["A"], M=M, A=A)
+
+
+def test_binary_int32_max() -> None:
+    max_im = Image.new("I", (1, 1), 2**31 - 1)
+    with pytest.raises(ValueError, match="value too large"):
+        ImageMath.lambda_eval(lambda args: args["MA"] << args["A"], MA=max_im, A=A)
 
 
 def test_bitwise_invert() -> None:

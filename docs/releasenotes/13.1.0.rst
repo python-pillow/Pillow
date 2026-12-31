@@ -17,10 +17,14 @@ TODO
 Backwards incompatible changes
 ==============================
 
-TODO
-^^^^
+Default quantization method
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-TODO
+The default quantization method has been changed to
+:py:data:`~PIL.Image.Quantize.FASTOCTREE` instead of
+:py:data:`~PIL.Image.Quantize.MEDIANCUT` for all image modes. Previously, this was only
+the default for ``RGBA`` images, and when providing no palette for ``L``, ``P`` or
+``RGB`` images with transparency.
 
 Deprecations
 ============
@@ -93,6 +97,68 @@ Two new image processing operations are available in ImageOps.
 Other changes
 =============
 
+PyPy 3.11
+^^^^^^^^^
+
+Pillow is no longer tested on PyPy 3.11, and wheels are no longer built for it. Wheels
+are still built for PyPy 3.12.
+
+Android
+^^^^^^^
+
+Android ARM64 and x86_64 wheels are now built for Python 3.13 and later. Free-threaded
+wheels are not currently included for this platform.
+
+iOS
+^^^
+
+iOS wheels no longer include XCB, because there's no X server on iOS devices.
+
+zlib-ng in Linux wheels
+^^^^^^^^^^^^^^^^^^^^^^^
+
+The Linux wheels now link zlib-ng statically. Previously, zlib-ng was built but
+not bundled into the wheels, so the system zlib was used at runtime instead, and
+``PIL.features.version_feature("zlib_ng")`` reported a version that was not in use.
+Pillow 13.0.0 also failed to import on systems where ``libz.so.1`` was not on the
+default library search path, such as NixOS. Linux wheels no longer require a
+system zlib, and gain the speed of zlib-ng as macOS and Windows wheels already did.
+
+Ghostscript search on Windows
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+On Windows, Pillow no longer searches the current directory for Ghostscript, and
+``EpsImagePlugin.gs_windows_binary`` stores the full path of the executable found,
+rather than just its name.
+
+Respect Python build-tree configuration
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When building against a Python build tree, Pillow now skips the extra library and
+include directory lookups based on Python's installation prefix. This avoids
+adding unprefixed installation paths in cross-compilation environments. Builds
+against an installed Python retain the existing lookups.
+
+Minimum C version
+^^^^^^^^^^^^^^^^^
+
+C11 is now the minimum version of C required to compile Pillow from source.
+Pillow requires Python 3.11 or later, and CPython 3.11 and later require C11.
+
+More descriptive errors
+^^^^^^^^^^^^^^^^^^^^^^^
+
+Some errors raised by Pillow now describe the problem, rather than only saying
+"image has wrong mode" or "images do not match". Code that matches on those messages
+may need to be updated.
+
+Empty JPEG APP and COM segments
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Empty APP and COM segments in JPEG images are no longer added to
+``JpegImageFile.applist``, since they carry no data. This reduces the memory used when
+opening images that contain many of them.
+
 Repeated PNG transparency chunks
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -112,11 +178,77 @@ Reading trailing chunks now stops at an invalid chunk identifier, including when
 :py:data:`.ImageFile.LOAD_TRUNCATED_IMAGES` is enabled. This avoids parsing long
 runs of zero padding as individual chunks after the image data.
 
-Reducing by large factors
+Multiple PNG ICC profiles
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 
-:py:meth:`~PIL.Image.Image.reduce` lost precision, and could overflow, when reducing
-by very large factors. Pixel values are now computed exactly in these cases.
+The PNG specification allows at most one iCCP chunk. If an image contains more than
+one, only the first is now used, and later iCCP chunks are skipped without being
+decompressed.
+
+APNG frames with previous disposal
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+In Pillow 13.0.0, loading an APNG frame before seeking to the next could cause
+frames using ``Disposal.OP_PREVIOUS`` and ``Blend.OP_OVER`` to be drawn over the
+wrong image. This has been fixed.
+
+WebP encoding errors now include a description
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When libwebp fails to encode an image, the raised :py:exc:`ValueError` now
+consistently describes the error rather than only reporting a numeric code.
+
+Saving TIFF images with libtiff geometry tags
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When saving a TIFF image with libtiff, the ImageWidth, ImageLength,
+SamplesPerPixel and PlanarConfiguration tags are now always taken from the
+image, rather than from ``tiffinfo``, ``exif`` or the IFD of the original file.
+Previously, values that described a larger row than the image raised an
+:py:exc:`OSError`, and other values could produce an invalid file.
+
+Bounding recursion when writing PDFs
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Serializing a deeply nested value with ``PIL.PdfParser`` could exhaust the call
+stack and raise ``RecursionError``. It is now limited by ``PdfParser.MAX_NESTING``
+and raises ``PdfFormatError`` instead.
+
+Added support for XML and XMP metadata in JPEG 2000
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+XML and XMP metadata will now be read into :py:attr:`~PIL.Image.Image.info` from JPEG
+2000 images. When saving JP2 files, metadata can be specified using the ``xml`` or
+``xmp`` argument.
+
+BLP2 DXT images with a width of 1 or 2
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+BLP2 images using DXT1, DXT3 or DXT5 compression with a width of 1 or 2 pixels were
+decoded incorrectly, and used up to four times more memory than needed while loading.
+This has been fixed.
+
+BMP saving preserves alpha channel
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+RGBA images saved as BMP are now written with a BITMAPV4HEADER, bitfields
+compression and channel masks, so the alpha channel is preserved when the file
+is reloaded instead of being silently dropped. Other modes are unchanged.
+
+GIMP gradients
+^^^^^^^^^^^^^^
+
+:py:class:`~PIL.GimpGradientFile.GimpGradientFile` can now read gradient segments that
+blend in HSV, as several of the gradients included with GIMP do, and segments that use
+the step blending function added in GIMP 2.10.8. Previously, these raised errors.
+
+QOI colorspace
+^^^^^^^^^^^^^^
+
+When opening a QOI image with an sRGB colorspace, ``colorspace`` is now set to
+``"sRGB"`` in :py:attr:`~PIL.Image.Image.info`. When saving a QOI image without
+specifying a colorspace, the colorspace of the original QOI image will now be
+preserved, instead of always being written as all channels being linear.
 
 PCX and ZIP decoder row sizes
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -127,20 +259,6 @@ collapsed incorrectly, and the row-size arithmetic could overflow for very wide
 images. The ZIP decoder no longer accepts planar raw modes when interlacing is
 requested, since it cannot decode them correctly.
 
-Empty JPEG APP and COM segments
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-Empty APP and COM segments in JPEG images are no longer added to
-``JpegImageFile.applist``, since they carry no data. This reduces the memory used when
-opening images that contain many of them.
-
-Multiple PNG ICC profiles
-^^^^^^^^^^^^^^^^^^^^^^^^^
-
-The PNG specification allows at most one iCCP chunk. If an image contains more than
-one, only the first is now used, and later iCCP chunks are skipped without being
-decompressed.
-
 Rounding crop coordinates
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -149,16 +267,11 @@ Coordinates ending in .5 were rounded to the nearest even integer, so a box of t
 size could give an image one pixel larger or smaller depending on where it was. They
 are now always rounded up.
 
-Android
-^^^^^^^
+Reducing by large factors
+^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Android ARM64 and x86_64 wheels are now built for Python 3.13 and later. Free-threaded
-wheels are not currently included for this platform.
-
-iOS
-^^^
-
-iOS wheels no longer include XCB, because there's no X server on iOS devices.
+:py:meth:`~PIL.Image.Image.reduce` lost precision, and could overflow, when reducing
+by very large factors. Pixel values are now computed exactly in these cases.
 
 Scaling empty text
 ^^^^^^^^^^^^^^^^^^
@@ -179,21 +292,21 @@ memory-mapped image files, or modify the buffer behind an image created by
 As a further safeguard, the C decoder and ImageCms transform layers now raise a
 :py:exc:`ValueError` if asked to write into a read-only image directly.
 
-Saving TIFF images with libtiff geometry tags
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+16-bit images
+^^^^^^^^^^^^^
 
-When saving a TIFF image with libtiff, the ImageWidth, ImageLength,
-SamplesPerPixel and PlanarConfiguration tags are now always taken from the
-image, rather than from ``tiffinfo``, ``exif`` or the IFD of the original file.
-Previously, values that described a larger row than the image raised an
-:py:exc:`OSError`, and other values could produce an invalid file.
+:py:meth:`.Image.point` now raises :py:exc:`ValueError` for unsupported
+``I;16`` output modes that could previously cause a crash.
 
-Resizing I;16B and I;16N images
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+:py:meth:`.Image.transform` now raises :py:exc:`ValueError` for bilinear and
+bicubic interpolation on 16-bit images. Nearest-neighbor sampling remains available.
 
-On little-endian systems, :py:meth:`~PIL.Image.Image.resize` read and wrote
-I;16B and I;16N pixel values in the wrong byte order when using a resampling
-filter other than ``Resampling.NEAREST``. This has been fixed.
+:py:meth:`.Image.paste` now respects the byte order of 16-bit images when
+pasting a solid color without a mask or with a mode ``1`` mask.
+
+With a mode ``L`` mask, :py:meth:`.Image.paste` now blends whole 16-bit samples
+instead of individual bytes. Masks in modes ``LA``, ``RGBA`` and ``RGBa`` now raise
+:py:exc:`ValueError` for 16-bit destinations.
 
 Reducing I;16 images
 ^^^^^^^^^^^^^^^^^^^^
@@ -215,39 +328,19 @@ Rank filters for I;16 images
 :py:class:`~PIL.ImageFilter.MinFilter` and :py:class:`~PIL.ImageFilter.MaxFilter`
 now support I;16, I;16L, I;16B and I;16N images.
 
-Respect Python build-tree configuration
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ImageEnhance with I;16 images
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-When building against a Python build tree, Pillow now skips the extra library and
-include directory lookups based on Python's installation prefix. This avoids
-adding unprefixed installation paths in cross-compilation environments. Builds
-against an installed Python retain the existing lookups.
+:py:class:`~PIL.ImageEnhance.Color`, :py:class:`~PIL.ImageEnhance.Contrast`,
+:py:class:`~PIL.ImageEnhance.Brightness` and :py:class:`~PIL.ImageEnhance.Sharpness`
+now support I;16, I;16L, I;16B and I;16N images.
 
-Bounding recursion when writing PDFs
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Resizing I;16B and I;16N images
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Serializing a deeply nested value with ``PIL.PdfParser`` could exhaust the call
-stack and raise ``RecursionError``. It is now limited by ``PdfParser.MAX_NESTING``
-and raises ``PdfFormatError`` instead.
-
-APNG frames with previous disposal
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-In Pillow 13.0.0, loading an APNG frame before seeking to the next could cause
-frames using ``Disposal.OP_PREVIOUS`` and ``Blend.OP_OVER`` to be drawn over the
-wrong image. This has been fixed.
-
-Minimum C version
-^^^^^^^^^^^^^^^^^
-
-C11 is now the minimum version of C required to compile Pillow from source.
-Pillow requires Python 3.11 or later, and CPython 3.11 and later require C11.
-
-WebP encoding errors now include a description
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-When libwebp fails to encode an image, the raised :py:exc:`ValueError` now
-consistently describes the error rather than only reporting a numeric code.
+On little-endian systems, :py:meth:`~PIL.Image.Image.resize` read and wrote
+I;16B and I;16N pixel values in the wrong byte order when using a resampling
+filter other than ``Resampling.NEAREST``. This has been fixed.
 
 ImageCms.isIntentSupported intent range
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -256,15 +349,13 @@ ImageCms.isIntentSupported intent range
 0 and 3. Previously, when Pillow was built against Little CMS 2.14 or earlier, an
 out-of-range intent could read invalid memory and crash.
 
-zlib-ng in Linux wheels
-^^^^^^^^^^^^^^^^^^^^^^^
+Color3DLUT callback lengths
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-The Linux wheels now link zlib-ng statically. Previously, zlib-ng was built but
-not bundled into the wheels, so the system zlib was used at runtime instead, and
-``PIL.features.version_feature("zlib_ng")`` reported a version that was not in use.
-Pillow 13.0.0 also failed to import on systems where ``libz.so.1`` was not on the
-default library search path, such as NixOS. Linux wheels no longer require a
-system zlib, and gain the speed of zlib-ng as macOS and Windows wheels already did.
+:py:meth:`.ImageFilter.Color3DLUT.generate` and
+:py:meth:`.ImageFilter.Color3DLUT.transform` now raise :py:exc:`ValueError` if any
+callback result has the wrong number of channels. Previously, results that were
+too long and too short could cancel each other out, creating a corrupted table.
 
 Remapping palettes with too many entries
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -274,20 +365,6 @@ away if ``dest_map`` has more than 256 entries. Such maps already raised
 :py:exc:`ValueError`, but only after processing every entry, which could take a long
 time for a very long list.
 
-BMP saving preserves alpha channel
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-RGBA images saved as BMP are now written with a BITMAPV4HEADER, bitfields
-compression and channel masks, so the alpha channel is preserved when the file
-is reloaded instead of being silently dropped. Other modes are unchanged.
-
-Kerning in the basic layout engine
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-When libraqm is not available, kerning was applied at 1/64th of its intended size,
-because a value in pixels was added to an advance in 26.6 fixed point precision.
-The full kerning value is now applied even when libraqm is not available.
-
 Memory leak when merging a single band with a mismatched mode
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -295,27 +372,6 @@ Memory leak when merging a single band with a mismatched mode
 requested mode, such as ``Image.merge("F", [l_image])``, raised
 :py:exc:`ValueError` but leaked the memory allocated for the output image. This
 has been fixed.
-
-Added support for XML and XMP metadata in JPEG 2000
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-XML and XMP metadata will now be read into :py:attr:`~PIL.Image.Image.info` from JPEG
-2000 images. When saving JP2 files, metadata can be specified using the ``xml`` or
-``xmp`` argument.
-
-ImageEnhance with I;16 images
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-:py:class:`~PIL.ImageEnhance.Color`, :py:class:`~PIL.ImageEnhance.Contrast`,
-:py:class:`~PIL.ImageEnhance.Brightness` and :py:class:`~PIL.ImageEnhance.Sharpness`
-now support I;16, I;16L, I;16B and I;16N images.
-
-BLP2 DXT images with a width of 1 or 2
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-BLP2 images using DXT1, DXT3 or DXT5 compression with a width of 1 or 2 pixels were
-decoded incorrectly, and used up to four times more memory than needed while loading.
-This has been fixed.
 
 ImageDraw.Outline transform
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -332,25 +388,12 @@ outline could extend outside it, drawing a larger rectangle than requested. The
 rectangle is now filled with the outline color instead. Wide outlines are also drawn
 faster.
 
-GIMP gradients
-^^^^^^^^^^^^^^
+Kerning in the basic layout engine
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-:py:class:`~PIL.GimpGradientFile.GimpGradientFile` can now read gradient segments that
-blend in HSV, as several of the gradients included with GIMP do, and segments that use
-the step blending function added in GIMP 2.10.8. Previously, these raised errors.
-
-More descriptive errors
-^^^^^^^^^^^^^^^^^^^^^^^
-
-Some errors raised by Pillow now describe the problem, rather than only saying
-"image has wrong mode" or "images do not match". Code that matches on those messages
-may need to be updated.
-
-PyPy 3.11
-^^^^^^^^^
-
-Pillow is no longer tested on PyPy 3.11, and wheels are no longer built for it. Wheels
-are still built for PyPy 3.12.
+When libraqm is not available, kerning was applied at 1/64th of its intended size,
+because a value in pixels was added to an advance in 26.6 fixed point precision.
+The full kerning value is now applied even when libraqm is not available.
 
 Semi-transparent text on RGB images
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -364,35 +407,3 @@ ICC profiles without a model
 
 When an ICC profile has a manufacturer but no model,
 :py:func:`~PIL.ImageCms.getProfileName` now returns the manufacturer name alone.
-
-16-bit images
-^^^^^^^^^^^^^
-
-:py:meth:`.Image.point` now raises :py:exc:`ValueError` for unsupported
-``I;16`` output modes that could previously cause a crash.
-
-:py:meth:`.Image.transform` now raises :py:exc:`ValueError` for bilinear and
-bicubic interpolation on 16-bit images. Nearest-neighbor sampling remains available.
-
-:py:meth:`.Image.paste` now respects the byte order of 16-bit images when
-pasting a solid color without a mask or with a mode ``1`` mask.
-
-With a mode ``L`` mask, :py:meth:`.Image.paste` now blends whole 16-bit samples
-instead of individual bytes. Masks in modes ``LA``, ``RGBA`` and ``RGBa`` now raise
-:py:exc:`ValueError` for 16-bit destinations.
-
-QOI colorspace
-^^^^^^^^^^^^^^
-
-When opening a QOI image with an sRGB colorspace, ``colorspace`` is now set to
-``"sRGB"`` in :py:attr:`~PIL.Image.Image.info`. When saving a QOI image without
-specifying a colorspace, the colorspace of the original QOI image will now be
-preserved, instead of always being written as all channels being linear.
-
-Color3DLUT callback lengths
-^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-:py:meth:`.Color3DLUT.generate` and :py:meth:`.Color3DLUT.transform` now raise
-:py:exc:`ValueError` if any callback result has the wrong number of channels.
-Previously, results that were too long and too short could cancel each other out,
-creating a corrupted table.

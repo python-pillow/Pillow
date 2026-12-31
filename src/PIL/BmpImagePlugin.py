@@ -356,8 +356,7 @@ class BmpRleDecoder(ImageFile.PyDecoder):
             else:
                 if byte[0] == 0:
                     # end of line
-                    while len(data) % self.state.xsize != 0:
-                        data += b"\x00"
+                    data += b"\x00" * (-len(data) % self.state.xsize)
                     x = 0
                 elif byte[0] == 1:
                     # end of bitmap
