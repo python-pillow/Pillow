@@ -164,7 +164,7 @@ def _save(
         append_images = []
 
     cur_idx = im.tell()
-    
+
     grayscale_modes = {"1", "L", "I", "I;16", "I;16L", "I;16B", "I;16N", "F"}
     grayscale = all(
         frame.mode in grayscale_modes
