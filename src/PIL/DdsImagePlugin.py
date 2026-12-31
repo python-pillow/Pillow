@@ -419,15 +419,27 @@ class DdsImageFile(ImageFile.ImageFile):
                 # ignoring flags which pertain to volume textures and cubemaps
                 (dxgi_format,) = struct.unpack("<I", self.fp.read(4))
                 self.fp.read(16)
-                if dxgi_format in {DXGI_FORMAT.BC1_UNORM, DXGI_FORMAT.BC1_TYPELESS}:
+                if dxgi_format in {
+                    DXGI_FORMAT.BC1_TYPELESS,
+                    DXGI_FORMAT.BC1_UNORM,
+                    DXGI_FORMAT.BC1_UNORM_SRGB,
+                }:
                     self._mode = "RGBA"
                     self.pixel_format = "BC1"
                     n = 1
-                elif dxgi_format in {DXGI_FORMAT.BC2_TYPELESS, DXGI_FORMAT.BC2_UNORM}:
+                elif dxgi_format in {
+                    DXGI_FORMAT.BC2_TYPELESS,
+                    DXGI_FORMAT.BC2_UNORM,
+                    DXGI_FORMAT.BC2_UNORM_SRGB,
+                }:
                     self._mode = "RGBA"
                     self.pixel_format = "BC2"
                     n = 2
-                elif dxgi_format in {DXGI_FORMAT.BC3_TYPELESS, DXGI_FORMAT.BC3_UNORM}:
+                elif dxgi_format in {
+                    DXGI_FORMAT.BC3_TYPELESS,
+                    DXGI_FORMAT.BC3_UNORM,
+                    DXGI_FORMAT.BC3_UNORM_SRGB,
+                }:
                     self._mode = "RGBA"
                     self.pixel_format = "BC3"
                     n = 3
@@ -459,19 +471,23 @@ class DdsImageFile(ImageFile.ImageFile):
                     self._mode = "RGBA"
                     self.pixel_format = "BC7"
                     n = 7
-                    if dxgi_format == DXGI_FORMAT.BC7_UNORM_SRGB:
-                        self.info["gamma"] = 1 / 2.2
                 elif dxgi_format in {
                     DXGI_FORMAT.R8G8B8A8_TYPELESS,
                     DXGI_FORMAT.R8G8B8A8_UNORM,
                     DXGI_FORMAT.R8G8B8A8_UNORM_SRGB,
                 }:
                     self._mode = "RGBA"
-                    if dxgi_format == DXGI_FORMAT.R8G8B8A8_UNORM_SRGB:
-                        self.info["gamma"] = 1 / 2.2
                 else:
                     msg = f"Unimplemented DXGI format {dxgi_format}"
                     raise NotImplementedError(msg)
+                if dxgi_format in {
+                    DXGI_FORMAT.BC1_UNORM_SRGB,
+                    DXGI_FORMAT.BC2_UNORM_SRGB,
+                    DXGI_FORMAT.BC3_UNORM_SRGB,
+                    DXGI_FORMAT.BC7_UNORM_SRGB,
+                    DXGI_FORMAT.R8G8B8A8_UNORM_SRGB,
+                }:
+                    self.info["gamma"] = 1 / 2.2
             else:
                 msg = f"Unimplemented pixel format {repr(fourcc)}"
                 raise NotImplementedError(msg)

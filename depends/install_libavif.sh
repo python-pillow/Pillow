@@ -28,6 +28,11 @@ else
 
     pushd libavif-$version
 
+    # Apply patches
+    # Pending release of https://github.com/AOMediaCodec/libavif/pull/3460
+    # and https://github.com/AOMediaCodec/libavif/pull/3452
+    patch -p0 < ../../patches/libavif-1.4.2.tar.gz.patch
+
     PKGCONFIG=${PKGCONFIG:-pkg-config}
 
     LIBAVIF_CMAKE_FLAGS=()

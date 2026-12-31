@@ -186,8 +186,6 @@ OPEN_INFO = {
     (MM, 1, (1,), 2, (4,), ()): ("L", "L;4R"),
     (II, 0, (1,), 1, (8,), ()): ("L", "L;I"),
     (MM, 0, (1,), 1, (8,), ()): ("L", "L;I"),
-    (II, 0, (1,), 2, (8,), ()): ("L", "L;IR"),
-    (MM, 0, (1,), 2, (8,), ()): ("L", "L;IR"),
     (II, 1, (1,), 1, (8,), ()): ("L", "L"),
     (MM, 1, (1,), 1, (8,), ()): ("L", "L"),
     (II, 1, (2,), 1, (8,), ()): ("L", "L"),
@@ -196,6 +194,7 @@ OPEN_INFO = {
     (MM, 1, (1,), 2, (8,), ()): ("L", "L;R"),
     (II, 1, (1,), 1, (12,), ()): ("I;16", "I;12"),
     (II, 0, (1,), 1, (16,), ()): ("I;16", "I;16"),
+    (MM, 0, (1,), 1, (16,), ()): ("I;16B", "I;16B"),
     (II, 1, (1,), 1, (16,), ()): ("I;16", "I;16"),
     (MM, 1, (1,), 1, (16,), ()): ("I;16B", "I;16B"),
     (II, 1, (1,), 2, (16,), ()): ("I;16", "I;16R"),
@@ -253,16 +252,10 @@ OPEN_INFO = {
     (MM, 2, (1,), 1, (16, 16, 16, 16), (2,)): ("RGBA", "RGBA;16B"),
     (II, 3, (1,), 1, (1,), ()): ("P", "P;1"),
     (MM, 3, (1,), 1, (1,), ()): ("P", "P;1"),
-    (II, 3, (1,), 2, (1,), ()): ("P", "P;1R"),
-    (MM, 3, (1,), 2, (1,), ()): ("P", "P;1R"),
     (II, 3, (1,), 1, (2,), ()): ("P", "P;2"),
     (MM, 3, (1,), 1, (2,), ()): ("P", "P;2"),
-    (II, 3, (1,), 2, (2,), ()): ("P", "P;2R"),
-    (MM, 3, (1,), 2, (2,), ()): ("P", "P;2R"),
     (II, 3, (1,), 1, (4,), ()): ("P", "P;4"),
     (MM, 3, (1,), 1, (4,), ()): ("P", "P;4"),
-    (II, 3, (1,), 2, (4,), ()): ("P", "P;4R"),
-    (MM, 3, (1,), 2, (4,), ()): ("P", "P;4R"),
     (II, 3, (1,), 1, (8,), ()): ("P", "P"),
     (MM, 3, (1,), 1, (8,), ()): ("P", "P"),
     (II, 3, (1,), 1, (8, 8), (0,)): ("P", "PX"),
@@ -593,6 +586,7 @@ class ImageFileDirectory_v2(_IFDv2Base):
 
     _load_dispatch: dict[int, tuple[int, _LoaderFunc]] = {}
     _write_dispatch: dict[int, Callable[..., Any]] = {}
+    __offset_id = 0
 
     def __init__(
         self,
@@ -626,8 +620,11 @@ class ImageFileDirectory_v2(_IFDv2Base):
         self.tagtype: dict[int, int] = {}
         """ Dictionary of tag types """
         self.reset()
-        self._frame: int = 0
-        self._frame_tag_offsets: dict[int, dict[int, int]] = {}
+        self._frame: int | None = 0
+        self._offset_id = ImageFileDirectory_v2.__offset_id
+        ImageFileDirectory_v2.__offset_id += 1
+        self._shared_offsets: dict[tuple[int, int, int], tuple[int, int]] = {}
+        self._overlapping_offsets: set[int] = set()
         self.next = (
             self._unpack("Q", ifh[8:])[0]
             if self._bigtiff
@@ -646,6 +643,19 @@ class ImageFileDirectory_v2(_IFDv2Base):
     def legacy_api(self, value: bool) -> NoReturn:
         msg = "Not allowing setting of legacy api"
         raise Exception(msg)
+
+    def _copy(self, other: ImageFileDirectory_v2) -> None:
+        # This is based on 'other'
+        # e.g. from Image.Exif or ImageFileDirectory_v1
+        self._offset_id = other._offset_id
+        self._frame = other._frame
+        self._share(other)
+
+    def _share(self, other: ImageFileDirectory_v2) -> None:
+        # This is a child of 'other'
+        # e.g. from Image.Exif.get_ifd() or ImageFile.get_child_images()
+        self._shared_offsets = other._shared_offsets
+        self._overlapping_offsets = other._overlapping_offsets
 
     def reset(self) -> None:
         self._tags_v1: dict[int, Any] = {}  # will remain empty if legacy_api is false
@@ -675,11 +685,23 @@ class ImageFileDirectory_v2(_IFDv2Base):
     def __len__(self) -> int:
         return len(set(self._tagdata) | set(self._tag_offsets) | set(self._tags_v2))
 
-    def _mark_as_frame(self, frame: int) -> None:
-        self._frame = frame
-        self._frame_tag_offsets[frame] = {
-            tag: offset_size[0] for tag, offset_size in self._tag_offsets.items()
-        }
+    def _process_offsets(self) -> None:
+        if self._frame is None:
+            return
+        for tag, offset_size in self._tag_offsets.items():
+            self._shared_offsets[self._offset_id, self._frame, tag] = offset_size
+
+        prev = None
+        for offset, size in sorted(self._shared_offsets.values()):
+            if prev is not None:
+                prev_offset, prev_size = prev
+                # Data no larger than the IFD entry pointing to it can safely be shared
+                if (
+                    prev_size > (20 if self._bigtiff else 12)
+                    and offset - prev_offset < prev_size
+                ):
+                    self._overlapping_offsets |= {offset, prev_offset}
+            prev = offset, size
 
     def _get_tag_data(self, tag: int) -> bytes:
         if offset_size := self._tag_offsets.get(tag):
@@ -694,13 +716,9 @@ class ImageFileDirectory_v2(_IFDv2Base):
             if offset + size > fp_length:
                 warnings.warn(f"Tag data larger than file. Skipping tag {tag}")
                 return b""
-            for frame, tag_offsets in self._frame_tag_offsets.items():
-                for next_tag, next_offset in tag_offsets.items():
-                    if frame == self._frame and next_tag == tag:
-                        continue
-                    if next_offset >= offset and next_offset - offset < size:
-                        warnings.warn(f"Overlapping tag data. Skipping tag {tag}")
-                        return b""
+            if offset in self._overlapping_offsets:
+                warnings.warn(f"Overlapping tag data. Skipping tag {tag}")
+                return b""
             fp.seek(offset)
             data = ImageFile._safe_read(fp, size)
             if len(data) != size:
@@ -937,31 +955,34 @@ class ImageFileDirectory_v2(_IFDv2Base):
             for frac in values
         )
 
-    def _ensure_read(self, fp: IO[bytes], size: int) -> bytes:
+    def _ensure_read(self, fp: IO[bytes], size: int) -> bytes | None:
         ret = fp.read(size)
         if len(ret) != size:
-            msg = (
+            warnings.warn(
                 "Corrupt EXIF data.  "
                 f"Expecting to read {size} bytes but only got {len(ret)}. "
             )
-            raise OSError(msg)
+            return None
         return ret
 
     def load(self, fp: IO[bytes]) -> None:
-        self.reset()
-        self._offset = fp.tell()
-        try:
-            tag_count = (
-                self._unpack("Q", self._ensure_read(fp, 8))
-                if self._bigtiff
-                else self._unpack("H", self._ensure_read(fp, 2))
-            )[0]
+        if self._frame is not None:
+            self.reset()
+            self._offset = fp.tell()
+        tag_count_read = self._ensure_read(fp, 8 if self._bigtiff else 2)
+        if tag_count_read is None:
+            return
+        tag_count = self._unpack("Q" if self._bigtiff else "H", tag_count_read)[0]
+        tag_length = 20 if self._bigtiff else 12
+        if self._frame is not None:
+            tag_read = self._ensure_read(fp, tag_count * tag_length)
+            if tag_read is None:
+                return
             seen_tags = set()
             for i in range(tag_count):
-                tag, typ, count, data = (
-                    self._unpack("HHQ8s", self._ensure_read(fp, 20))
-                    if self._bigtiff
-                    else self._unpack("HHL4s", self._ensure_read(fp, 12))
+                tag_data = tag_read[i * tag_length : (i + 1) * tag_length]
+                tag, typ, count, data = self._unpack(
+                    "HHQ8s" if self._bigtiff else "HHL4s", tag_data
                 )
                 if tag in seen_tags:
                     # Ignore duplicate tags, like libtiff
@@ -1016,15 +1037,13 @@ class ImageFileDirectory_v2(_IFDv2Base):
                 # msg += f"<table: {size} bytes>" if size > 32 else repr(data)
 
                 # logger.debug(msg)
-
-            (self.next,) = (
-                self._unpack("Q", self._ensure_read(fp, 8))
-                if self._bigtiff
-                else self._unpack("L", self._ensure_read(fp, 4))
-            )
-        except OSError as msg:
-            warnings.warn(str(msg))
-            return
+            self._process_offsets()
+        else:
+            fp.seek(tag_count * tag_length, os.SEEK_CUR)
+        next_length = 8 if self._bigtiff else 4
+        next_read = self._ensure_read(fp, next_length)
+        if next_read is not None:
+            self.next = self._unpack("Q" if self._bigtiff else "L", next_read)[0]
 
     def _get_ifh(self) -> bytes:
         ifh = self._prefix + self._pack("H", 43 if self._bigtiff else 42)
@@ -1205,6 +1224,7 @@ class ImageFileDirectory_v1(ImageFileDirectory_v2):
         ifd._tagdata = original._tagdata
         ifd._tag_offset_fp = original._tag_offset_fp
         ifd._tag_offsets = original._tag_offsets
+        ifd._copy(original)
         ifd.tagtype = original.tagtype
         ifd.next = original.next  # an indicator for multipage tiffs
         return ifd
@@ -1224,6 +1244,7 @@ class ImageFileDirectory_v1(ImageFileDirectory_v2):
         ifd._tagdata = dict(self._tagdata)
         ifd._tag_offset_fp = self._tag_offset_fp
         ifd._tag_offsets = self._tag_offsets
+        ifd._copy(self)
         ifd.tagtype = dict(self.tagtype)
         ifd._tags_v2 = dict(self._tags_v2)
         return ifd
@@ -1341,10 +1362,10 @@ class TiffImageFile(ImageFile.SeekableImageFile):
                 raise ValueError(msg)
             self.fp.seek(self.__next)
             self._frame_pos[self.__next] = None
+            new_frame = len(self._frame_pos) - 1
+            self.tag_v2._frame = None
             logger.debug("Loading tags, location: %s", self.fp.tell())
             self.tag_v2.load(self.fp)
-            new_frame = len(self._frame_pos) - 1
-            self.tag_v2._mark_as_frame(new_frame)
             if self.tag_v2.next in self._frame_pos:
                 # This IFD has already been processed
                 # Declare this to be the end of the image
@@ -1359,8 +1380,8 @@ class TiffImageFile(ImageFile.SeekableImageFile):
         if not update_image:
             return
         self.fp.seek(tuple(self._frame_pos.keys())[frame])
+        self.tag_v2._frame = frame
         self.tag_v2.load(self.fp)
-        self.tag_v2._mark_as_frame(frame)
         if XMP in self.tag_v2:
             xmp = self.tag_v2[XMP]
             if isinstance(xmp, tuple) and len(xmp) == 1:

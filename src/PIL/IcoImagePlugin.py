@@ -72,7 +72,7 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
             else [(d, d) for d in (16, 24, 32, 48, 64, 128, 256)]
         )
     frames = []
-    provided_ims = [im] + im.encoderinfo.get("append_images", [])
+    provided_ims = [im, *im.encoderinfo.get("append_images", [])]
     for size in sizes:
         if size[0] > min(256, im.width) or size[1] > min(256, im.height):
             continue
@@ -248,7 +248,7 @@ class IcoFile:
         header = self.entry[idx]
 
         self.buf.seek(header.offset)
-        data = self.buf.read(8)
+        data = self.buf.read(16)
         self.buf.seek(header.offset)
 
         im: Image.Image
@@ -265,7 +265,7 @@ class IcoFile:
             im._size = (im.size[0], int(im.size[1] / 2))
 
             # figure out where AND mask image starts
-            if header.bpp == 32:
+            if header.bpp == 32 and i16(data, 14) == 32:
                 # 32-bit color depth icon image allows semitransparent areas
                 # PIL's DIB format ignores transparency bits, recover them.
                 # The DIB is packed in BGRX byte order where X is the alpha

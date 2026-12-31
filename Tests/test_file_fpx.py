@@ -34,6 +34,22 @@ def test_close() -> None:
     assert im.ole.fp.closed
 
 
+def test_jpeg_colorspace_rgb() -> None:
+    with BytesIO() as out:
+        Image.new("YCbCr", (64, 64), (200, 40, 40)).save(out, "JPEG")
+        rgb = Image.frombytes("RGB", (64, 64), out.getvalue(), "jpeg", "RGB", "RGB")
+    assert rgb.getpixel((0, 0)) == (200, 40, 40)
+
+
+def test_jpeg_colorspace_ycck() -> None:
+    with BytesIO() as out:
+        Image.new("CMYK", (64, 64), (255, 127, 127, 0)).save(out, "JPEG")
+        cmyk = Image.frombytes(
+            "CMYK", (64, 64), out.getvalue(), "jpeg", "CMYK", "YCbCrK"
+        )
+    assert cmyk.getpixel((0, 0)) == (255, 255, 255, 255)
+
+
 def test_invalid_file() -> None:
     # Test an invalid OLE file
     invalid_file = "Tests/images/flower.jpg"

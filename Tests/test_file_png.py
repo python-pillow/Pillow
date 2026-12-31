@@ -195,6 +195,15 @@ def test_bad_ztxt() -> None:
     assert im.info == {"spam": "egg"}
 
 
+def test_ztxt_empty_key_not_decompressed(monkeypatch: pytest.MonkeyPatch) -> None:
+    def decompress(s: bytes) -> bytes:
+        pytest.fail("zTXt chunk with an empty keyword was decompressed")
+
+    monkeypatch.setattr(PngImagePlugin, "_safe_zlib_decompress", decompress)
+    im = load(HEAD + chunk(b"zTXt", b"\0\0" + zlib.compress(b"egg")) + TAIL)
+    assert im.info == {}
+
+
 def test_bad_itxt() -> None:
     im = load(HEAD + chunk(b"iTXt") + TAIL)
     assert im.info == {}
