@@ -1379,6 +1379,17 @@ font_getvarnames(FontObject *self, PyObject *args) {
     return list_names;
 }
 
+static int
+_add_var_axis_value(PyObject *dict, const char *key, FT_Fixed value) {
+    PyObject *v = PyLong_FromLong(value / 65536);
+    if (v == NULL) {
+        return -1;
+    }
+    int result = PyDict_SetItemString(dict, key, v);
+    Py_DECREF(v);
+    return result;
+}
+
 static PyObject *
 font_getvaraxes(FontObject *self, PyObject *args) {
     int error;
@@ -1409,17 +1420,14 @@ font_getvaraxes(FontObject *self, PyObject *args) {
             FT_Done_MM_Var(library, master);
             return NULL;
         }
-        PyObject *minimum = PyLong_FromLong(axis.minimum / 65536);
-        PyDict_SetItemString(list_axis, "minimum", minimum ? minimum : Py_None);
-        Py_XDECREF(minimum);
-
-        PyObject *def = PyLong_FromLong(axis.def / 65536);
-        PyDict_SetItemString(list_axis, "default", def ? def : Py_None);
-        Py_XDECREF(def);
-
-        PyObject *maximum = PyLong_FromLong(axis.maximum / 65536);
-        PyDict_SetItemString(list_axis, "maximum", maximum ? maximum : Py_None);
-        Py_XDECREF(maximum);
+        if (_add_var_axis_value(list_axis, "minimum", axis.minimum) < 0 ||
+            _add_var_axis_value(list_axis, "default", axis.def) < 0 ||
+            _add_var_axis_value(list_axis, "maximum", axis.maximum) < 0) {
+            Py_DECREF(list_axis);
+            Py_DECREF(list_axes);
+            FT_Done_MM_Var(library, master);
+            return NULL;
+        }
 
         for (j = 0; j < name_count; j++) {
             error = FT_Get_Sfnt_Name(self->face, j, &name);
@@ -1438,7 +1446,13 @@ font_getvaraxes(FontObject *self, PyObject *args) {
                     FT_Done_MM_Var(library, master);
                     return NULL;
                 }
-                PyDict_SetItemString(list_axis, "name", axis_name);
+                if (PyDict_SetItemString(list_axis, "name", axis_name) < 0) {
+                    Py_DECREF(axis_name);
+                    Py_DECREF(list_axis);
+                    Py_DECREF(list_axes);
+                    FT_Done_MM_Var(library, master);
+                    return NULL;
+                }
                 Py_DECREF(axis_name);
                 break;
             }
