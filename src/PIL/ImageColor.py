@@ -127,9 +127,12 @@ def getrgb(color: str) -> tuple[int, int, int] | tuple[int, int, int, int]:
 @lru_cache
 def getcolor(color: str, mode: str) -> int | tuple[int, ...]:
     """
-    Same as :py:func:`~PIL.ImageColor.getrgb` for most modes. However, if
-    ``mode`` is HSV, converts the RGB value to a HSV value, or if ``mode`` is
-    not color or a palette image, converts the RGB value to a grayscale value.
+    Same as :py:func:`~PIL.ImageColor.getrgb` for most modes. If ``mode`` has
+    premultiplied alpha (``RGBa`` and ``La``), scales the other values by alpha
+    value. If ``mode`` is ``HSV``, converts the RGB value to a HSV value, or if
+    ``mode`` is not color or a palette image, converts the RGB value to a
+    grayscale value.
+
     If the string cannot be parsed, this function raises a :py:exc:`ValueError`
     exception.
 
@@ -137,7 +140,8 @@ def getcolor(color: str, mode: str) -> int | tuple[int, ...]:
 
     :param color: A color string
     :param mode: Convert result to this mode
-    :return: ``graylevel, (graylevel, alpha) or (red, green, blue[, alpha])``
+    :return: ``graylevel``, ``(graylevel, alpha)``,
+             ``(hue, saturation, value)`` or ``(red, green, blue[, alpha])``
     """
     # same as getrgb, but converts the result to the given mode
     rgb, alpha = getrgb(color), 255
@@ -161,7 +165,7 @@ def getcolor(color: str, mode: str) -> int | tuple[int, ...]:
         value = rgb
     if mode[-1] == "a":
         value = tuple(round(band * alpha / 255) for band in value)
-    if mode[-1] in ("A", "a"):
+    if mode[-1] in {"A", "a"}:
         return value + (alpha,)
     return value[0] if len(value) == 1 else value
 

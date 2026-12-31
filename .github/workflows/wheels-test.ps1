@@ -18,5 +18,5 @@ if (Test-Path $venv\Scripts\pypy.exe) {
 cd $pillow
 & $venv\Scripts\$python -VV
 if (!$?) { exit $LASTEXITCODE }
-& $venv\Scripts\$python -m wheels_test
+& $venv\Scripts\$python -m pytest -vv -x --numprocesses=logical --dist=worksteal
 if (!$?) { exit $LASTEXITCODE }

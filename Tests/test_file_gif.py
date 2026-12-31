@@ -516,6 +516,22 @@ def test_seek_rewind() -> None:
             assert_image_equal(im, expected)
 
 
+def test_seek_after_putalpha() -> None:
+    mask = Image.new("L", (100, 100), 128)
+    with Image.open("Tests/images/dispose_none.gif") as im:
+        expected = ImageSequence.all_frames(im)
+        for frame in expected:
+            frame.putalpha(mask)
+    with Image.open("Tests/images/dispose_none.gif") as im:
+        for i, frame in enumerate(ImageSequence.Iterator(im)):
+            frame.putalpha(mask)
+
+            bbox = (67, 0, 100, 30)
+            assert_image_equal(
+                frame.crop(bbox).convert("RGBA"), expected[i].crop(bbox).convert("RGBA")
+            )
+
+
 @pytest.mark.parametrize(
     "path, n_frames",
     (
@@ -1257,16 +1273,21 @@ def test_version(tmp_path: Path) -> None:
             assert reread.info["version"] == version
 
     # Test that GIF87a is used by default
-    im = Image.new("L", (100, 100), "#000")
+    im = Image.new("L", (100, 100))
     assert_version_after_save(im, b"GIF87a")
 
     # Test setting the version to 89a
-    im = Image.new("L", (100, 100), "#000")
-    im.info["version"] = b"89a"
+    im = Image.new("L", (100, 100))
+    im.info["version"] = b"GIF89a"
     assert_version_after_save(im, b"GIF89a")
 
     # Test that adding a GIF89a feature changes the version
-    im.info["transparency"] = 1
+    im = Image.new("L", (100, 100))
+    im.info["transparency"] = 0
+    assert_version_after_save(im, b"GIF89a")
+
+    im = Image.new("L", (100, 100))
+    im.info["disposal"] = 1
     assert_version_after_save(im, b"GIF89a")
 
     # Test that a GIF87a image is also saved in that format
@@ -1275,7 +1296,19 @@ def test_version(tmp_path: Path) -> None:
 
         # Test that a GIF89a image is also saved in that format
         im.info["version"] = b"GIF89a"
-        assert_version_after_save(im, b"GIF87a")
+        assert_version_after_save(im, b"GIF89a")
+
+
+def test_gif89a_header_at_offset() -> None:
+    out = BytesIO()
+    prefix = b"prefix"
+    out.write(prefix)
+
+    im = Image.new("L", (1, 1))
+    im.save(out, "GIF", append_images=[Image.new("L", (1, 1), 255)], duration=[0, 100])
+
+    assert out.getvalue().startswith(prefix + b"GIF89a")
+    assert out.tell() == len(out.getvalue())
 
 
 def test_append_images(tmp_path: Path) -> None:

@@ -35,6 +35,25 @@ class TestImageTransform:
         ):
             assert_image_equal(im, im.transform(im.size, transform))
 
+    @pytest.mark.parametrize("mode", ("L", "I", "F"))
+    @pytest.mark.parametrize(
+        "resample, expected",
+        [
+            (Image.Resampling.NEAREST, 30),
+            (Image.Resampling.BILINEAR, 20),
+            (Image.Resampling.BICUBIC, 20),
+        ],
+    )
+    def test_perspective_resampling(
+        self, mode: str, resample: Image.Resampling, expected: int
+    ) -> None:
+        im = Image.new(mode, (2, 1))
+        im.putdata([10, 30])
+        out = im.transform(
+            (1, 1), Image.Transform.PERSPECTIVE, (2, 0, 0, 0, 1, 0, 0, 0), resample
+        )
+        assert out.getpixel((0, 0)) == expected
+
     def test_info(self) -> None:
         comment = b"File written by Adobe Photoshop\xa8 4.0"
 
@@ -262,6 +281,29 @@ class TestImageTransform:
             for mesh_data in ([[(0, 0, 0, math.nan), []]], [[(0, 0, 0, math.inf), []]]):
                 with pytest.raises(ValueError, match="invalid data"):
                     im.transform((100, 100), Image.Transform.MESH, mesh_data)
+
+    @pytest.mark.parametrize("mode", ("I;16", "I;16L", "I;16B", "I;16N"))
+    @pytest.mark.parametrize(
+        "resample", (Image.Resampling.BILINEAR, Image.Resampling.BICUBIC)
+    )
+    def test_16bit_interpolation(self, mode: str, resample: Image.Resampling) -> None:
+        im = Image.new(mode, (1, 1))
+        with pytest.raises(
+            ValueError, match="resampling filter not supported for this image mode"
+        ):
+            im.transform(im.size, Image.Transform.EXTENT, (0, 0, 1, 1), resample)
+
+    def test_invalid_core_filter(self) -> None:
+        im = Image.new("L", (1, 1))
+        with pytest.raises(ValueError, match="bad filter number"):
+            im.im.transform(
+                (0, 0, 1, 1),
+                im.im,
+                Image.Transform.AFFINE,
+                (1, 0, 0, 0, 1, 0),
+                Image.Resampling.LANCZOS,
+                1,
+            )
 
     @pytest.mark.parametrize("resample", (Image.Resampling.BOX, "unknown"))
     def test_unknown_resampling_filter(self, resample: Image.Resampling | str) -> None:

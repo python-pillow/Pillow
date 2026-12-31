@@ -18,10 +18,6 @@
 #include <unistd.h> /* lseek */
 #endif
 
-#ifndef uint
-#define uint uint32
-#endif
-
 #include "TiffCodecs.h"
 
 /*
@@ -197,17 +193,19 @@ _pickUnpackers(
             bits_per_sample == 16 ? IMAGING_RAWMODE_R_16N : IMAGING_RAWMODE_R,
             NULL
         );
-        unpackers[1] = ImagingFindUnpacker(
-            IMAGING_MODE_RGBA,
-            bits_per_sample == 16 ? IMAGING_RAWMODE_G_16N : IMAGING_RAWMODE_G,
-            NULL
-        );
-        unpackers[2] = ImagingFindUnpacker(
-            IMAGING_MODE_RGBA,
-            bits_per_sample == 16 ? IMAGING_RAWMODE_B_16N : IMAGING_RAWMODE_B,
-            NULL
-        );
-        unpackers[3] = ImagingFindUnpacker(
+        if (im->bands != 2) {
+            unpackers[1] = ImagingFindUnpacker(
+                IMAGING_MODE_RGBA,
+                bits_per_sample == 16 ? IMAGING_RAWMODE_G_16N : IMAGING_RAWMODE_G,
+                NULL
+            );
+            unpackers[2] = ImagingFindUnpacker(
+                IMAGING_MODE_RGBA,
+                bits_per_sample == 16 ? IMAGING_RAWMODE_B_16N : IMAGING_RAWMODE_B,
+                NULL
+            );
+        }
+        unpackers[im->bands == 2 ? 1 : 3] = ImagingFindUnpacker(
             IMAGING_MODE_RGBA,
             bits_per_sample == 16 ? IMAGING_RAWMODE_A_16N : IMAGING_RAWMODE_A,
             NULL
@@ -528,6 +526,44 @@ _decodeStrip(
     return 0;
 }
 
+static int
+_checkByteCounts(TIFF *tiff) {
+    // Strips or tiles may share the same data, for example if they are blank,
+    // but libtiff decodes that data again for each of them.
+    // Limit the total, so that a small file cannot request a large amount of work.
+    uint32_t blocks;
+    tmsize_t block_size;
+    int tiled = TIFFIsTiled(tiff);
+    if (tiled) {
+        blocks = TIFFNumberOfTiles(tiff);
+        block_size = TIFFTileSize(tiff);
+    } else {
+        blocks = TIFFNumberOfStrips(tiff);
+        block_size = TIFFStripSize(tiff);
+    }
+    if (block_size <= 0 || block_size > INT_MAX) {
+        return 0;
+    }
+
+    uint64_t *byte_counts;
+    if (!TIFFGetField(
+            tiff, tiled ? TIFFTAG_TILEBYTECOUNTS : TIFFTAG_STRIPBYTECOUNTS, &byte_counts
+        )) {
+        return 0;
+    }
+
+    uint64_t total = 0;
+    uint64_t file_size = TIFFGetSizeProc(tiff)(TIFFClientdata(tiff));
+    uint64_t limit = file_size + (uint64_t)blocks * block_size;
+    for (uint32_t i = 0; i < blocks; i++) {
+        total += byte_counts[i];
+        if (total > limit) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 int
 ImagingLibTiffDecode(
     Imaging im, ImagingCodecState state, UINT8 *buffer, Py_ssize_t bytes
@@ -599,10 +635,11 @@ ImagingLibTiffDecode(
         goto decode_err;
     }
 
-    if (TIFFIsTiled(tiff) &&
-        (clientstate->expected_tile_width || clientstate->expected_tile_length)) {
-        uint32_t tile_width;
-        uint32_t tile_length;
+    if (TIFFIsTiled(tiff)) {
+        // If Python did not read both tile dimensions, the expected values are zero,
+        // and libtiff may have filled in a missing dimension, so the image is rejected
+        uint32_t tile_width = 0;
+        uint32_t tile_length = 0;
         TIFFGetField(tiff, TIFFTAG_TILEWIDTH, &tile_width);
         TIFFGetField(tiff, TIFFTAG_TILELENGTH, &tile_length);
         if (tile_width != clientstate->expected_tile_width ||
@@ -610,6 +647,11 @@ ImagingLibTiffDecode(
             state->errcode = IMAGING_CODEC_BROKEN;
             goto decode_err;
         }
+    }
+
+    if (!_checkByteCounts(tiff)) {
+        state->errcode = IMAGING_CODEC_BROKEN;
+        goto decode_err;
     }
 
     TIFFGetField(tiff, TIFFTAG_PHOTOMETRIC, &photometric);

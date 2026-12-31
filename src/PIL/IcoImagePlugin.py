@@ -72,7 +72,7 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
             else [(d, d) for d in (16, 24, 32, 48, 64, 128, 256)]
         )
     frames = []
-    provided_ims = [im] + im.encoderinfo.get("append_images", [])
+    provided_ims = [im, *im.encoderinfo.get("append_images", [])]
     for size in sizes:
         if size[0] > min(256, im.width) or size[1] > min(256, im.height):
             continue
@@ -248,7 +248,7 @@ class IcoFile:
         header = self.entry[idx]
 
         self.buf.seek(header.offset)
-        data = self.buf.read(8)
+        data = self.buf.read(16)
         self.buf.seek(header.offset)
 
         im: Image.Image
@@ -265,7 +265,7 @@ class IcoFile:
             im._size = (im.size[0], int(im.size[1] / 2))
 
             # figure out where AND mask image starts
-            if header.bpp == 32:
+            if header.bpp == 32 and i16(data, 14) == 32:
                 # 32-bit color depth icon image allows semitransparent areas
                 # PIL's DIB format ignores transparency bits, recover them.
                 # The DIB is packed in BGRX byte order where X is the alpha
@@ -273,16 +273,17 @@ class IcoFile:
 
                 # Back up to start of bmp data
                 self.buf.seek(im.tile[0].offset)
-                # extract every 4th byte (eg. 3,7,11,15,...)
                 total_bytes = im.size[0] * im.size[1] * 4
-                alpha_bytes = self.buf.read(total_bytes)[3::4]
-                if ImageFile.LOAD_TRUNCATED_IMAGES and len(alpha_bytes) < total_bytes:
+                mask_data = self.buf.read(total_bytes)
+                if ImageFile.LOAD_TRUNCATED_IMAGES and len(mask_data) < total_bytes:
                     mask = None
                 else:
+                    # extract every 4th byte (eg. 3,7,11,15,...)
+                    mask_alpha = mask_data[3::4]
                     mask = (
                         im.mode,
                         "L",  # 8bpp
-                        alpha_bytes,  # source chars
+                        mask_alpha,  # source chars
                         ("L", 0, -1),  # 8bpp inverted, unpadded, reversed
                     )
             else:

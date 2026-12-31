@@ -654,6 +654,15 @@ def test_autocontrast_invalid_cutoff(cutoff: tuple[int, ...]) -> None:
         ImageOps.autocontrast(im, cutoff=cutoff)  # type: ignore[arg-type]
 
 
+@pytest.mark.parametrize("cutoff", (-1, 101, (-1, 10), (10, 101)))
+def test_autocontrast_cutoff_out_of_range(cutoff: int | tuple[int, int]) -> None:
+    im = Image.new("L", (1, 1))
+    with pytest.raises(
+        ValueError, match="cutoff must be between or equal to 0 and 100"
+    ):
+        ImageOps.autocontrast(im, cutoff=cutoff)
+
+
 @pytest.mark.parametrize("ignore", (-1, 256, [0, -1], [0, 256]))
 def test_autocontrast_invalid_ignore(ignore: int | list[int]) -> None:
     im = Image.new("L", (1, 1))

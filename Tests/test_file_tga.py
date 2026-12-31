@@ -259,6 +259,11 @@ def test_save_1_mode_rle(tmp_path: Path) -> None:
     ):
         im.save(out, compression="tga_rle")
 
+    with pytest.raises(
+        OSError, match="cannot write mode 1 as TGA with run-length encoding"
+    ):
+        im.tobytes("tga_rle", "1")
+
 
 def test_save_mapdepth() -> None:
     # This image has been manually hexedited from 200x32_p_bl_raw.tga

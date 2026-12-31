@@ -1506,8 +1506,9 @@ ImagingReduce(Imaging imIn, int xscale, int yscale, int box[4]) {
     ImagingSectionCookie cookie;
     Imaging imOut = NULL;
 
-    if (imIn->mode == IMAGING_MODE_1 || imIn->mode == IMAGING_MODE_P) {
-        return (Imaging)ImagingError_ModeError("modes 1 and P not supported");
+    if (imIn->mode == IMAGING_MODE_1 || imIn->mode == IMAGING_MODE_P ||
+        imIn->mode == IMAGING_MODE_PA) {
+        return (Imaging)ImagingError_ModeError("modes 1, P and PA not supported");
     }
 
     /* Round the size up. Dividing before adding avoids overflowing for a

@@ -32,4 +32,4 @@ if [ ! -d "test-images-main" ]; then
 fi
 
 # Runs tests
-python3 -m wheels_test
+python3 -m pytest -vv -x --numprocesses=logical --dist=worksteal

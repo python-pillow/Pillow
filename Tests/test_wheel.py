@@ -1,11 +1,25 @@
 from __future__ import annotations
 
+import os
 import platform
 import sys
 
 import pytest
 
+import selftest
 from PIL import features
+
+pytestmark = pytest.mark.skipif(
+    all(
+        var not in os.environ
+        for var in ("CIBUILDWHEEL", "ANDROID_ROOT", "IOS_SIMULATOR_SYSLOG_SOCKET")
+    ),
+    reason="Only for testing wheels",
+)
+
+
+def test_selftest() -> None:
+    assert selftest.run() == 0
 
 
 def test_wheel_modules() -> None:

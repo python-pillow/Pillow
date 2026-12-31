@@ -17,6 +17,7 @@ from PIL.PdfParser import (
     PdfName,
     PdfParser,
     PdfStream,
+    XrefTable,
     decode_text,
     encode_text,
     pdf_repr,
@@ -27,6 +28,21 @@ from .helper import timeout_unless_slower_valgrind
 TYPE_CHECKING = False
 if TYPE_CHECKING:
     from pathlib import Path
+
+
+def test_xref_table_delete() -> None:
+    table = XrefTable()
+    table[5] = (0, 1)
+    assert 5 in table
+    assert table[5] == (0, 1)
+    assert len(table) == 1
+
+    del table[5]
+
+    assert 5 not in table
+    with pytest.raises(KeyError):
+        table[5]
+    assert len(table) == 0
 
 
 def test_text_encode_decode() -> None:
@@ -90,6 +106,8 @@ def test_parsing() -> None:
     s = PdfParser.get_value(
         b"<</Name (value) /Length 5>>\nstream\nabcde\nendstream<<...", 0
     )[0]
+    with pytest.raises(PdfFormatError, match="bad or missing Length in stream dict"):
+        PdfParser.get_value(b"<</Name (value) /Length -1>>\nstream\n", 0)
     assert isinstance(s, PdfStream)
     assert s.dictionary.Name == "value"
     assert s.decode() == b"abcde"

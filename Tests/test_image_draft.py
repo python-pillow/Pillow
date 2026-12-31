@@ -79,3 +79,9 @@ def test_several_drafts() -> None:
     im = draft_roundtrip("L", (128, 128), None, (64, 64))
     im.draft(None, (64, 64))
     im.load()
+
+
+def test_lossless() -> None:
+    with Image.open("Tests/images/lossless.jpg") as im:
+        im.draft(None, (16, 16))
+        assert im.size == (64, 64)

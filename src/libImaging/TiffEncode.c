@@ -444,7 +444,9 @@ ImagingLibTiffWriteTags(TIFFSTATE *clientstate, PyObject *tags, PyObject *types)
                         set_tiff_array_field(clientstate, key_int, passcount, len, av);
                     free(av);
                 }
-            } else if (type == TIFF_FLOAT) {
+            } else if (
+                type == TIFF_FLOAT || type == TIFF_RATIONAL || type == TIFF_SRATIONAL
+            ) {
                 FLOAT32 *av;
                 /* malloc check ok, calloc checks for overflow */
                 av = calloc(len, sizeof(FLOAT32));
@@ -463,18 +465,6 @@ ImagingLibTiffWriteTags(TIFFSTATE *clientstate, PyObject *tags, PyObject *types)
                 if (av) {
                     for (i = 0; i < len; i++) {
                         av[i] = PyFloat_AsDouble(PyTuple_GetItem(value, i));
-                    }
-                    status =
-                        set_tiff_array_field(clientstate, key_int, passcount, len, av);
-                    free(av);
-                }
-            } else if (type == TIFF_RATIONAL || type == TIFF_SRATIONAL) {
-                FLOAT32 *av;
-                /* malloc check ok, calloc checks for overflow */
-                av = calloc(len, sizeof(FLOAT32));
-                if (av) {
-                    for (i = 0; i < len; i++) {
-                        av[i] = (FLOAT32)PyFloat_AsDouble(PyTuple_GetItem(value, i));
                     }
                     status =
                         set_tiff_array_field(clientstate, key_int, passcount, len, av);

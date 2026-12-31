@@ -281,8 +281,6 @@ box_heap_cmp(const Heap *h, const void *A, const void *B) {
     return (int)a->pixelCount - (int)b->pixelCount;
 }
 
-#define LUMINANCE(p) (77 * (p)->c.r + 150 * (p)->c.g + 29 * (p)->c.b)
-
 static int
 splitlists(
     PixelList *h[3],
@@ -1275,7 +1273,7 @@ error_1:
  */
 Imaging
 ImagingQuantize(Imaging im, int colors, ImagingQuantizeMethod method, int kmeans) {
-    int i, j;
+    int i;
     int x, y, v;
     UINT8 *pp;
     Pixel *p;
@@ -1464,7 +1462,7 @@ ImagingQuantize(Imaging im, int colors, ImagingQuantizeMethod method, int kmeans
         imOut->palette->size = (int)paletteLength;
         pp = imOut->palette->palette;
 
-        for (i = j = 0; i < (int)paletteLength; i++) {
+        for (i = 0; i < (int)paletteLength; i++) {
             *pp++ = palette[i].c.r;
             *pp++ = palette[i].c.g;
             *pp++ = palette[i].c.b;

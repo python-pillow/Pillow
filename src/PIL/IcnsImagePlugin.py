@@ -191,7 +191,7 @@ class IcnsFile:
         i = HEADERSIZE
         while i < filesize:
             sig, blocksize = nextheader(fobj)
-            if blocksize <= 0:
+            if blocksize < HEADERSIZE:
                 msg = "invalid block header"
                 raise SyntaxError(msg)
             i += HEADERSIZE
@@ -286,14 +286,15 @@ class IcnsImageFile(ImageFile.ImageFile):
     def size(self, value: tuple[int, int]) -> None:
         # Check that a matching size exists,
         # or that there is a scale that would create a size that matches
-        for size in self.info["sizes"]:
-            simple_size = size[0] * size[2], size[1] * size[2]
-            scale = simple_size[0] // value[0]
-            if simple_size[1] / value[1] == scale:
-                if self._size != value:
-                    self._im = None
-                    self._size = value
-                return
+        if value[0] > 0 and value[1] > 0:
+            for size in self.info["sizes"]:
+                simple_size = size[0] * size[2], size[1] * size[2]
+                scale = simple_size[0] / value[0]
+                if simple_size[1] / value[1] == scale:
+                    if self._size != value:
+                        self._im = None
+                        self._size = value
+                    return
         msg = "This is not one of the allowed sizes of this image"
         raise ValueError(msg)
 

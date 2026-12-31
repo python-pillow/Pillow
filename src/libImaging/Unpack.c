@@ -36,14 +36,7 @@
 #define R 0
 #define G 1
 #define B 2
-#define X 3
-
 #define A 3
-
-#define C 0
-#define M 1
-#define Y 2
-#define K 3
 
 /* byte-swapping macros */
 
@@ -1579,6 +1572,7 @@ static struct {
     {IMAGING_MODE_L, IMAGING_RAWMODE_L_4IR, 4, unpackL4IR},
 
     {IMAGING_MODE_L, IMAGING_RAWMODE_L, 8, copy1},
+    {IMAGING_MODE_L, IMAGING_RAWMODE_R, 8, copy1},
     {IMAGING_MODE_L, IMAGING_RAWMODE_L_I, 8, unpackLI},
     {IMAGING_MODE_L, IMAGING_RAWMODE_L_R, 8, unpackLR},
     {IMAGING_MODE_L, IMAGING_RAWMODE_L_16, 16, unpackL16},
@@ -1588,6 +1582,8 @@ static struct {
     /* grayscale w. alpha */
     {IMAGING_MODE_LA, IMAGING_RAWMODE_LA, 16, unpackLA},
     {IMAGING_MODE_LA, IMAGING_RAWMODE_LA_L, 16, unpackLAL},
+    {IMAGING_MODE_LA, IMAGING_RAWMODE_L, 8, band0},
+    {IMAGING_MODE_LA, IMAGING_RAWMODE_A, 8, band3},
 
     /* grayscale w. alpha premultiplied */
     {IMAGING_MODE_La, IMAGING_RAWMODE_La, 16, unpackLA},

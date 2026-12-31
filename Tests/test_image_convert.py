@@ -140,7 +140,7 @@ def test_rgba_pa() -> None:
     im = hopper("RGBA").convert("PA").convert("RGB")
     expected = hopper("RGB")
 
-    assert_image_similar(im, expected, 9.3)
+    assert_image_similar(im, expected, 11.3)
 
 
 def test_la_pa() -> None:
@@ -449,11 +449,11 @@ def test_matrix_xyz(mode: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "mode, matrix", (("L", (0.5, 0.5, 0, 0)), ("RGB", rgb2xyz_matrix))
+    "mode, matrix", (("L", (0.299, 0.587, 0.114, 0)), ("RGB", rgb2xyz_matrix))
 )
 def test_matrix_transparency(mode: str, matrix: tuple[float, ...]) -> None:
-    im = Image.new("RGB", (1, 1), (255, 0, 101))
-    im.info["transparency"] = (255, 0, 101)
+    im = Image.new("RGB", (1, 1), (7, 53, 64))
+    im.info["transparency"] = (7, 53, 64)
 
     converted_im = im.convert(mode, matrix)
     assert converted_im.info["transparency"] == converted_im.getpixel((0, 0))

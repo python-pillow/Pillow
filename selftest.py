@@ -6,14 +6,6 @@ import sys
 
 from PIL import Image, features
 
-try:
-    Image.core.ping
-except ImportError as v:
-    print("***", v)
-    sys.exit()
-except AttributeError:
-    pass
-
 
 def testimage() -> None:
     """
@@ -154,10 +146,15 @@ def testimage() -> None:
     """
 
 
-if __name__ == "__main__":
+def run() -> int:
     # check build sanity
-
-    exit_status = 0
+    try:
+        Image.core.ping
+    except ImportError as v:
+        print("***", v)
+        return 1
+    except AttributeError:
+        pass
 
     features.pilinfo(sys.stdout, False)
 
@@ -168,8 +165,12 @@ if __name__ == "__main__":
     status = doctest.testmod(sys.modules[__name__])
     if status[0]:
         print(f"*** {status[0]} tests of {status[1]} failed.")
-        exit_status = 1
+        return 1
     else:
         print(f"--- {status[1]} tests passed.")
 
-    sys.exit(exit_status)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(run())

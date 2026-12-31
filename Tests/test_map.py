@@ -13,23 +13,10 @@ def test_overflow(monkeypatch: pytest.MonkeyPatch) -> None:
     # the file encodes an offset that makes
     # (offset + size(bytes)) > SIZE_MAX
 
-    # Note that this image triggers the decompression bomb warning:
     monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", None)
 
-    # This image hits the offset test.
-    with Image.open("Tests/images/l2rgb_read.bmp") as im:
-        with pytest.raises((ValueError, MemoryError, OSError)):
-            im.load()
-
-
-def test_tobytes(monkeypatch: pytest.MonkeyPatch) -> None:
-    # Note that this image triggers the decompression bomb warning:
-    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", None)
-
-    # Previously raised an access violation on Windows
-    with Image.open("Tests/images/l2rgb_read.bmp") as im:
-        with pytest.raises((ValueError, MemoryError, OSError)):
-            im.tobytes()
+    with pytest.raises(OSError, match="Truncated File Read"):
+        Image.open("Tests/images/l2rgb_read.bmp")
 
 
 @pytest.mark.skipif(sys.maxsize <= 2**32, reason="Requires 64-bit system")

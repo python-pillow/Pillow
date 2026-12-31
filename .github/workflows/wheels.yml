@@ -18,6 +18,7 @@ on:
       - ".github/embed-sbom.py"
       - ".github/generate-sbom.py"
       - ".github/workflows/wheels*"
+      - "patches/**"
       - "pyproject.toml"
       - "setup.py"
       - "wheels/*"
@@ -60,7 +61,7 @@ jobs:
       - name: Validate SBOM
         run: |
           python3 -m pip install -r .ci/requirements-sbom.txt
-          check-jsonschema --schemafile "https://raw.githubusercontent.com/CycloneDX/specification/1.7/schema/bom-1.7.schema.json" pillow-*.cdx.json
+          check-jsonschema --schemafile "https://cyclonedx.org/schema/bom-1.7.schema.json" pillow-*.cdx.json
 
       - name: Upload SBOM as workflow artifact
         uses: actions/upload-artifact@v7.0.2
@@ -268,7 +269,7 @@ jobs:
             -v {project}:C:\pillow
             -v C:\cibw:C:\cibw
             -v %CD%\..\venv-test:%CD%\..\venv-test
-            -e CI -e GITHUB_ACTIONS -e FORCE_COLOR
+            -e CI -e CIBUILDWHEEL -e GITHUB_ACTIONS -e FORCE_COLOR
             mcr.microsoft.com/windows/servercore:ltsc2022
             powershell C:\pillow\.github\workflows\wheels-test.ps1 %CD%\..\venv-test'
         shell: bash

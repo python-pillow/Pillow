@@ -518,8 +518,8 @@ Reading sequences
 
         try:
             while 1:
+                # ...do something to im...
                 im.seek(im.tell() + 1)
-                # do something to im
         except EOFError:
             pass  # end of sequence
 

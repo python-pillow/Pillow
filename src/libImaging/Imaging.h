@@ -627,15 +627,6 @@ ImagingEffectNoise(int xsize, int ysize, float sigma);
 extern Imaging
 ImagingEffectMandelbrot(int xsize, int ysize, double extent[4], int quality);
 
-/* File I/O */
-/* -------- */
-
-/* Built-in drivers */
-extern Imaging
-ImagingOpenPPM(const char *filename);
-extern int
-ImagingSavePPM(Imaging im, const char *filename);
-
 /* Codecs */
 typedef struct ImagingCodecStateInstance *ImagingCodecState;
 typedef int (*ImagingCodec)(
@@ -691,8 +682,6 @@ ImagingLibTiffDecode(
 extern int
 ImagingLibTiffEncode(Imaging im, ImagingCodecState state, UINT8 *buffer, int bytes);
 #endif
-extern int
-ImagingMspDecode(Imaging im, ImagingCodecState state, UINT8 *buffer, Py_ssize_t bytes);
 extern int
 ImagingPackbitsDecode(
     Imaging im, ImagingCodecState state, UINT8 *buffer, Py_ssize_t bytes

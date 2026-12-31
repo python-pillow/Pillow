@@ -316,8 +316,7 @@ def load(filename: str) -> tuple[bytes, str]:
             try:
                 fp.seek(0)
                 lut = paletteHandler(fp).getpalette()
-                if lut:
-                    break
+                break
             except (SyntaxError, ValueError):
                 pass
         else:

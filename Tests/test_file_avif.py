@@ -338,6 +338,23 @@ class TestFileAvif:
                 assert reloaded.getexif()[274] == orientation
                 assert reloaded.info["exif"] == exif_data
 
+    def test_exif_save_argument_unchanged(self, tmp_path: Path) -> None:
+        exif = Image.Exif()
+        exif[274] = 2
+        with Image.open(TEST_AVIF_FILE) as im:
+            test_file = tmp_path / "temp.avif"
+            im.save(test_file, exif=exif)
+
+        # Check orientation is still present in supplied 'exif'
+        assert exif[274] == 2
+
+        # Check it is still present after error
+        exif[272] = None
+        with Image.open(TEST_AVIF_FILE) as im:
+            with pytest.raises(TypeError):
+                im.save(test_file, exif=exif)
+        assert exif[274] == 2
+
     def test_exif_without_orientation(self, tmp_path: Path) -> None:
         exif = Image.Exif()
         exif[272] = b"test"
@@ -578,10 +595,26 @@ class TestFileAvif:
             with Image.open(out_avif) as expected:
                 assert_image_similar(im_png.convert("RGBA"), expected, 0.17)
 
+    def test_rgb_mode_transparency(self) -> None:
+        im = Image.new("RGB", (64, 64))
+        im.info["transparency"] = (0, 0, 0)
+
+        reloaded = roundtrip(im)
+        assert reloaded.mode == "RGBA"
+
     def test_decoder_strict_flags(self) -> None:
         # This would fail if full avif strictFlags were enabled
         with Image.open("Tests/images/avif/hopper-missing-pixi.avif") as im:
             assert im.size == (128, 128)
+
+    @pytest.mark.parametrize("max_image_pixels", (0, 128 * 128 * 2 - 1))
+    def test_decompression_bomb(
+        self, monkeypatch: pytest.MonkeyPatch, max_image_pixels: int
+    ) -> None:
+        with Image.open(TEST_AVIF_FILE) as im:
+            monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", max_image_pixels)
+            with pytest.raises(RuntimeError, match="Failed to decode frame"):
+                im.load()
 
     @skip_unless_avif_encoder("aom")
     @pytest.mark.parametrize("speed", [-1, 1, 11])
@@ -642,6 +675,24 @@ class TestAvifAnimation:
                     original.seek(frame)
                     im.seek(frame)
                     assert_image_similar(im, original, 2.54)
+
+    @pytest.mark.parametrize(
+        "modes",
+        (
+            ("RGB", "RGBA"),
+            ("RGBA", "RGB"),
+            ("RGB", "RGBA", "RGB"),
+            ("RGBA", "L"),
+        ),
+    )
+    def test_write_animation_mixed_alpha(self, modes: tuple[str, ...]) -> None:
+        # If any frame has alpha, libavif requires every frame to have it
+        ims = [Image.new(mode, (1, 1)) for mode in modes]
+
+        reloaded = roundtrip(ims[0], save_all=True, append_images=ims[1:])
+        for frame in range(len(modes)):
+            reloaded.seek(frame)
+            assert reloaded.mode == "RGBA"
 
     def test_write_animation_RGBA(self, tmp_path: Path) -> None:
         """

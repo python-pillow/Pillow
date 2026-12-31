@@ -145,7 +145,7 @@ def test_zero_dimension(size: tuple[int, int], expected: tuple[int, int]) -> Non
     assert im.reduce(2).size == expected
 
 
-@pytest.mark.parametrize("mode", ("1", "P"))
+@pytest.mark.parametrize("mode", ("1", "P", "PA"))
 def test_unsupported_modes(mode: str) -> None:
     im = Image.new(mode, (10, 10))
     with pytest.raises(ValueError):

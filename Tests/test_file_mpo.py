@@ -112,13 +112,18 @@ def test_frame_size() -> None:
     with Image.open("Tests/images/frame_size.mpo") as im:
         assert im.size == (56, 70)
         im.load()
+        assert "dpi" in im.info
+        assert len(im.getexif()) == 13
 
         im.seek(1)
         assert im.size == (349, 434)
+        assert "dpi" not in im.info
+        assert len(im.getexif()) == 0
         im.load()
 
         im.seek(0)
         assert im.size == (56, 70)
+        assert len(im.getexif()) == 13
 
 
 def test_ignore_frame_size() -> None:
@@ -423,6 +428,19 @@ def test_save_all() -> None:
     assert "mp" not in jpg.info
 
 
+def test_save_all_at_offset() -> None:
+    # Test with a prefix longer than mpf_offset
+    prefix = b"prefix" * 5
+    out = BytesIO()
+    out.write(prefix)
+
+    im = Image.new("L", (1, 1))
+    im.save(out, "MPO", save_all=True, append_images=[Image.new("L", (1, 1), 255)])
+
+    assert out.getvalue().startswith(prefix)
+    assert out.tell() == len(out.getvalue())
+
+
 def test_save_all_cmyk() -> None:
     first = Image.new("CMYK", (1, 1))
     second = Image.new("CMYK", (1, 1), (255, 255, 255, 255))
@@ -431,6 +449,17 @@ def test_save_all_cmyk() -> None:
 
     im_reloaded.seek(1)
     assert_image_equal(second, im_reloaded)
+
+
+def test_save_all_error() -> None:
+    first = Image.new("RGB", (1, 1))
+    second = Image.new("RGBA", (1, 1))
+    second.encoderinfo = {"xmp": b"Second frame"}
+
+    with pytest.raises(OSError, match="cannot write mode RGBA as JPEG"):
+        roundtrip(first, save_all=True, append_images=[second])
+
+    assert second.encoderinfo == {"xmp": b"Second frame"}
 
 
 def test_save_xmp() -> None:

@@ -5,7 +5,7 @@ import struct
 
 import pytest
 
-from PIL import Image, TiffImagePlugin, TiffTags
+from PIL import ExifTags, Image, TiffImagePlugin, TiffTags
 from PIL.TiffImagePlugin import IFDRational
 
 from .helper import assert_deep_equal, hopper
@@ -92,6 +92,12 @@ def test_rt_metadata(tmp_path: Path) -> None:
 def test_read_metadata() -> None:
     with Image.open("Tests/images/hopper_g4.tif") as img:
         assert isinstance(img, TiffImagePlugin.TiffImageFile)
+
+        tag_offsets = img.tag_v2._tag_offsets
+        assert tag_offsets.keys() == {282, 283}
+        for tag in tag_offsets:
+            assert tag not in img.tag_v2._tagdata
+
         assert {
             "YResolution": IFDRational(4294967295, 113653537),
             "PlanarConfiguration": 1,
@@ -129,6 +135,15 @@ def test_read_metadata() -> None:
             "SamplesPerPixel": (1,),
             "StripOffsets": (8,),
         } == img.tag.named()
+
+
+def test_named_unknown_tags() -> None:
+    ifd = TiffImagePlugin.ImageFileDirectory_v2()
+    ifd[256] = 640
+    ifd[65000] = "a"
+    ifd[65001] = "b"
+
+    assert ifd.named() == {"ImageWidth": 640, 65000: "a", 65001: "b"}
 
 
 def test_write_metadata(tmp_path: Path) -> None:
@@ -518,63 +533,189 @@ def test_duplicate_of_skipped_tag(typ: int, count: int) -> None:
 def test_tag_offset() -> None:
     ifd = TiffImagePlugin.ImageFileDirectory_v2(b"II\x2b\x00" + b"\x00" * 12)
 
-    tag_count = struct.pack("Q", 1)
+    tag_count = struct.pack("<Q", 1)
     tag = struct.pack("<HHQQ", 0, 1, 9, 2**63)
     next_offset = struct.pack("Q", 0)
 
     f = io.BytesIO(tag_count + tag + next_offset)
+    ifd.load(f)
     with pytest.warns(UserWarning, match="Tag offset too large"):
-        ifd.load(f)
+        ifd[0]
 
 
-def test_tag_data_larger_than_file() -> None:
-    ifd = TiffImagePlugin.ImageFileDirectory_v2()
-
-    # Two BYTE tags that both claim the whole 30 byte IFD as their value.
-    tag_count = struct.pack("<H", 2)
-    tags = struct.pack("<HHLL", 0, 1, 30, 0) + struct.pack("<HHLL", 1, 1, 30, 0)
-    next_offset = struct.pack("<L", 0)
-
-    f = io.BytesIO(tag_count + tags + next_offset)
-    with pytest.warns(UserWarning, match="Tag data larger than file"):
-        ifd.load(f)
-    assert len(ifd[0]) == 30
-    assert 1 not in ifd
+def test_overlapping_tag_offsets(tmp_path: Path) -> None:
+    with Image.open("Tests/images/overlapping_tag_offsets.tiff") as reloaded:
+        reloaded.seek(1)
+        exif = reloaded.getexif()
+        with pytest.warns(UserWarning, match="Overlapping tag data. Skipping tag 269"):
+            exif.get(269)
 
 
-def test_tag_data_larger_than_file_across_frames() -> None:
-    # Three 1x1 frames, each with a private BYTE tag that points to the same
-    # payload, which is more than half of the file.
-    payload_size = 400
-    ifd_size = 2 + 10 * 12 + 4
-    pixel_offset = 8 + payload_size
-    first_ifd = pixel_offset + 1
-
-    data = b"II*\x00" + struct.pack("<L", first_ifd)
-    data += b"Z" * payload_size + b"\x7f"
-    for i in range(3):
-        data += struct.pack("<H", 10)
-        for tag in (256, 257, 258, 259, 262, 277):
-            value = 8 if tag == 258 else 1
-            data += struct.pack("<HHLH2x", tag, 3, 1, value)
-        for tag, value in ((273, pixel_offset), (278, 1), (279, 1)):
-            data += struct.pack("<HHLL", tag, 4, 1, value)
-        data += struct.pack("<HHLL", 65000, 1, payload_size, 8)
-        data += struct.pack("<L", first_ifd + (i + 1) * ifd_size if i < 2 else 0)
-
+def test_shared_resolution_offset() -> None:
+    # XResolution and YResolution both use the same 8 bytes
+    entries = (
+        (256, 4, 1, 1),
+        (257, 4, 1, 1),
+        (258, 3, 1, 8),
+        (259, 3, 1, 1),
+        (262, 3, 1, 1),
+        (273, 4, 1, 8),
+        (278, 4, 1, 1),
+        (279, 4, 1, 1),
+        (282, 5, 1, 146),
+        (283, 5, 1, 146),
+        (296, 3, 1, 2),
+    )
+    data = (
+        b"II*\x00"
+        + struct.pack("<LH", 8, len(entries))
+        + b"".join(struct.pack("<HHLL", *entry) for entry in entries)
+    )
+    data += struct.pack("<LLL", 0, 72, 1)
     with Image.open(io.BytesIO(data)) as im:
         assert isinstance(im, TiffImagePlugin.TiffImageFile)
-        assert len(im.tag_v2[65000]) == payload_size
+        assert im.info["dpi"] == (72, 72)
 
-        for frame in (1, 2):
-            with pytest.warns(UserWarning, match="Tag data larger than file"):
-                im.seek(frame)
-            assert 65000 not in im.tag_v2
-        assert im.n_frames == 3
 
-        # Reloading a frame gives the same tags as before
-        im.seek(0)
-        assert len(im.tag_v2[65000]) == payload_size
+def _overlapping_ifd(offset: int, *entries: tuple[int, int, int, int]) -> bytes:
+    """An IFD, followed by data that tags 60000 and 60001 both use"""
+    count = len(entries) + 2
+    data_offset = offset + 2 + count * 12 + 4
+    return (
+        struct.pack("<H", count)
+        + b"".join(
+            struct.pack("<HHLL", *entry)
+            for entry in (
+                *entries,
+                (60000, 7, 100, data_offset),
+                (60001, 7, 100, data_offset),
+            )
+        )
+        + struct.pack("<L", 0)
+        + b"a" * 100
+    )
+
+
+def test_overlapping_tag_offsets_exif() -> None:
+    exif = Image.Exif()
+    exif.load(b"Exif\x00\x00II*\x00" + struct.pack("<L", 8) + _overlapping_ifd(8))
+    for tag in (60000, 60001):
+        with pytest.warns(UserWarning, match=f"Skipping tag {tag}"):
+            assert not exif[tag]
+
+
+def test_reload_tag_offsets() -> None:
+    # An IFD does not overlap with itself
+    ifd = TiffImagePlugin.ImageFileDirectory_v2()
+    ifd[270] = "a" * 100
+    fp = io.BytesIO(b"II*\x00" + struct.pack("<L", 8) + ifd.tobytes(8))
+
+    info = TiffImagePlugin.ImageFileDirectory_v2(fp.read(8))
+    for _ in range(2):
+        fp.seek(8)
+        info.load(fp)
+        assert info[270] == "a" * 100
+
+
+def test_overlapping_tag_offsets_nested_ifd() -> None:
+    data = b"II*\x00" + struct.pack("<LHHHLLL", 8, 1, 0x8769, 4, 1, 26, 0)
+    exif = Image.Exif()
+    exif.load(data + _overlapping_ifd(26))
+    with pytest.warns(UserWarning, match="Overlapping tag data"):
+        ifd = exif.get_ifd(ExifTags.IFD.Exif)
+    assert not ifd[60000]
+    assert not ifd[60001]
+
+
+def test_overlapping_tag_offsets_frames_exif() -> None:
+    # Two frames, each with an Exif IFD pointing at the same data
+    shared = 8
+    first_exif = shared + 100
+    exif_size = 2 + 12 + 4
+    first_frame = first_exif + 2 * exif_size
+    entries = (
+        (256, 4, 1, 1),
+        (257, 4, 1, 1),
+        (258, 3, 1, 8),
+        (259, 3, 1, 1),
+        (262, 3, 1, 1),
+        (273, 4, 1, shared),
+        (278, 4, 1, 1),
+        (279, 4, 1, 1),
+    )
+    frame_size = 2 + (len(entries) + 1) * 12 + 4
+
+    data = b"II*\x00" + struct.pack("<L", first_frame) + b"a" * 100
+    for _ in range(2):
+        data += struct.pack("<HHHLLL", 1, 37500, 7, 100, shared, 0)
+    for i in range(2):
+        next_frame = first_frame + frame_size if i == 0 else 0
+        frame_entries = entries + ((0x8769, 4, 1, first_exif + i * exif_size),)
+        data += (
+            struct.pack("<H", len(frame_entries))
+            + b"".join(struct.pack("<HHLL", *entry) for entry in frame_entries)
+            + struct.pack("<L", next_frame)
+        )
+
+    with Image.open(io.BytesIO(data)) as im:
+        im.getexif().get_ifd(ExifTags.IFD.Exif).get(37500)
+        im.seek(1)
+        with pytest.warns(UserWarning, match="Overlapping tag data"):
+            assert not im.getexif().get_ifd(ExifTags.IFD.Exif).get(37500)
+
+
+def test_overlapping_tag_offsets_child_images() -> None:
+    def ifd(*extra: tuple[int, int, int, int]) -> bytes:
+        entries = (
+            (256, 4, 1, 1),
+            (257, 4, 1, 1),
+            (258, 3, 1, 8),
+            (259, 3, 1, 1),
+            (262, 3, 1, 1),
+            (273, 4, 1, 8),
+            (278, 4, 1, 1),
+            (279, 4, 1, 1),
+            *extra,
+        )
+        return (
+            struct.pack("<H", len(entries))
+            + b"".join(struct.pack("<HHLL", *entry) for entry in entries)
+            + struct.pack("<L", 0)
+        )
+
+    ifd_size = 2 + 9 * 12 + 4
+    subifds = 8 + ifd_size
+    children = (subifds + 8, subifds + 8 + ifd_size)
+    shared_data = children[1] + ifd_size
+    child = ifd((60000, 7, 100, shared_data))
+    data = (
+        b"II*\x00"
+        + struct.pack("<L", 8)
+        + ifd((330, 4, 2, subifds))
+        + struct.pack("<LL", *children)
+        + child * 2
+        + b"a" * 100
+    )
+    with Image.open(io.BytesIO(data)) as im:
+        assert isinstance(im, TiffImagePlugin.TiffImageFile)
+        child_images = im.get_child_images()
+    assert len(child_images) == 2
+    for child_im in child_images:
+        assert isinstance(child_im, TiffImagePlugin.TiffImageFile)
+        with pytest.warns(UserWarning, match="Overlapping tag data"):
+            assert not child_im.tag_v2[60000]
+
+
+def test_overlapping_tag_offsets_legacy() -> None:
+    fp = io.BytesIO(b"II*\x00" + struct.pack("<L", 8) + _overlapping_ifd(8))
+    v2 = TiffImagePlugin.ImageFileDirectory_v2(fp.read(8))
+    v2.load(fp)
+    v1 = TiffImagePlugin.ImageFileDirectory_v1.from_v2(v2)
+    copied_v2 = v1.to_v2()
+    with pytest.warns(UserWarning, match="Overlapping tag data"):
+        assert v1[60000] == (b"",)
+    with pytest.warns(UserWarning, match="Overlapping tag data"):
+        assert copied_v2[60000] == b""
 
 
 def test_tag_group_data() -> None:

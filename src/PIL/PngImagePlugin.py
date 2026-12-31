@@ -188,10 +188,9 @@ class ChunkStream:
             pos = self.fp.tell()
             length = i32(s)
 
-        if not is_cid(cid):
-            if not ImageFile.LOAD_TRUNCATED_IMAGES:
-                msg = f"broken PNG file (chunk {repr(cid)})"
-                raise SyntaxError(msg)
+        if not is_cid(cid) and not ImageFile.LOAD_TRUNCATED_IMAGES:
+            msg = f"broken PNG file (chunk {repr(cid)})"
+            raise SyntaxError(msg)
 
         return cid, pos, length
 
@@ -506,13 +505,15 @@ class PngStream(ChunkStream):
 
     def chunk_IDAT(self, pos: int, length: int) -> NoReturn:
         # image data
+        extents = None
         if "bbox" in self.im_info:
-            tile = [ImageFile._Tile("zip", self.im_info["bbox"], pos, self.im_rawmode)]
-        else:
-            if self.im_n_frames is not None:
-                self.im_info["default_image"] = True
-            tile = [ImageFile._Tile("zip", None, pos, self.im_rawmode)]
-        self.im_tile = tile
+            extents = self.im_info["bbox"]
+        elif self.im_n_frames is not None:
+            self.im_info["default_image"] = True
+        args = (
+            (self.im_rawmode, 1) if self.im_info.get("interlace") else self.im_rawmode
+        )
+        self.im_tile = [ImageFile._Tile("zip", extents, pos, args)]
         self.im_idat = length
         msg = "image data found"
         raise EOFError(msg)
@@ -540,7 +541,7 @@ class PngStream(ChunkStream):
                 i = s.find(b"\0")
                 if i >= 0:
                     self.im_info["transparency"] = i
-            elif self.im_palette:
+            elif self.im_palette and self.im_palette[0] == "RGB":
                 # otherwise, we have a byte string with one alpha value
                 # for each palette entry.
                 # Entries after the end of the chunk are opaque
@@ -642,12 +643,12 @@ class PngStream(ChunkStream):
             k = s
             v = b""
         if k:
+            self.check_text_memory(len(v))
             k_str = k.decode("latin-1", "strict")
             v_str = v.decode("latin-1", "replace")
 
             self.im_info[k_str] = v if k == b"exif" else v_str
             self.im_text[k_str] = v_str
-            self.check_text_memory(len(v_str))
 
         return s
 
@@ -667,6 +668,8 @@ class PngStream(ChunkStream):
         if comp_method != 0:
             msg = f"Unknown compression method {comp_method} in zTXt chunk"
             raise SyntaxError(msg)
+        if not k:
+            return s
         try:
             v = _safe_zlib_decompress(v[1:])
         except ValueError:
@@ -677,12 +680,11 @@ class PngStream(ChunkStream):
         except zlib.error:
             v = b""
 
-        if k:
-            k_str = k.decode("latin-1", "strict")
-            v_str = v.decode("latin-1", "replace")
+        self.check_text_memory(len(v))
+        k_str = k.decode("latin-1", "strict")
+        v_str = v.decode("latin-1", "replace")
 
-            self.im_info[k_str] = self.im_text[k_str] = v_str
-            self.check_text_memory(len(v_str))
+        self.im_info[k_str] = self.im_text[k_str] = v_str
 
         return s
 
@@ -714,6 +716,7 @@ class PngStream(ChunkStream):
                     return s
             else:
                 return s
+        self.check_text_memory(len(v))
         if k == b"XML:com.adobe.xmp":
             self.im_info["xmp"] = v
         try:
@@ -725,7 +728,6 @@ class PngStream(ChunkStream):
             return s
 
         self.im_info[k_str] = self.im_text[k_str] = iTXt(v_str, lang_str, tk_str)
-        self.check_text_memory(len(v_str))
 
         return s
 
@@ -883,6 +885,7 @@ class PngImageFile(ImageFile.SeekableImageFile):
             self._close_exclusive_fp_after_loading = False
             self.png.save_rewind()
             self.__rewind_idat = self.__prepare_idat
+            self.__rewind_private_chunks_length = len(self.private_chunks)
             self.__rewind = self._fp.tell()
             if self.default_image:
                 # IDAT chunk contains default image and not first animation frame
@@ -914,6 +917,9 @@ class PngImageFile(ImageFile.SeekableImageFile):
             raise RuntimeError(msg)
 
         # back up to beginning of IDAT block
+        if not self.tile:
+            msg = "cannot load this image"
+            raise OSError(msg)
         self.fp.seek(self.tile[0][2] - 8)
 
         assert self.png is not None
@@ -940,7 +946,10 @@ class PngImageFile(ImageFile.SeekableImageFile):
                 self._fp.seek(self.__rewind)
                 self.png.rewind()
                 self.__prepare_idat = self.__rewind_idat
+                del self.private_chunks[self.__rewind_private_chunks_length :]
                 self._im = None
+                if self.palette:
+                    self.palette.dirty = 1
                 self.info = self.png.im_info
                 self.tile = self.png.im_tile
                 self.fp = self._fp
@@ -1032,9 +1041,6 @@ class PngImageFile(ImageFile.SeekableImageFile):
     def load_prepare(self) -> None:
         """internal: prepare to read PNG file"""
 
-        if self.info.get("interlace"):
-            self.decoderconfig = self.decoderconfig + (1,)
-
         self.__idat = self.__prepare_idat  # used by load_read()
         ImageFile.ImageFile.load_prepare(self)
 
@@ -1069,7 +1075,7 @@ class PngImageFile(ImageFile.SeekableImageFile):
         else:
             read_bytes = min(read_bytes, self.__idat)
 
-        self.__idat = self.__idat - read_bytes
+        self.__idat -= read_bytes
 
         return self.fp.read(read_bytes)
 
@@ -1087,7 +1093,7 @@ class PngImageFile(ImageFile.SeekableImageFile):
             except (struct.error, SyntaxError):
                 break
 
-            if cid == b"IEND":
+            if cid == b"IEND" or not is_cid(cid):
                 break
             elif cid == b"fcTL" and self.is_animated:
                 # start of the next frame, stop reading
@@ -1096,25 +1102,25 @@ class PngImageFile(ImageFile.SeekableImageFile):
                 break
 
             try:
-                self.png.call(cid, pos, length)
-            except UnicodeDecodeError:
-                break
-            except EOFError:
-                if cid == b"fdAT":
-                    length -= 4
                 try:
+                    self.png.call(cid, pos, length)
+                except UnicodeDecodeError:
+                    break
+                except EOFError:
+                    if cid == b"fdAT":
+                        length -= 4
                     ImageFile._safe_read(self.fp, length)
-                except OSError as e:
-                    if ImageFile.LOAD_TRUNCATED_IMAGES:
-                        break
-                    else:
-                        raise e
-            except AttributeError:
-                logger.debug("%r %s %s (unknown)", cid, pos, length)
-                s = ImageFile._safe_read(self.fp, length)
-                if cid[1:2].islower():
-                    self.private_chunks.append((cid, s, True))
-        self._text = self.png.im_text
+                except AttributeError:
+                    logger.debug("%r %s %s (unknown)", cid, pos, length)
+                    s = ImageFile._safe_read(self.fp, length)
+                    if cid[1:2].islower():
+                        self.private_chunks.append((cid, s, True))
+            except OSError:
+                if ImageFile.LOAD_TRUNCATED_IMAGES:
+                    break
+                raise
+        if self.__frame == self.n_frames - 1:
+            self._text = self.png.im_text
         if not self.is_animated:
             self.png.close()
             self.png = None
@@ -1243,88 +1249,19 @@ def _write_multiple_frames(
     default_image: Image.Image | None,
     append_images: list[Image.Image],
 ) -> Image.Image | None:
-    duration = im.encoderinfo.get("duration")
-    loop = im.encoderinfo.get("loop", im.info.get("loop", 0))
-    disposal = im.encoderinfo.get("disposal")
-    blend = im.encoderinfo.get("blend")
+    previous_frame: _Frame | None = None
 
-    if default_image:
-        chain = itertools.chain(append_images)
-    else:
-        chain = itertools.chain([im], append_images)
-
-    im_frames: list[_Frame] = []
-    frame_count = 0
-    for im_seq in chain:
-        for im_frame in ImageSequence.Iterator(im_seq):
-            if im_frame.mode == mode:
-                im_frame = im_frame.copy()
-            else:
-                im_frame = im_frame.convert(mode)
-            encoderinfo = im.encoderinfo.copy()
-            if isinstance(duration, (list, tuple)):
-                encoderinfo["duration"] = duration[frame_count]
-            elif duration is None and "duration" in im_frame.info:
-                encoderinfo["duration"] = im_frame.info["duration"]
-            if isinstance(disposal, (list, tuple)):
-                encoderinfo["disposal"] = disposal[frame_count]
-            if isinstance(blend, (list, tuple)):
-                encoderinfo["blend"] = blend[frame_count]
-            frame_count += 1
-
-            if im_frames:
-                previous = im_frames[-1]
-                if mode.startswith("I;16"):
-                    delta = ImageChops.subtract_modulo(
-                        Image.frombytes("LA", im.size, im_frame.tobytes()),
-                        Image.frombytes("LA", im.size, previous.im.tobytes()),
-                    )
-                else:
-                    delta = ImageChops.subtract_modulo(im_frame, previous.im)
-                bbox = delta.getbbox(alpha_only=False)
-                if not bbox and "duration" in encoderinfo:
-                    new_duration = (
-                        previous.encoderinfo["duration"] + encoderinfo["duration"]
-                    )
-                    delay = Fraction(new_duration / 1000).limit_denominator(65535)
-                    if delay.numerator <= 65535:
-                        previous.encoderinfo["duration"] = new_duration
-                        continue
-            else:
-                bbox = None
-            im_frames.append(_Frame(im_frame, bbox, encoderinfo))
-
-    if len(im_frames) == 1 and not default_image:
-        return im_frames[0].im
-
-    # animation control
-    chunk(
-        fp,
-        b"acTL",
-        o32(len(im_frames)),  # 0: num_frames
-        o32(loop),  # 4: num_plays
-    )
-
-    # default image IDAT (if it exists)
-    if default_image:
-        default_im = im if im.mode == mode else im.convert(mode)
-        _apply_encoderinfo(default_im, im.encoderinfo)
-        ImageFile._save(
-            default_im,
-            cast("IO[bytes]", _idat(fp, chunk)),
-            [ImageFile._Tile("zip", args=rawmode)],
-        )
-
-    seq_num = 0
-    for frame, frame_data in enumerate(im_frames):
-        im_frame = frame_data.im
-        if not frame_data.bbox:
+    def _write_previous_frame(seq_num: int) -> int:
+        if not previous_frame:
+            return seq_num
+        im_frame = previous_frame.im
+        if not previous_frame.bbox:
             bbox = (0, 0, *im_frame.size)
         else:
-            bbox = frame_data.bbox
+            bbox = previous_frame.bbox
             im_frame = im_frame.crop(bbox)
         size = im_frame.size
-        encoderinfo = frame_data.encoderinfo
+        encoderinfo = previous_frame.encoderinfo
         frame_duration = encoderinfo.get("duration", 0)
         delay = Fraction(frame_duration / 1000).limit_denominator(65535)
         if delay.numerator > 65535:
@@ -1349,7 +1286,7 @@ def _write_multiple_frames(
         seq_num += 1
         # frame data
         _apply_encoderinfo(im_frame, im.encoderinfo)
-        if frame == 0 and not default_image:
+        if seq_num == 1 and not default_image:
             # first frame must be in IDAT chunks for backwards compatibility
             ImageFile._save(
                 im_frame,
@@ -1364,6 +1301,88 @@ def _write_multiple_frames(
                 [ImageFile._Tile("zip", args=rawmode)],
             )
             seq_num = fdat_chunks.seq_num
+        return seq_num
+
+    duration = im.encoderinfo.get("duration")
+    num_plays = im.encoderinfo.get("loop", im.info.get("loop", 0))
+    disposal = im.encoderinfo.get("disposal")
+    blend = im.encoderinfo.get("blend")
+
+    if default_image:
+        chain = itertools.chain(append_images)
+    else:
+        chain = itertools.chain([im], append_images)
+
+    frame_count = 0
+    seq_num = 0
+    num_frames = 0
+    for im_seq in chain:
+        for im_frame in ImageSequence.Iterator(im_seq):
+            im_frame = im_frame.convert(mode)
+            encoderinfo = im.encoderinfo.copy()
+            if isinstance(duration, (list, tuple)):
+                encoderinfo["duration"] = duration[frame_count]
+            elif duration is None and "duration" in im_frame.info:
+                encoderinfo["duration"] = im_frame.info["duration"]
+            if isinstance(disposal, (list, tuple)):
+                encoderinfo["disposal"] = disposal[frame_count]
+            if isinstance(blend, (list, tuple)):
+                encoderinfo["blend"] = blend[frame_count]
+            frame_count += 1
+
+            if previous_frame:
+                if mode.startswith("I;16"):
+                    delta = ImageChops.subtract_modulo(
+                        Image.frombytes("LA", im.size, im_frame.tobytes()),
+                        Image.frombytes("LA", im.size, previous_frame.im.tobytes()),
+                    )
+                else:
+                    delta = ImageChops.subtract_modulo(im_frame, previous_frame.im)
+                bbox = delta.getbbox(alpha_only=False)
+                if not bbox and "duration" in encoderinfo:
+                    new_duration = (
+                        previous_frame.encoderinfo.get("duration", 0)
+                        + encoderinfo["duration"]
+                    )
+                    delay = Fraction(new_duration / 1000).limit_denominator(65535)
+                    if delay.numerator <= 65535:
+                        previous_frame.encoderinfo["duration"] = new_duration
+                        continue
+            else:
+                bbox = None
+            if num_frames == (0 if default_image else 1):
+                # animation control
+                actl_pos = fp.tell()
+                fp.write(b"\x00" * 20)
+
+                # default image IDAT (if it exists)
+                if default_image:
+                    default_im = im if im.mode == mode else im.convert(mode)
+                    _apply_encoderinfo(default_im, im.encoderinfo)
+                    ImageFile._save(
+                        default_im,
+                        cast("IO[bytes]", _idat(fp, chunk)),
+                        [ImageFile._Tile("zip", args=rawmode)],
+                    )
+            seq_num = _write_previous_frame(seq_num)
+            previous_frame = _Frame(im_frame, bbox, encoderinfo)
+            num_frames += 1
+
+    if num_frames == 1 and not default_image and previous_frame:
+        return previous_frame.im
+
+    _write_previous_frame(seq_num)
+
+    pos = fp.tell()
+    fp.seek(actl_pos)
+    chunk(
+        fp,
+        b"acTL",
+        o32(num_frames),
+        o32(num_plays),
+    )
+    fp.seek(pos)
+
     return None
 
 
@@ -1389,7 +1408,7 @@ def _save(
         palette = None
         palette_frame_with_alpha = None
         different_palette = None
-        append_images = im.encoderinfo.get("append_images", [])
+        append_images = list(im.encoderinfo.get("append_images", []))
         for im_seq in itertools.chain([im], append_images):
             im_frames = (
                 ImageSequence.Iterator(im_seq)
@@ -1430,11 +1449,21 @@ def _save(
             }
             mode = "LA" if modes.issubset(grayscale_modes) else "RGBA"
         else:
-            for mode in ("RGBA", "RGB", "P"):
+            for mode in ("RGBA", "RGB", "P", "L"):
                 if mode in modes:
                     break
             else:
                 mode = modes.pop()
+            if mode == "P" and len(modes) > 1:
+                if palette and any(
+                    palette[i : i + 3] != [i // 3] * 3
+                    for i in range(0, len(palette), 3)
+                ):
+                    # Palette is not grayscale, so cannot represent other modes
+                    mode = "RGBA" if palette_frame_with_alpha else "RGB"
+                else:
+                    # Palette is grayscale, so can be simplified to L
+                    mode = "L"
         size = tuple(max(frame_size[i] for frame_size in sizes) for i in range(2))
     else:
         size = im.size

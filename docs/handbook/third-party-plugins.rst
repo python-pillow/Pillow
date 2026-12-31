@@ -15,9 +15,11 @@ without any changes to Pillow itself. To write your own, see
     * - :pypi:`amos-abk`
       - AMOS BASIC sprite and image banks.
     * - :pypi:`heif-image-plugin`
-      - HEIF/HEIC and AVIF images, based on pyheif.
+      - libheif-based support for HEIF/HEIC and AVIF images.
     * - :pypi:`jxlpy`
       - Reading and writing JPEG XL images.
+    * - :pypi:`lastpng`
+      - Fast PNG encoding with LastPNG and PNG/APNG decoding with Rust's ``png`` crate.
     * - :pypi:`pi-heif`
       - A light version of pillow-heif, with a more permissive license for binary wheels.
     * - :pypi:`pillow-degas`
