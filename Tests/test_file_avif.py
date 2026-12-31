@@ -812,7 +812,16 @@ class TestAvifAnimation:
                 reloaded.load()
                 assert reloaded.info["duration"] == duration
 
-    def test_seeking(self, tmp_path: Path) -> None:
+    def test_short_duration_list(self) -> None:
+                with Image.open("Tests/images/avif/star.avifs") as im:
+                    im.seek(1)
+                    with pytest.raises(
+                        ValueError, match="duration list must contain a value for each frame"
+                    ):
+                        im.save(BytesIO(), "AVIF", save_all=True, duration=[100])
+                    assert im.tell() == 1
+        
+        def test_seeking(self, tmp_path: Path) -> None:
         """
         Create an animated AVIF file, and then try seeking through frames in
         reverse-order, verifying the timestamps and durations are correct.
