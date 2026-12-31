@@ -10,12 +10,14 @@ def test_hash() -> None:
     assert (255, 0, 0) == ImageColor.getrgb("#f00")
     assert (0, 255, 0) == ImageColor.getrgb("#0f0")
     assert (0, 0, 255) == ImageColor.getrgb("#00f")
+    assert (17, 170, 255) == ImageColor.getrgb("#1aF")
 
     # short 4 components
     assert (255, 0, 0, 0) == ImageColor.getrgb("#f000")
     assert (0, 255, 0, 0) == ImageColor.getrgb("#0f00")
     assert (0, 0, 255, 0) == ImageColor.getrgb("#00f0")
     assert (0, 0, 0, 255) == ImageColor.getrgb("#000f")
+    assert (17, 170, 255, 136) == ImageColor.getrgb("#1aF8")
 
     # long 3 components
     assert (222, 0, 0) == ImageColor.getrgb("#de0000")
