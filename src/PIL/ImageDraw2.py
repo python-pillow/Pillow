@@ -130,7 +130,7 @@ class Draw:
     def arc(
         self,
         xy: Coords,
-        pen: Pen | Brush | None,
+        pen: Pen | None,
         start: float,
         end: float,
         *options: Any,
@@ -167,7 +167,7 @@ class Draw:
         """
         self.render("ellipse", xy, pen, *options)
 
-    def line(self, xy: Coords, pen: Pen | Brush | None, *options: Any) -> None:
+    def line(self, xy: Coords, pen: Pen | None, *options: Any) -> None:
         """
         Draws a line between the coordinates in the ``xy`` list.
 

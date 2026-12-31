@@ -40,6 +40,7 @@ from .helper import on_ci
     ],
 )
 @pytest.mark.filterwarnings("ignore:Metadata warning")
+@pytest.mark.filterwarnings("ignore:Overlapping tag data")
 @pytest.mark.filterwarnings("ignore:Possibly corrupt EXIF data")
 @pytest.mark.filterwarnings("ignore:Tag data larger than file")
 @pytest.mark.filterwarnings("ignore:Truncated File Read")

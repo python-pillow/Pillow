@@ -51,7 +51,7 @@ def _save_all(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
         _save(im, fp, filename)
         return
 
-    prev_offset = 0
+    start_offset = prev_offset = fp.tell()
     offsets: list[int] = []
     total = sum(getattr(seq, "n_frames", 1) for seq in im_sequences)
     for im_sequence in im_sequences:
@@ -103,7 +103,7 @@ def _save_all(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
         data_offset += size
     ifd[0xB002] = mpentries
 
-    fp.seek(mpf_offset)
+    fp.seek(start_offset + mpf_offset)
     fp.write(b"II\x2a\x00" + o32le(8) + ifd.tobytes(8))
     fp.seek(0, os.SEEK_END)
 
