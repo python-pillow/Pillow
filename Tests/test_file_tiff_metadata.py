@@ -657,17 +657,11 @@ def test_overlapping_tag_offsets_frames_exif() -> None:
             + struct.pack("<L", next_frame)
         )
 
-    def read_frames(im: Image.Image) -> list[bytes]:
-        returned = []
-        for frame in range(2):
-            im.seek(frame)
-            returned.append(im.getexif().get_ifd(ExifTags.IFD.Exif).get(37500))
-        return returned
-
     with Image.open(io.BytesIO(data)) as im:
+        im.getexif().get_ifd(ExifTags.IFD.Exif).get(37500)
+        im.seek(1)
         with pytest.warns(UserWarning, match="Overlapping tag data"):
-            returned = read_frames(im)
-    assert sum(1 for value in returned if value) <= 1
+            assert not im.getexif().get_ifd(ExifTags.IFD.Exif).get(37500)
 
 
 def test_overlapping_tag_offsets_child_images() -> None:
