@@ -2017,4 +2017,6 @@ To add read or write support to your application, use
 MPEG
 ^^^^
 
+.. deprecated:: 13.1.0
+
 Pillow identifies MPEG files.

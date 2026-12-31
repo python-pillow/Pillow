@@ -12,7 +12,9 @@ def test_identify() -> None:
     b = BytesIO(b"\x00\x00\x01\xb3\x01\x00\x01")
 
     # Act
-    with Image.open(b) as im:
+    with pytest.warns(DeprecationWarning, match="MPEG file identification"):
+        im = Image.open(b)
+    with im:
         # Assert
         assert im.format == "MPEG"
 
@@ -33,7 +35,9 @@ def test_load() -> None:
     # Arrange
     b = BytesIO(b"\x00\x00\x01\xb3\x01\x00\x01")
 
-    with Image.open(b) as im:
+    with pytest.warns(DeprecationWarning, match="MPEG file identification"):
+        im = Image.open(b)
+    with im:
         # Act / Assert: cannot load
         with pytest.raises(OSError):
             im.load()
