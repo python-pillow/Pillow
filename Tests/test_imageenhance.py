@@ -114,3 +114,15 @@ def test_i16(mode: str) -> None:
     for size in ((0, 0), (1, 1)):
         im = Image.new(mode, size, 1000)
         assert_image_equal(ImageEnhance.Contrast(im).enhance(0.5), im)
+
+
+@pytest.mark.parametrize("mode", ("I;16", "I;16B", "I;16L", "I;16N"))
+def test_i16_contrast_mean(mode: str) -> None:
+    im = Image.new(mode, (2, 2), 1001)
+    im.putpixel((0, 0), 1000)
+    im.putpixel((0, 1), 1002)
+
+    # The row means are 1000.5 and 1001.5, but the image mean is exactly 1001.
+    for original in (im, im.transpose(Image.Transpose.TRANSPOSE)):
+        result = ImageEnhance.Contrast(original).enhance(0)
+        assert_image_equal(result, Image.new(mode, im.size, 1001))

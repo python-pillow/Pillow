@@ -74,9 +74,9 @@ class Contrast(_Enhance):
             if 0 in image.size:
                 mean = 0
             else:
-                pixel = image.resize((1, 1), Image.Resampling.BOX).getpixel((0, 0))
+                pixel = image.reduce(image.size).getpixel((0, 0))
                 assert isinstance(pixel, (int, float))
-                mean = round(pixel)
+                mean = int(pixel)
             self.degenerate = Image.new(image.mode, image.size, mean)
         else:
             if image.mode != "L":
