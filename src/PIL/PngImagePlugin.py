@@ -975,9 +975,17 @@ class PngImageFile(ImageFile.SeekableImageFile):
             # ensure previous frame was loaded
             self.load()
 
-            if dispose:
-                self.im.paste(dispose, self.dispose_extent)
-            self._prev_im = self.im.copy()
+            if self.default_image and frame == 1:
+                # The default image is not part of the animation. Start the
+                # first animation frame with an empty canvas and no prior frame.
+                self._im = None
+                self._prev_im = None
+                if self.palette:
+                    self.palette.dirty = 1
+            else:
+                if dispose:
+                    self.im.paste(dispose, self.dispose_extent)
+                self._prev_im = self.im.copy()
 
             self.fp = self._fp
 

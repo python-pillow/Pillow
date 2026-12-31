@@ -56,6 +56,82 @@ def test_apng_basic() -> None:
         assert im.getpixel((64, 32)) == (0, 255, 0, 255)
 
 
+@pytest.mark.parametrize("mode", ("RGBA", "LA"))
+@pytest.mark.parametrize("blend", (0, 1))
+@pytest.mark.parametrize("disposal", (0, 1, 2))
+@pytest.mark.parametrize("load_default", (False, True))
+def test_apng_default_image_not_in_animation(
+    mode: str, blend: int, disposal: int, load_default: bool
+) -> None:
+    default = Image.new(
+        mode, (4, 4), (255, 0, 0, 255) if mode == "RGBA" else (255, 255)
+    )
+    first = Image.new(mode, default.size)
+    first.putpixel((0, 0), (0, 255, 0, 255) if mode == "RGBA" else (128, 255))
+    second = Image.new(mode, default.size)
+    second.putpixel((1, 1), (0, 0, 255, 255) if mode == "RGBA" else (64, 255))
+    b = BytesIO()
+    default.save(
+        b,
+        "PNG",
+        save_all=True,
+        default_image=True,
+        append_images=[first, second],
+        blend=[blend, PngImagePlugin.Blend.OP_SOURCE],
+        disposal=[disposal, PngImagePlugin.Disposal.OP_NONE],
+        duration=[100, 200],
+    )
+    with Image.open(b, formats=["PNG"]) as im:
+        if load_default:
+            im.load()
+        expected = [default, first, second]
+        for frame in (1, 2, 0, 2, 1):
+            im.seek(frame)
+            assert_image_equal(im, expected[frame])
+            if frame:
+                assert im.info["duration"] == frame * 100
+        frames = ImageSequence.all_frames(im)
+        assert im.tell() == 1
+        for frame, expected_frame in zip(frames, expected):
+            assert_image_equal(frame, expected_frame)
+
+
+@pytest.mark.parametrize("blend", (0, 1))
+def test_apng_default_image_before_partial_frame(blend: int) -> None:
+    b = BytesIO()
+    b.write(PngImagePlugin._MAGIC)
+    PngImagePlugin.putchunk(b, b"IHDR", o32(4), o32(4), b"\x08\x06\x00\x00\x00")
+    PngImagePlugin.putchunk(b, b"acTL", o32(1), o32(0))
+    PngImagePlugin.putchunk(
+        b, b"IDAT", zlib.compress((b"\x00" + b"\xff\x00\x00\xff" * 4) * 4)
+    )
+    PngImagePlugin.putchunk(
+        b,
+        b"fcTL",
+        o32(0),
+        o32(2),
+        o32(2),
+        o32(1),
+        o32(1),
+        o16(1),
+        o16(10),
+        bytes([PngImagePlugin.Disposal.OP_NONE, blend]),
+    )
+    PngImagePlugin.putchunk(
+        b, b"fdAT", o32(1), zlib.compress((b"\x00" + b"\x00\xff\x00\xff" * 2) * 2)
+    )
+    PngImagePlugin.putchunk(b, b"IEND")
+    expected = Image.new("RGBA", (4, 4))
+    expected.paste((0, 255, 0, 255), (1, 1, 3, 3))
+    with Image.open(b, formats=["PNG"]) as im:
+        for frame in (1, 0, 1):
+            im.seek(frame)
+            if frame:
+                assert_image_equal(im, expected)
+            else:
+                assert im.getpixel((0, 0)) == (255, 0, 0, 255)
+
+
 @pytest.mark.parametrize(
     "filename",
     ("Tests/images/apng/split_fdat.png", "Tests/images/apng/split_fdat_zero_chunk.png"),
