@@ -1002,3 +1002,15 @@ def test_different_durations(tmp_path: Path) -> None:
 
         reloaded.seek(1)
         assert reloaded.info["duration"] == 1000
+
+
+def test_short_frame_option_lists() -> None:
+    frame = Image.new("RGBA", (1, 1), (255, 0, 0, 255))
+    append_images = [Image.new("RGBA", (1, 1), (0, 255, 0, 255))]
+    for kwargs in ({"duration": [0]}, {"disposal": [0]}, {"blend": [0]}):
+        with pytest.raises(
+            ValueError, match="list must contain a value for each frame"
+        ):
+            frame.save(
+                BytesIO(), "PNG", save_all=True, append_images=append_images, **kwargs
+            )
