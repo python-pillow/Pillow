@@ -956,14 +956,11 @@ class ImageFileDirectory_v2(_IFDv2Base):
         )
 
     def _ensure_read(self, fp: IO[bytes], size: int) -> bytes | None:
-        ret = fp.read(size)
-        if len(ret) != size:
-            warnings.warn(
-                "Corrupt EXIF data.  "
-                f"Expecting to read {size} bytes but only got {len(ret)}. "
-            )
+        try:
+            return ImageFile._safe_read(fp, size, True)
+        except OSError as e:
+            warnings.warn("Corrupt EXIF data. " + str(e).split(".", 1)[-1])
             return None
-        return ret
 
     def load(self, fp: IO[bytes]) -> None:
         if self._frame is not None:
@@ -1040,8 +1037,7 @@ class ImageFileDirectory_v2(_IFDv2Base):
             self._process_offsets()
         else:
             fp.seek(tag_count * tag_length, os.SEEK_CUR)
-        next_length = 8 if self._bigtiff else 4
-        next_read = self._ensure_read(fp, next_length)
+        next_read = self._ensure_read(fp, 8 if self._bigtiff else 4)
         if next_read is not None:
             self.next = self._unpack("Q" if self._bigtiff else "L", next_read)[0]
 
