@@ -277,6 +277,9 @@ def _save(
 
                 # Update frame duration
                 if isinstance(duration, (list, tuple)):
+                    if frame_idx >= len(duration):
+                        msg = "duration list must contain a value for each frame"
+                        raise ValueError(msg)
                     frame_duration = duration[frame_idx]
                 elif duration is not None:
                     frame_duration = duration
