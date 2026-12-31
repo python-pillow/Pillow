@@ -274,22 +274,26 @@ class PcfFontFile(FontFile.FontFile):
 
         i16(fp.read(2))  # default
 
-        nencoding = (last_col - first_col + 1) * (last_row - first_row + 1)
+        columns = last_col - first_col + 1
+        nencoding = columns * (last_row - first_row + 1)
 
         # map character code to bitmap index
-        encoding: list[int | None] = [None] * min(256, nencoding)
+        encoding: list[int | None] = [None] * 256
 
         encoding_offsets = [i16(fp.read(2)) for _ in range(nencoding)]
 
-        for i in range(first_col, len(encoding)):
+        for i in range(len(encoding)):
             try:
+                code = ord(bytearray([i]).decode(self.charset_encoding))
+            except UnicodeDecodeError:
+                # character is not supported in selected encoding
+                continue
+            row, col = divmod(code, 256)
+            if first_row <= row <= last_row and first_col <= col <= last_col:
                 encoding_offset = encoding_offsets[
-                    ord(bytearray([i]).decode(self.charset_encoding))
+                    (row - first_row) * columns + col - first_col
                 ]
                 if encoding_offset != 0xFFFF:
                     encoding[i] = encoding_offset
-            except UnicodeDecodeError:
-                # character is not supported in selected encoding
-                pass
 
         return encoding

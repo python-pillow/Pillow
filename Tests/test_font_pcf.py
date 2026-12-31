@@ -64,6 +64,24 @@ def test_less_than_256_characters() -> None:
     assert len([_f for _f in font.glyph if _f]) == 127
 
 
+def test_first_character_not_zero() -> None:
+    with open(fontname, "rb") as test_file:
+        data = bytearray(test_file.read())
+    expected = PcfFontFile.PcfFontFile(BytesIO(data))
+
+    # Start the encoding table at character 32 instead of 0
+    for entry in range(8, 8 + _binary.i32le(data, 4) * 16, 16):
+        if _binary.i32le(data, entry) == PcfFontFile.PCF_BDF_ENCODINGS:
+            offset = _binary.i32le(data, entry + 12)
+    assert data[offset + 4 : offset + 8] == b"\x00\x00\x00\xff"
+    data[offset + 5] = 32
+    indices = offset + 14
+    data[indices : indices + 224 * 2] = data[indices + 32 * 2 : indices + 256 * 2]
+
+    font = PcfFontFile.PcfFontFile(BytesIO(data))
+    assert font.glyph == [None] * 32 + expected.glyph[32:]
+
+
 def test_invalid_file() -> None:
     with open("Tests/images/flower.jpg", "rb") as fp:
         with pytest.raises(SyntaxError):
