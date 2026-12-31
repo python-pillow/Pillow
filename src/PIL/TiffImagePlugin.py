@@ -621,7 +621,7 @@ class ImageFileDirectory_v2(_IFDv2Base):
         self.reset()
         self._frame: tuple[int, bool] = 0, True
         self._frame_tags: dict[tuple[int, int], tuple[int, int]] = {}
-        self._frame_overlapping_tags: dict[int, set[int]] = {0: set()}
+        self._overlapping_offsets: set[int] = set()
         self.next = (
             self._unpack("Q", ifh[8:])[0]
             if self._bigtiff
@@ -676,22 +676,17 @@ class ImageFileDirectory_v2(_IFDv2Base):
         if not update_overlaps:
             return
 
-        self._frame_overlapping_tags = {
-            frame_number: set() for frame_number in range(frame + 1)
-        }
         prev = None
-        for (frame, tag), (offset, size) in sorted(
-            self._frame_tags.items(), key=lambda item: item[1]
-        ):
+        for offset, size in sorted(self._frame_tags.values(), key=lambda item: item[1]):
             if prev is not None:
-                prev_tag, prev_offset, prev_size = prev
+                prev_offset, prev_size = prev
                 # Data no larger than the IFD entry pointing to it can safely be shared
                 if (
                     prev_size > (20 if self._bigtiff else 12)
                     and offset - prev_offset < prev_size
                 ):
-                    self._frame_overlapping_tags[frame].add(prev_tag)
-            prev = tag, offset, size
+                    self._overlapping_offsets |= {offset, prev_offset}
+            prev = offset, size
 
     def _get_tag_data(self, tag: int) -> bytes:
         if offset_size := self._tag_offsets.get(tag):
@@ -706,7 +701,7 @@ class ImageFileDirectory_v2(_IFDv2Base):
             if offset + size > fp_length:
                 warnings.warn(f"Tag data larger than file. Skipping tag {tag}")
                 return b""
-            if tag in self._frame_overlapping_tags[self._frame[0]]:
+            if offset in self._overlapping_offsets:
                 warnings.warn(f"Overlapping tag data. Skipping tag {tag}")
                 return b""
             fp.seek(offset)
