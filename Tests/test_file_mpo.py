@@ -428,6 +428,26 @@ def test_save_all() -> None:
     assert "mp" not in jpg.info
 
 
+def test_save_all_multiframe_source() -> None:
+    first = Image.new("RGB", (8, 8), "red")
+    second = Image.new("RGB", first.size, "green")
+    appended = Image.new("RGB", first.size, "blue")
+    with roundtrip(first, save_all=True, append_images=[second]) as source:
+        source.encoderinfo = {"xmp": b"Source"}
+        with roundtrip(
+            source, save_all=True, append_images=[appended], xmp=b"Default", quality=95
+        ) as out:
+            assert isinstance(out, MpoImagePlugin.MpoImageFile)
+            assert out.n_frames == 3
+            tables = out.quantization
+            for i, xmp in enumerate((b"Source", b"Source", b"Default")):
+                out.seek(i)
+                assert ("mp" in out.info) == (i == 0)
+                assert out.info["xmp"] == xmp
+                assert out.quantization == tables
+        assert source.encoderinfo == {"xmp": b"Source"}
+
+
 def test_save_all_at_offset() -> None:
     # Test with a prefix longer than mpf_offset
     prefix = b"prefix" * 5

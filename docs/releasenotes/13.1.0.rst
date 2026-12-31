@@ -97,6 +97,13 @@ Two new image processing operations are available in ImageOps.
 Other changes
 =============
 
+Saving multi-frame images as MPO
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When saving a multi-frame image as MPO, Pillow now writes the MP index only
+in the first frame. Appended images also inherit the requested JPEG settings,
+such as ``quality`` and ``xmp``, unless they specify their own.
+
 Ghostscript search on Windows
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
