@@ -428,6 +428,19 @@ def test_save_all() -> None:
     assert "mp" not in jpg.info
 
 
+def test_save_all_at_offset() -> None:
+    # Test with a prefix longer than mpf_offset
+    prefix = b"prefix" * 5
+    out = BytesIO()
+    out.write(prefix)
+
+    im = Image.new("L", (1, 1))
+    im.save(out, "MPO", save_all=True, append_images=[Image.new("L", (1, 1), 255)])
+
+    assert out.getvalue().startswith(prefix)
+    assert out.tell() == len(out.getvalue())
+
+
 def test_save_all_cmyk() -> None:
     first = Image.new("CMYK", (1, 1))
     second = Image.new("CMYK", (1, 1), (255, 255, 255, 255))
