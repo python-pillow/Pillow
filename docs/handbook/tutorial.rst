@@ -64,6 +64,10 @@ To save a file, use the :py:meth:`~PIL.Image.Image.save` method of the
 important. Unless you specify the format, the library uses the filename
 extension to discover which file storage format to use.
 
+JPEG does not support palette images or transparency. The next two examples
+convert ``P``, ``RGBA`` and ``LA`` images to ``RGB`` before saving. This discards
+any transparency.
+
 Convert files to JPEG
 ^^^^^^^^^^^^^^^^^^^^^
 
@@ -78,6 +82,8 @@ Convert files to JPEG
         if infile != outfile:
             try:
                 with Image.open(infile) as im:
+                    if im.mode in ("P", "RGBA", "LA"):
+                        im = im.convert("RGB")
                     im.save(outfile)
             except OSError:
                 print("cannot convert", infile)
@@ -105,6 +111,8 @@ Create JPEG thumbnails
             try:
                 with Image.open(infile) as im:
                     im.thumbnail(size)
+                    if im.mode in ("P", "RGBA", "LA"):
+                        im = im.convert("RGB")
                     im.save(outfile, "JPEG")
             except OSError:
                 print("cannot create thumbnail for", infile)
