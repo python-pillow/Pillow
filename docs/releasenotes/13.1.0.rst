@@ -97,6 +97,15 @@ Two new image processing operations are available in ImageOps.
 Other changes
 =============
 
+Separate APNG default images
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+A separate APNG default image is no longer used as the animation's initial canvas.
+Previously, transparent or partial first animation frames could retain pixels from
+the default image, and a first animation frame with
+:py:data:`~PIL.PngImagePlugin.Disposal.OP_PREVIOUS` disposal could restore those pixels
+in subsequent frames.
+
 Ghostscript search on Windows
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
