@@ -693,14 +693,20 @@ def _write_multiple_frames(
                 # delta frame
                 delta, bbox = _getbbox(previous_im, im_frame)
                 if not bbox:
-                    # This frame is identical to the previous frame
-                    if encoderinfo.get("duration"):
-                        previous_frame.encoderinfo["duration"] = (
-                            previous_frame.encoderinfo.get("duration", 0)
-                            + encoderinfo["duration"]
-                        )
-                    continue
-                if previous_frame.encoderinfo.get("disposal") == 2:
+                    # Identical frames can only be merged if their disposal
+                    # methods also match. Otherwise a later frame may depend
+                    # on the disposal method of this frame.
+                    if previous_frame.encoderinfo.get("disposal", 0) == encoderinfo.get(
+                        "disposal", 0
+                    ):
+                        if encoderinfo.get("duration"):
+                            previous_frame.encoderinfo["duration"] = (
+                                previous_frame.encoderinfo.get("duration", 0)
+                                + encoderinfo["duration"]
+                            )
+                        continue
+                    bbox = (0, 0, *im_frame.size)
+                elif previous_frame.encoderinfo.get("disposal") == 2:
                     # To appear correctly in viewers using a convention,
                     # only consider transparency, and not background color
                     color = im.encoderinfo.get(
