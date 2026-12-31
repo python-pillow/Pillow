@@ -4216,7 +4216,9 @@ class Exif(_ExifBase):
         else:
             from . import TiffImagePlugin
 
+            assert self._info is not None
             info = TiffImagePlugin.ImageFileDirectory_v2(self.head, group=group)
+            info._share(self._info)
             info.load(self.fp)
             return info
 
@@ -4291,8 +4293,7 @@ class Exif(_ExifBase):
         self.load_from_fp(fp, tag_v2._offset)
 
         assert self._info is not None
-        self._info._frame = tag_v2._frame
-        self._info._frame_tag_offsets = tag_v2._frame_tag_offsets
+        self._info._copy(tag_v2)
 
     def _get_merged_dict(self) -> dict[int, Any]:
         merged_dict = dict(self)
@@ -4462,7 +4463,7 @@ class Exif(_ExifBase):
         for tag in (ExifTags.IFD.Exif, ExifTags.IFD.GPSInfo):
             if tag in self:
                 self._hidden_data[tag] = self[tag]
-                del self[tag]
+                del self._data[tag]
 
     def __str__(self) -> str:
         if self._info is not None:
