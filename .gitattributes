@@ -1,3 +1,4 @@
 *.eps binary
 *.ppm binary
 *.container binary
+*.patch text eol=lf

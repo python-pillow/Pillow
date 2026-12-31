@@ -131,6 +131,14 @@ def test_composite() -> None:
             assert im != im_composite
 
 
+def test_seek_grayscale() -> None:
+    with Image.open("Tests/images/grayscale.psd") as im:
+        im.seek(1)
+        assert im.mode == "L"
+
+        im.load()
+
+
 def test_seek_mode_change() -> None:
     with Image.open(test_file) as im:
         im.load()
@@ -268,7 +276,7 @@ def test_layer_crashes(test_file: str) -> None:
 def test_bounds_crash(test_file: str) -> None:
     with Image.open(test_file) as im:
         assert isinstance(im, PsdImagePlugin.PsdImageFile)
-        im.seek(im.n_frames - 1)
+        im.seek(2)
 
         with pytest.raises(ValueError):
             im.load()
@@ -277,6 +285,5 @@ def test_bounds_crash(test_file: str) -> None:
 def test_bounds_crash_overflow() -> None:
     with Image.open("Tests/images/psd-oob-write-overflow.psd") as im:
         assert isinstance(im, PsdImagePlugin.PsdImageFile)
-        im.load()
         with pytest.raises(ValueError, match="negative tile size"):
-            im.seek(im.n_frames - 1)
+            im.seek(1)

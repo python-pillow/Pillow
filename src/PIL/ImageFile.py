@@ -283,7 +283,9 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
                 from . import TiffImagePlugin
 
                 if isinstance(im, TiffImagePlugin.TiffImageFile):
+                    assert exif._info is not None
                     im._frame_pos = {ifd_offset: None}
+                    im.tag_v2._share(exif._info)
                     im._seek_to(0)
                 im.load()
                 child_images.append(im)
@@ -822,7 +824,7 @@ def _encode_tile(
             encoder.cleanup()
 
 
-def _safe_read(fp: IO[bytes], size: int) -> bytes:
+def _safe_read(fp: IO[bytes], size: int, size_on_error: bool = False) -> bytes:
     """
     Reads large blocks in a safe way.  Unlike fp.read(n), this function
     doesn't trust the user.  If the requested size is larger than
@@ -841,6 +843,8 @@ def _safe_read(fp: IO[bytes], size: int) -> bytes:
         data = fp.read(size)
         if len(data) < size:
             msg = "Truncated File Read"
+            if size_on_error:
+                msg += f". Expecting to read {size} bytes but only got {len(data)}. "
             raise OSError(msg)
         return data
     blocks: list[bytes] = []
@@ -851,8 +855,11 @@ def _safe_read(fp: IO[bytes], size: int) -> bytes:
             break
         blocks.append(block)
         remaining_size -= len(block)
-    if sum(len(block) for block in blocks) < size:
+    read_length = sum(len(block) for block in blocks)
+    if read_length < size:
         msg = "Truncated File Read"
+        if size_on_error:
+            msg += f". Expecting to read {size} bytes but only got {read_length}. "
         raise OSError(msg)
     return b"".join(blocks)
 
