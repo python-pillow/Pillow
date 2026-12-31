@@ -4496,20 +4496,24 @@ class Exif(_ExifBase):
     def __contains__(self, tag: object) -> bool:
         return tag in self._data or (self._info is not None and tag in self._info)
 
+    def _clear_ifd_cache(self, tag: int) -> None:
+        self._ifds.pop(tag, None)
+        if tag == ExifTags.IFD.Exif:
+            self._ifds.pop(ExifTags.IFD.Interop, None)
+            self._ifds.pop(ExifTags.IFD.MakerNote, None)
+
     def __setitem__(self, tag: int, value: Any) -> None:
         if self._info is not None and tag in self._info:
             del self._info[tag]
         self._data[tag] = value
-        if tag in self._ifds:
-            del self._ifds[tag]
+        self._clear_ifd_cache(tag)
 
     def __delitem__(self, tag: int) -> None:
         if self._info is not None and tag in self._info:
             del self._info[tag]
         else:
             del self._data[tag]
-            if tag in self._ifds:
-                del self._ifds[tag]
+        self._clear_ifd_cache(tag)
 
     def __iter__(self) -> Iterator[int]:
         keys = set(self._data)

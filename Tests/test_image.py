@@ -1004,6 +1004,18 @@ class TestImage:
         assert reloaded_exif.get_ifd(ExifTags.IFD.GPSInfo) == {1: "N"}
         assert reloaded_exif.get_ifd(ExifTags.IFD.Interop) == {1: "R98"}
 
+        # Replacing or deleting Exif IFD also invalidates cached child IFDs
+        exif[ExifTags.IFD.Exif] = {
+            ExifTags.IFD.Interop: {1: "R03"},
+            ExifTags.IFD.MakerNote: {1: "M1"},
+        }
+        assert exif.get_ifd(ExifTags.IFD.Interop) == {1: "R03"}
+        assert exif.get_ifd(ExifTags.IFD.MakerNote) == {1: "M1"}
+
+        del exif[ExifTags.IFD.Exif]
+        assert exif.get_ifd(ExifTags.IFD.Interop) == {}
+        assert exif.get_ifd(ExifTags.IFD.MakerNote) == {}
+
     @pytest.mark.parametrize("tag", (ExifTags.IFD.Interop, ExifTags.IFD.MakerNote))
     def test_get_ifd_missing_from_exif_ifd(self, tag: int) -> None:
         # Without an Exif IFD
