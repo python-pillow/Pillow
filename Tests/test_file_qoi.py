@@ -83,6 +83,15 @@ def test_op_run_updates_index(mode: str, run_length: int) -> None:
         assert im.get_flattened_data() == expected
 
 
+def test_op_luma_wraparound() -> None:
+    header = b"qoif" + struct.pack(">IIBB", 2, 1, 4, 0)
+    first = bytes((255, 2, 254, 9, 73))  # QOI_OP_RGBA
+    # QOI_OP_LUMA with dg = 4, dr - dg = -8 and db - dg = 7
+    data = header + first + b"\xa4\x0f" + b"\x00" * 7 + b"\x01"
+    with Image.open(BytesIO(data), formats=["QOI"]) as im:
+        assert im.getpixel((1, 0)) == (254, 2, 20, 73)
+
+
 def test_save(tmp_path: Path) -> None:
     f = tmp_path / "temp.qoi"
 

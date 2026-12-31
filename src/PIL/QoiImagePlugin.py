@@ -104,13 +104,15 @@ class QoiDecoder(ImageFile.PyDecoder):
                     diff_red = ((second_byte & 0b11110000) >> 4) - 8
                     diff_blue = (second_byte & 0b00001111) - 8
 
+                    r, g, b, a = self._previous_pixel
                     value = bytearray(
-                        tuple(
-                            (self._previous_pixel[i] + diff_green + diff) % 256
-                            for i, diff in enumerate((diff_red, 0, diff_blue))
+                        (
+                            (r + diff_green + diff_red) % 256,
+                            (g + diff_green) % 256,
+                            (b + diff_green + diff_blue) % 256,
+                            a,
                         )
                     )
-                    value += self._previous_pixel[3:]
                 elif op == 3 and self._previous_pixel:  # QOI_OP_RUN
                     run_length = (byte & 0b00111111) + 1
                     value = self._previous_pixel
