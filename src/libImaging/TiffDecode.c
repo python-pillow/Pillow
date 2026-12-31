@@ -635,10 +635,11 @@ ImagingLibTiffDecode(
         goto decode_err;
     }
 
-    if (TIFFIsTiled(tiff) &&
-        (clientstate->expected_tile_width || clientstate->expected_tile_length)) {
-        uint32_t tile_width;
-        uint32_t tile_length;
+    if (TIFFIsTiled(tiff)) {
+        // If Python did not read both tile dimensions, the expected values are zero,
+        // and libtiff may have filled in a missing dimension, so the image is rejected
+        uint32_t tile_width = 0;
+        uint32_t tile_length = 0;
         TIFFGetField(tiff, TIFFTAG_TILEWIDTH, &tile_width);
         TIFFGetField(tiff, TIFFTAG_TILELENGTH, &tile_length);
         if (tile_width != clientstate->expected_tile_width ||

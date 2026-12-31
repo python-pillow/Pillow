@@ -343,6 +343,16 @@ def test_expand_palette_transparency_bytes(alpha: int) -> None:
     assert expanded.getpixel((1, 1)) == (0, 0, 0, 64)
 
 
+def test_expand_palette_no_unused_opaque_index() -> None:
+    im = Image.new("P", (1, 1), 0)
+    im.putpalette([i for i in range(256) for _ in range(3)])
+    # Index 0 is in use, and every unused index would make the border translucent.
+    im.info["transparency"] = bytes([255] + [128] * 255)
+
+    with pytest.raises(ValueError, match="cannot allocate more than 256 colors"):
+        ImageOps.expand(im, 1, fill="red")
+
+
 def test_info() -> None:
     im = Image.new("P", (1, 1))
     im.info["transparency"] = 0

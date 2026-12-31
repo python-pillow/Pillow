@@ -281,7 +281,9 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
                 from . import TiffImagePlugin
 
                 if isinstance(im, TiffImagePlugin.TiffImageFile):
+                    assert exif._info is not None
                     im._frame_pos = {ifd_offset: None}
+                    im.tag_v2._share(exif._info)
                     im._seek_to(0)
                 im.load()
                 child_images.append(im)
