@@ -1495,6 +1495,23 @@ def test_stroke_float() -> None:
 
 
 @skip_unless_feature("freetype2")
+@pytest.mark.parametrize("mode", ("P", "I", "F"))
+def test_stroke_not_antialiased(mode: str) -> None:
+    # Arrange
+    im = Image.new(mode, (60, 40))
+    draw = ImageDraw.Draw(im)
+    font = ImageFont.truetype("Tests/fonts/FreeMono.ttf", 20)
+
+    # Act
+    draw.text((5, 5), "Hi", 100, font, stroke_width=2)
+
+    # Assert
+    colors = im.getcolors()
+    assert colors is not None
+    assert {color for _, color in colors} == {0, 100}
+
+
+@skip_unless_feature("freetype2")
 def test_stroke_descender() -> None:
     # Arrange
     im = Image.new("RGB", (120, 130))

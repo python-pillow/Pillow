@@ -399,3 +399,10 @@ When opening a QOI image with an sRGB colorspace, ``colorspace`` is now set to
 ``"sRGB"`` in :py:attr:`~PIL.Image.Image.info`. When saving a QOI image without
 specifying a colorspace, the colorspace of the original QOI image will now be
 preserved, instead of always being written as all channels being linear.
+
+Stroked text without anti-aliasing
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Text is not anti-aliased when drawn on P, I and F images, but text with a
+``stroke_width`` was. For P images, this meant that the edges used unrelated colors
+from the palette. The stroke is now drawn without anti-aliasing as well.
