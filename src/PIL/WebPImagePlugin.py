@@ -296,6 +296,9 @@ def _save_all(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
 
                 # Update timestamp and frame index
                 if isinstance(duration, (list, tuple)):
+                    if frame_idx >= len(duration):
+                        msg = "duration list must contain a value for each frame"
+                        raise ValueError(msg)
                     timestamp += duration[frame_idx]
                 elif duration is not None:
                     timestamp += duration
