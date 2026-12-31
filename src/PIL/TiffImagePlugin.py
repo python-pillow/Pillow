@@ -620,7 +620,7 @@ class ImageFileDirectory_v2(_IFDv2Base):
         self.tagtype: dict[int, int] = {}
         """ Dictionary of tag types """
         self.reset()
-        self._frame: tuple[int, bool] = 0, True
+        self._frame: int | None = 0
         self._offset_id = ImageFileDirectory_v2.__offset_id
         ImageFileDirectory_v2.__offset_id += 1
         self._shared_offsets: dict[tuple[int, int, int], tuple[int, int]] = {}
@@ -686,11 +686,10 @@ class ImageFileDirectory_v2(_IFDv2Base):
         return len(set(self._tagdata) | set(self._tag_offsets) | set(self._tags_v2))
 
     def _process_offsets(self) -> None:
-        frame, update_overlaps = self._frame
-        for tag, offset_size in self._tag_offsets.items():
-            self._shared_offsets[self._offset_id, frame, tag] = offset_size
-        if not update_overlaps:
+        if self._frame is None:
             return
+        for tag, offset_size in self._tag_offsets.items():
+            self._shared_offsets[self._offset_id, self._frame, tag] = offset_size
 
         prev = None
         for offset, size in sorted(self._shared_offsets.values()):
@@ -956,30 +955,32 @@ class ImageFileDirectory_v2(_IFDv2Base):
             for frac in values
         )
 
-    def _ensure_read(self, fp: IO[bytes], size: int) -> bytes:
+    def _ensure_read(self, fp: IO[bytes], size: int) -> bytes | None:
         ret = fp.read(size)
         if len(ret) != size:
-            msg = (
+            warnings.warn(
                 "Corrupt EXIF data.  "
                 f"Expecting to read {size} bytes but only got {len(ret)}. "
             )
-            raise OSError(msg)
+            return None
         return ret
 
     def load(self, fp: IO[bytes]) -> None:
-        self.reset()
-        self._offset = fp.tell()
-        try:
-            tag_count = (
-                self._unpack("Q", self._ensure_read(fp, 8))
-                if self._bigtiff
-                else self._unpack("H", self._ensure_read(fp, 2))
-            )[0]
+        if self._frame is not None:
+            self.reset()
+            self._offset = fp.tell()
+        tag_count_read = self._ensure_read(fp, 8 if self._bigtiff else 2)
+        if tag_count_read is None:
+            return
+        tag_count = self._unpack("Q" if self._bigtiff else "H", tag_count_read)[0]
+        tag_length = 20 if self._bigtiff else 12
+        if self._frame is not None:
+            tag_read = self._ensure_read(fp, tag_count * tag_length)
+            if tag_read is None:
+                return
             seen_tags = set()
-            tag_length = 20 if self._bigtiff else 12
-            total_tag_data = self._ensure_read(fp, tag_count * tag_length)
             for i in range(tag_count):
-                tag_data = total_tag_data[i * tag_length : (i + 1) * tag_length]
+                tag_data = tag_read[i * tag_length : (i + 1) * tag_length]
                 tag, typ, count, data = self._unpack(
                     "HHQ8s" if self._bigtiff else "HHL4s", tag_data
                 )
@@ -1036,16 +1037,13 @@ class ImageFileDirectory_v2(_IFDv2Base):
                 # msg += f"<table: {size} bytes>" if size > 32 else repr(data)
 
                 # logger.debug(msg)
-
-            (self.next,) = (
-                self._unpack("Q", self._ensure_read(fp, 8))
-                if self._bigtiff
-                else self._unpack("L", self._ensure_read(fp, 4))
-            )
-        except OSError as msg:
-            warnings.warn(str(msg))
-        finally:
             self._process_offsets()
+        else:
+            fp.seek(tag_count * tag_length, os.SEEK_CUR)
+        next_length = 8 if self._bigtiff else 4
+        next_read = self._ensure_read(fp, next_length)
+        if next_read is not None:
+            self.next = self._unpack("Q" if self._bigtiff else "L", next_read)[0]
 
     def _get_ifh(self) -> bytes:
         ifh = self._prefix + self._pack("H", 43 if self._bigtiff else 42)
@@ -1365,7 +1363,7 @@ class TiffImageFile(ImageFile.SeekableImageFile):
             self.fp.seek(self.__next)
             self._frame_pos[self.__next] = None
             new_frame = len(self._frame_pos) - 1
-            self.tag_v2._frame = new_frame, False
+            self.tag_v2._frame = None
             logger.debug("Loading tags, location: %s", self.fp.tell())
             self.tag_v2.load(self.fp)
             if self.tag_v2.next in self._frame_pos:
@@ -1382,7 +1380,7 @@ class TiffImageFile(ImageFile.SeekableImageFile):
         if not update_image:
             return
         self.fp.seek(tuple(self._frame_pos.keys())[frame])
-        self.tag_v2._frame = frame, True
+        self.tag_v2._frame = frame
         self.tag_v2.load(self.fp)
         if XMP in self.tag_v2:
             xmp = self.tag_v2[XMP]
