@@ -262,6 +262,43 @@ def test_apng_blend_transparency() -> None:
         assert im.getpixel((0, 0)) == (255, 0, 0)
 
 
+@pytest.mark.parametrize(
+    "mode, background, transparent, foreground",
+    (("1", 0, 255, 0), ("L", 10, 200, 100), ("I;16", 10, 200, 40000)),
+)
+def test_apng_blend_grayscale(
+    mode: str, background: int, transparent: int, foreground: int, tmp_path: Path
+) -> None:
+    test_file = tmp_path / "temp.png"
+    im = Image.new(mode, (2, 1), background)
+    frame = Image.new(mode, (2, 1), transparent)
+    frame.putpixel((1, 0), foreground)
+
+    # Without transparency
+    im.save(
+        test_file,
+        save_all=True,
+        append_images=[frame],
+        blend=PngImagePlugin.Blend.OP_OVER,
+    )
+    with Image.open(test_file) as reloaded:
+        reloaded.seek(1)
+        assert_image_equal(reloaded, frame)
+
+    # With transparency
+    im.save(
+        test_file,
+        save_all=True,
+        append_images=[frame],
+        blend=PngImagePlugin.Blend.OP_OVER,
+        transparency=1 if mode == "1" else transparent,
+    )
+    with Image.open(test_file) as reloaded:
+        reloaded.seek(1)
+        assert reloaded.getpixel((0, 0)) == background
+        assert reloaded.getpixel((1, 0)) == foreground
+
+
 def test_apng_chunk_order() -> None:
     with Image.open("Tests/images/apng/fctl_actl.png") as im:
         assert isinstance(im, PngImagePlugin.PngImageFile)
