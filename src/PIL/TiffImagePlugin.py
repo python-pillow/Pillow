@@ -976,11 +976,12 @@ class ImageFileDirectory_v2(_IFDv2Base):
                 else self._unpack("H", self._ensure_read(fp, 2))
             )[0]
             seen_tags = set()
+            tag_length = 20 if self._bigtiff else 12
+            total_tag_data = self._ensure_read(fp, tag_count * tag_length)
             for i in range(tag_count):
-                tag, typ, count, data = (
-                    self._unpack("HHQ8s", self._ensure_read(fp, 20))
-                    if self._bigtiff
-                    else self._unpack("HHL4s", self._ensure_read(fp, 12))
+                tag_data = total_tag_data[i * tag_length : (i + 1) * tag_length]
+                tag, typ, count, data = self._unpack(
+                    "HHQ8s" if self._bigtiff else "HHL4s", tag_data
                 )
                 if tag in seen_tags:
                     # Ignore duplicate tags, like libtiff

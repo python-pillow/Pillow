@@ -533,7 +533,7 @@ def test_duplicate_of_skipped_tag(typ: int, count: int) -> None:
 def test_tag_offset() -> None:
     ifd = TiffImagePlugin.ImageFileDirectory_v2(b"II\x2b\x00" + b"\x00" * 12)
 
-    tag_count = struct.pack("Q", 1)
+    tag_count = struct.pack("<Q", 1)
     tag = struct.pack("<HHQQ", 0, 1, 9, 2**63)
     next_offset = struct.pack("Q", 0)
 
