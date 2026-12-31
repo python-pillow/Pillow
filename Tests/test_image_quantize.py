@@ -25,6 +25,42 @@ def test_sanity() -> None:
     assert_image_similar(converted.convert("RGB"), image, 60)
 
 
+@pytest.mark.parametrize("mode", ("RGB", "RGBA"))
+def test_octree_quantize_fewer_colors_than_buckets(mode: str) -> None:
+    # Three colors, each in a different bucket of the coarse color cube
+    im = Image.new("RGB", (6, 1))
+    colors = [(0, 0, 0)] * 3 + [(255, 255, 255)] * 2 + [(255, 255, 160)]
+    for x, color in enumerate(colors):
+        im.putpixel((x, 0), color)
+
+    converted = im.convert(mode).quantize(2, Image.Quantize.FASTOCTREE)
+    converted = converted.convert("RGB")
+
+    # The least common color is given the nearest palette color,
+    # not the most common color
+    assert converted.getpixel((0, 0)) == (0, 0, 0)
+    assert converted.getpixel((3, 0)) == (255, 255, 255)
+    assert converted.getpixel((5, 0)) == (255, 255, 255)
+
+
+def test_octree_quantize_fewer_alpha_values_than_buckets() -> None:
+    alpha = [16] * 4 + [192] * 3 + [96, 120]
+    im = Image.new("RGBA", (9, 1))
+    im.putalpha(Image.frombytes("L", im.size, bytes(alpha)))
+
+    converted = im.quantize(2, Image.Quantize.FASTOCTREE).convert("RGBA")
+
+    # The average of 96 and 120 is nearer to 192 than to 16
+    assert converted.getchannel("A").tobytes() == bytes([16] * 4 + [192] * 5)
+
+
+def test_octree_quantize_single_color() -> None:
+    # The sum of these pixel values is not exact as a 32-bit float
+    im = Image.new("RGB", (755, 755), (255, 255, 255))
+    converted = im.quantize(4, Image.Quantize.FASTOCTREE)
+    assert converted.convert("RGB").getpixel((0, 0)) == (255, 255, 255)
+
+
 @skip_unless_feature("libimagequant")
 def test_libimagequant_quantize() -> None:
     image = hopper()

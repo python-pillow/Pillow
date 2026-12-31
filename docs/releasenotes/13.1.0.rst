@@ -267,6 +267,18 @@ Coordinates ending in .5 were rounded to the nearest even integer, so a box of t
 size could give an image one pixel larger or smaller depending on where it was. They
 are now always rounded up.
 
+Fast octree quantization to a few colors
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When :py:meth:`~PIL.Image.Image.quantize` was used with
+:py:data:`~PIL.Image.Quantize.FASTOCTREE` and fewer colors than the image has coarse
+color regions (up to 64 for RGB images), every pixel of a region that did not get a
+palette entry was given the first palette entry, the color of the most used region.
+Such a region is now given the palette color nearest to its average color.
+
+The average colors are now also calculated exactly. Previously, they could be one level
+off, so that a white image could become (254, 254, 254).
+
 Reducing by large factors
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 
