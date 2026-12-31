@@ -1241,29 +1241,27 @@ _filter_impl(ImagingObject *self, PyObject *args) {
     static const char *wrong_length = "bad kernel size";
 
     PyObject *imOut;
-    FLOAT32 *kerneldata;
+    double *kerneldata;
 
-    int xsize, ysize, i;
-    float divisor, offset;
+    int xsize, ysize;
+    double divisor, offset;
     PyObject *kernel = NULL;
     if (!PyArg_ParseTuple(
-            args, "(ii)ffO", &xsize, &ysize, &divisor, &offset, &kernel
+            args, "(ii)ddO", &xsize, &ysize, &divisor, &offset, &kernel
         )) {
         return NULL;
     }
 
     /* get user-defined kernel */
     Py_ssize_t kernelsize = (Py_ssize_t)xsize * (Py_ssize_t)ysize;
-    kerneldata = getlist(kernel, kernelsize, wrong_length, TYPE_FLOAT32);
+    kerneldata = getlist(kernel, kernelsize, wrong_length, TYPE_DOUBLE);
     if (!kerneldata) {
         return NULL;
     }
 
-    for (i = 0; i < kernelsize; ++i) {
-        kerneldata[i] /= divisor;
-    }
-
-    imOut = PyImagingNew(ImagingFilter(self->image, xsize, ysize, kerneldata, offset));
+    imOut = PyImagingNew(
+        ImagingFilterWithScale(self->image, xsize, ysize, kerneldata, divisor, offset)
+    );
 
     free(kerneldata);
 

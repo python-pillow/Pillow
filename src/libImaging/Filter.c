@@ -25,10 +25,8 @@
  */
 
 #include "Imaging.h"
+#include <math.h>
 #include <stdint.h>
-
-#define INT32_MAX_F 2147483647.0F
-#define INT32_MIN_F -2147483648.0F
 
 static inline UINT8
 clip8(float in) {
@@ -47,13 +45,9 @@ clip16(float in) {
 }
 
 static inline INT32
-clip32(float in) {
-    // I mode is signed, so whole INT32 range can be used.
-    in = in < INT32_MIN_F ? INT32_MIN : in;
-
-    // Must explicitly return INT32_MAX for the high bound
-    // to avoid incorrect overflow to INT_MIN.
-    return in >= INT32_MAX_F ? INT32_MAX : (INT32)round(in);
+clip32(double in) {
+    // I mode is signed, so the whole INT32 range can be used.
+    return (INT32)round(fmin(INT32_MAX, fmax(INT32_MIN, in)));
 }
 
 Imaging
@@ -149,17 +143,47 @@ kernel_i16(int size, UINT8 *in0, int x, const float *kernel, int bigendian) {
     return result;
 }
 
+// Sum equally weighted pixels before multiplying. For signed 32-bit pixels
+// and at most 25 integer weights of this size, the sum is exact in a double.
+static int
+has_uniform_rings(const double *weights, int size) {
+    for (int y = 0; y < size; y++) {
+        for (int x = 0; x < size; x++) {
+            int ring = MIN(MIN(x, size - 1 - x), MIN(y, size - 1 - y));
+            double w = weights[y * size + x];
+            if (w != weights[ring * (size + 1)] || fabs(w) > UINT16_MAX ||
+                w != floor(w)) {
+                return 0;
+            }
+        }
+    }
+    return 1;
+}
+
+static inline int64_t
+ring3(const INT32 *top, const INT32 *middle, const INT32 *bottom, int x) {
+    return (int64_t)top[x - 1] + top[x] + top[x + 1] + middle[x - 1] + middle[x + 1] +
+           bottom[x - 1] + bottom[x] + bottom[x + 1];
+}
+
 /**
  * Convolve `im` with a 3x3 kernel, writing the result to imOut.
  *
  * Contract: imOut and im *MUST* be distinct images.
  */
 static void
-ImagingFilter3x3(Imaging imOut, Imaging im, const float *kernel, float offset) {
-#define KERNEL1x3(in0, x, kernel, d)                                     \
-    ((float)(in0[x - d]) * (kernel)[0] + (float)(in0[x]) * (kernel)[1] + \
-     (float)(in0[x + d]) * (kernel)[2])
+ImagingFilter3x3(
+    Imaging imOut,
+    Imaging im,
+    const float *kernel,
+    const double *weights,
+    double divisor,
+    double bias
+) {
+#define KERNEL1x3(in0, x, kernel, d) \
+    ((in0[x - d]) * (kernel)[0] + (in0[x]) * (kernel)[1] + (in0[x + d]) * (kernel)[2])
 
+    float offset = (float)bias;
     int x = 0, y = 0;
     // restrict safety: assert im and imOut to be separate,
     // so we can safely `restrict` the copy pointers below
@@ -170,6 +194,7 @@ ImagingFilter3x3(Imaging imOut, Imaging im, const float *kernel, float offset) {
     memcpy(imOut->image[0], im->image[0], im->linesize);
     if (im->bands == 1) {
         if (im->type == IMAGING_TYPE_INT32) {
+            int rings = has_uniform_rings(weights, 3);
             for (y = 1; y < ysize - 1; y++) {
                 INT32 *restrict in_1 = (INT32 *)im->image[y - 1];
                 INT32 *restrict in0 = (INT32 *)im->image[y];
@@ -177,12 +202,19 @@ ImagingFilter3x3(Imaging imOut, Imaging im, const float *kernel, float offset) {
                 INT32 *restrict out = (INT32 *)imOut->image[y];
 
                 out[0] = in0[0];
-                for (x = 1; x < xsize - 1; x++) {
-                    float ss = offset;
-                    ss += KERNEL1x3(in1, x, &kernel[0], 1);
-                    ss += KERNEL1x3(in0, x, &kernel[3], 1);
-                    ss += KERNEL1x3(in_1, x, &kernel[6], 1);
-                    out[x] = clip32(ss);
+                if (rings) {
+                    for (x = 1; x < xsize - 1; x++) {
+                        int64_t outer = ring3(in_1, in0, in1, x);
+                        double ss = (double)outer * weights[0] + in0[x] * weights[4];
+                        out[x] = clip32(ss / divisor + bias);
+                    }
+                } else {
+                    for (x = 1; x < xsize - 1; x++) {
+                        double ss = KERNEL1x3(in1, x, &weights[0], 1);
+                        ss += KERNEL1x3(in0, x, &weights[3], 1);
+                        ss += KERNEL1x3(in_1, x, &weights[6], 1);
+                        out[x] = clip32(ss / divisor + bias);
+                    }
                 }
                 out[x] = in0[x];
             }
@@ -308,12 +340,20 @@ ImagingFilter3x3(Imaging imOut, Imaging im, const float *kernel, float offset) {
  * Contract: imOut and im *MUST* be distinct images.
  */
 static void
-ImagingFilter5x5(Imaging imOut, Imaging im, const float *kernel, float offset) {
-#define KERNEL1x5(in0, x, kernel, d)                                             \
-    ((float)(in0[x - d - d]) * (kernel)[0] + (float)(in0[x - d]) * (kernel)[1] + \
-     (float)(in0[x]) * (kernel)[2] + (float)(in0[x + d]) * (kernel)[3] +         \
-     (float)(in0[x + d + d]) * (kernel)[4])
+ImagingFilter5x5(
+    Imaging imOut,
+    Imaging im,
+    const float *kernel,
+    const double *weights,
+    double divisor,
+    double bias
+) {
+#define KERNEL1x5(in0, x, kernel, d)                               \
+    ((in0[x - d - d]) * (kernel)[0] + (in0[x - d]) * (kernel)[1] + \
+     (in0[x]) * (kernel)[2] + (in0[x + d]) * (kernel)[3] +         \
+     (in0[x + d + d]) * (kernel)[4])
 
+    float offset = (float)bias;
     int x = 0, y = 0;
 
     // restrict safety: assert im and imOut to be separate,
@@ -326,6 +366,7 @@ ImagingFilter5x5(Imaging imOut, Imaging im, const float *kernel, float offset) {
     memcpy(imOut->image[1], im->image[1], im->linesize);
     if (im->bands == 1) {
         if (im->type == IMAGING_TYPE_INT32) {
+            int rings = has_uniform_rings(weights, 5);
             for (y = 2; y < ysize - 2; y++) {
                 INT32 *restrict in_2 = (INT32 *)im->image[y - 2];
                 INT32 *restrict in_1 = (INT32 *)im->image[y - 1];
@@ -336,14 +377,27 @@ ImagingFilter5x5(Imaging imOut, Imaging im, const float *kernel, float offset) {
 
                 out[0] = in0[0];
                 out[1] = in0[1];
-                for (x = 2; x < xsize - 2; x++) {
-                    float ss = offset;
-                    ss += KERNEL1x5(in2, x, &kernel[0], 1);
-                    ss += KERNEL1x5(in1, x, &kernel[5], 1);
-                    ss += KERNEL1x5(in0, x, &kernel[10], 1);
-                    ss += KERNEL1x5(in_1, x, &kernel[15], 1);
-                    ss += KERNEL1x5(in_2, x, &kernel[20], 1);
-                    out[x] = clip32(ss);
+                if (rings) {
+                    for (x = 2; x < xsize - 2; x++) {
+                        int64_t outer = (int64_t)in_2[x - 2] + in_2[x - 1] + in_2[x] +
+                                        in_2[x + 1] + in_2[x + 2] + in_1[x - 2] +
+                                        in_1[x + 2] + in0[x - 2] + in0[x + 2] +
+                                        in1[x - 2] + in1[x + 2] + in2[x - 2] +
+                                        in2[x - 1] + in2[x] + in2[x + 1] + in2[x + 2];
+                        int64_t inner = ring3(in_1, in0, in1, x);
+                        double ss = (double)outer * weights[0] +
+                                    (double)inner * weights[6] + in0[x] * weights[12];
+                        out[x] = clip32(ss / divisor + bias);
+                    }
+                } else {
+                    for (x = 2; x < xsize - 2; x++) {
+                        double ss = KERNEL1x5(in2, x, &weights[0], 1);
+                        ss += KERNEL1x5(in1, x, &weights[5], 1);
+                        ss += KERNEL1x5(in0, x, &weights[10], 1);
+                        ss += KERNEL1x5(in_1, x, &weights[15], 1);
+                        ss += KERNEL1x5(in_2, x, &weights[20], 1);
+                        out[x] = clip32(ss / divisor + bias);
+                    }
                 }
                 out[x + 0] = in0[x + 0];
                 out[x + 1] = in0[x + 1];
@@ -501,8 +555,16 @@ ImagingFilter5x5(Imaging imOut, Imaging im, const float *kernel, float offset) {
     memcpy(imOut->image[y + 1], im->image[y + 1], im->linesize);
 }
 
-Imaging
-ImagingFilter(Imaging im, int xsize, int ysize, const FLOAT32 *kernel, FLOAT32 offset) {
+static Imaging
+filter(
+    Imaging im,
+    int xsize,
+    int ysize,
+    const FLOAT32 *scaled,
+    const double *weights,
+    double divisor,
+    double offset
+) {
     Imaging imOut;
     ImagingSectionCookie cookie;
 
@@ -518,6 +580,10 @@ ImagingFilter(Imaging im, int xsize, int ysize, const FLOAT32 *kernel, FLOAT32 o
         return (Imaging)ImagingError_ValueError("bad kernel size");
     }
 
+    if (im->type == IMAGING_TYPE_INT32 && divisor == 0) {
+        return (Imaging)ImagingError_ValueError("kernel scale must be nonzero");
+    }
+
     imOut = ImagingNewDirty(im->mode, im->xsize, im->ysize);
     if (!imOut) {
         return NULL;
@@ -526,14 +592,46 @@ ImagingFilter(Imaging im, int xsize, int ysize, const FLOAT32 *kernel, FLOAT32 o
     ImagingSectionEnter(&cookie);
     MUTEX_LOCK(&im->mutex);
 
+    // The original C interface takes scaled float weights. The Python
+    // interface supplies the original weights and divisor separately.
+    double converted[25];
+    float normalized[25];
+    if (im->type == IMAGING_TYPE_INT32 && !weights) {
+        for (int i = 0; i < xsize * ysize; i++) {
+            converted[i] = scaled[i];
+        }
+        weights = converted;
+    } else if (im->type != IMAGING_TYPE_INT32 && !scaled) {
+        for (int i = 0; i < xsize * ysize; i++) {
+            normalized[i] = (float)weights[i] / (float)divisor;
+        }
+        scaled = normalized;
+    }
     if (xsize == 3) {
         /* 3x3 kernel. */
-        ImagingFilter3x3(imOut, im, kernel, offset);
+        ImagingFilter3x3(imOut, im, scaled, weights, divisor, offset);
     } else {
         /* 5x5 kernel. */
-        ImagingFilter5x5(imOut, im, kernel, offset);
+        ImagingFilter5x5(imOut, im, scaled, weights, divisor, offset);
     }
     MUTEX_UNLOCK(&im->mutex);
     ImagingSectionLeave(&cookie);
     return imOut;
+}
+
+Imaging
+ImagingFilter(Imaging im, int xsize, int ysize, const FLOAT32 *kernel, FLOAT32 offset) {
+    return filter(im, xsize, ysize, kernel, NULL, 1, offset);
+}
+
+Imaging
+ImagingFilterWithScale(
+    Imaging im,
+    int xsize,
+    int ysize,
+    const double *kernel,
+    double divisor,
+    double offset
+) {
+    return filter(im, xsize, ysize, NULL, kernel, divisor, offset);
 }
