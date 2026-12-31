@@ -693,14 +693,17 @@ def _write_multiple_frames(
                 # delta frame
                 delta, bbox = _getbbox(previous_im, im_frame)
                 if not bbox:
-                    # This frame is identical to the previous frame
-                    if encoderinfo.get("duration"):
-                        previous_frame.encoderinfo["duration"] = (
-                            previous_frame.encoderinfo.get("duration", 0)
-                            + encoderinfo["duration"]
-                        )
-                    continue
-                if previous_frame.encoderinfo.get("disposal") == 2:
+                    # Combine identical frames only if their delay fits in 16 bits.
+                    frame_duration = encoderinfo.get("duration")
+                    if not frame_duration:
+                        continue
+                    combined_duration = (
+                        previous_frame.encoderinfo.get("duration", 0) + frame_duration
+                    )
+                    if int(combined_duration / 10) <= 65535:
+                        previous_frame.encoderinfo["duration"] = combined_duration
+                        continue
+                elif previous_frame.encoderinfo.get("disposal") == 2:
                     # To appear correctly in viewers using a convention,
                     # only consider transparency, and not background color
                     color = im.encoderinfo.get(

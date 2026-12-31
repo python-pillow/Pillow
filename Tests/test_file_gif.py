@@ -1037,6 +1037,35 @@ def test_identical_frames_to_single_frame_duration(
         assert reread.info["duration"] == 4500
 
 
+@pytest.mark.parametrize(
+    "second_duration, expected_durations",
+    (
+        (255_350, [655_350]),
+        (255_359, [655_350]),
+        (255_360, [400_000, 255_360]),
+    ),
+    ids=("at-limit", "rounds-down-to-limit", "above-limit"),
+)
+def test_identical_frames_duration_limit(
+    second_duration: int, expected_durations: list[int]
+) -> None:
+    im = Image.new("RGB", (3, 2), "white")
+    out = BytesIO()
+    im.save(
+        out,
+        format="GIF",
+        save_all=True,
+        append_images=[im.copy()],
+        duration=[400_000, second_duration],
+    )
+    with Image.open(out, formats=["GIF"]) as reread:
+        assert [
+            frame.info["duration"] for frame in ImageSequence.Iterator(reread)
+        ] == expected_durations
+        for frame in ImageSequence.Iterator(reread):
+            assert_image_equal(frame.convert("RGB"), im)
+
+
 @pytest.mark.parametrize("disposal", ([2, 2], (2, 2)))
 def test_identical_frames_to_single_frame_disposal(
     disposal: list[int] | tuple[int, ...], tmp_path: Path
