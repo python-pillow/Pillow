@@ -4300,13 +4300,13 @@ class Exif(_ExifBase):
 
         # get EXIF extension
         if ExifTags.IFD.Exif in self:
-            if ifd := self._get_ifd(self[ExifTags.IFD.Exif], ExifTags.IFD.Exif):
-                merged_dict.update(self._fixup_dict(ifd))
+            if ifd := self.get_ifd(ExifTags.IFD.Exif):
+                merged_dict.update(ifd)
 
         # GPS
         if ExifTags.IFD.GPSInfo in self:
-            if ifd := self._get_ifd(self[ExifTags.IFD.GPSInfo], ExifTags.IFD.GPSInfo):
-                merged_dict[ExifTags.IFD.GPSInfo] = self._fixup_dict(ifd)
+            if ifd := self.get_ifd(ExifTags.IFD.GPSInfo):
+                merged_dict[ExifTags.IFD.GPSInfo] = ifd
 
         return merged_dict
 
