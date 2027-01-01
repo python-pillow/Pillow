@@ -370,15 +370,10 @@ def test_exif_div_zero(tmp_path: Path) -> None:
         assert 0 == reloaded.tag_v2[41988].denominator
 
 
-def test_ifd_unsigned_rational(tmp_path: Path) -> None:
+@pytest.mark.parametrize("numerator", (2**32 - 1, 2**32, 10**10))
+def test_ifd_unsigned_rational(numerator: int, tmp_path: Path) -> None:
     im = hopper()
     info = TiffImagePlugin.ImageFileDirectory_v2()
-
-    max_long = 2**32 - 1
-
-    # 4 bytes unsigned long
-    numerator = max_long
-
     info[41493] = TiffImagePlugin.IFDRational(numerator, 1)
 
     out = tmp_path / "temp.tiff"
@@ -386,21 +381,8 @@ def test_ifd_unsigned_rational(tmp_path: Path) -> None:
 
     with Image.open(out) as reloaded:
         assert isinstance(reloaded, TiffImagePlugin.TiffImageFile)
-        assert max_long == reloaded.tag_v2[41493].numerator
-        assert 1 == reloaded.tag_v2[41493].denominator
-
-    # out of bounds of 4 byte unsigned long
-    numerator = max_long + 1
-
-    info[41493] = TiffImagePlugin.IFDRational(numerator, 1)
-
-    out = tmp_path / "temp.tiff"
-    im.save(out, tiffinfo=info, compression="raw")
-
-    with Image.open(out) as reloaded:
-        assert isinstance(reloaded, TiffImagePlugin.TiffImageFile)
-        assert max_long == reloaded.tag_v2[41493].numerator
-        assert 1 == reloaded.tag_v2[41493].denominator
+        assert reloaded.tag_v2[41493].numerator == 2**32 - 1
+        assert reloaded.tag_v2[41493].denominator == 1
 
 
 @pytest.mark.parametrize(
@@ -409,6 +391,8 @@ def test_ifd_unsigned_rational(tmp_path: Path) -> None:
         (2**31 - 1, -(2**31), None),  # pair of 4 byte signed longs
         (-(2**31), 2**31 - 1, None),
         (-(2**31) - 1, 1, (2**31 - 1, -1)),  # out of bounds of 4 byte signed long
+        (10**10, 1, (2**31 - 1, 1)),
+        (-(10**10), 1, (2**31 - 1, -1)),
         (-1, 0, None),  # IFDRational nan
     ),
 )
@@ -419,6 +403,7 @@ def test_ifd_signed_rational(
     info = TiffImagePlugin.ImageFileDirectory_v2()
 
     info[37380] = TiffImagePlugin.IFDRational(numerator, denominator)
+    info.tagtype[37380] = TiffTags.SIGNED_RATIONAL
 
     out = tmp_path / "temp.tiff"
     im.save(out, tiffinfo=info, compression="raw")
