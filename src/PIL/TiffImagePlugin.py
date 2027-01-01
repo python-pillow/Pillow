@@ -1336,13 +1336,26 @@ class TiffImageFile(ImageFile.SeekableImageFile):
 
     @property
     def n_frames(self) -> int:
-        current_n_frames = self._n_frames
-        if current_n_frames is None:
+        if self._n_frames is None:
+            if isinstance(self._fp, DeferredError):
+                raise self._fp.ex
             current = self.tell()
-            self._seek(len(self._frame_pos), False)
-            while self._n_frames is None:
-                self._seek(self.tell() + 1, False)
-            self.seek(current)
+            fp = self.fp
+            position = self._fp.tell()
+            tag_frame = self.tag_v2._frame
+            tag_next = self.tag_v2.next
+            try:
+                while self._n_frames is None:
+                    self._seek(len(self._frame_pos), False)
+            finally:
+                # The directory scan only discovers frame offsets. Restore the
+                # displayed frame without seeking through the image decoder,
+                # which would reload it and discard edits to pixels and tags.
+                self.__frame = current
+                self.tag_v2._frame = tag_frame
+                self.tag_v2.next = tag_next
+                self.fp = fp
+                self._fp.seek(position)
         assert self._n_frames is not None
         return self._n_frames
 
