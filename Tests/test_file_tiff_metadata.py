@@ -487,6 +487,15 @@ def test_too_many_entries() -> None:
         assert ifd[277] == 4
 
 
+def test_too_many_entries_in_group() -> None:
+    ifd = TiffImagePlugin.ImageFileDirectory_v2(group=ExifTags.IFD.GPSInfo)
+
+    #    6: ("GPSAltitude", RATIONAL, 1),
+    with pytest.warns(UserWarning, match="Metadata Warning"):
+        ifd[ExifTags.GPS.GPSAltitude] = (1, 2)
+    assert ifd[ExifTags.GPS.GPSAltitude] == 1
+
+
 def test_photometric_interpretation_multiple_values() -> None:
     ifd = TiffImagePlugin.ImageFileDirectory_v2()
 
