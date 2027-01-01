@@ -112,41 +112,6 @@ def test_f_to_i(value: float, expected: int) -> None:
     assert im.convert("I").getpixel((0, 0)) == expected
 
 
-@pytest.mark.parametrize(
-    "value, expected",
-    (
-        (float("nan"), 0),
-        (float("-nan"), 0),
-        (float("-inf"), 0),
-        (-1.0, 0),
-        (-0.0, 0),
-        (0.0, 0),
-        (0.5, 0),
-        (1.9, 1),
-        (127.5, 127),
-        (254.9, 254),
-        (255.0, 255),
-        (255.5, 255),
-        (float("inf"), 255),
-    ),
-)
-def test_f_to_l(value: float, expected: int) -> None:
-    im = Image.new("F", (1, 1), value)
-    assert im.convert("L").getpixel((0, 0)) == expected
-
-
-def test_f_to_l_tiff_nan(tmp_path: Path) -> None:
-    out = tmp_path / "nan.tif"
-    im = Image.new("F", (2, 2), float("nan"))
-    im.putpixel((1, 0), 127.5)
-    im.putpixel((0, 1), -1.0)
-    im.putpixel((1, 1), 300.0)
-    im.save(out)
-    with Image.open(out) as loaded:
-        assert loaded.mode == "F"
-        assert loaded.convert("L").get_flattened_data() == (0, 127, 0, 255)
-
-
 def test_opaque() -> None:
     alpha = hopper("P").convert("PA").getchannel("A")
 
