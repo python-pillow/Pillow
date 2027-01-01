@@ -46,19 +46,44 @@ gs_binary: str | bool | None = None
 gs_windows_binary = None
 
 
+def _find_windows_binary() -> str | bool:
+    binaries = ("gswin32c", "gswin64c", "gs")
+    if "NoDefaultCurrentDirectoryInExePath" in os.environ and sys.version_info >= (
+        3,
+        12,
+    ):
+        import shutil
+
+        for binary in binaries:
+            if binary_path := shutil.which(binary):
+                return binary_path
+        return False
+
+    # Only search PATH. shutil.which() and Windows itself would also search the
+    # current directory first, which may contain an untrusted executable.
+    exts = [ext for ext in os.getenv("PATHEXT", ".EXE").split(os.pathsep) if ext]
+    path = os.getenv("PATH")
+    if path is None:
+        path = os.defpath
+    dirs = [d.strip('"') for d in path.split(os.pathsep)]
+    for binary in binaries:
+        for directory in dirs:
+            if not os.path.isabs(directory):
+                # Skip relative entries, which are resolved from the current directory
+                continue
+            for ext in exts:
+                binary_path = os.path.join(directory, binary + ext)
+                if os.path.isfile(binary_path):
+                    return binary_path
+    return False
+
+
 def has_ghostscript() -> bool:
     global gs_binary, gs_windows_binary
     if gs_binary is None:
         if sys.platform.startswith("win"):
             if gs_windows_binary is None:
-                import shutil
-
-                for binary in ("gswin32c", "gswin64c", "gs"):
-                    if shutil.which(binary) is not None:
-                        gs_windows_binary = binary
-                        break
-                else:
-                    gs_windows_binary = False
+                gs_windows_binary = _find_windows_binary()
             gs_binary = gs_windows_binary
         else:
             try:

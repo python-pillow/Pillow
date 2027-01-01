@@ -24,6 +24,9 @@ Download and install:
 * `CMake 3.15 or newer <https://cmake.org/download/>`_
   (also available as Visual Studio component C++ CMake tools for Windows)
 
+* `Git <https://git-scm.com/install/>`_
+  (used to apply the patches in the ``patches`` directory to dependency sources)
+
 * `Ninja <https://ninja-build.org/>`_
   (optional, use ``--nmake`` if not available; bundled in Visual Studio CMake component)
 
@@ -35,7 +38,7 @@ Download and install:
 Any version of Visual Studio 2017 or newer should be supported,
 including Visual Studio 2017 Community, or Build Tools for Visual Studio 2019.
 
-Paths to CMake (if standalone) and NASM must be added to the ``PATH`` environment variable.
+Paths to CMake (if standalone), Git and NASM must be added to the ``PATH`` environment variable.
 Visual Studio is found automatically with ``vswhere.exe``.
 
 Build configuration
