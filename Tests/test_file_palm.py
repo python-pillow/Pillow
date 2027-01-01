@@ -44,20 +44,23 @@ def roundtrip(tmp_path: Path, im: Image.Image, **options: Any) -> Image.Image:
 
     outfile = str(tmp_path / "temp.palm")
 
-    im.save(outfile, **options)
+    with pytest.warns(DeprecationWarning, match="PALM image format"):
+        im.save(outfile, **options)
     return open_with_magick(magick, tmp_path, outfile)
 
 
-def test_monochrome(tmp_path: Path) -> None:
-    helper_save_as_palm(tmp_path, "1")
+@pytest.mark.parametrize("mode", ("1", "P"))
+def test_save(tmp_path: Path, mode: str) -> None:
+    with pytest.warns(DeprecationWarning, match="PALM image format"):
+        helper_save_as_palm(tmp_path, mode)
 
+
+def test_monochrome(tmp_path: Path) -> None:
     im = hopper("1")
     assert_image_equal(roundtrip(tmp_path, im), im)
 
 
 def test_p_mode(tmp_path: Path) -> None:
-    helper_save_as_palm(tmp_path, "P")
-
     im = hopper("P")
     converted = roundtrip(tmp_path, im)
     assert converted.mode == "P"
