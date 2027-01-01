@@ -60,6 +60,16 @@ Image.putpixel 'value' lists
 for assigning RGB and RGBA values to ``P`` and ``PA`` images. This has been deprecated,
 and will be removed in Pillow 15 (2028-10-15). Use tuples instead.
 
+FTEX image format
+^^^^^^^^^^^^^^^^^
+
+.. deprecated:: 13.1.0
+
+Support for FTEX textures (``.ftc`` and ``.ftu``) from *Independence War 2: Edge of
+Chaos* is deprecated and will be removed in Pillow 15 (2028-10-15). To preserve the
+decoded texture image, export it to a supported format such as PNG. Pillow
+continues to support DXT1 textures in DDS files.
+
 Removed features
 ----------------
 

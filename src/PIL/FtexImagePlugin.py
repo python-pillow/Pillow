@@ -59,6 +59,7 @@ import struct
 from enum import IntEnum
 
 from . import Image, ImageFile
+from ._deprecate import deprecate
 
 MAGIC = b"FTEX"
 
@@ -99,6 +100,8 @@ class FtexImageFile(ImageFile.ImageFile):
         else:
             msg = f"Invalid texture compression format: {repr(format)}"
             raise ValueError(msg)
+
+        deprecate("FTEX image format", 15)
 
 
 def _accept(prefix: bytes) -> bool:

@@ -11,12 +11,16 @@ from .helper import assert_image_equal_tofile, assert_image_similar
 
 
 def test_load_raw() -> None:
-    with Image.open("Tests/images/ftex_uncompressed.ftu") as im:
+    with pytest.warns(DeprecationWarning, match="FTEX image format"):
+        im = Image.open("Tests/images/ftex_uncompressed.ftu")
+    with im:
         assert_image_equal_tofile(im, "Tests/images/ftex_uncompressed.png")
 
 
 def test_load_dxt1() -> None:
-    with Image.open("Tests/images/ftex_dxt1.ftc") as im:
+    with pytest.warns(DeprecationWarning, match="FTEX image format"):
+        im = Image.open("Tests/images/ftex_dxt1.ftc")
+    with im:
         with Image.open("Tests/images/ftex_dxt1.png") as target:
             assert_image_similar(im, target.convert("RGBA"), 15)
 
