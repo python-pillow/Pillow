@@ -685,7 +685,7 @@ class Parser:
             try:
                 with io.BytesIO(self.data) as fp:
                     im = Image.open(fp)
-            except OSError:
+            except (OSError, ValueError):
                 pass  # not enough data
             else:
                 flag = (
@@ -694,9 +694,13 @@ class Parser:
                     or type(im).load is not ImageFile.load
                 )
                 if not flag and len(im.tile) == 1:
+                    decoder_name, extents, offset, args = im.tile[0]
+                    if offset == len(self.data):
+                        # the header ran to the end of the data, so it may be incomplete
+                        return
+
                     # initialize decoder
                     im.load_prepare()
-                    decoder_name, extents, offset, args = im.tile[0]
                     decoder = Image._getdecoder(
                         im.mode, decoder_name, args, im.decoderconfig
                     )
