@@ -916,7 +916,7 @@ def exif_transpose(image: Image.Image, *, in_place: bool = False) -> Image.Image
             for key in ("XML:com.adobe.xmp", "xmp"):
                 if key in exif_image.info:
                     for pattern in (
-                        r'tiff:Orientation="([0-9])"',
+                        r"""tiff:Orientation=(["'])[0-9]\1""",
                         r"<tiff:Orientation>([0-9])</tiff:Orientation>",
                     ):
                         value = exif_image.info[key]

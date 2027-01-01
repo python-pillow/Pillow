@@ -1711,9 +1711,10 @@ class Image:
         # XMP tags
         if ExifTags.Base.Orientation not in self._exif:
             xmp_tags = self.info.get("XML:com.adobe.xmp")
-            pattern: str | bytes = r'tiff:Orientation(="|>)([0-9])'
+            orientation_pattern = r"""tiff:Orientation(=["']|>)([0-9])"""
+            pattern: str | bytes = orientation_pattern
             if not xmp_tags and (xmp_tags := self.info.get("xmp")):
-                pattern = rb'tiff:Orientation(="|>)([0-9])'
+                pattern = orientation_pattern.encode()
             if xmp_tags:
                 if match := re.search(pattern, xmp_tags):
                     self._exif[ExifTags.Base.Orientation] = int(match[2])
