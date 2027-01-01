@@ -323,17 +323,25 @@ pyCMScopyAux(cmsHTRANSFORM hTransform, Imaging imDst, const Imaging imSrc) {
         int dstChannel = pyCMSgetAuxChannelChannel(dstLCMSFormat, e);
         int srcChannel = pyCMSgetAuxChannelChannel(srcLCMSFormat, e);
 
+        // modes such as RGB and LAB do not have a band for this channel,
+        // only padding, so there is nothing meaningful to copy
+        int srcIsPadding = srcChannel >= imSrc->bands;
+
         for (y = 0; y < ySize; y++) {
             int x;
             char *pDstExtras = imDst->image[y] + dstChannel * channelSize;
             const char *pSrcExtras = imSrc->image[y] + srcChannel * channelSize;
 
             for (x = 0; x < xSize; x++) {
-                memcpy(
-                    pDstExtras + x * dstChunkSize,
-                    pSrcExtras + x * srcChunkSize,
-                    channelSize
-                );
+                if (srcIsPadding) {
+                    memset(pDstExtras + x * dstChunkSize, 0xff, channelSize);
+                } else {
+                    memcpy(
+                        pDstExtras + x * dstChunkSize,
+                        pSrcExtras + x * srcChunkSize,
+                        channelSize
+                    );
+                }
             }
         }
     }
