@@ -925,7 +925,7 @@ def floodfill(
         return color
 
     value = _update_color(value)
-    if _color_diff(value, background) <= thresh:
+    if _color_diff(value, background) == 0 and (border is not None or thresh == 0):
         return  # seed point already has fill color
 
     if border is not None:
