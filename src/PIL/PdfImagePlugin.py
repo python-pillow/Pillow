@@ -144,7 +144,9 @@ def _write_image(
     if decode_filter == "ASCIIHexDecode":
         ImageFile._save(im, op, [ImageFile._Tile("hex", args=im.mode)])
     elif decode_filter == "CCITTFaxDecode":
-        im.save(
+        # Save a copy, so that the tags of a TIFF image and the PDF save options
+        # are not applied to the embedded image
+        im.copy().save(
             op,
             "TIFF",
             compression="group4",
