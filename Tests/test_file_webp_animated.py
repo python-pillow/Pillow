@@ -235,6 +235,21 @@ def test_seeking_back_to_loaded_frame(tmp_path: Path) -> None:
         assert im.info["timestamp"] == 0
         assert im.info["duration"] == 100
 
+        # Seek past the loaded frame more than once, without loading
+        for frame in (1, 0, 1, 0):
+            im.seek(frame)
+        im.load()
+        assert im.info["timestamp"] == 0
+        assert im.info["duration"] == 100
+
+        # Deleted info is not restored
+        im.info.clear()
+        im.load()
+        assert im.info == {}
+        im.seek(1)
+        im.load()
+        assert im.info == {"timestamp": 100, "duration": 200}
+
 
 def test_seek_errors() -> None:
     with Image.open("Tests/images/iss634.webp") as im:
