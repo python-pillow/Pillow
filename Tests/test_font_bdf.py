@@ -17,6 +17,16 @@ def test_sanity() -> None:
     assert len([_f for _f in font.glyph if _f]) == 190
 
 
+def test_nonstandard_encoding() -> None:
+    with open(filename, "rb") as fp:
+        data = fp.read()
+    data = data.replace(b"ENCODING 65", b"ENCODING -1 1")
+    font = BdfFontFile.BdfFontFile(io.BytesIO(data))
+
+    assert font[1] is not None
+    assert font[65] is None
+
+
 def test_decompression_bomb() -> None:
     with open(filename, "rb") as fp:
         data = fp.read()

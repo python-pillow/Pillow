@@ -86,7 +86,13 @@ def bdf_char(
 
     im = Image.frombytes("1", (width, height), bitmap, "hex", "1")
 
-    return id, int(props["ENCODING"]), bbox, im
+    # A non-standard encoding may follow an ENCODING of -1.
+    encoding = props["ENCODING"]
+    parts = encoding.split(maxsplit=1)
+    if len(parts) == 2 and parts[0] == "-1":
+        encoding = parts[1]
+
+    return id, int(encoding), bbox, im
 
 
 class BdfFontFile(FontFile.FontFile):
