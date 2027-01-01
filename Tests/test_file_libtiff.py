@@ -1702,7 +1702,11 @@ class TestFileLibTiff(LibTiffTestCase):
             exif[ExifTags.Base.SubIFDs] = (first_subifd_offset,) * 2
 
             ims = im.get_child_images()
-        assert len(ims) == 1
+            assert len(ims) == 1
+
+            child = ims[0]
+            assert isinstance(child, TiffImagePlugin.TiffImageFile)
+            assert child.tag_v2.get(270) == '{"shape": [16, 16, 3]}'
 
     @pytest.mark.parametrize("tiled", (True, False))
     @pytest.mark.parametrize("padding", (0, 5000))
