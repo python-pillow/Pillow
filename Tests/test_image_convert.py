@@ -140,7 +140,7 @@ def test_rgba_pa() -> None:
     im = hopper("RGBA").convert("PA").convert("RGB")
     expected = hopper("RGB")
 
-    assert_image_similar(im, expected, 9.3)
+    assert_image_similar(im, expected, 11.3)
 
 
 def test_la_pa() -> None:

@@ -264,20 +264,22 @@ def _save_frames(im: Image.Image, fp: IO[bytes], save_all: bool) -> None:
     # Add each frame
     frame_idx = 0
     is_single_frame = not append_images and not getattr(im, "is_animated", False)
+    alpha = any(ims.has_transparency_data for ims in [im] + append_images)
     for ims in [im] + append_images:
         for frame in ImageSequence.Iterator(ims):
             # Make sure image mode is supported
             rawmode = frame.mode
-            if ims.mode not in supported_modes:
-                if ims.has_transparency_data:
-                    rawmode = "RGBA"
-                elif ims.mode in grayscale_modes and "L" in supported_modes:
+            if alpha:
+                rawmode = "RGBA"
+            elif frame.mode not in supported_modes:
+                if frame.mode in grayscale_modes and "L" in supported_modes:
                     rawmode = "L"
                 else:
                     rawmode = "RGB"
+            if frame.mode != rawmode:
                 frame = frame.convert(rawmode)
             # Load the frame before reading duration
-            data = frame.tobytes("raw", rawmode)
+            data = frame.tobytes()
 
             # Update frame duration
             if isinstance(duration, (list, tuple)):
