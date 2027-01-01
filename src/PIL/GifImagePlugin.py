@@ -128,13 +128,7 @@ class GifImageFile(ImageFile.SeekableImageFile):
     @property
     def n_frames(self) -> int:
         if self._n_frames is None:
-            current = self.tell()
-            try:
-                while True:
-                    self._seek(self.tell() + 1, False)
-            except EOFError:
-                self._n_frames = self.tell() + 1
-            self.seek(current)
+            self._n_frames = self._count_frames()
         return self._n_frames
 
     @cached_property
@@ -142,18 +136,10 @@ class GifImageFile(ImageFile.SeekableImageFile):
         if self._n_frames is not None:
             return self._n_frames != 1
 
-        current = self.tell()
-        if current:
+        if self.tell():
             return True
 
-        try:
-            self._seek(1, False)
-            is_animated = True
-        except EOFError:
-            is_animated = False
-
-        self.seek(current)
-        return is_animated
+        return self._count_frames(stop_after_first=True) > 1
 
     def _seek_to(self, frame: int) -> None:
         if frame < self.__frame:
@@ -479,6 +465,28 @@ class GifImageFile(ImageFile.SeekableImageFile):
             self.im.paste(frame_im, self.dispose_extent, frame_im)
         else:
             self.im.paste(frame_im, self.dispose_extent)
+
+    def _count_frames(self, *, stop_after_first: bool = False) -> int:
+        # Seeking back through the decoder would discard edits to loaded pixels.
+        # Restore only the parser state changed by metadata-only seeks.
+        if isinstance(self._fp, DeferredError):
+            raise self._fp.ex
+        position = self._fp.tell()
+        fp = self.fp
+        frame = self.tell()
+        offset = self.__offset
+        disposal_method = self.disposal_method
+        try:
+            while True:
+                self._seek(self.tell() + 1, False)
+                if stop_after_first:
+                    return self.tell() + 1
+        except EOFError:
+            return self.tell() + 1
+        finally:
+            self.fp, self.__frame, self.__offset = fp, frame, offset
+            self.disposal_method = disposal_method
+            self._fp.seek(position)
 
     def tell(self) -> int:
         return self.__frame

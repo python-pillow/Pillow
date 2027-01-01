@@ -399,3 +399,9 @@ ICC profiles without a model
 
 When an ICC profile has a manufacturer but no model,
 :py:func:`~PIL.ImageCms.getProfileName` now returns the manufacturer name alone.
+
+GIF frame inspection preserves pixel edits
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Reading a GIF image's ``n_frames`` or ``is_animated`` attribute no longer discards
+changes to the pixels of the current frame.
