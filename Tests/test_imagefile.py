@@ -388,6 +388,10 @@ class TestImageFile:
             with pytest.raises(OSError):
                 im.load()
 
+            # Test the error is raised if loaded a second time
+            with pytest.raises(OSError):
+                im.load()
+
     @skip_unless_feature("zlib")
     def test_broken_datastream_without_errors(
         self, monkeypatch: pytest.MonkeyPatch

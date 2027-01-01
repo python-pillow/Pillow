@@ -461,6 +461,46 @@ def generate(pillow_version: str, dep_versions: dict[str, str]) -> dict:
             "scope": "optional",
             "description": "TIFF codec (optional).",
             "licenses": [{"license": {"id": "libtiff"}}],
+            "pedigree": {
+                "ancestors": [
+                    {
+                        "bom-ref": "pkg:generic/libtiff@4.7.2#upstream",
+                        "type": "library",
+                        "name": "libtiff",
+                        "version": "4.7.2",
+                        "purl": "pkg:generic/libtiff@4.7.2",
+                        "externalReferences": [
+                            {
+                                "type": "distribution",
+                                "url": "https://gitlab.com/libtiff/libtiff/-/tags/v4.7.2",
+                            }
+                        ],
+                    }
+                ],
+                "patches": [
+                    {
+                        "type": "cherry-pick",
+                        "diff": {
+                            "text": {
+                                # apply https://gitlab.com/libtiff/libtiff/-/commit/28f56c7d
+                                # and https://gitlab.com/libtiff/libtiff/-/commit/516be1cf
+                                "content": base64.b64encode(
+                                    (
+                                        Path(__file__).parent.parent
+                                        / "patches"
+                                        / "tiff-4.7.2.tar.gz.patch"
+                                    ).read_bytes()
+                                ).decode(),
+                                "encoding": "base64",
+                            }
+                        },
+                    },
+                ],
+                "notes": (
+                    "Vendored from upstream libtiff v4.7.2 with commits from master "
+                    "cherry-picked to fix libtiff issues 1128 and 1138."
+                ),
+            },
             "externalReferences": [
                 {"type": "website", "url": "https://libtiff.gitlab.io/libtiff/"},
                 {
@@ -551,6 +591,9 @@ def generate(pillow_version: str, dep_versions: dict[str, str]) -> dict:
                         "diff": {
                             "text": {
                                 # apply https://github.com/uclouvain/openjpeg/commit/91d08b11a72764f6d199f32fa0c1b1abd4edc2ad
+                                # https://github.com/nico/openjpeg/commit/5267c2a22fdb0f1334683fd69a9df118ae7ceace
+                                # https://github.com/agenthandler/openjpeg/commit/843b78e2712edab13bbda30662465d443a062716
+                                # https://github.com/xcawolfe-amzn/openjpeg/commit/9542cc8f8b82750b2fa8d8c10427da27336e910c
                                 "content": base64.b64encode(
                                     (
                                         Path(__file__).parent.parent
