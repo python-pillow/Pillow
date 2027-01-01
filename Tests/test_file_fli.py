@@ -16,6 +16,10 @@ from .helper import (
     timeout_unless_slower_valgrind,
 )
 
+pytestmark = pytest.mark.filterwarnings(
+    "ignore:FLI and FLC image formats:DeprecationWarning"
+)
+
 # created as an export of a palette image from Gimp2.6
 # save as...-> hopper.fli, default options.
 static_test_file = "Tests/images/hopper.fli"
@@ -28,7 +32,9 @@ animated_test_file_with_prefix_chunk = "Tests/images/2422.flc"
 
 
 def test_sanity() -> None:
-    with Image.open(static_test_file) as im:
+    with pytest.warns(DeprecationWarning, match="FLI and FLC image formats"):
+        im = Image.open(static_test_file)
+    with im:
         assert isinstance(im, FliImagePlugin.FliImageFile)
 
         im.load()
@@ -48,7 +54,9 @@ def test_sanity() -> None:
 
 
 def test_prefix_chunk() -> None:
-    with Image.open(animated_test_file_with_prefix_chunk) as im:
+    with pytest.warns(DeprecationWarning, match="FLI and FLC image formats"):
+        im = Image.open(animated_test_file_with_prefix_chunk)
+    with im:
         assert isinstance(im, FliImagePlugin.FliImageFile)
         assert im.mode == "P"
         assert im.size == (320, 200)
@@ -75,6 +83,9 @@ def test_unclosed_file() -> None:
 
 def test_closed_file() -> None:
     with warnings.catch_warnings(action="error"):
+        warnings.filterwarnings(
+            "ignore", "FLI and FLC image formats", DeprecationWarning
+        )
         im = Image.open(static_test_file)
         im.load()
         im.close()
@@ -91,6 +102,9 @@ def test_seek_after_close() -> None:
 
 def test_context_manager() -> None:
     with warnings.catch_warnings(action="error"):
+        warnings.filterwarnings(
+            "ignore", "FLI and FLC image formats", DeprecationWarning
+        )
         with Image.open(static_test_file) as im:
             im.load()
 
