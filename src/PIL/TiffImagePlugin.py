@@ -1310,13 +1310,13 @@ class TiffImageFile(ImageFile.SeekableImageFile):
         self.tag_v2 = ImageFileDirectory_v2(ifh)
 
         # setup frame pointers
-        self.__first = self.__next = self.tag_v2.next
+        self.__next = self.tag_v2.next
         self.__frame = -1
         self._fp = self.fp
         self._frame_pos: dict[int, None] = {}
 
         logger.debug("*** TiffImageFile._open ***")
-        logger.debug("- __first: %s", self.__first)
+        logger.debug("- __first: %s", self.__next)
         logger.debug("- ifh: %s", repr(ifh))  # Use repr to avoid str(bytes)
 
         # and load the first frame
