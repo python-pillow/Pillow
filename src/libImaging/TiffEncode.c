@@ -90,8 +90,11 @@ tiff_needs_field_definition(int is_core_tag, int key) {
    string. Otherwise, a pointer to a string could be read as an integer. */
 static int
 tiff_core_field_matches(TIFFDataType field_type, TIFFDataType type) {
+    if (field_type == TIFF_NOTYPE) {
+        return 1;
+    }
     int field_arg_type = tiff_scalar_arg_type(field_type);
-    return !field_arg_type || field_arg_type == tiff_scalar_arg_type(type);
+    return field_arg_type && field_arg_type == tiff_scalar_arg_type(type);
 }
 
 static int
