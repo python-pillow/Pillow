@@ -97,6 +97,12 @@ Two new image processing operations are available in ImageOps.
 Other changes
 =============
 
+TIFF frame count after editing
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Reading :py:attr:`~PIL.Image.Image.n_frames` for a multi-frame TIFF no longer
+reloads the current frame and discards in-memory edits to its pixels or tags.
+
 PyPy 3.11
 ^^^^^^^^^
 

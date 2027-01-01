@@ -423,6 +423,53 @@ class TestFileTiff:
             assert im.n_frames == n_frames
             assert im.is_animated == (n_frames != 1)
 
+    @pytest.mark.parametrize("frame", (0, 1))
+    @pytest.mark.parametrize(
+        "compression",
+        ("raw", pytest.param("tiff_lzw", marks=skip_unless_feature("libtiff"))),
+    )
+    def test_n_frames_preserves_edits(self, frame: int, compression: str) -> None:
+        images = [Image.new("L", (4, 4), value) for value in (10, 90, 140)]
+        with BytesIO() as buffer:
+            images[0].save(
+                buffer,
+                "TIFF",
+                save_all=True,
+                append_images=images[1:],
+                compression=compression,
+            )
+            buffer.seek(0)
+            with Image.open(buffer, formats=["TIFF"]) as im:
+                assert isinstance(im, TiffImagePlugin.TiffImageFile)
+                im.seek(frame)
+                im.putpixel((0, 0), 200)
+                im.tag_v2[270] = "edited description"
+                before = im.copy()
+
+                assert im.n_frames == 3
+                assert im.tell() == frame
+                assert_image_equal(im, before)
+                assert im.tag_v2[270] == "edited description"
+                assert im.n_frames == 3
+                assert_image_equal(im, before)
+
+                im.seek(2)
+                assert_image_equal(im, images[2])
+                im.seek(frame)
+                assert_image_equal(im, images[frame])
+
+    @pytest.mark.parametrize("frame", (0, 1))
+    def test_n_frames_preserves_unloaded_frame(self, frame: int) -> None:
+        with Image.open("Tests/images/multipage.tiff", formats=["TIFF"]) as im:
+            im.seek(frame)
+            assert im.n_frames == 3
+            assert im.tell() == frame
+            with Image.open(
+                "Tests/images/multipage.tiff", formats=["TIFF"]
+            ) as expected:
+                expected.seek(frame)
+                assert_image_equal(im, expected)
+
     def test_eoferror(self) -> None:
         with Image.open("Tests/images/multipage-lastframe.tif") as im:
             assert isinstance(im, TiffImagePlugin.TiffImageFile)
