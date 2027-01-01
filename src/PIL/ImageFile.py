@@ -482,6 +482,12 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
                     # Need to cleanup here to prevent leaks
                     decoder.cleanup()
 
+        if not self.map and not LOAD_TRUNCATED_IMAGES and err_code < 0:
+            # Raise before clearing the tile list, so that a second
+            # load() attempt raises the same error instead of returning
+            # the unfilled image memory
+            raise _get_oserror(err_code, encoder=False)
+
         self.tile = []
         self.readonly = readonly
 
@@ -490,10 +496,6 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
         if self._exclusive_fp and self._close_exclusive_fp_after_loading:
             self.fp.close()
         self.fp = None
-
-        if not self.map and not LOAD_TRUNCATED_IMAGES and err_code < 0:
-            # still raised if decoder fails to return anything
-            raise _get_oserror(err_code, encoder=False)
 
         return Image.Image.load(self)
 
