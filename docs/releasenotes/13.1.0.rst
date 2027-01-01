@@ -342,6 +342,12 @@ On little-endian systems, :py:meth:`~PIL.Image.Image.resize` read and wrote
 I;16B and I;16N pixel values in the wrong byte order when using a resampling
 filter other than ``Resampling.NEAREST``. This has been fixed.
 
+Frame positions after saving animated WebP
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Saving an animated WebP now restores the original frame position of each
+image in ``append_images``, as it already did for the first image.
+
 ImageCms.isIntentSupported intent range
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
