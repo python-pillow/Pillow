@@ -1003,6 +1003,24 @@ def test_rounded_rectangle_large_radius(w: int, h: int) -> None:
     assert_image_equal(im, expected)
 
 
+@pytest.mark.parametrize("xy", ((20, 40, 80, 51), (40, 20, 52, 80), (40, 40, 60, 60)))
+@pytest.mark.parametrize("radius", (3, 6))
+@pytest.mark.parametrize("corners", (None, (True, False, False, False)))
+def test_rounded_rectangle_width_larger_than_rectangle(
+    xy: tuple[int, int, int, int],
+    radius: int,
+    corners: tuple[bool, bool, bool, bool] | None,
+) -> None:
+    im = Image.new("RGB", (W, H))
+    draw = ImageDraw.Draw(im)
+    draw.rounded_rectangle(xy, radius, outline="green", width=30, corners=corners)
+
+    expected = Image.new("RGB", (W, H))
+    draw = ImageDraw.Draw(expected)
+    draw.rounded_rectangle(xy, radius, fill="green", corners=corners)
+    assert_image_equal(im, expected)
+
+
 @pytest.mark.parametrize(
     "xy, suffix",
     [

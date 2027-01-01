@@ -531,6 +531,9 @@ class ImageDraw:
         r = int(d // 2)
         ink, fill_ink = self._getink(outline, fill)
 
+        # Once the outline covers the shape, do not let it extend outside
+        width = min(width, (min(x1 - x0, y1 - y0) + 2) // 2)
+
         def draw_corners(pieslice: bool) -> None:
             parts: tuple[tuple[tuple[float, float, float, float], int, int], ...]
             if full_x:
