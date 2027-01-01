@@ -182,6 +182,15 @@ def test_point_lut() -> None:
     im.point(lut)
 
 
+@pytest.mark.parametrize("dtype", (numpy.int64, numpy.float32, numpy.float64))
+def test_float_color(dtype: type[float]) -> None:
+    im = Image.new("F", (1, 1), dtype(1))
+    assert im.getpixel((0, 0)) == 1
+
+    im.putpixel((0, 0), dtype(2))
+    assert im.getpixel((0, 0)) == 2
+
+
 def test_putdata() -> None:
     # Shouldn't segfault
     # See https://github.com/python-pillow/Pillow/issues/1008
