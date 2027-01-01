@@ -60,6 +60,16 @@ Image.putpixel 'value' lists
 for assigning RGB and RGBA values to ``P`` and ``PA`` images. This has been deprecated,
 and will be removed in Pillow 15 (2028-10-15). Use tuples instead.
 
+SGI image format
+^^^^^^^^^^^^^^^^
+
+.. deprecated:: 13.1.0
+
+Support for reading and writing Silicon Graphics (SGI) images is deprecated and
+will be removed in Pillow 15 (2028-10-15). OpenImageIO can read and write SGI files.
+Applications that need the existing Pillow behavior can register an
+:ref:`external image plugin <image-plugins>` with a compatible RLE decoder.
+
 Removed features
 ----------------
 
