@@ -40,7 +40,20 @@ def invert(image: Image.Image) -> Image.Image:
     """
 
     image.load()
-    return image._new(image.im.chop_invert())
+    out = image._new(image.im.chop_invert())
+
+    # Invert the transparent color along with the pixels that use it.
+    transparency = out.info.get("transparency")
+    if image.mode in {"1", "L"} and isinstance(transparency, int):
+        if 0 <= transparency <= 255:
+            out.info["transparency"] = 255 - transparency
+    elif image.mode == "RGB" and isinstance(transparency, (tuple, list)):
+        if len(transparency) == 3 and all(
+            isinstance(c, int) and 0 <= c <= 255 for c in transparency
+        ):
+            out.info["transparency"] = tuple(255 - c for c in transparency)
+
+    return out
 
 
 def lighter(image1: Image.Image, image2: Image.Image) -> Image.Image:
