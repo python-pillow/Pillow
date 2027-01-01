@@ -45,7 +45,6 @@ from ._util import DeferredError, is_path
 
 TYPE_CHECKING = False
 if TYPE_CHECKING:
-    from collections.abc import MutableMapping
     from typing import IO, Any, Self
 
     from ._typing import StrOrBytesPath
@@ -241,20 +240,20 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
     def get_child_images(self) -> list[ImageFile]:
         child_images = []
         exif = self.getexif()
-        ifds: list[tuple[MutableMapping[int, Any] | None, int]] = []
+        ifds: list[tuple[TiffImagePlugin.ImageFileDirectory_v2, int]] = []
         if ExifTags.Base.SubIFDs in exif:
             subifd_offsets = exif[ExifTags.Base.SubIFDs]
             if subifd_offsets:
                 if not isinstance(subifd_offsets, tuple):
                     subifd_offsets = (subifd_offsets,)
-                ifds = [
-                    (exif._get_ifd(subifd_offset), subifd_offset)
-                    for subifd_offset in set(subifd_offsets)
-                ]
-        ifd1 = exif.get_ifd(ExifTags.IFD.IFD1)
-        if ifd1 and ifd1.get(ExifTags.Base.JpegIFOffset):
-            assert exif._info is not None
-            ifds.append((ifd1, exif._info.next))
+                for subifd_offset in set(subifd_offsets):
+                    if ifd := exif._get_ifd(subifd_offset):
+                        ifds.append((ifd, subifd_offset))  # noqa: PERF401
+        ifd1_offset = exif._info.next if exif._info else 0  # ExifTags.IFD.IFD1
+        if ifd1_offset != 0:
+            ifd1 = exif._get_ifd(ifd1_offset)
+            if ifd1 and ifd1.get(ExifTags.Base.JpegIFOffset):
+                ifds.append((ifd1, ifd1_offset))
 
         offset = None
         for ifd, ifd_offset in ifds:
@@ -263,30 +262,27 @@ class ImageFile(Image.Image, metaclass=abc.ABCMeta):
             if offset is None:
                 offset = current_offset
 
-            fp = self.fp
-            formats = ["TIFF"]
             if ifd is not None:
                 thumbnail_offset = ifd.get(ExifTags.Base.JpegIFOffset)
                 if thumbnail_offset is not None:
-                    formats = ["JPEG"]
                     thumbnail_offset += getattr(self, "_exif_offset", 0)
                     self.fp.seek(thumbnail_offset)
 
                     length = ifd.get(ExifTags.Base.JpegIFByteCount)
                     assert isinstance(length, int)
                     data = self.fp.read(length)
-                    fp = io.BytesIO(data)
+                    with Image.open(io.BytesIO(data), formats=["JPEG"]) as im:
+                        im.load()
+                    child_images.append(im)
+                    continue
 
-            with Image.open(fp, formats=formats) as im:
-                from . import TiffImagePlugin
+            from . import TiffImagePlugin
 
-                if isinstance(im, TiffImagePlugin.TiffImageFile):
-                    assert exif._info is not None
-                    im._frame_pos = {ifd_offset: None}
-                    im.tag_v2._share(exif._info)
-                    im._seek_to(0)
+            with cast(
+                "ImageFile", TiffImagePlugin.TiffImageFile._child(self, ifd)
+            ) as im:
                 im.load()
-                child_images.append(im)
+            child_images.append(im)
 
         if offset is not None:
             assert self.fp is not None
