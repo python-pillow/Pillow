@@ -160,7 +160,7 @@ def test_write_metadata(tmp_path: Path) -> None:
         assert isinstance(loaded, TiffImagePlugin.TiffImageFile)
         reloaded = loaded.tag_v2.named()
 
-    ignored = ["StripByteCounts", "RowsPerStrip", "PageNumber", "StripOffsets"]
+    ignored = ["StripByteCounts", "RowsPerStrip", "StripOffsets"]
 
     for tag, value in reloaded.items():
         if tag in ignored:

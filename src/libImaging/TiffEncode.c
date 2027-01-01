@@ -402,7 +402,10 @@ ImagingLibTiffWriteTags(TIFFSTATE *clientstate, PyObject *tags, PyObject *types)
                     );
                     free(av);
                 }
-            } else if (key_int == TIFFTAG_YCBCRSUBSAMPLING) {
+            } else if (
+                key_int == TIFFTAG_DOTRANGE || key_int == TIFFTAG_HALFTONEHINTS ||
+                key_int == TIFFTAG_PAGENUMBER || key_int == TIFFTAG_YCBCRSUBSAMPLING
+            ) {
                 status = ImagingLibTiffSetField(
                     clientstate,
                     (ttag_t)key_int,
