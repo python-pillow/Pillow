@@ -17,9 +17,13 @@ TYPE_CHECKING = False
 if TYPE_CHECKING:
     from pathlib import Path
 
+pytestmark = pytest.mark.filterwarnings("ignore:BLP image format:DeprecationWarning")
+
 
 def test_load_blp1() -> None:
-    with Image.open("Tests/images/blp/blp1_jpeg.blp") as im:
+    with pytest.warns(DeprecationWarning, match="BLP image format"):
+        im = Image.open("Tests/images/blp/blp1_jpeg.blp")
+    with im:
         assert_image_equal_tofile(im, "Tests/images/blp/blp1_jpeg.png")
 
     with Image.open("Tests/images/blp/blp1_jpeg2.blp") as im:
@@ -28,7 +32,9 @@ def test_load_blp1() -> None:
 
 
 def test_load_blp2_raw() -> None:
-    with Image.open("Tests/images/blp/blp2_raw.blp") as im:
+    with pytest.warns(DeprecationWarning, match="BLP image format"):
+        im = Image.open("Tests/images/blp/blp2_raw.blp")
+    with im:
         assert_image_equal_tofile(im, "Tests/images/blp/blp2_raw.png")
 
 
@@ -72,7 +78,8 @@ def test_save(tmp_path: Path) -> None:
 
     for version in ("BLP1", "BLP2"):
         im = hopper("P")
-        im.save(f, blp_version=version)
+        with pytest.warns(DeprecationWarning, match="BLP image format"):
+            im.save(f, blp_version=version)
 
         assert_image_equal_tofile(im.convert("RGB"), f)
 
