@@ -404,6 +404,19 @@ def test_save_grayscale_transparency(tmp_path: Path) -> None:
         assert colors[0][0] == num_transparent
 
 
+@pytest.mark.parametrize("explicit", (True, False))
+def test_big_endian_grayscale_transparency(explicit: bool) -> None:
+    im = Image.frombytes("I;16B", (2, 1), b"\x12\x34\x13\x34")
+    options = {"transparency": 0x1234}
+    if not explicit:
+        im.info.update(options)
+        options = {}
+
+    with roundtrip(im, **options) as reloaded:
+        assert reloaded.info["transparency"] == 0x1234
+        assert reloaded.get_flattened_data() == (0x1234, 0x1334)
+
+
 def test_low_bit_grayscale_transparency() -> None:
     with Image.open("Tests/images/tbbn0g04.png") as im:
         assert im.mode == "L"
@@ -646,7 +659,7 @@ def test_multiple_trns_p() -> None:
 def test_trns_invalid(tmp_path: Path) -> None:
     out = tmp_path / "temp.png"
 
-    for mode in ("1", "L", "I;16"):
+    for mode in ("1", "L", "I;16", "I;16B"):
         im = Image.new(mode, (1, 1))
         with pytest.raises(
             ValueError, match=f"transparency for {mode} must be an integer"
