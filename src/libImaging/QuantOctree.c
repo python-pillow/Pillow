@@ -151,7 +151,8 @@ count_used_color_buckets(const ColorCube cube) {
 
 static void
 avg_color_from_color_bucket(const ColorBucket bucket, Pixel *dst) {
-    float count = bucket->count;
+    /* an integer division, so that the average is always in the bucket */
+    uint32_t count = bucket->count;
     if (count != 0) {
         dst->c.r = CLIP8((int)(bucket->r / count));
         dst->c.g = CLIP8((int)(bucket->g / count));
@@ -324,6 +325,34 @@ add_lookup_buckets(ColorCube cube, ColorBucket palette, long nColors, long offse
     }
 }
 
+/* Coarse buckets that did not get a palette entry: look them up as the nearest
+   color that did. Otherwise they are left at palette index 0. The buckets are
+   sorted by count, and the first nColors of them are in the palette. */
+static void
+add_nearest_lookup_buckets(ColorCube cube, const ColorBucket buckets, long nColors) {
+    long i, j, nearest;
+    long distance, minDistance;
+    Pixel p, q;
+
+    for (i = nColors; i < (long)cube->size && buckets[i].count != 0; i++) {
+        avg_color_from_color_bucket(&buckets[i], &p);
+        nearest = 0;
+        minDistance = LONG_MAX;
+        for (j = 0; j < nColors; j++) {
+            avg_color_from_color_bucket(&buckets[j], &q);
+            distance = (long)(p.c.r - q.c.r) * (p.c.r - q.c.r) +
+                       (long)(p.c.g - q.c.g) * (p.c.g - q.c.g) +
+                       (long)(p.c.b - q.c.b) * (p.c.b - q.c.b) +
+                       (long)(p.c.a - q.c.a) * (p.c.a - q.c.a);
+            if (distance < minDistance) {
+                minDistance = distance;
+                nearest = j;
+            }
+        }
+        set_lookup_value(cube, &p, nearest);
+    }
+}
+
 ColorBucket
 combined_palette(
     ColorBucket bucketsA,
@@ -480,8 +509,6 @@ quantize_octree(
 
     free(paletteBucketsFine);
     paletteBucketsFine = NULL;
-    free(paletteBucketsCoarse);
-    paletteBucketsCoarse = NULL;
     if (!paletteBuckets) {
         goto error;
     }
@@ -493,6 +520,13 @@ quantize_octree(
         goto error;
     }
     add_lookup_buckets(coarseLookupCube, paletteBuckets, nCoarseColors, 0);
+
+    /* with fewer palette entries than used coarse buckets, the least used
+       coarse buckets are not in the palette. map them to the nearest color
+       that is. */
+    add_nearest_lookup_buckets(coarseLookupCube, paletteBucketsCoarse, nCoarseColors);
+    free(paletteBucketsCoarse);
+    paletteBucketsCoarse = NULL;
 
     /* expand coarse cube (64) to larger fine cube (4k). the value of each
        coarse bucket is then present in the according 64 fine buckets. */
