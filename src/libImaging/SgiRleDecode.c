@@ -243,16 +243,14 @@ ImagingSgiRleDecode(Imaging im, ImagingCodecState state, UINT8 *buf, Py_ssize_t 
     /* read compressed rows */
     for (c->rowno = 0; c->rowno < im->ysize; c->rowno++, state->y += state->ystep) {
         for (c->channo = 0; c->channo < im->bands; c->channo++) {
-            c->rleoffset = c->starttab[c->rowno + c->channo * im->ysize];
+            c->rleoffset =
+                c->starttab[c->rowno + c->channo * im->ysize] - SGI_HEADER_SIZE;
             c->rlelength = c->lengthtab[c->rowno + c->channo * im->ysize];
 
-            // Check for underflow of rleoffset-SGI_HEADER_SIZE
-            if (c->rleoffset < SGI_HEADER_SIZE) {
+            if (c->rleoffset < 0 || c->rleoffset >= c->bufsize) {
                 state->errcode = IMAGING_CODEC_OVERRUN;
                 goto sgi_finish_decode;
             }
-
-            c->rleoffset -= SGI_HEADER_SIZE;
 
             /* row decompression */
             if (c->bpc == 1) {
