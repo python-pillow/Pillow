@@ -13,6 +13,7 @@ from __future__ import annotations
 import os
 
 from . import Image, ImageFile
+from ._deprecate import deprecate
 
 TYPE_CHECKING = False
 if TYPE_CHECKING:
@@ -50,6 +51,7 @@ class HDF5StubImageFile(ImageFile.StubImageFile):
 
         # make something up
         self._mode = "F"
+        deprecate("HDF5 stub plugin", 15, "h5py")
 
 
 def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
@@ -58,6 +60,7 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
     ):
         msg = "HDF5 save handler not installed"
         raise OSError(msg)
+    deprecate("HDF5 stub plugin", 15, "h5py")
     HDF5StubImageFile._handler.save(im, fp, filename)
 
 

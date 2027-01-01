@@ -60,6 +60,19 @@ Image.putpixel 'value' lists
 for assigning RGB and RGBA values to ``P`` and ``PA`` images. This has been deprecated,
 and will be removed in Pillow 15 (2028-10-15). Use tuples instead.
 
+BUFR, GRIB, and HDF5 stub plugins
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+.. deprecated:: 13.1.0
+
+The built-in BUFR, GRIB, and HDF5 stub plugins are deprecated and will be removed
+in Pillow 15 (2028-10-15). They identify files and delegate loading and saving
+to application-supplied handlers.
+
+Use `ecCodes <https://sites.ecmwf.int/docs/eccodes/>`__ for BUFR and GRIB and
+`h5py <https://docs.h5py.org/en/stable/>`__ for HDF5. Applications with custom
+handlers can move them to an :ref:`external image plugin <image-plugins>`.
+
 Removed features
 ----------------
 

@@ -13,6 +13,7 @@ from __future__ import annotations
 import os
 
 from . import Image, ImageFile
+from ._deprecate import deprecate
 
 TYPE_CHECKING = False
 if TYPE_CHECKING:
@@ -50,6 +51,7 @@ class BufrStubImageFile(ImageFile.StubImageFile):
 
         # make something up
         self._mode = "F"
+        deprecate("BUFR stub plugin", 15, "ecCodes")
 
 
 def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
@@ -58,6 +60,7 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
     ):
         msg = "BUFR save handler not installed"
         raise OSError(msg)
+    deprecate("BUFR stub plugin", 15, "ecCodes")
     BufrStubImageFile._handler.save(im, fp, filename)
 
 
