@@ -175,15 +175,6 @@ class TestFileLibTiff(LibTiffTestCase):
             else:
                 original = img.tag_v2.named()
 
-        # PhotometricInterpretation is set from SAVE_INFO,
-        # not the original image.
-        ignored = [
-            "StripByteCounts",
-            "RowsPerStrip",
-            "PageNumber",
-            "PhotometricInterpretation",
-        ]
-
         with Image.open(f) as loaded:
             assert isinstance(loaded, TiffImagePlugin.TiffImageFile)
             if legacy_api:
@@ -192,17 +183,16 @@ class TestFileLibTiff(LibTiffTestCase):
                 reloaded = loaded.tag_v2.named()
 
         for tag, value in itertools.chain(reloaded.items(), original.items()):
-            if tag not in ignored:
-                val = original[tag]
-                if tag in {"XResolution", "YResolution"}:
-                    if legacy_api:
-                        assert val[0][0] / val[0][1] == (
-                            4294967295 / 113653537
-                        ), f"{tag} didn't roundtrip"
-                    else:
-                        assert val == 37.79000115940079, f"{tag} didn't roundtrip"
+            val = original[tag]
+            if tag in {"XResolution", "YResolution"}:
+                if legacy_api:
+                    assert val[0][0] / val[0][1] == (
+                        4294967295 / 113653537
+                    ), f"{tag} didn't roundtrip"
                 else:
-                    assert val == value, f"{tag} didn't roundtrip"
+                    assert val == 37.79000115940079, f"{tag} didn't roundtrip"
+            else:
+                assert val == value, f"{tag} didn't roundtrip"
 
         # https://github.com/python-pillow/Pillow/issues/1561
         requested_fields = ["StripByteCounts", "RowsPerStrip", "StripOffsets"]
@@ -532,6 +522,18 @@ class TestFileLibTiff(LibTiffTestCase):
                 assert (tag_data,) == value
             else:
                 assert tag_data == value
+
+    @pytest.mark.parametrize("tag", (297, 321, 336, 530))
+    def test_pairs(
+        self, tag: int, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        monkeypatch.setattr(TiffImagePlugin, "WRITE_LIBTIFF", True)
+
+        out = tmp_path / "temp.tif"
+        hopper().save(out, tiffinfo={tag: (0, 1)})
+        with Image.open(out) as reloaded:
+            assert isinstance(reloaded, TiffImagePlugin.TiffImageFile)
+            assert reloaded.tag_v2[tag] == (0, 1)
 
     def test_inknames_tag(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
