@@ -917,6 +917,9 @@ class PngImageFile(ImageFile.SeekableImageFile):
             raise RuntimeError(msg)
 
         # back up to beginning of IDAT block
+        if not self.tile:
+            msg = "cannot load this image"
+            raise OSError(msg)
         self.fp.seek(self.tile[0][2] - 8)
 
         assert self.png is not None

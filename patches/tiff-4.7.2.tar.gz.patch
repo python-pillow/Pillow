@@ -1,0 +1,120 @@
+Combined backport of these libtiff commits, without their unit tests:
+https://gitlab.com/libtiff/libtiff/-/commit/28f56c7d1a1335325d4aaadf626ef48f4ca2a36d
+https://gitlab.com/libtiff/libtiff/-/commit/516be1cff614a42a3d50845cc5084c5357f58d11
+
+--- libtiff/tif_fax3.h
++++ libtiff/tif_fax3.h
+@@ -352,6 +352,38 @@
+                 SETVALUE(lastx);                                               \
+                 SETVALUE(0);                                                   \
+             }                                                                  \
++        }                                                                      \
++    } while (0)
++
++/**
++ * @def ADD_MAKEUP(param)
++ * @brief Accumulate a makeup code into the current run, saturating at
++ * lastx + 1.
++ * @ingroup libtiff_private_fax
++ *
++ * a0 is the sum of the runs stored so far plus RunLength, so adding the
++ * same clamped delta to both keeps them in lockstep and bounds each by
++ * lastx + 1. Once the run passes the end of the row, further makeup codes
++ * cannot change the decoded row: CLEANUP_RUNS() reports the bad length and
++ * drops the run, however long it is. So there is no need to accumulate the
++ * true total, and an unbounded sequence of makeup codes can no longer
++ * overflow a0 and RunLength (signed overflow in the 1D black loop, and
++ * wraparound to negative positions in the other loops, #1138). A negative
++ * a0 also let VL codes in EXPAND2D() move pb before the reference runs
++ * (#1128).
++ *
++ * @param[in] param Makeup code run length to add.
++ */
++#define ADD_MAKEUP(param)                                                      \
++    do                                                                         \
++    {                                                                          \
++        if (a0 <= lastx)                                                       \
++        {                                                                      \
++            int add_ = (int)(param);                                           \
++            if (add_ - 1 > lastx - a0)                                         \
++                add_ = lastx - a0 + 1;                                         \
++            a0 += add_;                                                        \
++            RunLength += add_;                                                 \
+         }                                                                      \
+     } while (0)
+ 
+@@ -385,9 +417,7 @@
+                         goto doneWhite1d;                                      \
+                     case S_MakeUpW:                                            \
+                     case S_MakeUp:                                             \
+-                        a0 = (int)((uint32_t)a0 + TabEnt->Param);              \
+-                        RunLength =                                            \
+-                            (int)((uint32_t)RunLength + TabEnt->Param);        \
++                        ADD_MAKEUP(TabEnt->Param);                             \
+                         break;                                                 \
+                     default:                                                   \
+                         unexpected("WhiteTable", a0);                          \
+@@ -410,8 +440,7 @@
+                         goto doneBlack1d;                                      \
+                     case S_MakeUpB:                                            \
+                     case S_MakeUp:                                             \
+-                        a0 += (int)TabEnt->Param;                              \
+-                        RunLength += (int)TabEnt->Param;                       \
++                        ADD_MAKEUP(TabEnt->Param);                             \
+                         break;                                                 \
+                     default:                                                   \
+                         unexpected("BlackTable", a0);                          \
+@@ -507,9 +536,7 @@
+                                     goto doneWhite2da;                         \
+                                 case S_MakeUpB:                                \
+                                 case S_MakeUp:                                 \
+-                                    a0 = (int)((uint32_t)a0 + TabEnt->Param);  \
+-                                    RunLength = (int)((uint32_t)RunLength +    \
+-                                                      TabEnt->Param);          \
++                                    ADD_MAKEUP(TabEnt->Param);                 \
+                                     break;                                     \
+                                 default:                                       \
+                                     goto badBlack2d;                           \
+@@ -526,9 +553,7 @@
+                                     goto doneBlack2da;                         \
+                                 case S_MakeUpW:                                \
+                                 case S_MakeUp:                                 \
+-                                    a0 = (int)((uint32_t)a0 + TabEnt->Param);  \
+-                                    RunLength = (int)((uint32_t)RunLength +    \
+-                                                      TabEnt->Param);          \
++                                    ADD_MAKEUP(TabEnt->Param);                 \
+                                     break;                                     \
+                                 default:                                       \
+                                     goto badWhite2d;                           \
+@@ -548,9 +573,7 @@
+                                     goto doneWhite2db;                         \
+                                 case S_MakeUpW:                                \
+                                 case S_MakeUp:                                 \
+-                                    a0 = (int)((uint32_t)a0 + TabEnt->Param);  \
+-                                    RunLength = (int)((uint32_t)RunLength +    \
+-                                                      TabEnt->Param);          \
++                                    ADD_MAKEUP(TabEnt->Param);                 \
+                                     break;                                     \
+                                 default:                                       \
+                                     goto badWhite2d;                           \
+@@ -567,9 +590,7 @@
+                                     goto doneBlack2db;                         \
+                                 case S_MakeUpB:                                \
+                                 case S_MakeUp:                                 \
+-                                    a0 = (int)((uint32_t)a0 + TabEnt->Param);  \
+-                                    RunLength = (int)((uint32_t)RunLength +    \
+-                                                      TabEnt->Param);          \
++                                    ADD_MAKEUP(TabEnt->Param);                 \
+                                     break;                                     \
+                                 default:                                       \
+                                     goto badBlack2d;                           \
+@@ -611,7 +632,8 @@
+                     break;                                                     \
+                 case S_VL:                                                     \
+                     CHECK_b1;                                                  \
+-                    if (b1 < (int)((uint32_t)a0 + TabEnt->Param))              \
++                    if (b1 < (int)((uint32_t)a0 + TabEnt->Param) ||            \
++                        pb <= sp->refruns)                                     \
+                     {                                                          \
+                         unexpected("VL", a0);                                  \
+                         goto eol2d;                                            \

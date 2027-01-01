@@ -448,6 +448,8 @@ def test_apng_syntax_errors() -> None:
     assert not im.is_animated
     with pytest.raises(OSError):
         im.load()
+    with pytest.raises(OSError, match="cannot load this image"):
+        im.verify()
     im.close()
 
     with pytest.warns(UserWarning, match="Invalid APNG"):
