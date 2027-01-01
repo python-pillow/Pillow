@@ -490,6 +490,11 @@ class TestFileLibTiff(LibTiffTestCase):
             (320, "L", tuple((i % 256) * 256 for i in range(768)), (0, 0, 0)),
             (530, "YCbCr", (1, 1), (1,)),
             (532, "YCbCr", (0, 255, 128, 255, 128, 255), (0, 255)),
+            # ImageDepth is a LONG to libtiff
+            (32997, "L", (1,), (b"\x01",)),
+            # Threshholding and YCbCrPositioning are SHORTs to libtiff
+            (263, "L", (1,), ("hello",)),
+            (531, "L", (1,), (b"1",)),
         ),
     )
     def test_libtiff_core_field_definition(
@@ -497,7 +502,7 @@ class TestFileLibTiff(LibTiffTestCase):
         tag: int,
         mode: str,
         value: tuple[int, ...],
-        invalid_value: tuple[int, ...],
+        invalid_value: tuple[int | str | bytes, ...],
         monkeypatch: pytest.MonkeyPatch,
         tmp_path: Path,
     ) -> None:
@@ -523,8 +528,10 @@ class TestFileLibTiff(LibTiffTestCase):
             tag_data = reloaded.tag_v2[tag]
             if tag == 532:
                 assert tuple(float(v) for v in tag_data) == pytest.approx(value)
+            elif isinstance(tag_data, int):
+                assert (tag_data,) == value
             else:
-                assert tuple(tag_data) == value
+                assert tag_data == value
 
     def test_inknames_tag(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
