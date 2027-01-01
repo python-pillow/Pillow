@@ -147,16 +147,17 @@ struct ImagingHistogramInstance {
     long *histogram; /* Histogram (bands*256 longs) */
 };
 
+#define IMAGING_PALETTE_MAX_ENTRIES 256
+
 struct ImagingPaletteInstance {
     /* Format */
-    ModeID mode;
+    ModeID mode; /* RGB/RGBA/CMYK */
 
     /* Data */
     int size;
-    UINT8 palette[1024]; /* Palette data (same format as image data) */
+    UINT8 palette[IMAGING_PALETTE_MAX_ENTRIES * 4]; /* Palette data (see mode) */
 
-    INT16 *cache;   /* Palette cache (used for predefined palettes) */
-    int keep_cache; /* This palette will be reused; keep cache */
+    INT16 *cache; /* Palette cache (used for predefined palettes) */
 };
 
 typedef struct ImagingMemoryArena {
@@ -239,11 +240,17 @@ extern int
 ImagingPaletteCachePrepare(ImagingPalette palette);
 extern void
 ImagingPaletteCacheUpdate(ImagingPalette palette, int r, int g, int b);
-extern void
-ImagingPaletteCacheDelete(ImagingPalette palette);
 
 #define ImagingPaletteCache(p, r, g, b) \
     p->cache[(r >> 2) + (g >> 2) * 64 + (b >> 2) * 64 * 64]
+
+/* A palette cache entry is a palette index, possibly combined with these flags. */
+#define IMAGING_PALETTE_CACHE_INDEX_MASK 0xff
+/* The cache entry is empty. */
+#define IMAGING_PALETTE_CACHE_EMPTY 0x100
+/* The cache slot contains a palette colour other than the cached one,
+   so an exact match must be looked up separately. */
+#define IMAGING_PALETTE_CACHE_HAS_EXACT 0x200
 
 /* mirrors PIL.Image.Quantize */
 typedef enum {
