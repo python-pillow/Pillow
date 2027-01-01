@@ -723,6 +723,14 @@ def test_polygon_kite(
     assert_image_equal_tofile(im, expected)
 
 
+def test_polygon_float_outline() -> None:
+    im = Image.new("F", (10, 10))
+    draw = ImageDraw.Draw(im)
+    draw.polygon([(2, 2), (7, 2), (7, 7), (2, 7)], outline=5.5, width=2)
+
+    assert [im.getpixel((x, 4)) for x in range(5)] == [0, 0, 5.5, 5.5, 0]
+
+
 def test_polygon_1px_high() -> None:
     # Test drawing a 1px high polygon
     # Arrange

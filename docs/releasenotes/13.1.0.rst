@@ -399,3 +399,10 @@ ICC profiles without a model
 
 When an ICC profile has a manufacturer but no model,
 :py:func:`~PIL.ImageCms.getProfileName` now returns the manufacturer name alone.
+
+Polygon outlines on floating-point images
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+:py:meth:`~PIL.ImageDraw.ImageDraw.polygon` and
+:py:meth:`~PIL.ImageDraw.ImageDraw.regular_polygon` now draw outlines wider than
+one pixel on ``F`` images. Previously these outlines were missing.
