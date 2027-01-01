@@ -4473,6 +4473,11 @@ class Exif(_ExifBase):
 
         return str(self._data)
 
+    def _has_ifd_data(self) -> bool:
+        return bool(
+            self._ifds.get(ExifTags.IFD.Exif) or self._ifds.get(ExifTags.IFD.GPSInfo)
+        )
+
     def __len__(self) -> int:
         keys = set(self._data)
         if self._info is not None:

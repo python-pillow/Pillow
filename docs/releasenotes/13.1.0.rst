@@ -399,3 +399,10 @@ ICC profiles without a model
 
 When an ICC profile has a manufacturer but no model,
 :py:func:`~PIL.ImageCms.getProfileName` now returns the manufacturer name alone.
+
+Nested Exif data in PNG and AVIF
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Saving PNG or AVIF images now preserves GPS and Exif subdirectories populated
+through :py:meth:`~PIL.Image.Exif.get_ifd` even when there are no top-level
+tags. This also applies to AVIF when orientation is the only top-level tag.
