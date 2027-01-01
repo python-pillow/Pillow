@@ -32,9 +32,7 @@ class TestImagingCoreResize:
         im.load()
         return im._new(im.im.resize(size, f))
 
-    @pytest.mark.parametrize(
-        "mode", ("1", "P", "L", "I", "F", "RGB", "RGBA", "CMYK", "YCbCr", "I;16")
-    )
+    @pytest.mark.parametrize("mode", Image.MODES)
     def test_nearest_mode(self, mode: str) -> None:
         im = hopper(mode)
         r = self.resize(im, (15, 12), Image.Resampling.NEAREST)
@@ -326,7 +324,7 @@ class TestImageResize:
             assert out.mode == mode
             assert out.size == tuple(size)
 
-        for mode in "1", "P", "L", "RGB", "I", "F":
+        for mode in ("1", "P", "L", "RGB", "I", "F"):
             resize(mode, (112, 103))
             resize(mode, [188, 214])
 
@@ -334,6 +332,11 @@ class TestImageResize:
         with hopper() as im:
             with pytest.raises(ValueError):
                 im.resize((10, 10), -1)
+
+    @pytest.mark.parametrize("mode", ("RGBa", "La"))
+    def test_premultiplied_alpha(self, mode: str) -> None:
+        im = Image.new(mode, (2, 1), (200,) * (len(mode) - 1) + (100,))
+        assert im.resize((1, 1)).getpixel((0, 0)) == (100,) * len(mode)
 
     @skip_unless_feature("libtiff")
     def test_transposed(self) -> None:
