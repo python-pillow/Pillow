@@ -152,6 +152,8 @@ def _write_image(
             compression="group4",
             # use a single strip
             strip_size=math.ceil(width / 8) * height,
+            # a profile in im.info would end up in the image data
+            icc_profile=None,
         )
     elif decode_filter == "DCTDecode":
         from . import JpegImagePlugin
