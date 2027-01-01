@@ -904,6 +904,18 @@ def test_variation_set_by_axes(font: ImageFont.FreeTypeFont) -> None:
     _check_text(font, "Tests/images/variation_tiny_axes.png", 32.5)
 
 
+def test_font_variant_keeps_variation() -> None:
+    font = ImageFont.truetype("Tests/fonts/AdobeVFPrototype.ttf", 36)
+    font.set_variation_by_name("Bold")
+    _check_text(font.font_variant(), "Tests/images/variation_adobe_name.png", 16)
+
+    font.set_variation_by_axes([500, 50])
+    _check_text(font.font_variant(), "Tests/images/variation_adobe_axes.png", 11.05)
+
+    # The variation is not applied to a different font
+    font.font_variant(font=FONT_PATH)
+
+
 def test_variation_set_by_fractional_axes() -> None:
     font = ImageFont.truetype("Tests/fonts/AdobeVFPrototype.ttf", 200)
 
