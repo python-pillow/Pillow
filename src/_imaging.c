@@ -1684,7 +1684,7 @@ _paste_impl(ImagingObject *self, PyObject *args) {
             return NULL;
         }
         status = ImagingFill2(
-            self->image, ink, (maskp) ? maskp->image : NULL, x0, y0, x1, y1, 0
+            self->image, ink, (maskp) ? maskp->image : NULL, x0, y0, x1, y1, 0, 0
         );
     }
 
@@ -3606,7 +3606,10 @@ _draw_bitmap_impl(ImagingDrawObject *self, PyObject *args) {
     PyObject *data;
     ImagingObject *bitmap;
     int ink;
-    if (!PyArg_ParseTuple(args, "OO!i", &data, &Imaging_Type, &bitmap, &ink)) {
+    int embedded_color = 0;
+    if (!PyArg_ParseTuple(
+            args, "OO!i|p", &data, &Imaging_Type, &bitmap, &ink, &embedded_color
+        )) {
         return NULL;
     }
 
@@ -3628,7 +3631,13 @@ _draw_bitmap_impl(ImagingDrawObject *self, PyObject *args) {
     // this unlocks self, so we've copied the critical bits to local.
     Py_BEGIN_CRITICAL_SECTION2(_image, bitmap);
     n = ImagingDrawBitmap(
-        _image->image, (int)xy[0], (int)xy[1], bitmap->image, &ink, blend
+        _image->image,
+        (int)xy[0],
+        (int)xy[1],
+        bitmap->image,
+        &ink,
+        blend,
+        embedded_color
     );
     Py_END_CRITICAL_SECTION2();
 

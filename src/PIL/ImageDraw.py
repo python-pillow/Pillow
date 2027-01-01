@@ -31,10 +31,9 @@
 #
 from __future__ import annotations
 
-__lazy_modules__ = {"math", "struct"}
+__lazy_modules__ = {"math"}
 
 import math
-import struct
 from typing import cast
 
 from . import Image, ImageColor, ImageFont, ImageText
@@ -709,19 +708,7 @@ class ImageDraw:
                         )
                     except TypeError:
                         mask = image_text.font.getmask(line.text)
-                if mode == "RGBA":
-                    # image_text.font.getmask2(mode="RGBA")
-                    # returns color in RGB bands and mask in A
-                    # extract mask and set text alpha
-                    color, mask = mask, mask.getband(3)
-                    ink_alpha = struct.pack("i", ink)[3]
-                    color.fillband(3, ink_alpha)
-                    if self.im is not None:
-                        self.im.paste(
-                            color, (x, y, x + mask.size[0], y + mask.size[1]), mask
-                        )
-                else:
-                    self.draw.draw_bitmap((x, y), mask, ink)
+                self.draw.draw_bitmap((x, y), mask, ink, mode == "RGBA")
 
             if stroke_ink is not None:
                 # Draw stroked text

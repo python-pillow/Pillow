@@ -348,7 +348,8 @@ ImagingFill2(
     int y0,
     int x1,
     int y1,
-    int blend
+    int blend,
+    int embedded_color
 );
 extern Imaging
 ImagingFillBand(Imaging im, int band, int color);
@@ -502,7 +503,15 @@ ImagingDrawArc(
     int op
 );
 extern int
-ImagingDrawBitmap(Imaging im, int x0, int y0, Imaging bitmap, const void *ink, int op);
+ImagingDrawBitmap(
+    Imaging im,
+    int x0,
+    int y0,
+    Imaging bitmap,
+    const void *ink,
+    int op,
+    int embedded_color
+);
 extern int
 ImagingDrawChord(
     Imaging im,
