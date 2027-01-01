@@ -23,6 +23,7 @@ import olefile
 from . import Image, ImageFile
 from ._binary import i16be as i16
 from ._binary import i32le as i32
+from ._deprecate import deprecate
 
 # we map from colour field tuples to (mode, rawmode) descriptors
 MODES = {
@@ -74,6 +75,7 @@ class FpxImageFile(ImageFile.ImageFile):
             raise SyntaxError(msg)
 
         self._open_index(1)
+        deprecate("FPX image format", 15)
 
     def _open_index(self, index: int = 1) -> None:
         #
