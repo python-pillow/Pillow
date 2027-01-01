@@ -1448,7 +1448,7 @@ class Image:
                 v
                 if isinstance(v, int)
                 else int(
-                    decimal.Decimal(v).quantize(
+                    decimal.Decimal(float(v)).quantize(
                         0, decimal.ROUND_HALF_DOWN if v < 0 else decimal.ROUND_HALF_UP
                     )
                 )
