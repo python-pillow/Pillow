@@ -643,7 +643,14 @@ class ImageDraw:
             if font is None:
                 font = self._getfont(kwargs.get("font_size"))
             image_text = ImageText.Text(
-                text, font, self.mode, spacing, direction, features, language
+                text,
+                font,
+                self.mode,
+                spacing,
+                direction,
+                features,
+                language,
+                fontmode=self.fontmode,
             )
             if embedded_color:
                 image_text.embed_color()
@@ -790,6 +797,7 @@ class ImageDraw:
             direction=direction,
             features=features,
             language=language,
+            fontmode=self.fontmode,
         )
         if embedded_color:
             image_text.embed_color()
@@ -815,7 +823,14 @@ class ImageDraw:
         if font is None:
             font = self._getfont(font_size)
         image_text = ImageText.Text(
-            text, font, self.mode, spacing, direction, features, language
+            text,
+            font,
+            self.mode,
+            spacing,
+            direction,
+            features,
+            language,
+            fontmode=self.fontmode,
         )
         if embedded_color:
             image_text.embed_color()
