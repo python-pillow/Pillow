@@ -1339,10 +1339,15 @@ class TiffImageFile(ImageFile.SeekableImageFile):
         current_n_frames = self._n_frames
         if current_n_frames is None:
             current = self.tell()
+            loaded = self._im is not None and not self.tile
             self._seek(len(self._frame_pos), False)
             while self._n_frames is None:
                 self._seek(self.tell() + 1, False)
             self.seek(current)
+            if loaded:
+                # The current frame was already loaded, so do not
+                # decode it again and discard any edits to it
+                self.tile = []
         assert self._n_frames is not None
         return self._n_frames
 

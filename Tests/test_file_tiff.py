@@ -423,6 +423,16 @@ class TestFileTiff:
             assert im.n_frames == n_frames
             assert im.is_animated == (n_frames != 1)
 
+    def test_n_frames_no_change(self) -> None:
+        # Test n_frames does not discard edits to the loaded frame
+        with Image.open("Tests/images/multipage.tiff") as im:
+            assert isinstance(im, TiffImagePlugin.TiffImageFile)
+            im.load()
+            im.putpixel((0, 0), (255, 255, 255))
+            expected = im.copy()
+            assert im.n_frames == 3
+            assert_image_equal(im, expected)
+
     def test_eoferror(self) -> None:
         with Image.open("Tests/images/multipage-lastframe.tif") as im:
             assert isinstance(im, TiffImagePlugin.TiffImageFile)

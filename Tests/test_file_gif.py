@@ -523,6 +523,15 @@ def test_no_change() -> None:
         assert not im.is_animated
         assert_image_equal(im, expected)
 
+    # Test n_frames and is_animated do not discard edits to the loaded frame
+    for attr in ("n_frames", "is_animated"):
+        with Image.open("Tests/images/dispose_bgnd.gif") as im:
+            assert isinstance(im, GifImagePlugin.GifImageFile)
+            ImageDraw.Draw(im).rectangle((0, 0, 3, 3), fill=200)
+            expected = im.copy()
+            getattr(im, attr)
+            assert_image_equal(im, expected)
+
 
 def test_eoferror() -> None:
     with Image.open(TEST_GIF) as im:
