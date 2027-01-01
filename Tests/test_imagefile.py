@@ -388,7 +388,7 @@ class TestImageFile:
             with pytest.raises(OSError):
                 im.load()
 
-            # Test that the error is raised if loaded a second time
+            # Test the error is raised if loaded a second time
             with pytest.raises(OSError):
                 im.load()
 

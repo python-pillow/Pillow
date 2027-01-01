@@ -1528,9 +1528,6 @@ class TiffImageFile(ImageFile.SeekableImageFile):
         decoder.cleanup()
 
         if err < 0:
-            # Raise before clearing the tile list, so that a second
-            # load() attempt raises the same error instead of returning
-            # the unfilled image memory
             raise ImageFile._get_oserror(err, encoder=False)
 
         self.tile = []
