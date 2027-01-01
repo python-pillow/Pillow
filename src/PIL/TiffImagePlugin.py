@@ -1527,6 +1527,12 @@ class TiffImageFile(ImageFile.SeekableImageFile):
             n, err = decoder.decode(self.fp.read())
         decoder.cleanup()
 
+        if err < 0:
+            # Raise before clearing the tile list, so that a second
+            # load() attempt raises the same error instead of returning
+            # the unfilled image memory
+            raise ImageFile._get_oserror(err, encoder=False)
+
         self.tile = []
         self.readonly = 0
 
@@ -1534,9 +1540,6 @@ class TiffImageFile(ImageFile.SeekableImageFile):
 
         if self._exclusive_fp and not self.is_animated:
             self.fp = None  # might be shared
-
-        if err < 0:
-            raise ImageFile._get_oserror(err, encoder=False)
 
     def _setup(self) -> None:
         """Setup this image object based on current tags"""
