@@ -478,6 +478,42 @@ def test_precision_above_16_bits(tmp_path: Path) -> None:
             im.load()
 
 
+@pytest.mark.parametrize("mode", ("LA", "RGB", "RGBA"))
+def test_unaligned_component(mode: str) -> None:
+    band = Image.frombytes("L", (3, 3), bytes(range(0, 252, 28)))
+    im = Image.merge(mode, [band] * Image.getmodebands(mode))
+    out = BytesIO()
+    im.save(out, "JPEG2000", no_jp2=True, mct=0)
+    data = bytearray(out.getvalue())
+
+    # Set second component in the SIZ marker to 9-bit precision, so that
+    # its 2-byte samples are stored after the 9 bytes of the first component
+    data[45] = 9 - 1
+
+    with Image.open(BytesIO(data)) as reloaded:
+        assert reloaded.mode == mode
+        bands = reloaded.split()
+        # The 9-bit values are x + 128, and are rounded to 8 bits
+        assert_image_equal(bands[1], band.point(lambda x: (x + 129) // 2))
+        for other in bands[:1] + bands[2:]:
+            assert_image_equal(other, band)
+
+
+@pytest.mark.parametrize("mode", ("RGB", "RGBA"))
+def test_unaligned_subsampled_component(mode: str) -> None:
+    im = Image.new(mode, (3, 3), (128,) * Image.getmodebands(mode))
+    out = BytesIO()
+    im.save(out, "JPEG2000", no_jp2=True, mct=0)
+    data = bytearray(out.getvalue())
+
+    # Set second component in the SIZ marker to 9-bit precision and
+    # horizontal subsampling, so that the image is decoded as YCbCr
+    data[45:47] = (9 - 1, 3)
+
+    with Image.open(BytesIO(data)) as reloaded:
+        assert_image_equal(reloaded, im)
+
+
 def test_unknown_j2k_mode() -> None:
     with pytest.raises(UnidentifiedImageError):
         with Image.open("Tests/images/unknown_mode.j2k"):
