@@ -55,6 +55,9 @@ class IptcImageFile(ImageFile.ImageFile):
         s = self.fp.read(5)
         if not s.strip(b"\x00"):
             return None, 0
+        if len(s) < 5:
+            msg = "invalid IPTC/NAA file"
+            raise SyntaxError(msg)
 
         tag = s[1], s[2]
 
@@ -64,16 +67,19 @@ class IptcImageFile(ImageFile.ImageFile):
             raise SyntaxError(msg)
 
         # field size
-        size = s[3]
-        if size > 132:
-            msg = "illegal field length in IPTC/NAA file"
-            raise OSError(msg)
-        elif size == 128:
-            size = 0
-        elif size > 128:
-            size = _i(self.fp.read(size - 128))
-        else:
-            size = i16(s, 3)
+        size = i16(s, 3)
+        if size & 0x8000:
+            # Extended dataset: the low 15 bits give the length of the
+            # data field length descriptor that follows the tag
+            descriptor_length = size & 0x7FFF
+            if descriptor_length > 4:
+                msg = "illegal field length in IPTC/NAA file"
+                raise OSError(msg)
+            descriptor = self.fp.read(descriptor_length)
+            if len(descriptor) < descriptor_length:
+                msg = "illegal field length in IPTC/NAA file"
+                raise OSError(msg)
+            size = _i(descriptor)
 
         return tag, size
 
