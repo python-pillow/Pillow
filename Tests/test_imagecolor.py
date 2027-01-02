@@ -83,6 +83,14 @@ def test_functions() -> None:
     assert (0, 0, 255, 0) == ImageColor.getrgb("rgba(0,0,255,0)")
     assert (0, 0, 0, 255) == ImageColor.getrgb("rgba(0,0,0,255)")
 
+    # values above the maximum are clamped, as in CSS
+    assert (255, 0, 0) == ImageColor.getrgb("rgb(999,0,0)")
+    assert (255, 0, 0) == ImageColor.getrgb("rgb(120%,0%,0%)")
+    assert (255, 0, 0, 255) == ImageColor.getrgb("rgba(999,0,0,999)")
+    assert (255, 0, 0) == ImageColor.getrgb("hsl(0,150%,50%)")
+    assert (255, 255, 255) == ImageColor.getrgb("hsl(0,100%,150%)")
+    assert (255, 0, 0) == ImageColor.getrgb("hsv(0,150%,150%)")
+
     assert (255, 0, 0) == ImageColor.getrgb("hsl(0,100%,50%)")
     assert (255, 0, 0) == ImageColor.getrgb("hsl(360,100%,50%)")
     assert (0, 255, 255) == ImageColor.getrgb("hsl(180,100%,50%)")
