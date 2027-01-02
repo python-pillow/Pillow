@@ -465,3 +465,10 @@ ICC profiles without a model
 
 When an ICC profile has a manufacturer but no model,
 :py:func:`~PIL.ImageCms.getProfileName` now returns the manufacturer name alone.
+
+ICNS size
+^^^^^^^^^
+
+If the size of an ICNS image is set before calling
+:py:meth:`~PIL.Image.Image.load` without a ``scale``, the icon with that size is now
+loaded, instead of the largest icon.
