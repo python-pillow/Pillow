@@ -242,6 +242,15 @@ GIMP gradients
 blend in HSV, as several of the gradients included with GIMP do, and segments that use
 the step blending function added in GIMP 2.10.8. Previously, these raised errors.
 
+Palette allocation with per-entry transparency
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When an image specifies transparency as a byte string, new palette colors now
+skip entries with an alpha value below 255. This prevents an opaque border added
+by :py:func:`~PIL.ImageOps.expand` from inheriting an unused entry's transparency.
+If no unused opaque entry is available, allocating a new color raises
+:py:exc:`ValueError` as it does for a full palette.
+
 QOI colorspace
 ^^^^^^^^^^^^^^
 
