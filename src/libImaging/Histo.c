@@ -18,6 +18,8 @@
 
 #include "Imaging.h"
 
+#include <math.h>
+
 /* HISTOGRAM */
 /* --------------------------------------------------------------------
  * Take a histogram of an image. Returns a histogram object containing
@@ -54,6 +56,11 @@ ImagingHistogramNew(Imaging im) {
     }
 
     return h;
+}
+
+static inline double
+integer_histogram_scale(double minimum, double maximum) {
+    return nextafter(255.0 / (maximum - minimum), INFINITY);
 }
 
 /**
@@ -152,14 +159,14 @@ ImagingGetHistogram(Imaging im, Imaging imMask, void *minmax) {
                 }
                 ImagingSectionEnter(&cookie);
                 MUTEX_LOCK(&im->mutex);
-                scale = 255.0F / (i16max - i16min);
+                double i16scale = integer_histogram_scale(i16min, i16max);
                 int bigendian = isImageI16BigEndian(im);
                 for (int y = 0; y < ysize; y++) {
                     UINT8 *restrict in = im->image8[y];
                     for (int x = 0; x < xsize; x++, in += 2) {
                         UINT16 pixel = bigendian ? ((UINT16)in[0] << 8) + in[1]
                                                  : in[0] + ((UINT16)in[1] << 8);
-                        int i = (pixel - i16min) * scale;
+                        int i = (pixel - i16min) * i16scale;
                         if (i >= 0 && i < 256) {
                             histogram[i]++;
                         }
@@ -229,12 +236,11 @@ ImagingGetHistogram(Imaging im, Imaging imMask, void *minmax) {
                     }
                     ImagingSectionEnter(&cookie);
                     MUTEX_LOCK(&im->mutex);
-                    // Use 64-bit integers, as the differences may not fit in 32 bits
-                    scale = 255.0F / ((int64_t)imax - imin);
+                    double iscale = integer_histogram_scale(imin, imax);
                     for (int y = 0; y < ysize; y++) {
                         INT32 *restrict in = im->image32[y];
                         for (int x = 0; x < xsize; x++) {
-                            int i = (int)(((int64_t)(*in++) - imin) * scale);
+                            int i = (int)(((double)*in++ - imin) * iscale);
                             if (i >= 0 && i < 256) {
                                 histogram[i]++;
                             }
