@@ -356,9 +356,8 @@ class ImageDraw:
                     # Cover potential gaps between the line and the joint
                     gap_coords = []
                     distance = width / 2 - 1
-                    for angle in angles:
-                        if flipped:
-                            angle -= 180
+                    for angle in (start, end):
+                        angle -= 90
                         gap_coords.append(
                             tuple(
                                 p + (math.floor(p_d) if p_d > 0 else math.ceil(p_d))

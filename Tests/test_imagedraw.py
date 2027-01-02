@@ -1434,6 +1434,23 @@ def test_line_joint(xy: list[tuple[int, int]] | tuple[int, ...] | list[int]) -> 
     assert_image_similar_tofile(im, "Tests/images/imagedraw_line_joint_curve.png", 3)
 
 
+@pytest.mark.parametrize(
+    "xy",
+    (
+        ((70, 20), (50, 50), (70, 80)),
+        ((20, 70), (50, 30), (80, 70)),
+    ),
+)
+def test_line_joint_gaps(xy: Coords) -> None:
+    im = Image.new("L", (W, H))
+    draw = ImageDraw.Draw(im)
+    draw.line(xy, 255, 20, "curve")
+
+    # Fill the background, so that only gaps within the line are left
+    ImageDraw.floodfill(im, (0, 0), 255)
+    assert im.getextrema() == (255, 255)
+
+
 def test_textsize_empty_string() -> None:
     # https://github.com/python-pillow/Pillow/issues/2783
     # Arrange
