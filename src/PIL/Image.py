@@ -1673,10 +1673,10 @@ class Image:
                 return element.text
             return value
 
-        if "xmp" not in self.info:
-            return {}
-        root = ElementTree.fromstring(self.info["xmp"].rstrip(b"\x00 "))
-        return {get_name(root.tag): get_value(root)}
+        if xmp := self.info.get("xmp", b"").rstrip(b"\x00 "):
+            root = ElementTree.fromstring(xmp)
+            return {get_name(root.tag): get_value(root)}
+        return {}
 
     def getexif(self) -> Exif:
         """
@@ -4216,7 +4216,9 @@ class Exif(_ExifBase):
         else:
             from . import TiffImagePlugin
 
+            assert self._info is not None
             info = TiffImagePlugin.ImageFileDirectory_v2(self.head, group=group)
+            info._share(self._info)
             info.load(self.fp)
             return info
 
@@ -4291,21 +4293,20 @@ class Exif(_ExifBase):
         self.load_from_fp(fp, tag_v2._offset)
 
         assert self._info is not None
-        self._info._frame = tag_v2._frame
-        self._info._frame_tag_offsets = tag_v2._frame_tag_offsets
+        self._info._copy(tag_v2)
 
     def _get_merged_dict(self) -> dict[int, Any]:
         merged_dict = dict(self)
 
         # get EXIF extension
         if ExifTags.IFD.Exif in self:
-            if ifd := self._get_ifd(self[ExifTags.IFD.Exif], ExifTags.IFD.Exif):
-                merged_dict.update(self._fixup_dict(ifd))
+            if ifd := self.get_ifd(ExifTags.IFD.Exif):
+                merged_dict.update(ifd)
 
         # GPS
         if ExifTags.IFD.GPSInfo in self:
-            if ifd := self._get_ifd(self[ExifTags.IFD.GPSInfo], ExifTags.IFD.GPSInfo):
-                merged_dict[ExifTags.IFD.GPSInfo] = self._fixup_dict(ifd)
+            if ifd := self.get_ifd(ExifTags.IFD.GPSInfo):
+                merged_dict[ExifTags.IFD.GPSInfo] = ifd
 
         return merged_dict
 
@@ -4462,7 +4463,7 @@ class Exif(_ExifBase):
         for tag in (ExifTags.IFD.Exif, ExifTags.IFD.GPSInfo):
             if tag in self:
                 self._hidden_data[tag] = self[tag]
-                del self[tag]
+                del self._data[tag]
 
     def __str__(self) -> str:
         if self._info is not None:

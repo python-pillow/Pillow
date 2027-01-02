@@ -79,6 +79,7 @@ def test_l_mode(tmp_path: Path, bpp: int, info: bool) -> None:
         assert reloaded.mode == "L"
         if info:
             assert_image_similar(reloaded, im, 23 if bpp == 2 else 6)
+    reloaded.close()
 
 
 @pytest.mark.parametrize("mode", ("L", "RGB"))
