@@ -594,6 +594,15 @@ def test_load_non_font_bytes() -> None:
             ImageFont.truetype(f)
 
 
+def test_default_font_reuses_data(monkeypatch: pytest.MonkeyPatch) -> None:
+    font = ImageFont.load_default()
+
+    # Other sizes can use the same font data without decoding it again.
+    monkeypatch.setattr(ImageFont, "base64", None)
+    assert ImageFont.load_default(size=20).getlength("Hello") > font.getlength("Hello")
+    assert ImageFont.load_default() is not font
+
+
 def test_default_font() -> None:
     # Arrange
     txt = "This is a default font using FreeType support."
