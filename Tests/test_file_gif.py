@@ -1051,6 +1051,44 @@ def test_identical_frames_to_single_frame_disposal(
         assert reread.disposal_method == 2
 
 
+@pytest.mark.parametrize("optimize", (False, True))
+@pytest.mark.parametrize(
+    "disposal, expected",
+    (([1, 2, 1], (0, 0, 0, 0)), ([2, 1, 1], (255, 0, 0, 255))),
+)
+def test_identical_frames_different_disposal(
+    optimize: bool, disposal: list[int], expected: tuple[int, int, int, int]
+) -> None:
+    first = Image.new("P", (2, 1))
+    first.putpalette([0, 0, 0, 255, 0, 0, 0, 0, 255])
+    first.putpixel((0, 0), 1)
+    last = first.copy()
+    last.putpixel((0, 0), 0)
+    last.putpixel((1, 0), 2)
+
+    out = BytesIO()
+    first.save(
+        out,
+        "GIF",
+        save_all=True,
+        append_images=[first.copy(), last],
+        duration=[100, 100, 100],
+        disposal=disposal,
+        transparency=0,
+        optimize=optimize,
+    )
+    with Image.open(out) as reread:
+        assert isinstance(reread, GifImagePlugin.GifImageFile)
+        assert reread.n_frames == 3
+        for i, method in enumerate(disposal):
+            reread.seek(i)
+            assert reread.disposal_method == method
+            assert reread.info["duration"] == 100
+        final = reread.convert("RGBA")
+        assert final.getpixel((0, 0)) == expected
+        assert final.getpixel((1, 0)) == (0, 0, 255, 255)
+
+
 @pytest.mark.parametrize("first_duration", (None, 0))
 def test_identical_frames_missing_duration(
     first_duration: int | None, tmp_path: Path

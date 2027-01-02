@@ -399,3 +399,10 @@ ICC profiles without a model
 
 When an ICC profile has a manufacturer but no model,
 :py:func:`~PIL.ImageCms.getProfileName` now returns the manufacturer name alone.
+
+GIF frame disposal
+^^^^^^^^^^^^^^^^^^
+
+When saving an animated GIF, consecutive identical frames are no longer combined if
+they have different disposal methods. Combining such frames could change the
+appearance of later frames.
