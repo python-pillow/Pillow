@@ -121,6 +121,7 @@ class Text(Generic[AnyStr]):
         direction: str | None = None,
         features: list[str] | None = None,
         language: str | None = None,
+        fontmode: str | None = None,
     ) -> None:
         """
         :param text: String to be drawn.
@@ -148,6 +149,10 @@ class Text(Generic[AnyStr]):
                          correct substitutions as appropriate, if available.
                          It should be a `BCP 47 language code`_.
                          Requires libraqm.
+        :param fontmode: The font mode to use when measuring the text. Set to
+                         ``"1"`` to disable antialiasing or ``"L"`` to enable
+                         it. If not given, the font mode is determined from
+                         ``mode``.
         """
         self.text: AnyStr = text
         self.font = font or ImageFont.load_default()
@@ -157,6 +162,7 @@ class Text(Generic[AnyStr]):
         self.direction = direction
         self.features = features
         self.language = language
+        self.fontmode = fontmode
 
         self.embedded_color = False
 
@@ -183,10 +189,12 @@ class Text(Generic[AnyStr]):
         self.stroke_fill = fill
 
     def _get_fontmode(self) -> str:
-        if self.mode in ("1", "P", "I", "F"):
-            return "1"
-        elif self.embedded_color:
+        if self.embedded_color:
             return "RGBA"
+        elif self.fontmode is not None:
+            return self.fontmode
+        elif self.mode in ("1", "P", "I", "F"):
+            return "1"
         else:
             return "L"
 
@@ -278,6 +286,7 @@ class Text(Generic[AnyStr]):
                 direction=self.direction,
                 features=self.features,
                 language=self.language,
+                fontmode=self.fontmode,
             )
             text.embedded_color = self.embedded_color
             text.stroke_width = self.stroke_width

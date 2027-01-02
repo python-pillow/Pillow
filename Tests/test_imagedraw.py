@@ -1449,6 +1449,20 @@ def test_textsize_empty_string() -> None:
     draw.textlength("")
 
 
+def test_textbbox_fontmode() -> None:
+    im = Image.new("L", (200, 50))
+    draw = ImageDraw.Draw(im)
+    draw.fontmode = "1"
+
+    im_1 = Image.new("1", (200, 50))
+    draw_1 = ImageDraw.Draw(im_1)
+
+    assert draw.textbbox((0, 0), "Hello world") == draw_1.textbbox(
+        (0, 0), "Hello world"
+    )
+    assert draw.textlength("Hello world") == draw_1.textlength("Hello world")
+
+
 @skip_unless_feature("freetype2")
 def test_textbbox_stroke() -> None:
     # Arrange
