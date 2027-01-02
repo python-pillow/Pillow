@@ -500,6 +500,22 @@ def test_n_frames(path: str, n_frames: int) -> None:
         assert im.is_animated == (n_frames != 1)
 
 
+@pytest.mark.parametrize("frame", (0, 1))
+@pytest.mark.parametrize("attribute", ("n_frames", "is_animated"))
+def test_frame_count_preserves_edits(frame: int, attribute: str) -> None:
+    with Image.open("Tests/images/dispose_bgnd.gif", formats=["GIF"]) as im:
+        im.seek(frame)
+        value = 200 if im.mode in ("P", "L") else (123, 45, 67)
+        im.putpixel((0, 0), value)
+        expected = im.copy()
+
+        assert getattr(im, attribute) == (5 if attribute == "n_frames" else True)
+        assert im.tell() == frame
+        assert_image_equal(im, expected)
+        im.seek(frame + 1)
+        im.load()
+
+
 def test_no_change() -> None:
     # Test n_frames does not change the image
     with Image.open("Tests/images/dispose_bgnd.gif") as im:
