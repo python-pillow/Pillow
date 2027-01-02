@@ -399,3 +399,11 @@ ICC profiles without a model
 
 When an ICC profile has a manufacturer but no model,
 :py:func:`~PIL.ImageCms.getProfileName` now returns the manufacturer name alone.
+
+Converting to La and RGBa
+^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When converting an ``RGBA`` or ``PA`` image to ``La``, or a ``PA`` image to ``RGBa``,
+:py:meth:`~PIL.Image.Image.convert` set the alpha to 255. Converting an ``LA`` image to
+``RGBa`` raised a :py:exc:`ValueError`. These now give the same result as converting
+to ``LA`` or ``RGBA`` first.
