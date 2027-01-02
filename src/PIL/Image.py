@@ -3084,6 +3084,8 @@ class Image:
             msg = "missing method data"
             raise ValueError(msg)
 
+        self.load()
+
         palette = None
         if self.mode in {"P", "PA"} and self.palette:
             palette = self.palette.copy()
@@ -3110,6 +3112,8 @@ class Image:
             )
         if palette:
             im.palette = palette
+            # An empty mesh never copies the palette in the core transform.
+            im.palette.dirty = 1
 
         return im
 
@@ -3201,8 +3205,6 @@ class Image:
             ]
             msg += f" Use {', '.join(filters[:-1])} or {filters[-1]}"
             raise ValueError(msg)
-
-        image.load()
 
         self.load()
 
