@@ -111,8 +111,16 @@ def _get_oserror(error: int, *, encoder: bool) -> OSError:
 
 
 def _get_fp_length(fp: IO[bytes]) -> int:
-    if isinstance(fp, io.BytesIO) and sys.implementation.name != "pypy":
-        return fp.getbuffer().nbytes
+    if isinstance(fp, io.BytesIO):
+        if sys.implementation.name != "pypy":
+            return fp.getbuffer().nbytes
+    else:
+        try:
+            fd = fp.fileno()
+        except io.UnsupportedOperation:
+            pass
+        else:
+            return os.fstat(fd).st_size
     pos = fp.tell()
     fp.seek(0, io.SEEK_END)
     length = fp.tell()
