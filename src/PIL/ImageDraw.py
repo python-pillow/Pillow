@@ -171,6 +171,7 @@ class ImageDraw:
         width: int = 1,
     ) -> None:
         """Draw an arc."""
+        self._validate_width(width)
         ink, fill = self._getink(fill)
         if ink is not None and width != 0:
             self.draw.draw_arc(xy, start, end, ink, width)
@@ -196,6 +197,7 @@ class ImageDraw:
         width: int = 1,
     ) -> None:
         """Draw a chord."""
+        self._validate_width(width)
         ink, fill_ink = self._getink(outline, fill)
         if fill_ink is not None:
             self.draw.draw_chord(xy, start, end, fill_ink, 1)
@@ -210,6 +212,7 @@ class ImageDraw:
         width: int = 1,
     ) -> None:
         """Draw an ellipse."""
+        self._validate_width(width)
         ink, fill_ink = self._getink(outline, fill)
         if fill_ink is not None:
             self.draw.draw_ellipse(xy, fill_ink, 1)
@@ -290,6 +293,12 @@ class ImageDraw:
             lines.append(line)
         return lines
 
+    @staticmethod
+    def _validate_width(width: int) -> None:
+        if width < 0:
+            msg = "width must be greater than or equal to 0"
+            raise ValueError(msg)
+
     def _validate_dash(self, dash: tuple[int, ...]) -> None:
         if (
             not isinstance(dash, tuple)
@@ -308,6 +317,7 @@ class ImageDraw:
         dash: tuple[int, ...] | None = None,
     ) -> None:
         """Draw a line, or a connected sequence of line segments."""
+        self._validate_width(width)
         ink = self._getink(fill)[0]
         if ink is None or width == 0:
             return
@@ -401,6 +411,7 @@ class ImageDraw:
         width: int = 1,
     ) -> None:
         """Draw a pieslice."""
+        self._validate_width(width)
         ink, fill_ink = self._getink(outline, fill)
         if fill_ink is not None:
             self.draw.draw_pieslice(xy, start, end, fill_ink, 1)
@@ -422,6 +433,7 @@ class ImageDraw:
         dash: tuple[int, ...] | None = None,
     ) -> None:
         """Draw a polygon."""
+        self._validate_width(width)
         ink, fill_ink = self._getink(outline, fill)
         if fill_ink is not None:
             self.draw.draw_polygon(xy, fill_ink, 1)
@@ -465,6 +477,7 @@ class ImageDraw:
         dash: tuple[int, ...] | None = None,
     ) -> None:
         """Draw a rectangle."""
+        self._validate_width(width)
         ink, fill_ink = self._getink(outline, fill)
         if fill_ink is not None:
             self.draw.draw_rectangle(xy, fill_ink, 1)
@@ -492,6 +505,7 @@ class ImageDraw:
         corners: tuple[bool, bool, bool, bool] | None = None,
     ) -> None:
         """Draw a rounded rectangle."""
+        self._validate_width(width)
         (x0, y0), (x1, y1) = self._normalize_coords(xy)
         if x1 < x0:
             msg = "x1 must be greater than or equal to x0"

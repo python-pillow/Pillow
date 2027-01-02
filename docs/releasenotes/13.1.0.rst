@@ -465,3 +465,15 @@ ICC profiles without a model
 
 When an ICC profile has a manufacturer but no model,
 :py:func:`~PIL.ImageCms.getProfileName` now returns the manufacturer name alone.
+
+ImageDraw negative width
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+:py:meth:`.ImageDraw.arc`, :py:meth:`.ImageDraw.chord`,
+:py:meth:`.ImageDraw.circle`, :py:meth:`.ImageDraw.ellipse`,
+:py:meth:`.ImageDraw.line`, :py:meth:`.ImageDraw.pieslice`,
+:py:meth:`.ImageDraw.polygon`, :py:meth:`.ImageDraw.rectangle`,
+:py:meth:`.ImageDraw.regular_polygon` and
+:py:meth:`.ImageDraw.rounded_rectangle` now raise :py:exc:`ValueError` for a
+negative ``width``. Previously, a negative width was silently ignored by some
+methods and drew a thick line or filled shape in others.
