@@ -113,12 +113,18 @@ class GifImageFile(ImageFile.SeekableImageFile):
 
         if flags & 128:
             # get global palette
-            self.info["background"] = s[11]
+            background = s[11]
             # check if palette contains colour indices
             p = self.fp.read(3 << bits)
             if self._is_palette_needed(p):
                 palette = ImagePalette.raw("RGB", p)
                 self.global_palette = palette
+                if len(p) >= (background + 1) * 3:
+                    self.info["background"] = tuple(
+                        p[background * 3 : (background + 1) * 3]
+                    )
+            else:
+                self.info["background"] = background, background, background
 
         self._fp = self.fp  # FIXME: hack
         self.__rewind = self.fp.tell()
@@ -162,6 +168,17 @@ class GifImageFile(ImageFile.SeekableImageFile):
 
         for f in range(self.__frame + 1, frame + 1):
             self._seek(f)
+
+    def _rgb(self, color: int) -> tuple[int, int, int]:
+        if self._frame_palette:
+            if color * 3 + 3 > len(self._frame_palette.palette):
+                color = 0
+            return cast(
+                "tuple[int, int, int]",
+                tuple(self._frame_palette.palette[color * 3 : color * 3 + 3]),
+            )
+        else:
+            return color, color, color
 
     def _seek(self, frame: int, update_image: bool = True) -> None:
         if isinstance(self._fp, DeferredError):
@@ -344,17 +361,6 @@ class GifImageFile(ImageFile.SeekableImageFile):
                 self.im = self.im.convert("RGB", Image.Dither.FLOYDSTEINBERG)
             self.palette = None
 
-        def _rgb(color: int) -> tuple[int, int, int]:
-            if self._frame_palette:
-                if color * 3 + 3 > len(self._frame_palette.palette):
-                    color = 0
-                return cast(
-                    "tuple[int, int, int]",
-                    tuple(self._frame_palette.palette[color * 3 : color * 3 + 3]),
-                )
-            else:
-                return (color, color, color)
-
         self.dispose = None
         self.dispose_extent: tuple[int, int, int, int] | None = frame_dispose_extent
         if self.dispose_extent and self.disposal_method >= 2:
@@ -374,12 +380,18 @@ class GifImageFile(ImageFile.SeekableImageFile):
                     if color is not None:
                         if self.mode in {"RGB", "RGBA"}:
                             dispose_mode = "RGBA"
-                            color = _rgb(color) + (0,)
+                            color = self._rgb(color) + (0,)
                     else:
                         color = self.info.get("background", 0)
                         if self.mode in {"RGB", "RGBA"}:
                             dispose_mode = "RGB"
-                            color = _rgb(color)
+                        elif color:
+                            if self.mode == "P":
+                                if self.palette and color in self.palette.colors:
+                                    color = self.palette.colors[color]
+                            elif self.mode == "L":
+                                if len(color) == 3 and len(set(color)) == 1:
+                                    color = color[0]
                     self.dispose = Image.core.fill(dispose_mode, dispose_size, color)
                 else:
                     # replace with previous contents
@@ -395,7 +407,7 @@ class GifImageFile(ImageFile.SeekableImageFile):
                         color = frame_transparency
                         if self.mode in {"RGB", "RGBA"}:
                             dispose_mode = "RGBA"
-                            color = _rgb(frame_transparency) + (0,)
+                            color = self._rgb(frame_transparency) + (0,)
                         self.dispose = Image.core.fill(
                             dispose_mode, dispose_size, color
                         )
@@ -969,27 +981,30 @@ def _get_background(
     im: Image.Image,
     info_background: int | tuple[int, int, int] | tuple[int, int, int, int] | None,
 ) -> int:
-    background = 0
-    if info_background:
-        if isinstance(info_background, tuple):
-            # WebPImagePlugin stores an RGBA value in info["background"]
-            # So it must be converted to the same format as GifImagePlugin's
-            # info["background"] - a global color table index
-            assert im.palette is not None
-            try:
-                background = im.palette.getcolor(info_background, im)
-            except ValueError as e:
-                if str(e) not in (
-                    # If all 256 colors are in use,
-                    # then there is no need for the background color
-                    "cannot allocate more than 256 colors",
-                    # Ignore non-opaque WebP background
-                    "cannot add non-opaque RGBA color to RGB palette",
-                ):
-                    raise
-        else:
-            background = info_background
-    return background
+    if isinstance(info_background, tuple):
+        if im.mode == "L":
+            if len(info_background) == 3 and len(set(info_background)) == 1:
+                return info_background[0]
+            else:
+                return 0
+
+        # WebPImagePlugin stores an RGBA value in info["background"]
+        # It must be converted to a global color table index
+        assert im.palette is not None
+        try:
+            return im.palette.getcolor(info_background, im)
+        except ValueError as e:
+            if str(e) not in (
+                # If all 256 colors are in use,
+                # then there is no need for the background color
+                "cannot allocate more than 256 colors",
+                # Ignore non-opaque WebP background
+                "cannot add non-opaque RGBA color to RGB palette",
+            ):
+                raise
+    elif info_background:
+        return info_background
+    return 0
 
 
 def _get_global_header(im: Image.Image, info: dict[str, Any]) -> list[bytes]:

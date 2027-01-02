@@ -310,7 +310,7 @@ The :py:meth:`~PIL.Image.open` method sets the following
 :py:attr:`~PIL.Image.Image.info` properties:
 
 **background**
-    Default background color (a palette color index).
+    Default background color (an RGB tuple).
 
 **transparency**
     Transparency color index. This key is omitted if the image is not
