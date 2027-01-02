@@ -1,0 +1,14 @@
+13.2.0
+------
+
+Other changes
+=============
+
+Transforming newly opened images
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+:py:meth:`~PIL.Image.Image.transform` and :py:meth:`~PIL.Image.Image.rotate` now
+load the image before copying its palette and ``info`` dictionary. This fixes a
+:py:exc:`ValueError` when using a color name or RGB tuple as ``fillcolor`` with
+paletted BMP, TIFF and TGA images. It also preserves PNG text stored after the
+image data.

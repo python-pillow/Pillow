@@ -64,6 +64,14 @@ class TestImageTransform:
             new_im = im.transform((100, 100), transform)
         assert new_im.info["comment"] == comment
 
+    def test_info_after_load(self) -> None:
+        with Image.open("Tests/images/hopper.png", formats=["PNG"]) as im:
+            # The comment follows the image data.
+            transformed = im.transform(
+                im.size, Image.Transform.EXTENT, (0, 0, *im.size)
+            )
+            assert transformed.info["comment"] == im.info["comment"]
+
     @pytest.mark.parametrize("mode", ("P", "PA"))
     def test_palette(self, mode: str) -> None:
         im = hopper(mode)
@@ -126,6 +134,24 @@ class TestImageTransform:
             fillcolor="red",
         )
         assert transformed.getpixel((w - 1, h - 1)) == expected_pixel
+
+    def test_fill_raw_palette(self) -> None:
+        with Image.open("Tests/images/bmp/g/pal4.bmp", formats=["BMP"]) as im:
+            transformed = im.transform(
+                (2, 1), Image.Transform.EXTENT, (-1, 0, 1, 1), fillcolor=(1, 2, 3)
+            )
+
+        assert transformed.mode == "P"
+        assert transformed.convert("RGB").get_flattened_data() == (
+            (1, 2, 3),
+            (255, 0, 0),
+        )
+
+    def test_empty_mesh_palette(self) -> None:
+        with Image.open("Tests/images/bmp/g/pal4.bmp", formats=["BMP"]) as im:
+            transformed = im.transform((1, 1), Image.Transform.MESH, [], fillcolor=1)
+
+        assert transformed.convert("RGB").getpixel((0, 0)) == (255, 0, 0)
 
     def test_mesh(self) -> None:
         # this should be a checkerboard of halfsized hoppers in ul, lr
