@@ -376,6 +376,15 @@ class TestFileJpeg:
         with pytest.raises(ValueError):
             im.save(f, "JPEG", quality=90, exif=b"1" * 65534)
 
+    def test_exif_twice(self) -> None:
+        with Image.open("Tests/images/flower.jpg") as im:
+            assert isinstance(im, JpegImagePlugin.JpegImageFile)
+
+            for _ in range(2):
+                exif = im._getexif()
+                assert exif is not None
+                assert exif[36867] == "2003:12:14 12:01:44"
+
     def test_exif_typeerror(self) -> None:
         with Image.open("Tests/images/exif_typeerror.jpg") as im:
             assert isinstance(im, JpegImagePlugin.JpegImageFile)

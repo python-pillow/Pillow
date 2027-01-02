@@ -1298,26 +1298,38 @@ class TiffImageFile(ImageFile.SeekableImageFile):
         self._n_frames: int | None = None
         super().__init__(fp, filename)
 
+    @classmethod
+    def _child(cls, parent: ImageFile.ImageFile, tag_v2: ImageFileDirectory_v2) -> Self:
+        self = cls.__new__(cls)
+        self.tag_v2 = tag_v2
+        assert tag_v2._offset is not None
+        self._frame_pos = {tag_v2._offset: None}
+
+        assert parent.fp is not None
+        cls.__init__(self, parent.fp)
+        return self
+
     def _open(self) -> None:
         """Open the first image in a TIFF file"""
-
-        # Header
         assert self.fp is not None
-        ifh = self.fp.read(8)
-        if 43 in ifh[2:4]:
-            ifh += self.fp.read(8)
+        if not hasattr(self, "tag_v2"):
+            # Header
+            ifh = self.fp.read(8)
+            if 43 in ifh[2:4]:
+                ifh += self.fp.read(8)
 
-        self.tag_v2 = ImageFileDirectory_v2(ifh)
+            self.tag_v2 = ImageFileDirectory_v2(ifh)
 
-        # setup frame pointers
-        self.__first = self.__next = self.tag_v2.next
+            # setup frame pointers
+            self.__next = self.tag_v2.next
+            self._frame_pos: dict[int, None] = {}
+
+            logger.debug("*** TiffImageFile._open ***")
+            logger.debug("- __first: %s", self.__next)
+            logger.debug("- ifh: %s", repr(ifh))  # Use repr to avoid str(bytes)
+
         self.__frame = -1
         self._fp = self.fp
-        self._frame_pos: dict[int, None] = {}
-
-        logger.debug("*** TiffImageFile._open ***")
-        logger.debug("- __first: %s", self.__first)
-        logger.debug("- ifh: %s", repr(ifh))  # Use repr to avoid str(bytes)
 
         # and load the first frame
         TiffImageFile._seek_to(self, 0)
@@ -1527,6 +1539,9 @@ class TiffImageFile(ImageFile.SeekableImageFile):
             n, err = decoder.decode(self.fp.read())
         decoder.cleanup()
 
+        if err < 0:
+            raise ImageFile._get_oserror(err, encoder=False)
+
         self.tile = []
         self.readonly = 0
 
@@ -1534,9 +1549,6 @@ class TiffImageFile(ImageFile.SeekableImageFile):
 
         if self._exclusive_fp and not self.is_animated:
             self.fp = None  # might be shared
-
-        if err < 0:
-            raise ImageFile._get_oserror(err, encoder=False)
 
     def _setup(self) -> None:
         """Setup this image object based on current tags"""

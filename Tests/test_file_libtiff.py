@@ -175,15 +175,6 @@ class TestFileLibTiff(LibTiffTestCase):
             else:
                 original = img.tag_v2.named()
 
-        # PhotometricInterpretation is set from SAVE_INFO,
-        # not the original image.
-        ignored = [
-            "StripByteCounts",
-            "RowsPerStrip",
-            "PageNumber",
-            "PhotometricInterpretation",
-        ]
-
         with Image.open(f) as loaded:
             assert isinstance(loaded, TiffImagePlugin.TiffImageFile)
             if legacy_api:
@@ -192,17 +183,16 @@ class TestFileLibTiff(LibTiffTestCase):
                 reloaded = loaded.tag_v2.named()
 
         for tag, value in itertools.chain(reloaded.items(), original.items()):
-            if tag not in ignored:
-                val = original[tag]
-                if tag in {"XResolution", "YResolution"}:
-                    if legacy_api:
-                        assert val[0][0] / val[0][1] == (
-                            4294967295 / 113653537
-                        ), f"{tag} didn't roundtrip"
-                    else:
-                        assert val == 37.79000115940079, f"{tag} didn't roundtrip"
+            val = original[tag]
+            if tag in {"XResolution", "YResolution"}:
+                if legacy_api:
+                    assert val[0][0] / val[0][1] == (
+                        4294967295 / 113653537
+                    ), f"{tag} didn't roundtrip"
                 else:
-                    assert val == value, f"{tag} didn't roundtrip"
+                    assert val == 37.79000115940079, f"{tag} didn't roundtrip"
+            else:
+                assert val == value, f"{tag} didn't roundtrip"
 
         # https://github.com/python-pillow/Pillow/issues/1561
         requested_fields = ["StripByteCounts", "RowsPerStrip", "StripOffsets"]
@@ -490,6 +480,11 @@ class TestFileLibTiff(LibTiffTestCase):
             (320, "L", tuple((i % 256) * 256 for i in range(768)), (0, 0, 0)),
             (530, "YCbCr", (1, 1), (1,)),
             (532, "YCbCr", (0, 255, 128, 255, 128, 255), (0, 255)),
+            # ImageDepth is a LONG to libtiff
+            (32997, "L", (1,), (b"\x01",)),
+            # Threshholding and YCbCrPositioning are SHORTs to libtiff
+            (263, "L", (1,), ("hello",)),
+            (531, "L", (1,), (b"1",)),
         ),
     )
     def test_libtiff_core_field_definition(
@@ -497,7 +492,7 @@ class TestFileLibTiff(LibTiffTestCase):
         tag: int,
         mode: str,
         value: tuple[int, ...],
-        invalid_value: tuple[int, ...],
+        invalid_value: tuple[int | str | bytes, ...],
         monkeypatch: pytest.MonkeyPatch,
         tmp_path: Path,
     ) -> None:
@@ -523,8 +518,22 @@ class TestFileLibTiff(LibTiffTestCase):
             tag_data = reloaded.tag_v2[tag]
             if tag == 532:
                 assert tuple(float(v) for v in tag_data) == pytest.approx(value)
+            elif isinstance(tag_data, int):
+                assert (tag_data,) == value
             else:
-                assert tuple(tag_data) == value
+                assert tag_data == value
+
+    @pytest.mark.parametrize("tag", (297, 321, 336, 530))
+    def test_pairs(
+        self, tag: int, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        monkeypatch.setattr(TiffImagePlugin, "WRITE_LIBTIFF", True)
+
+        out = tmp_path / "temp.tif"
+        hopper().save(out, tiffinfo={tag: (0, 1)})
+        with Image.open(out) as reloaded:
+            assert isinstance(reloaded, TiffImagePlugin.TiffImageFile)
+            assert reloaded.tag_v2[tag] == (0, 1)
 
     def test_inknames_tag(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
@@ -1702,7 +1711,11 @@ class TestFileLibTiff(LibTiffTestCase):
             exif[ExifTags.Base.SubIFDs] = (first_subifd_offset,) * 2
 
             ims = im.get_child_images()
-        assert len(ims) == 1
+            assert len(ims) == 1
+
+            child = ims[0]
+            assert isinstance(child, TiffImagePlugin.TiffImageFile)
+            assert child.tag_v2.get(270) == '{"shape": [16, 16, 3]}'
 
     @pytest.mark.parametrize("tiled", (True, False))
     @pytest.mark.parametrize("padding", (0, 5000))

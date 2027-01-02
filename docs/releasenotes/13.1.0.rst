@@ -4,15 +4,89 @@
 Security
 ========
 
-TODO
+CVE identifiers will be added to these entries as they are assigned.
+
+Critical
+^^^^^^^^
+
+* :ghsa:`w37m-hjfq-wvq4`: Image size could differ from its pixel storage after opening IPTC and TIFF images, so ``ImageMorph`` wrote and ``ImageMath`` read out of bounds
+
+High
 ^^^^
 
-TODO
+* :cve:`2026-142585`, :ghsa:`c86h-2fc6-734c`: Resampling heap buffer overflow from an integer overflow when sizing the coefficient buffer
+* :ghsa:`p28w-p7vm-22cm`: IPTC image data could be opened as any format, including EPS through Ghostscript and nested IPTC images
+* :cve:`2026-142586`, :ghsa:`g42f-596c-mf62`: TIFF encoder passed a mistyped DocumentName tag value to libtiff as a pointer
+* :cve:`2026-142588`, :ghsa:`jpjh-pjxj-hp8v`: Crash when seeking to an RLE layer of a memory-mapped PSD image
+* :ghsa:`375h-33rc-p6rh`: FlashPix JPEG tile dimensions were not checked against the tile before decoding
+* :ghsa:`4m52-9h75-r3vm`: Out-of-bounds read in libtiff when decoding CCITT Group 4 TIFF images
 
-:cve:`YYYY-XXXXX`: TODO
-^^^^^^^^^^^^^^^^^^^^^^^
+Medium
+^^^^^^
 
-TODO
+* :ghsa:`p7hm-hcm6-gc93`: Progressive JPEG images with many scans could keep a process busy for minutes
+* :ghsa:`229x-jj9j-6gwm`: JPEG save looped forever on comments with multibyte characters
+* :ghsa:`3q2h-v956-fqxj`: APNG decompression bomb bypass via a duplicate IHDR chunk
+* :ghsa:`7qjr-cff2-jxr2`: MSP RLE decoder row clamp was eight times the row size
+* :ghsa:`r6mv-34jg-2fwx`: ``ImageOps.cover()`` could scale past the decompression bomb limit
+* :ghsa:`pvg3-6jhp-2j5p`: FLI decoder CPU exhaustion from many small subchunks
+* :ghsa:`2hqh-xcjf-jx5j`: Quadratic comment removal in the plain PPM decoder
+* :ghsa:`xqq3-92rm-2f2x`: Quadratic copying of pixel data in the plain PBM decoder
+* :ghsa:`2mv2-6rxm-pxmg`: Quadratic copying of JPEG Exif APP1 segments when opening an image
+* :ghsa:`wmhx-r7xc-58jg`: Quadratic image loading when a decoder consumed no data, such as JPEG images with long runs of fill bytes
+* :ghsa:`6ccx-vw4q-346m`: Quadratic cycle detection in PDF trailer chains
+* :ghsa:`h73c-c434-q356`: Quadratic page tree cycle detection when appending to a PDF
+* :ghsa:`jv95-ph56-wgwf`: Reads sized by unchecked lengths declared in image files
+* :ghsa:`jwph-w7x4-6fh2`: TIFF decompression bomb bypass via oversized tiles
+* :cve:`2026-142580`, :ghsa:`5p42-mqr3-2r4f`: Decompression bomb check skipped for later TIFF frames loaded with memory mapping
+* :ghsa:`563c-j578-x83w`: SGI RLE decoder out-of-bounds read on 32-bit platforms
+* :ghsa:`vr53-4jr3-wqr9`: JPEG 2000 encoder heap buffer overflow when the offset exceeds the image size
+* :cve:`2026-142574`, :ghsa:`wh89-q485-p269`: ``frombytes()`` and PSD layer loading crashed writing into read-only memory-mapped images
+* :cve:`2026-142573`, :ghsa:`xgcg-j26j-9cjx`: ``effect_spread()`` returned uninitialized memory for ``I;16`` images
+* :ghsa:`44hh-2fpp-vhw3`: ``quantize()`` with ``kmeans`` looped forever when color sums overflowed
+* :ghsa:`p476-ffjv-5q9c`: Hash collisions in the median cut quantizer
+* :ghsa:`8rcr-7cj2-xmcw`: ``RankFilter`` with a large size skipped the decompression bomb check
+* :ghsa:`p3xv-58c2-3w3m`: CPU exhaustion in ``ImageFont.getmask()`` from per-character crops of large PIL font glyphs
+* :ghsa:`77q8-r595-x3fr`: NULL dereference in ``FreeTypeFont.get_variation_names()`` for unnamed instances
+* :cve:`2026-142553`, :ghsa:`9vmq-4c8f-379r`: Fujifilm MakerNote tag data was not bounded by the MakerNote size
+* :ghsa:`jpvm-hx5c-3wf7`: Quadratic PDF name decoding when appending to a PDF
+* :cve:`2026-142584`, :ghsa:`qwpp-xh2r-3h7h`, :ghsa:`g645-5mch-g6m2`, :ghsa:`64mv-q94j-gfhv`: Tag data shared between Exif sub-IFDs, TIFF frames or child images could be kept in memory many times
+* :ghsa:`999f-6j9x-c8w6`: PDF parsing looped forever on a stream with a negative length
+* :ghsa:`283v-xvm8-vp7m`: ``ImageFile.get_child_images()`` could open thumbnails as any format, including EPS through Ghostscript
+* :ghsa:`4rqf-fphx-rc45`: AVIF decompression bomb bypass via image dimensions that did not match the coded size
+* :ghsa:`qvp4-9gmv-w35x`: A failed MPO ``seek()`` could leave an image whose mode did not match its pixel data, so ``tobytes()`` read out of bounds
+* :ghsa:`qcpw-j989-g2j2`: NULL dereference when loading a GIF frame after ``putalpha()`` on an earlier frame, an incomplete fix for :cve:`2026-96639`
+* :ghsa:`rhq5-r6pf-cv2q`: Quadratic TIFF loading when strips or tiles shared one compressed block
+* :ghsa:`rjg8-4m37-7ghg`: Heap buffer overflow in the bundled OpenJPEG when saving JPEG 2000 images with some tile sizes and offsets
+* :ghsa:`c5xc-mg26-8vgg`: CUR images kept a core image larger than the decompression bomb limit after a truncated load
+* :ghsa:`q6rh-j5cx-fh27`: Undefined behavior in ``ImageMath`` shift, absolute value, negation and integer arithmetic operations, like the division fix in :ghsa:`rr9w-vmjp-9cg9`
+
+Low
+^^^
+
+* :cve:`2026-142579`, :ghsa:`g448-7j32-gr45`: ``AppendingTiffWriter`` looped forever on cyclic IFD chains
+* :cve:`2026-142587`, :ghsa:`q8wm-v6g3-2jrv`: Rejected decompression bomb frame size kept after ``seek()`` in non-GIF plugins
+* :ghsa:`r53j-g85x-rpw8`: FlashPix memory amplification from 1-byte tile descriptors
+* :ghsa:`xxc7-gpc5-3252`: FlashPix JPEG tables parsed again for every tile
+* :ghsa:`rcrv-7985-v8q5`: FITS ``GZIP_1`` decoding used a slow per-pixel loop
+* :ghsa:`3m3r-23q4-hjvq`: Static WebP images kept their animation decoder, tripling memory use
+* :cve:`2026-142571`, :ghsa:`9m9q-v786-5655`: BC6H DDS decoder returned uninitialized memory in padding bytes
+* :cve:`2026-142572`, :ghsa:`574q-h553-2x4f`: Quadratic BLP encoding
+* :ghsa:`95g9-rf2j-4m93`: JPEG encoder leaked memory on failed saves
+* :cve:`2026-142570`, :ghsa:`9q23-4h97-mcqj`: Signed integer overflow in PNG filter selection for very long rows
+* :ghsa:`qx9p-2qwj-393w`: Quadratic ``ContainerIO.readline()`` when opening TAR members
+* :ghsa:`h38w-8m4m-f25r`: Quadratic PCF font property loading
+* :ghsa:`jp36-29mp-rh8p`: EPS files rendered from the path in ``fp.name`` rather than the opened data
+* :ghsa:`339v-w93h-x7g6`: ``Image.point()`` heap over-read and uninitialized alpha for ``LA`` and ``PA`` images
+* :cve:`2026-142578`, :ghsa:`rphq-c29h-7w4r`: ``convert()`` with a matrix did not fill the padding byte of multichannel images
+* :ghsa:`rr9w-vmjp-9cg9`: ``ImageMath`` division and modulo crashed for the minimum 32-bit integer divided by -1
+* :ghsa:`fx8j-2qc8-xc4p`: Use-after-free in ``ImageDraw.Outline.transform()`` for outlines with many edges
+* :ghsa:`3hfv-m8v2-67fr`: Quadratic cross-reference table writing when appending to a PDF with non-contiguous object IDs
+* :ghsa:`vr2p-4cch-2v3m`: Octree quantizer sort comparator overflowed for very large color counts
+* :ghsa:`2rf4-2grq-938h`: Median cut quantizer ignored a failed heap allocation
+* :ghsa:`w5h7-qj5v-fh8v`: PNG iTXt text counted characters rather than bytes towards ``MAX_TEXT_MEMORY``
+* :ghsa:`fw8c-6553-grr8`: TIFF images saved with libtiff could contain part of a memory address when a core tag had a value of the wrong type
+* :ghsa:`7w5v-qc25-9wm2`: TIFF images saved with libtiff could contain part of a memory address in place of the PageNumber, HalftoneHints or DotRange tags
 
 Backwards incompatible changes
 ==============================
@@ -35,14 +109,6 @@ Image.putpixel 'value' lists
 :py:meth:`~PIL.Image.Image.putpixel` accepted lists to the ``value`` parameter, only
 for assigning RGB and RGBA values to ``P`` and ``PA`` images. This has been deprecated,
 and will be removed in Pillow 15 (2028-10-15). Use tuples instead.
-
-API changes
-===========
-
-TODO
-^^^^
-
-TODO
 
 API additions
 =============
