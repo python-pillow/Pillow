@@ -159,6 +159,13 @@ Empty APP and COM segments in JPEG images are no longer added to
 ``JpegImageFile.applist``, since they carry no data. This reduces the memory used when
 opening images that contain many of them.
 
+Transparency in big-endian grayscale PNGs
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When saving an ``I;16B`` image as PNG, :py:meth:`~PIL.Image.Image.save` now
+accepts the ``transparency`` option and preserves an existing transparency
+value from the image's ``info`` dictionary.
+
 Repeated PNG transparency chunks
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

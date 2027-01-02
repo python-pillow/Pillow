@@ -1570,7 +1570,7 @@ def _save(
             else:
                 msg = "transparency for P must be an integer or bytes"
                 raise ValueError(msg)
-        elif im.mode in {"1", "L", "I", "I;16"}:
+        elif im.mode in {"1", "L", "I", "I;16", "I;16B"}:
             if isinstance(transparency, int):
                 transparency = max(0, min(1 if im.mode == "1" else 65535, transparency))
                 chunk(fp, b"tRNS", o16(transparency))
