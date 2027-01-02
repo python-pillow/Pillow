@@ -150,6 +150,17 @@ class TestImageFile:
         with Image.open(path) as expected:
             assert_image_equal(p.image, expected)
 
+    @pytest.mark.parametrize("suffix", ("", "_top_right", "_bottom_right"))
+    def test_parser_tga_footer(self, suffix: str) -> None:
+        path = f"Tests/images/rgb32rle{suffix}.tga"
+        parser = ImageFile.Parser()
+        with open(path, "rb") as f:
+            while chunk := f.read(1024):
+                parser.feed(chunk)
+
+        with parser.close() as im, Image.open(path) as expected:
+            assert_image_equal(im, expected)
+
     def test_parser_cleanup(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(Image, "ID", ["MOCK"])
         monkeypatch.setattr(Image, "OPEN", {"MOCK": (MockImageFile, None)})

@@ -399,3 +399,10 @@ ICC profiles without a model
 
 When an ICC profile has a manufacturer but no model,
 :py:func:`~PIL.ImageCms.getProfileName` now returns the manufacturer name alone.
+
+TGA transparency in incremental parsing
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+:py:class:`~PIL.ImageFile.Parser` now honors the alpha information in TGA files
+even when the footer arrives after the pixel data. Previously, opaque images
+could appear transparent depending on the chunk size.

@@ -98,6 +98,9 @@ class TgaImageFile(ImageFile.ImageFile):
             msg = "unknown TGA mode"
             raise SyntaxError(msg)
 
+        # The TGA 2.0 footer can indicate that the alpha channel is unused.
+        self._load_end_requires_eof = self.mode == "RGBA"
+
         # orientation
         orientation = flags & 0x30
         self._flip_horizontally = orientation in {0x10, 0x30}
