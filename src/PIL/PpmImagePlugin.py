@@ -94,6 +94,9 @@ class PpmImageFile(ImageFile.ImageFile):
                 # ignores rest of the line; stops at CR, LF or EOF
                 while self.fp.read(1) not in b"\r\n":
                     pass
+                if token:
+                    # The line ending separates header tokens.
+                    break
                 continue
             token += c
         if not token:

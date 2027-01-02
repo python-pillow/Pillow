@@ -310,10 +310,17 @@ def test_magic() -> None:
 def test_header_with_comments(tmp_path: Path) -> None:
     path = tmp_path / "temp.ppm"
     with open(path, "wb") as f:
-        f.write(b"P6 #comment\n#comment\r12#comment\r8\n128 #comment\n255\n")
+        f.write(b"P6 #comment\n#comment\r2#comment\r1\n#comment\n255\n")
+        f.write(b"\x23\x09\x0a\x00\x80\xff")
 
     with Image.open(path) as im:
-        assert im.size == (128, 128)
+        assert im.size == (2, 1)
+        assert im.get_flattened_data() == ((35, 9, 10), (0, 128, 255))
+
+
+def test_comment_after_maxval() -> None:
+    with Image.open(BytesIO(b"P5\n2 1\n255#comment\n\x20\x23")) as im:
+        assert im.get_flattened_data() == (32, 35)
 
 
 def test_non_integer_token(tmp_path: Path) -> None:

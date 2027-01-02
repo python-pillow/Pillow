@@ -399,3 +399,11 @@ ICC profiles without a model
 
 When an ICC profile has a manufacturer but no model,
 :py:func:`~PIL.ImageCms.getProfileName` now returns the manufacturer name alone.
+
+Netpbm header comments
+^^^^^^^^^^^^^^^^^^^^^^
+
+When reading PBM, PGM and PPM images, Pillow now treats the line ending after
+a header comment as whitespace. Previously, a comment immediately after a
+number could cause Pillow to join the width and height or read past the
+first pixel.
