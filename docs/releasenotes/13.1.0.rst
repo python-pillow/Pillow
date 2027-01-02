@@ -221,6 +221,13 @@ XML and XMP metadata will now be read into :py:attr:`~PIL.Image.Image.info` from
 2000 images. When saving JP2 files, metadata can be specified using the ``xml`` or
 ``xmp`` argument.
 
+JPEG 2000 images with more than 8 bits per channel
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When reading LA, RGB and RGBA JPEG 2000 images with more than 8 bits per channel, the
+highest values wrapped around to 0. White pixels could turn black, and opaque pixels
+could turn transparent. They are now read as 255.
+
 BLP2 DXT images with a width of 1 or 2
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
