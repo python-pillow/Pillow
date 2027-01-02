@@ -733,14 +733,16 @@ PyImaging_LibTiffEncoderNew(PyObject *self, PyObject *args) {
     char *rawmode_name;
     char *filename;
     Py_ssize_t fp;
+    int big_tiff;
     PyObject *tags, *types, *exif_tags;
     if (!PyArg_ParseTuple(
             args,
-            "ssnsOOO",
+            "ssnspOOO",
             &mode_name,
             &rawmode_name,
             &fp,
             &filename,
+            &big_tiff,
             &tags,
             &types,
             &exif_tags
@@ -772,7 +774,7 @@ PyImaging_LibTiffEncoderNew(PyObject *self, PyObject *args) {
         return NULL;
     }
 
-    if (!ImagingLibTiffEncodeInit(&encoder->state, filename, fp)) {
+    if (!ImagingLibTiffEncodeInit(&encoder->state, filename, fp, big_tiff)) {
         Py_DECREF(encoder);
         PyErr_SetString(PyExc_RuntimeError, "tiff codec initialization failed");
         return NULL;
