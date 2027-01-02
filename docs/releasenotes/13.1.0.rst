@@ -110,14 +110,6 @@ Image.putpixel 'value' lists
 for assigning RGB and RGBA values to ``P`` and ``PA`` images. This has been deprecated,
 and will be removed in Pillow 15 (2028-10-15). Use tuples instead.
 
-API changes
-===========
-
-TODO
-^^^^
-
-TODO
-
 API additions
 =============
 
