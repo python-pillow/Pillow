@@ -17,6 +17,7 @@ from PIL import (
     ImageDraw,
     ImageFile,
     ImagePalette,
+    ImageSequence,
     UnidentifiedImageError,
     features,
 )
@@ -277,6 +278,44 @@ class TestImage:
 
         with Image.open(temp_file) as im:
             assert_image_equal(im, original)
+
+    @pytest.mark.parametrize("ext", ("gif", "tiff"))
+    def test_save_all_over_source(self, tmp_path: Path, ext: str) -> None:
+        path = tmp_path / f"frames.{ext}"
+        first = Image.new("RGB", (16, 16), "red")
+        second = Image.new("RGB", first.size, "blue")
+        first.save(path, save_all=True, append_images=[second])
+
+        with Image.open(path) as im:
+            im.save(path, save_all=True)
+
+        with Image.open(path) as im:
+            frame1, frame2 = ImageSequence.all_frames(im)
+        assert_image_equal(frame1.convert("RGB"), first)
+        assert_image_equal(frame2.convert("RGB"), second)
+
+    def test_save_over_appended_image(self, tmp_path: Path) -> None:
+        path = tmp_path / "frame.gif"
+        first = Image.new("RGB", (16, 16), "red")
+        second = Image.new("RGB", first.size, "blue")
+        second.save(path)
+
+        with Image.open(path) as im:
+            first.save(path, append_images=iter([im]))
+
+        with Image.open(path) as im:
+            im.seek(1)
+            assert_image_equal(im.convert("RGB"), second)
+
+    def test_save_all_over_larger_file(self, tmp_path: Path) -> None:
+        path = tmp_path / "frames.gif"
+        path.write_bytes(b"x" * 1024)
+        im = Image.new("RGB", (16, 16), "red")
+        im.save(path, save_all=True)
+
+        expected = io.BytesIO()
+        im.save(expected, format="GIF", save_all=True)
+        assert path.read_bytes() == expected.getvalue()
 
     def test_save_without_changing_readonly(self, tmp_path: Path) -> None:
         temp_file = tmp_path / "temp.bmp"

@@ -2763,9 +2763,19 @@ class Image:
             save_handler = SAVE[format.upper()]
 
         created = False
+        save_to_temp = False
         if open_fp:
             created = not os.path.exists(filename)
-            if params.get("append", False):
+            append = params.get("append", False)
+            # Later frames, including those yielded by append_images, may still
+            # need to read from the file we are about to overwrite.
+            save_to_temp = (
+                not created
+                and not append
+                and (save_all or "append_images" in params)
+                and os.path.isfile(filename)
+            )
+            if append or save_to_temp:
                 # Open also for reading ("+"), because TIFF save_all
                 # writer needs to go back and edit the written data.
                 fp = builtins.open(filename, "r+b")
@@ -2779,7 +2789,17 @@ class Image:
         self._attach_default_encoderinfo(self)
         self.encoderconfig: tuple[Any, ...] = ()
         try:
-            save_handler(self, fp, filename)
+            if save_to_temp:
+                import shutil
+                import tempfile
+
+                with tempfile.TemporaryFile() as temp:
+                    save_handler(self, temp, filename)
+                    temp.seek(0)
+                    shutil.copyfileobj(temp, fp)
+                    fp.truncate()
+            else:
+                save_handler(self, fp, filename)
         except Exception:
             if open_fp:
                 fp.close()
