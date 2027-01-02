@@ -531,7 +531,7 @@ class ImageDraw:
         r = int(d // 2)
         ink, fill_ink = self._getink(outline, fill)
 
-        def draw_corners(pieslice: bool) -> None:
+        def draw_corners(ink: int, pieslice: bool) -> None:
             parts: tuple[tuple[tuple[float, float, float, float], int, int], ...]
             if full_x:
                 # Draw top and bottom halves
@@ -561,33 +561,41 @@ class ImageDraw:
                 )
             for part in parts:
                 if pieslice:
-                    self.draw.draw_pieslice(*(part + (fill_ink, 1)))
+                    self.draw.draw_pieslice(*(part + (ink, 1)))
                 else:
                     self.draw.draw_arc(*(part + (ink, width)))
 
-        if fill_ink is not None:
-            draw_corners(True)
+        def draw_filled(ink: int) -> None:
+            draw_corners(ink, True)
 
             if full_x:
-                self.draw.draw_rectangle((x0, y0 + r + 1, x1, y1 - r - 1), fill_ink, 1)
+                self.draw.draw_rectangle((x0, y0 + r + 1, x1, y1 - r - 1), ink, 1)
             elif x1 - r - 1 >= x0 + r + 1:
-                self.draw.draw_rectangle((x0 + r + 1, y0, x1 - r - 1, y1), fill_ink, 1)
+                self.draw.draw_rectangle((x0 + r + 1, y0, x1 - r - 1, y1), ink, 1)
             if not full_x and not full_y:
                 left = [x0, y0, x0 + r, y1]
                 if corners[0]:
                     left[1] += r + 1
                 if corners[3]:
                     left[3] -= r + 1
-                self.draw.draw_rectangle(left, fill_ink, 1)
+                self.draw.draw_rectangle(left, ink, 1)
 
                 right = [x1 - r, y0, x1, y1]
                 if corners[1]:
                     right[1] += r + 1
                 if corners[2]:
                     right[3] -= r + 1
-                self.draw.draw_rectangle(right, fill_ink, 1)
+                self.draw.draw_rectangle(right, ink, 1)
+
+        if fill_ink is not None:
+            draw_filled(fill_ink)
         if ink is not None and ink != fill_ink and width != 0:
-            draw_corners(False)
+            if width * 2 > min(x1 - x0, y1 - y0):
+                # The outline covers the whole shape
+                draw_filled(ink)
+                return
+
+            draw_corners(ink, False)
 
             if not full_x:
                 top = [x0, y0, x1, y0 + width - 1]
