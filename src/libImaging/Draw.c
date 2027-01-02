@@ -1490,6 +1490,13 @@ pie_init(clip_ellipse_state *s, int32_t a, int32_t b, int32_t w, float al, float
 
         spike_clipper->l = spike_clipper->r = NULL;
         spike_clipper->type = CT_CLIP;
+        if (a > 0 && b > 0) {
+            // make the sides equally long, so that their middle is the bisector,
+            // and the semiplane does not cut into the pie
+            double scale = hypot(xl, yl) / hypot(xr, yr);
+            xr *= scale;
+            yr *= scale;
+        }
         spike_clipper->a = (xl + xr) / 2.0;
         spike_clipper->b = (yl + yr) / 2.0;
         spike_clipper->c = 0;

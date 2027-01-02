@@ -678,6 +678,49 @@ def test_pieslice_no_spikes() -> None:
     assert_image_equal(im, im_pre_erase)
 
 
+@pytest.mark.parametrize("xy, first", (((0, 0, 199, 49), 0), ((0, 0, 49, 199), 18)))
+def test_pieslice_flat_ellipse(xy: Coords, first: int) -> None:
+    im = Image.new("L", (200, 200))
+    draw = ImageDraw.Draw(im)
+    for start in range(first, first + 360, 72):
+        draw.pieslice(xy, start, start + 72, fill=255)
+
+    # Together, the slices cover the whole ellipse
+    expected = Image.new("L", (200, 200))
+    draw = ImageDraw.Draw(expected)
+    draw.ellipse(xy, fill=255)
+    assert_image_equal(im, expected)
+
+
+def test_pieslice_flat_ellipse_outline() -> None:
+    im = Image.new("L", (200, 50))
+    draw = ImageDraw.Draw(im)
+    draw.ellipse((0, 0, 199, 49), outline=255)
+
+    # Together, the slices cover the whole outline
+    for start in range(0, 360, 72):
+        draw.pieslice((0, 0, 199, 49), start, start + 72, outline=0)
+    assert im.getbbox() is None
+
+
+@pytest.mark.parametrize(
+    "xy, start, end, bbox",
+    (
+        ((0, 10, 199, 10), 10, 95, (100, 10, 200, 11)),
+        ((10, 0, 10, 199), -5, 80, (10, 100, 11, 200)),
+    ),
+)
+def test_pieslice_single_pixel_ellipse(
+    xy: Coords, start: int, end: int, bbox: tuple[int, int, int, int]
+) -> None:
+    im = Image.new("L", (200, 200))
+    draw = ImageDraw.Draw(im)
+    draw.pieslice(xy, start, end, fill=255)
+
+    # There is no spike on the opposite side
+    assert im.getbbox() == bbox
+
+
 @pytest.mark.parametrize("points", POINTS)
 def test_point(points: Coords) -> None:
     # Arrange
