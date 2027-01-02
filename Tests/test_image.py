@@ -29,6 +29,7 @@ from .helper import (
     assert_not_all_same,
     hopper,
     is_android,
+    is_pypy,
     is_win32,
     skip_unless_feature,
 )
@@ -88,6 +89,19 @@ class TestImage:
             Image.new("", (100, 100))
         # with pytest.raises(MemoryError):
         #   Image.new("L", (1000000, 1000000))
+
+    @pytest.mark.skipif(is_pypy(), reason="Requires CPython")
+    def test_eq_palette(self) -> None:
+        im = Image.new("P", (1, 1))
+        im.putpalette([1, 2, 3])
+        im2 = Image.new("P", (1, 1))
+        im2.putpalette([4, 5, 6])
+
+        # Before Python 3.12, False is reference counted
+        refcount = sys.getrefcount(False)
+        for _ in range(50):
+            assert im != im2
+        assert sys.getrefcount(False) > refcount - 25
 
     @pytest.mark.skipif(PrettyPrinter is None, reason="IPython is not installed")
     def test_repr_pretty(self) -> None:

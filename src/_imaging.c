@@ -4651,7 +4651,7 @@ image_richcompare(PyObject *self, PyObject *other, int op) {
 
     if (a->mode != b->mode || a->xsize != b->xsize || a->ysize != b->ysize ||
         _compare_palette(a->palette, b->palette) != 0) {
-        return op == Py_EQ ? Py_False : Py_True;
+        return PyBool_FromLong(op == Py_NE);
     }
 
     // All of the modes with padding bytes use four bytes for their pixels
