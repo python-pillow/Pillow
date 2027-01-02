@@ -4316,7 +4316,11 @@ class Exif(_ExifBase):
         head = self._get_head()
         ifd = TiffImagePlugin.ImageFileDirectory_v2(ifh=head)
         for tag, ifd_dict in self._ifds.items():
-            if tag in {ExifTags.IFD.Exif, ExifTags.IFD.GPSInfo} and tag not in self:
+            if (
+                tag in {ExifTags.IFD.Exif, ExifTags.IFD.GPSInfo}
+                and tag not in self
+                and ifd_dict
+            ):
                 ifd[tag] = ifd_dict
         for tag, value in self.items():
             if tag in [
@@ -4344,9 +4348,11 @@ class Exif(_ExifBase):
                     if ifd is not None:
                         self._ifds[tag] = self._fixup_dict(ifd)
             elif tag in [ExifTags.IFD.Exif, ExifTags.IFD.GPSInfo]:
-                offset = self._hidden_data.get(tag, self.get(tag))
-                if offset is not None:
-                    ifd = self._get_ifd(offset, tag)
+                value = self._hidden_data.get(tag, self.get(tag))
+                if isinstance(value, dict):
+                    self._ifds[tag] = value
+                elif value is not None:
+                    ifd = self._get_ifd(value, tag)
                     if ifd is not None:
                         self._ifds[tag] = self._fixup_dict(ifd)
             elif tag in [ExifTags.IFD.Interop, ExifTags.IFD.MakerNote]:
@@ -4355,6 +4361,8 @@ class Exif(_ExifBase):
                 tag_data = self._ifds[ExifTags.IFD.Exif].get(tag)
                 if tag_data is None:
                     pass
+                elif isinstance(tag_data, dict):
+                    self._ifds[tag] = tag_data
                 elif tag == ExifTags.IFD.MakerNote:
                     from .TiffImagePlugin import ImageFileDirectory_v2
 
@@ -4488,18 +4496,24 @@ class Exif(_ExifBase):
     def __contains__(self, tag: object) -> bool:
         return tag in self._data or (self._info is not None and tag in self._info)
 
+    def _clear_ifd_cache(self, tag: int) -> None:
+        self._ifds.pop(tag, None)
+        if tag == ExifTags.IFD.Exif:
+            self._ifds.pop(ExifTags.IFD.Interop, None)
+            self._ifds.pop(ExifTags.IFD.MakerNote, None)
+
     def __setitem__(self, tag: int, value: Any) -> None:
         if self._info is not None and tag in self._info:
             del self._info[tag]
         self._data[tag] = value
+        self._clear_ifd_cache(tag)
 
     def __delitem__(self, tag: int) -> None:
         if self._info is not None and tag in self._info:
             del self._info[tag]
         else:
             del self._data[tag]
-            if tag in self._ifds:
-                del self._ifds[tag]
+        self._clear_ifd_cache(tag)
 
     def __iter__(self) -> Iterator[int]:
         keys = set(self._data)
