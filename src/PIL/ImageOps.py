@@ -312,11 +312,11 @@ def contain(
     image: Image.Image, size: tuple[int, int], method: int = Image.Resampling.BICUBIC
 ) -> Image.Image:
     """
-    Returns a resized version of the image, set to the maximum width and height
-    within the requested size, while maintaining the original aspect ratio.
+    Resize the image to fit within the given size while preserving its aspect
+    ratio. Use :py:func:`~PIL.ImageOps.pad` to fill any remaining space.
 
     :param image: The image to resize.
-    :param size: The requested output size in pixels, given as a
+    :param size: The maximum width and height in pixels, given as a
                  (width, height) tuple.
     :param method: Resampling method to use. Default is
                    :py:attr:`~PIL.Image.Resampling.BICUBIC`. If the image has
@@ -418,8 +418,8 @@ def pad(
     centering: tuple[float, float] = (0.5, 0.5),
 ) -> Image.Image:
     """
-    Returns a resized and padded version of the image, expanded to fill the
-    requested aspect ratio and size.
+    Resize the image to fit within the given size while preserving its aspect
+    ratio, then pad it to the requested width and height.
 
     :param image: The image to resize and pad.
     :param size: The requested output size in pixels, given as a
