@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import struct
 from io import BytesIO
 
 import pytest
@@ -549,6 +550,38 @@ def test_save_large_file(tmp_path: Path, pixel_format: str, mode: str) -> None:
     im = hopper(mode).resize((440, 440))
     # should not error in valgrind
     im.save(tmp_path / "img.dds", pixel_format=pixel_format)
+
+
+@pytest.mark.parametrize(
+    "pixel_format, mode",
+    (
+        ("DXT1", "RGBA"),
+        ("DXT3", "RGBA"),
+        ("DXT5", "RGBA"),
+        ("BC2", "RGBA"),
+        ("BC3", "RGBA"),
+        ("BC5", "RGB"),
+    ),
+)
+@pytest.mark.parametrize("size", ((128, 64), (5, 7)))
+def test_save_compressed_header(
+    pixel_format: str, mode: str, size: tuple[int, int]
+) -> None:
+    im = Image.new(mode, size)
+    out = BytesIO()
+    im.save(out, "DDS", pixel_format=pixel_format)
+    data = out.getvalue()
+
+    # dwPitchOrLinearSize is the total number of bytes
+    # in the top-level surface
+    (linear_size,) = struct.unpack("<I", data[20:24])
+    header_size = 148 if data[84:88] == b"DX10" else 128
+    assert linear_size == len(data) - header_size
+
+    if header_size == 148:
+        # DDS_HEADER_DXT10 arraySize
+        (array_size,) = struct.unpack("<I", data[140:144])
+        assert array_size == 1
 
 
 @pytest.mark.parametrize(
