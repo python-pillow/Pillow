@@ -491,7 +491,7 @@ class GifImageFile(ImageFile.SeekableImageFile):
 RAWMODE = {"1": "L", "L": "L", "P": "P"}
 
 
-def _normalize_mode(im: Image.Image) -> Image.Image:
+def _normalize_mode(im: Image.Image, info: dict[str, Any]) -> Image.Image:
     """
     Takes an image (or frame), returns an image in a mode that is appropriate
     for saving in a Gif.
@@ -500,10 +500,28 @@ def _normalize_mode(im: Image.Image) -> Image.Image:
     palette or 'L' mode.
 
     :param im: Image object
+    :param info: encoderinfo
     :returns: Image object
     """
     if im.mode in RAWMODE:
         im.load()
+        if (
+            im.palette
+            and im.palette.mode == "RGBA"
+            and "transparency" not in im.info
+            and "transparency" not in info
+            and (alphas := im.getpalette("A"))
+            and 0 in alphas
+        ):
+            # GIF can only have one transparent index,
+            # so use it for all of the fully transparent palette entries
+            transparency = alphas.index(0)
+            lut = list(range(256))
+            for i, alpha in enumerate(alphas):
+                if alpha == 0:
+                    lut[i] = transparency
+            im = im.point(lut)
+            im.info["transparency"] = transparency
         return im
     if Image.getmodebase(im.mode) == "RGB":
         if im.mode not in {"RGB", "RGBA"}:
@@ -594,7 +612,7 @@ def _write_single_frame(
     fp: IO[bytes],
     palette: _Palette | None,
 ) -> None:
-    im_out = _normalize_mode(im)
+    im_out = _normalize_mode(im, im.encoderinfo)
     for k, v in im_out.info.items():
         if isinstance(k, str):
             im.encoderinfo.setdefault(k, v)
@@ -667,7 +685,7 @@ def _write_multiple_frames(
     for imSequence in itertools.chain([im], im.encoderinfo.get("append_images", [])):
         for im_frame in ImageSequence.Iterator(imSequence):
             # a copy is required here since seek can still mutate the image
-            im_frame = _normalize_mode(im_frame.copy())
+            im_frame = _normalize_mode(im_frame.copy(), im.encoderinfo)
             if frame_count == 0:
                 for k, v in im_frame.info.items():
                     if k == "transparency":
