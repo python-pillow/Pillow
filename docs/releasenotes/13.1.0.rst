@@ -380,6 +380,13 @@ outline could extend outside it, drawing a larger rectangle than requested. The
 rectangle is now filled with the outline color instead. Wide outlines are also drawn
 faster.
 
+Large TIFF and EXIF rational values
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When saving TIFF or EXIF metadata, very large rational values could be
+written with a zero denominator and read back as NaN. Pillow now limits
+these values to the range of the tag, preserving their sign.
+
 Kerning in the basic layout engine
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

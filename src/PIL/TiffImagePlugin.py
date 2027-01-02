@@ -299,7 +299,11 @@ def _accept(prefix: bytes) -> bool:
 def _limit_rational(
     val: float | Fraction | IFDRational, max_val: int
 ) -> tuple[IntegralLike, IntegralLike]:
-    inv = abs(val) > 1
+    magnitude = abs(val)
+    if magnitude > max_val:
+        # Otherwise the reciprocal can round to zero, giving a zero denominator.
+        return max_val, -1 if val < 0 else 1
+    inv = magnitude > 1
     n_d = IFDRational(1 / val if inv else val).limit_rational(max_val)
     return n_d[::-1] if inv else n_d
 
