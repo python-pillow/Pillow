@@ -1449,7 +1449,17 @@ class TiffImageFile(ImageFile.SeekableImageFile):
             self._size = original_size
         return px
 
+    def load_prepare(self) -> None:
+        if self._unpremultiply:
+            # The RGBA band decoders write premultiplied samples directly.
+            self.im = Image.core.new("RGBa", self.size)
+        else:
+            super().load_prepare()
+
     def load_end(self) -> None:
+        if self._unpremultiply:
+            # The alpha plane may precede the color planes in the file.
+            self.im = self.im.convert("RGBA")
         ImageOps.exif_transpose(self, in_place=True)
         if ExifTags.Base.Orientation in self.tag_v2:
             del self.tag_v2[ExifTags.Base.Orientation]
@@ -1618,12 +1628,16 @@ class TiffImageFile(ImageFile.SeekableImageFile):
             bps_count = 4
         else:
             bps_count = 1
-        if self._planar_configuration == 2 and extra_tuple and max(extra_tuple) == 0:
-            # If components are stored separately,
-            # then unspecified extra components at the end can be ignored
-            bps_tuple = bps_tuple[: -len(extra_tuple)]
-            samples_per_pixel -= len(extra_tuple)
-            extra_tuple = ()
+        ignored_planes = 0
+        if self._planar_configuration == 2:
+            # Ignore trailing unspecified planes, including those after alpha.
+            for sample in reversed(extra_tuple):
+                if sample != 0:
+                    break
+                ignored_planes += 1
+            if ignored_planes:
+                samples_per_pixel -= ignored_planes
+                extra_tuple = extra_tuple[:-ignored_planes]
         bps_count += len(extra_tuple)
         bps_actual_count = len(bps_tuple)
 
@@ -1695,6 +1709,7 @@ class TiffImageFile(ImageFile.SeekableImageFile):
         x = y = layer = 0
         self.tile = []
         self.use_load_libtiff = READ_LIBTIFF or self._compression != "raw"
+        self._unpremultiply = False
         if self.use_load_libtiff:
             # Decoder expects entire file as one tile.
             # There's a buffer size limit in load (64k)
@@ -1767,7 +1782,15 @@ class TiffImageFile(ImageFile.SeekableImageFile):
                 # Every tile covers the image. Only use the last offset
                 offsets = offsets[-1:]
 
+            if self._planar_configuration == 2:
+                bands, sep, bits = rawmode.partition(";")
+                if bands == "RGBa":
+                    self._unpremultiply = True
+                    bands = "RGBA"
+
             for offset in offsets:
+                if ignored_planes and layer == samples_per_pixel:
+                    break
                 if x + w > xsize:
                     stride = w * sum(bps_tuple) / 8  # bytes per line
                 else:
@@ -1775,8 +1798,7 @@ class TiffImageFile(ImageFile.SeekableImageFile):
 
                 tile_rawmode = rawmode
                 if self._planar_configuration == 2:
-                    # each band on it's own layer
-                    bands, sep, bits = rawmode.partition(";")
+                    # Each band is stored in its own plane.
                     tile_rawmode = bands[layer] + sep + bits
                     # adjust stride width accordingly
                     stride /= bps_count
