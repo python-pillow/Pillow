@@ -112,15 +112,20 @@ def _get_oserror(error: int, *, encoder: bool) -> OSError:
 
 def _get_fp_length(fp: IO[bytes]) -> int:
     if isinstance(fp, io.BytesIO):
-        if sys.implementation.name == "pypy":
-            pos = fp.tell()
-            fp.seek(0, io.SEEK_END)
-            length = fp.tell()
-            fp.seek(pos)
-            return length
-        else:
+        if sys.implementation.name != "pypy":
             return fp.getbuffer().nbytes
-    return os.fstat(fp.fileno()).st_size
+    else:
+        try:
+            fd = fp.fileno()
+        except io.UnsupportedOperation:
+            pass
+        else:
+            return os.fstat(fd).st_size
+    pos = fp.tell()
+    fp.seek(0, io.SEEK_END)
+    length = fp.tell()
+    fp.seek(pos)
+    return length
 
 
 def _tilesort(t: _Tile) -> int:

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import tempfile
+import zipfile
 from io import BytesIO
 from typing import Any
 
@@ -232,6 +233,13 @@ class TestImageFile:
         assert reads.count(im.decodermaxblock) <= 1
         # Assert the last tile only tried to read until the end of the file
         assert reads.count(len(data) - last_offset) == 1
+
+    def test_zipfile(self) -> None:
+        b = BytesIO()
+        with zipfile.ZipFile(b, "w") as zf:
+            zf.write("Tests/images/hopper.ppm", "hopper")
+            with zf.open("hopper") as fp, Image.open(fp) as im:
+                assert_image_equal(im, hopper())
 
     def test_raise_typeerror(self) -> None:
         with pytest.raises(TypeError):
