@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import tempfile
+import zipfile
 from io import BytesIO
 from typing import Any
 
@@ -233,6 +234,13 @@ class TestImageFile:
         # Assert the last tile only tried to read until the end of the file
         assert reads.count(len(data) - last_offset) == 1
 
+    def test_zipfile(self) -> None:
+        b = BytesIO()
+        with zipfile.ZipFile(b, "w") as zf:
+            zf.write("Tests/images/hopper.ppm", "hopper")
+            with zf.open("hopper") as fp, Image.open(fp) as im:
+                assert_image_equal(im, hopper())
+
     def test_raise_typeerror(self) -> None:
         with pytest.raises(TypeError):
             parser = ImageFile.Parser()
@@ -385,6 +393,10 @@ class TestImageFile:
     @skip_unless_feature("zlib")
     def test_broken_datastream_with_errors(self) -> None:
         with Image.open("Tests/images/broken_data_stream.png") as im:
+            with pytest.raises(OSError):
+                im.load()
+
+            # Test the error is raised if loaded a second time
             with pytest.raises(OSError):
                 im.load()
 

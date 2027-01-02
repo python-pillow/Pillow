@@ -368,14 +368,6 @@ DEPS: dict[str, dict[str, Any]] = {
         "url": f"https://github.com/uclouvain/openjpeg/archive/v{V['openjpeg']}.tar.gz",
         "filename": f"openjpeg-{V['openjpeg']}.tar.gz",
         "license": "LICENSE",
-        "patch": {
-            r"src\lib\openjp2\j2k.c": {
-                "l_cstr_index->tile_index[p_j2k->m_current_tile_number].tp_index[l_current_tile_part].end_header\n            =\n                l_current_pos;\n        l_cstr_index->tile_index[p_j2k->m_current_tile_number].tp_index[l_current_tile_part].end_pos\n            =\n                l_current_pos + p_j2k->m_specific_param.m_decoder.m_sot_length + 2;": "        if (l_cstr_index->tile_index[p_j2k->m_current_tile_number].tp_index &&\n                l_current_tile_part <\n                l_cstr_index->tile_index[p_j2k->m_current_tile_number].nb_tps) {{\n            l_cstr_index->tile_index[p_j2k->m_current_tile_number].tp_index[l_current_tile_part].end_header\n                = l_current_pos;\n            l_cstr_index->tile_index[p_j2k->m_current_tile_number].tp_index[l_current_tile_part].end_pos\n                = l_current_pos + p_j2k->m_specific_param.m_decoder.m_sot_length + 2;\n        }}",  # noqa: E501
-            },
-            r"src\lib\openjp2\pi.c": {
-                "    l_current_pi->include_size = l_tcp->numlayers * l_step_l;\n    l_current_pi->include = (OPJ_INT16*) opj_calloc(l_current_pi->include_size,\n                            sizeof(OPJ_INT16));": "    l_current_pi->include = NULL;\n    if (l_step_l <= UINT_MAX / l_tcp->numlayers) {{\n        l_current_pi->include_size = l_tcp->numlayers * l_step_l;\n        l_current_pi->include = (OPJ_INT16*) opj_calloc(l_current_pi->include_size,\n                                sizeof(OPJ_INT16));\n    }}",  # noqa: E501
-            },
-        },
         "build": [
             *cmds_cmake(
                 "openjp2", "-DBUILD_CODEC:BOOL=OFF", "-DBUILD_SHARED_LIBS:BOOL=OFF"
@@ -441,17 +433,6 @@ DEPS: dict[str, dict[str, Any]] = {
         "url": f"https://github.com/AOMediaCodec/libavif/archive/v{V['libavif']}.tar.gz",
         "filename": f"libavif-{V['libavif']}.tar.gz",
         "license": "LICENSE",
-        "patch": {
-            r"cmake\Modules\LocalDav1d.cmake": {
-                # dav1d 1.5.5 fixes building with MSVC 19.52 and later
-                'set(AVIF_DAV1D_TAG "1.5.3")': 'set(AVIF_DAV1D_TAG "1.5.5")',
-            },
-            r"src\write.c": {
-                # https://github.com/AOMediaCodec/libavif/pull/3452
-                "// Write Content Light Level Information, if present": "if (!dedupStream) {{dedupStream = outputStream;}}",  # noqa: E501
-                "\n    if (imageMetadata->transformFlags & AVIF_TRANSFORM_CLAP) {{": "if (!dedupStream) {{dedupStream = outputStream;}}if (imageMetadata->transformFlags & AVIF_TRANSFORM_CLAP) {{",  # noqa: E501
-            },
-        },
         "build": [
             "rustup update",
             f"{sys.executable} -m pip install meson",
@@ -628,6 +609,24 @@ def extract_dep(url: str, filename: str, prefs: dict[str, str]) -> None:
         raise RuntimeError(msg)
 
 
+def apply_patches(dep: dict[str, Any], directory: str) -> None:
+    # Apply the same patches as the other platforms. See patches/README.md
+    patches_dir = Path(__file__).resolve().parents[1] / "patches"
+    for tarball in sorted({dep["filename"], dep["url"].rsplit("/", 1)[-1]}):
+        patch = patches_dir / f"{tarball}.patch"
+        if not patch.is_file():
+            continue
+
+        print(f"Applying {patch.name}")
+        # Stop Git from treating Pillow as the repository root,
+        # otherwise "git apply" silently does nothing
+        ceiling = os.path.dirname(os.path.abspath(directory))
+        env = {**os.environ, "GIT_CEILING_DIRECTORIES": ceiling}
+        subprocess.check_call(
+            ["git", "apply", "-p0", str(patch)], cwd=directory, env=env
+        )
+
+
 def write_script(
     name: str, lines: list[str], prefs: dict[str, str], verbose: bool
 ) -> None:
@@ -689,6 +688,8 @@ def build_dep(name: str, prefs: dict[str, str], verbose: bool) -> str:
     with open(os.path.join(license_dir, f"{directory}.txt"), "w") as f:
         print(f"Writing license {directory}.txt")
         f.write(license_text)
+
+    apply_patches(dep, os.path.join(sources_dir, directory))
 
     for patch_file, patch_list in dep.get("patch", {}).items():
         patch_file = os.path.join(sources_dir, directory, patch_file.format(**prefs))

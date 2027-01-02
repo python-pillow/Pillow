@@ -1901,20 +1901,20 @@ def test_dash_rectangle() -> None:
     assert_image_equal_tofile(im, "Tests/images/imagedraw_dash_rectangle.png")
 
 
-@pytest.mark.parametrize("dash", ((), (0,), (0, -1)))
-def test_dash_empty(dash: tuple[int, ...]) -> None:
+@pytest.mark.parametrize("dash", ((), (0,), (0, -1), [1]))
+def test_dash_invalid(dash: Sequence[int]) -> None:
     im = Image.new("RGB", (W, H))
     draw = ImageDraw.Draw(im)
 
     with pytest.raises(
         ValueError, match="dash must be a non-empty tuple of positive ints"
     ):
-        draw.line([(10, 50), (90, 50)], dash=dash)
+        draw.line([(10, 50), (90, 50)], dash=dash)  # type: ignore[arg-type]
 
     with pytest.raises(
         ValueError, match="dash must be a non-empty tuple of positive ints"
     ):
-        draw.polygon([(10, 10), (90, 10), (90, 90)], dash=dash)
+        draw.polygon([(10, 10), (90, 10), (90, 90)], dash=dash)  # type: ignore[arg-type]
 
     with pytest.raises(
         ValueError, match="dash must be a non-empty tuple of positive ints"
