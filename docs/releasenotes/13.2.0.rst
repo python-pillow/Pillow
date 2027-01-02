@@ -1,0 +1,12 @@
+13.2.0
+------
+
+Other changes
+=============
+
+Palette transparency in APNG frames
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When saving an APNG, frames with the same palette colors but different
+transparency could be merged or displayed with the wrong opacity. Pillow now
+converts these frames to RGBA to preserve their transparency.
