@@ -124,6 +124,13 @@ Pillow 13.0.0 also failed to import on systems where ``libz.so.1`` was not on th
 default library search path, such as NixOS. Linux wheels no longer require a
 system zlib, and gain the speed of zlib-ng as macOS and Windows wheels already did.
 
+Saving Exif data with only IFDs
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+An :py:class:`~PIL.Image.Exif` instance with data only in its Exif or GPS IFD was
+considered empty, so the data was silently left out when saving PNG and AVIF images. It
+is now saved, as it already was for JPEG and WebP images.
+
 Ghostscript search on Windows
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

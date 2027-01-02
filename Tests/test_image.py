@@ -1098,6 +1098,23 @@ class TestImage:
         reloaded_exif.load(exif.tobytes())
         assert reloaded_exif.get_ifd(0x8769) == exif.get_ifd(0x8769)
 
+    @pytest.mark.parametrize("ifd", (ExifTags.IFD.Exif, ExifTags.IFD.GPSInfo))
+    def test_exif_only_ifd(self, ifd: ExifTags.IFD) -> None:
+        exif = Image.Exif()
+        assert not exif
+
+        # Reading a missing IFD does not add any data
+        exif.get_ifd(ifd)
+        assert not exif
+
+        exif.get_ifd(ifd)[1] = "N"
+        assert exif
+
+        out = io.BytesIO()
+        hopper().save(out, "PNG", exif=exif)
+        with Image.open(out) as reloaded:
+            assert reloaded.getexif().get_ifd(ifd) == {1: "N"}
+
     def test_delete_ifd_tag(self) -> None:
         with Image.open("Tests/images/flower.jpg") as im:
             exif = im.getexif()

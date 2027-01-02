@@ -366,6 +366,18 @@ class TestFileAvif:
         with Image.open(test_file) as reloaded:
             assert reloaded.info["exif"] == exif_data
 
+    @pytest.mark.parametrize("orientation", (None, 1, 6))
+    def test_exif_only_ifd(self, tmp_path: Path, orientation: int | None) -> None:
+        exif = Image.Exif()
+        if orientation is not None:
+            exif[274] = orientation
+        exif.get_ifd(0x8825)[1] = "N"
+        test_file = tmp_path / "temp.avif"
+        hopper().save(test_file, exif=exif)
+
+        with Image.open(test_file) as reloaded:
+            assert reloaded.getexif().get_ifd(0x8825) == {1: "N"}
+
     def test_exif_invalid(self, tmp_path: Path) -> None:
         with Image.open(TEST_AVIF_FILE) as im:
             test_file = tmp_path / "temp.avif"
