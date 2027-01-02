@@ -465,3 +465,10 @@ ICC profiles without a model
 
 When an ICC profile has a manufacturer but no model,
 :py:func:`~PIL.ImageCms.getProfileName` now returns the manufacturer name alone.
+
+AVIF frame position
+^^^^^^^^^^^^^^^^^^^
+
+Saving a multiframe image as AVIF now restores the original frame position,
+including when saving fails. Previously, checking the frame modes before encoding
+could leave the source image on a different frame.
