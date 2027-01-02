@@ -259,7 +259,7 @@ def _layerinfo(fp: IO[bytes], ct_bytes: int) -> list[_Layer]:
 
             length = i32(read(4))
             if length:
-                fp.seek(length - 16, io.SEEK_CUR)
+                fp.seek(length, io.SEEK_CUR)
 
             length = i32(read(4))
             if length:
