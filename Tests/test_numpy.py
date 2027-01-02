@@ -260,3 +260,10 @@ def test_no_resource_warning_for_numpy_array() -> None:
         # Act/Assert
         with warnings.catch_warnings(action="error"):
             array(im)
+
+
+@pytest.mark.parametrize("dtype", ("int64", "uint8", "float32", "float64"))
+def test_crop(dtype: str) -> None:
+    im = Image.new("L", (10, 10))
+    box = numpy.array([1, 2, 4, 8], dtype=dtype)
+    assert im.crop(tuple(box)).size == (3, 6)
