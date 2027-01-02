@@ -97,6 +97,9 @@ typedef struct {
     /* PRIVATE CONTEXT (set by decoder) */
     const char *error_msg;
 
+    /* Position in the file where the image starts (set by encoder) */
+    Py_ssize_t start;
+
     /* Custom comment */
     char *comment;
 

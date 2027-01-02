@@ -97,6 +97,33 @@ def test_bytesio(card: ImageFile.ImageFile) -> None:
         assert_image_similar(im, card, 1.0e-3)
 
 
+def test_save_at_offset(card: ImageFile.ImageFile) -> None:
+    prefix = b"prefix" * 20
+    out = BytesIO()
+    out.write(prefix)
+
+    card.save(out, "JPEG2000")
+    data = out.getvalue()
+    assert data.startswith(prefix)
+    assert out.tell() == len(data)
+
+    with Image.open(BytesIO(data[len(prefix) :])) as im:
+        assert_image_equal(im, card)
+
+
+def test_save_not_seekable(card: ImageFile.ImageFile) -> None:
+    class Writer:
+        data = b""
+
+        def write(self, data: bytes) -> None:
+            self.data += data
+
+    out = Writer()
+    card.save(out, "JPEG2000", no_jp2=True)  # type: ignore[arg-type]
+    with Image.open(BytesIO(out.data)) as im:
+        assert_image_equal(im, card)
+
+
 # These two test pre-written JPEG 2000 files that were not written with
 # PIL (they were made using Adobe Photoshop)
 
