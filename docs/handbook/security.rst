@@ -210,6 +210,13 @@ Loading an EPS image invokes the system Ghostscript binary (``gs``) via
 ``subprocess``. Ghostscript has a long history of sandbox-escape CVEs
 permitting arbitrary code execution from malicious PostScript.
 
+On Linux 5.13 and later, Pillow uses `Landlock
+<https://docs.kernel.org/userspace-api/landlock.html>`_ to only let Ghostscript read
+the image, the system directories and its own files, and write to a temporary
+directory. Since Linux 6.7, it cannot use TCP either. This limits what an attacker can
+reach, but it does not replace the mitigations below. There is no such restriction if
+Landlock is not enabled in the kernel, or on other operating systems.
+
 *Mitigations:* **block EPS files** at the application input layer before
 passing files to Pillow; if EPS must be supported, run Ghostscript in a fully
 isolated sandbox with no network and no sensitive mounts. Pillow does not

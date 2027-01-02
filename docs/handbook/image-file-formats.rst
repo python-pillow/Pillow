@@ -245,6 +245,10 @@ To customise this behaviour, ``EpsImagePlugin.gs_binary = "gswin64c"`` will set
 the name or path of the executable to use. ``EpsImagePlugin.gs_binary = False``
 will prevent Ghostscript use.
 
+On Linux, Ghostscript can only read the image, the system directories and its own
+files. If it is installed in an unusual way and needs files from other directories,
+add them to the ``GS_LIB`` environment variable.
+
 If Ghostscript is available, you can call the :py:meth:`~PIL.Image.Image.load`
 method with the following parameters to affect how Ghostscript renders the EPS.
 

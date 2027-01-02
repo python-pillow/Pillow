@@ -4,11 +4,12 @@ import io
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
 
-from PIL import EpsImagePlugin, Image, UnidentifiedImageError, features
+from PIL import EpsImagePlugin, Image, UnidentifiedImageError, _landlock, features
 
 from .helper import (
     assert_image_equal_tofile,
@@ -130,6 +131,50 @@ def test_load_scale_decompression_bomb(
 
         with pytest.raises(Image.DecompressionBombError):
             im.load(scale=2)
+
+
+@pytest.mark.skipif(not HAS_GHOSTSCRIPT, reason="Ghostscript not available")
+@pytest.mark.skipif(not _landlock.abi_version(), reason="Landlock not available")
+def test_ghostscript_access(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Remove -dSAFER, as if there was a way around it
+    wrapper = tmp_path / "gs"
+    wrapper.write_text(f"""#!/bin/sh
+for arg; do
+    shift
+    test "$arg" = -dSAFER || set -- "$@" "$arg"
+done
+exec {EpsImagePlugin.gs_binary} -dNOSAFER "$@"
+""")
+    wrapper.chmod(0o700)
+    monkeypatch.setattr(EpsImagePlugin, "gs_binary", str(wrapper))
+
+    other_file = tmp_path / "other"
+    other_file.touch()
+
+    def load(data: bytes) -> None:
+        with Image.open(io.BytesIO(b"\n".join((*simple_eps_file, data)))) as im:
+            im.load()
+
+    load(b"")
+    with pytest.raises(subprocess.CalledProcessError):
+        load(f"({other_file}) (r) file closefile".encode())
+    with pytest.raises(subprocess.CalledProcessError):
+        load(f"({tmp_path / 'new'}) (w) file closefile".encode())
+    assert not (tmp_path / "new").exists()
+
+
+@pytest.mark.skipif(not HAS_GHOSTSCRIPT, reason="Ghostscript not available")
+def test_temporary_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    with open(FILE1, "rb") as fp:
+        data = fp.read()
+
+    with Image.open(io.BytesIO(data)) as im:
+        im.load()
+    with Image.open(io.BytesIO(data + b"\nerror")) as im:
+        with pytest.raises(subprocess.CalledProcessError):
+            im.load()
+    assert not os.listdir(tmp_path)
 
 
 @pytest.mark.skipif(not is_win32(), reason="Windows only")
