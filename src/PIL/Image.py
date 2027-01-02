@@ -4316,7 +4316,12 @@ class Exif(_ExifBase):
         head = self._get_head()
         ifd = TiffImagePlugin.ImageFileDirectory_v2(ifh=head)
         for tag, ifd_dict in self._ifds.items():
-            if tag in {ExifTags.IFD.Exif, ExifTags.IFD.GPSInfo} and tag not in self:
+            # get_ifd() also caches an empty dict for a missing IFD.
+            if (
+                tag in {ExifTags.IFD.Exif, ExifTags.IFD.GPSInfo}
+                and tag not in self
+                and (ifd_dict or tag in self._hidden_data)
+            ):
                 ifd[tag] = ifd_dict
         for tag, value in self.items():
             if tag in [

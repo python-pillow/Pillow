@@ -950,6 +950,25 @@ class TestImage:
             with pytest.raises(SyntaxError):
                 im.getexif()
 
+    @pytest.mark.parametrize("tag", (ExifTags.IFD.Exif, ExifTags.IFD.GPSInfo))
+    def test_read_missing_ifd(self, tag: int) -> None:
+        exif = Image.Exif()
+        exif[ExifTags.Base.Make] = "Test camera"
+        before = exif.tobytes()
+
+        assert exif.get_ifd(tag) == {}
+        assert exif.tobytes() == before
+
+    def test_hidden_empty_gps_ifd(self) -> None:
+        with Image.open("Tests/images/empty_gps_ifd.jpg") as im:
+            exif = im.getexif()
+        exif.hide_offsets()
+        assert exif.get_ifd(ExifTags.IFD.GPSInfo) == {}
+
+        reloaded_exif = Image.Exif()
+        reloaded_exif.load(exif.tobytes())
+        assert ExifTags.IFD.GPSInfo in reloaded_exif
+
     def test_empty_get_ifd(self) -> None:
         exif = Image.Exif()
         ifd = exif.get_ifd(0x8769)
