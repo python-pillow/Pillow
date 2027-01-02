@@ -1,16 +1,13 @@
 from __future__ import annotations
 
 import io
+from pathlib import Path
 
 import pytest
 
 from PIL import Image, ImagePalette, PaletteFile
 
 from .helper import assert_image_equal, assert_image_equal_tofile
-
-TYPE_CHECKING = False
-if TYPE_CHECKING:
-    from pathlib import Path
 
 
 def test_sanity() -> None:
@@ -153,10 +150,11 @@ def test_getcolor_not_special(index: int, palette: ImagePalette.ImagePalette) ->
 
 
 @pytest.mark.parametrize("mode", ("RGB", "RGBA", "CMYK"))
-def test_file(tmp_path: Path, mode: str) -> None:
+@pytest.mark.parametrize("path_type", (str, bytes, Path))
+def test_file(tmp_path: Path, mode: str, path_type: type[str | bytes | Path]) -> None:
     palette = ImagePalette.ImagePalette(mode, list(range(256)) * len(mode))
 
-    f = str(tmp_path / "temp.lut")
+    f = path_type(tmp_path / "temp.lut")
 
     palette.save(f)
 

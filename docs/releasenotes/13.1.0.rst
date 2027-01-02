@@ -94,6 +94,13 @@ Two new image processing operations are available in ImageOps.
 * :py:func:`~PIL.ImageOps.neon`: apply a neon glow effect, with arguments for color and
   alpha
 
+Path-like objects for palette files
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+:py:meth:`~PIL.ImagePalette.ImagePalette.save` now accepts bytes paths and
+:py:class:`os.PathLike` objects such as :py:class:`pathlib.Path`. Previously, it
+treated them as file objects and raised :py:exc:`AttributeError`.
+
 Other changes
 =============
 
