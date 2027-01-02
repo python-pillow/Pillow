@@ -246,6 +246,28 @@ class TestImage:
         im.paste(0, (0, 0, 100, 100))
         assert not im.readonly
 
+    @pytest.mark.parametrize("format", ("GIF", "MPO", "PDF", "PNG"))
+    @pytest.mark.parametrize("frame", (0, 1))
+    def test_save_all_restores_frame(self, format: str, frame: int) -> None:
+        colors = ((255, 0, 0), (0, 255, 0), (0, 0, 255))
+        ims = [Image.new("RGB", (1, 1), color) for color in colors]
+        out = io.BytesIO()
+        ims[0].save(out, "TIFF", save_all=True, append_images=ims[1:])
+
+        with Image.open(out) as im:
+            im.seek(frame)
+            im.save(io.BytesIO(), format, save_all=True)
+            assert im.tell() == frame
+            assert im.getpixel((0, 0)) == colors[frame]
+
+    def test_save_all_error_restores_frame(self) -> None:
+        with Image.open("Tests/images/multipage.tiff") as im:
+            with pytest.raises(ValueError, match="cannot save mode PA"):
+                im.save(
+                    io.BytesIO(), "PDF", save_all=True, append_images=[hopper("PA")]
+                )
+            assert im.tell() == 0
+
     @pytest.mark.skipif(is_win32(), reason="Test requires opening tempfile twice")
     @pytest.mark.skipif(
         sys.platform == "cygwin",

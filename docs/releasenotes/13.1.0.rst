@@ -437,6 +437,13 @@ ImageDraw.Outline transform
 Since Pillow 9.0.0, ``ImageDraw.Outline.transform()`` discarded the outline, so a
 shape drawn from it afterwards was empty. The transformed outline is now kept.
 
+Current frame after saving all frames
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Saving all frames of an image as GIF, MPO, PDF or PNG left the image on its last
+frame, so later operations used that frame. The current frame is now restored after
+saving, as was already the case for TIFF and WebP.
+
 Rectangle outline width
 ^^^^^^^^^^^^^^^^^^^^^^^
 

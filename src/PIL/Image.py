@@ -2778,6 +2778,7 @@ class Image:
         encoderinfo = getattr(self, "encoderinfo", {})
         self._attach_default_encoderinfo(self)
         self.encoderconfig: tuple[Any, ...] = ()
+        frame = self.tell()
         try:
             save_handler(self, fp, filename)
         except Exception:
@@ -2792,8 +2793,11 @@ class Image:
         finally:
             self.encoderinfo = encoderinfo
             self._default_encoderinfo = {}
-        if open_fp:
-            fp.close()
+            if open_fp:
+                fp.close()
+            if self.tell() != frame:
+                # Saving all frames may have moved to a different frame
+                self.seek(frame)
 
     def _attach_default_encoderinfo(self, im: Image) -> dict[str, Any]:
         encoderinfo = getattr(self, "encoderinfo", {})
