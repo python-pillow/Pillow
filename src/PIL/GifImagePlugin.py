@@ -129,12 +129,19 @@ class GifImageFile(ImageFile.SeekableImageFile):
     def n_frames(self) -> int:
         if self._n_frames is None:
             current = self.tell()
+            offset = self.__offset
+            disposal_method = self.disposal_method
             try:
                 while True:
                     self._seek(self.tell() + 1, False)
             except EOFError:
                 self._n_frames = self.tell() + 1
-            self.seek(current)
+            finally:
+                # Restore the current frame without seeking back to it,
+                # so that any edits to the loaded frame are preserved
+                self.__frame = current
+                self.__offset = offset
+                self.disposal_method = disposal_method
         return self._n_frames
 
     @cached_property
@@ -146,13 +153,19 @@ class GifImageFile(ImageFile.SeekableImageFile):
         if current:
             return True
 
+        offset = self.__offset
+        disposal_method = self.disposal_method
         try:
             self._seek(1, False)
             is_animated = True
         except EOFError:
             is_animated = False
-
-        self.seek(current)
+        finally:
+            # Restore the current frame without seeking back to it,
+            # so that any edits to the loaded frame are preserved
+            self.__frame = current
+            self.__offset = offset
+            self.disposal_method = disposal_method
         return is_animated
 
     def _seek_to(self, frame: int) -> None:
