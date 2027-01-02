@@ -342,6 +342,13 @@ class TestFileJpeg:
         # this requires more bytes than pixels in the image
         im.save(f, format="JPEG", progressive=True, quality=100)
 
+    @pytest.mark.parametrize("quality", (90, 100))
+    @pytest.mark.parametrize("option", ("optimize", "progressive"))
+    def test_large_buffer_without_subsampling(self, option: str, quality: int) -> None:
+        im = self.gen_random_image((256, 256))
+        out = BytesIO()
+        im.save(out, "JPEG", quality=quality, subsampling=0, **{option: True})
+
     @pytest.mark.parametrize("scans", (1000, 1001))
     def test_progressive_scan_limit(self, scans: int) -> None:
         b = BytesIO()
