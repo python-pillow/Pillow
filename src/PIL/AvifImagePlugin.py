@@ -163,6 +163,8 @@ def _save(
     else:
         append_images = []
 
+    cur_idx = im.tell()
+
     grayscale_modes = {"1", "L", "I", "I;16", "I;16L", "I;16B", "I;16N", "F"}
     grayscale = all(
         frame.mode in grayscale_modes
@@ -255,7 +257,6 @@ def _save(
 
     # Add each frame
     frame_idx = 0
-    cur_idx = im.tell()
     is_single_frame = not append_images and not getattr(im, "is_animated", False)
     alpha = any(ims.has_transparency_data for ims in [im] + append_images)
     try:
@@ -277,6 +278,9 @@ def _save(
 
                 # Update frame duration
                 if isinstance(duration, (list, tuple)):
+                    if frame_idx >= len(duration):
+                        msg = "duration list must contain a value for each frame"
+                        raise ValueError(msg)
                     frame_duration = duration[frame_idx]
                 elif duration is not None:
                     frame_duration = duration

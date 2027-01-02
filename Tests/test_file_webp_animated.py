@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from io import BytesIO
+
 import pytest
 
 from PIL import GifImagePlugin, Image, WebPImagePlugin
@@ -286,3 +288,13 @@ def test_animated_transparent_background(tmp_path: Path) -> None:
             im.seek(frame)
             assert im.getpixel((0, 0)) == (0, 0, 0, 0)
             assert im.getpixel((x + 15, 45)) == (255, 0, 0, 255)
+
+
+def test_short_duration_list() -> None:
+    frames = [Image.new("RGB", (1, 1), (r, 0, 0)) for r in (0, 5)]
+    with pytest.raises(
+        ValueError, match="duration list must contain a value for each frame"
+    ):
+        frames[0].save(
+            BytesIO(), "WEBP", save_all=True, append_images=frames[1:], duration=[100]
+        )
