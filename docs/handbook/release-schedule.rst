@@ -25,3 +25,6 @@ Release date   Release manager
 2029-07-01     Hugo van Kemenade
 2029-10-15     Alex Clark
 ============== ==================
+
+The release manager for a quarterly release also handles any patch releases made
+before the next quarterly release.
