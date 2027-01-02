@@ -73,14 +73,18 @@ def getrgb(color: str) -> tuple[int, int, int] | tuple[int, int, int, int]:
 
     m = re.match(r"rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$", color)
     if m:
-        return int(m.group(1)), int(m.group(2)), int(m.group(3))
+        return (
+            min(int(m.group(1)), 255),
+            min(int(m.group(2)), 255),
+            min(int(m.group(3)), 255),
+        )
 
     m = re.match(r"rgb\(\s*(\d+)%\s*,\s*(\d+)%\s*,\s*(\d+)%\s*\)$", color)
     if m:
         return (
-            int((int(m.group(1)) * 255) / 100.0 + 0.5),
-            int((int(m.group(2)) * 255) / 100.0 + 0.5),
-            int((int(m.group(3)) * 255) / 100.0 + 0.5),
+            min(int((int(m.group(1)) * 255) / 100.0 + 0.5), 255),
+            min(int((int(m.group(2)) * 255) / 100.0 + 0.5), 255),
+            min(int((int(m.group(3)) * 255) / 100.0 + 0.5), 255),
         )
 
     m = re.match(
@@ -91,8 +95,8 @@ def getrgb(color: str) -> tuple[int, int, int] | tuple[int, int, int, int]:
 
         rgb_floats = hls_to_rgb(
             float(m.group(1)) / 360.0,
-            float(m.group(3)) / 100.0,
-            float(m.group(2)) / 100.0,
+            min(float(m.group(3)) / 100.0, 1),
+            min(float(m.group(2)) / 100.0, 1),
         )
         return (
             int(rgb_floats[0] * 255 + 0.5),
@@ -108,8 +112,8 @@ def getrgb(color: str) -> tuple[int, int, int] | tuple[int, int, int, int]:
 
         rgb_floats = hsv_to_rgb(
             float(m.group(1)) / 360.0,
-            float(m.group(2)) / 100.0,
-            float(m.group(3)) / 100.0,
+            min(float(m.group(2)) / 100.0, 1),
+            min(float(m.group(3)) / 100.0, 1),
         )
         return (
             int(rgb_floats[0] * 255 + 0.5),
@@ -119,7 +123,12 @@ def getrgb(color: str) -> tuple[int, int, int] | tuple[int, int, int, int]:
 
     m = re.match(r"rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$", color)
     if m:
-        return int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4))
+        return (
+            min(int(m.group(1)), 255),
+            min(int(m.group(2)), 255),
+            min(int(m.group(3)), 255),
+            min(int(m.group(4)), 255),
+        )
     msg = f"unknown color specifier: {repr(color)}"
     raise ValueError(msg)
 
