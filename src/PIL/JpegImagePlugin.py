@@ -837,25 +837,27 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
         exif,
     )
 
-    # if we optimize, libjpeg needs a buffer big enough to hold the whole image
-    # in a shot. Guessing on the size, at im.size bytes. (raw pixel size is
-    # channels*size, this is a value that's been used in a Django patch.
-    # https://github.com/matthewwithanm/django-imagekit/issues/50
+    # If we optimize, libjpeg needs a buffer big enough to hold the whole image
+    # in a shot. libjpeg-turbo gives an upper limit of two bytes for each sample
+    # that is encoded.
     if optimize or progressive:
-        # CMYK can be bigger
         if im.mode == "CMYK":
-            bufsize = 4 * im.size[0] * im.size[1]
-        # keep sets quality to -1, but the actual value may be high.
-        elif quality >= 95 or quality == -1:
-            bufsize = 2 * im.size[0] * im.size[1]
+            samples = 4
+        elif rawmode == "L":
+            samples = 1
+        elif subsampling == 0 or info.get("keep_rgb"):
+            samples = 3
         else:
-            bufsize = im.size[0] * im.size[1]
+            samples = 2
+        bufsize = 2 * samples * im.size[0] * im.size[1]
         if exif:
             bufsize += len(exif) + 5
         if extra:
             bufsize += len(extra)
         if comment:
             bufsize += len(comment) + 5
+        # The encoder takes the size as an int
+        bufsize = min(bufsize, 2**31 - 1)
     else:
         # The EXIF info needs to be written as one block, + APP1, + one spare byte,
         # as libjpeg without suspension requires one byte left after writing a marker.
