@@ -692,7 +692,7 @@ def test_auxiliary_channels_isolated() -> None:
         # format, profile, color-only format, source test image
         ("RGBA", "sRGB", "RGB", hopper("RGBA")),
         ("RGBX", "sRGB", "RGB", hopper("RGBX")),
-        ("LAB", "LAB", "LAB", Image.open("Tests/images/hopper.Lab.tif")),
+        ("LAB", "LAB", "LAB", hopper("LAB")),
     ]
     for src_format in aux_channel_formats:
         for dst_format in aux_channel_formats:

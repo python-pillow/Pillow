@@ -607,6 +607,13 @@ class TestFileAvif:
             with Image.open(out_avif) as expected:
                 assert_image_similar(im_png.convert("RGBA"), expected, 0.17)
 
+    def test_rgb_mode_transparency(self) -> None:
+        im = Image.new("RGB", (64, 64))
+        im.info["transparency"] = (0, 0, 0)
+
+        reloaded = roundtrip(im)
+        assert reloaded.mode == "RGBA"
+
     def test_decoder_strict_flags(self) -> None:
         # This would fail if full avif strictFlags were enabled
         with Image.open("Tests/images/avif/hopper-missing-pixi.avif") as im:
@@ -680,6 +687,24 @@ class TestAvifAnimation:
                     original.seek(frame)
                     im.seek(frame)
                     assert_image_similar(im, original, 2.54)
+
+    @pytest.mark.parametrize(
+        "modes",
+        (
+            ("RGB", "RGBA"),
+            ("RGBA", "RGB"),
+            ("RGB", "RGBA", "RGB"),
+            ("RGBA", "L"),
+        ),
+    )
+    def test_write_animation_mixed_alpha(self, modes: tuple[str, ...]) -> None:
+        # If any frame has alpha, libavif requires every frame to have it
+        ims = [Image.new(mode, (1, 1)) for mode in modes]
+
+        reloaded = roundtrip(ims[0], save_all=True, append_images=ims[1:])
+        for frame in range(len(modes)):
+            reloaded.seek(frame)
+            assert reloaded.mode == "RGBA"
 
     def test_write_animation_RGBA(self, tmp_path: Path) -> None:
         """

@@ -4,6 +4,8 @@ import pytest
 
 from PIL import Image, ImageFile, ImageFilter
 
+from .helper import assert_image_equal
+
 TYPE_CHECKING = False
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -78,6 +80,14 @@ def test_usm_accuracy(test_images: dict[str, ImageFile.ImageFile]) -> None:
     i = src.filter(ImageFilter.UnsharpMask(5, 1024, 0))
     # Image should not be changed because it have only 0 and 255 levels.
     assert i.tobytes() == src.tobytes()
+
+
+def test_usm_large_percent() -> None:
+    im = Image.new("L", (9, 1))
+    im.putpixel((4, 0), 255)
+
+    # diff * percent must not overflow a 32-bit int
+    assert_image_equal(im.filter(ImageFilter.UnsharpMask(2, 20_000_000, 0)), im)
 
 
 def test_blur_accuracy(test_images: dict[str, ImageFile.ImageFile]) -> None:

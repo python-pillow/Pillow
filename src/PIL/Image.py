@@ -1020,10 +1020,15 @@ class Image:
         """
         Verifies the contents of a file. For data read from a file, this
         method attempts to determine if the file is broken, without
-        actually decoding the image data.  If this method finds any
-        problems, it raises suitable exceptions.  If you need to load
+        actually decoding the image data. If this method finds any
+        problems, it raises suitable exceptions. If you need to load
         the image after using this method, you must reopen the image
         file.
+
+        :exception OSError: May be raised by a plugin.
+        :exception SyntaxError: May be raised by a plugin.
+        :exception RuntimeError: May be raised by a plugin if not called
+           immediately after :py:meth:`~PIL.Image.open`.
         """
         pass
 
@@ -1668,10 +1673,10 @@ class Image:
                 return element.text
             return value
 
-        if "xmp" not in self.info:
-            return {}
-        root = ElementTree.fromstring(self.info["xmp"].rstrip(b"\x00 "))
-        return {get_name(root.tag): get_value(root)}
+        if xmp := self.info.get("xmp", b"").rstrip(b"\x00 "):
+            root = ElementTree.fromstring(xmp)
+            return {get_name(root.tag): get_value(root)}
+        return {}
 
     def getexif(self) -> Exif:
         """
@@ -2106,42 +2111,38 @@ class Image:
 
     def putalpha(self, alpha: Image | int) -> None:
         """
-        Adds or replaces the alpha layer in this image.  If the image
+        Adds or replaces the alpha layer in this image. If the image
         does not have an alpha layer, it's converted to "LA" or "RGBA".
-        The new layer must be either "L" or "1".
+        The new layer must be either "1" or "L".
 
-        :param alpha: The new alpha layer.  This can either be an "L" or "1"
+        :param alpha: The new alpha layer.  This can either be an "1" or "L"
            image having the same size as this image, or an integer.
         """
 
-        self._ensure_mutable()
-
-        if self.mode in ("RGB", "RGBX"):
-            # promote self to RGBA
-            self.im.setalpha()
-            self._mode = "RGBA"
-        elif self.mode not in ("LA", "PA", "RGBA"):
+        self.load()
+        if self.mode in {"RGB", "RGBX"}:
+            # promote to RGBA
+            im = self.im.copy()
+            im.setalpha()
+        elif self.mode not in {"LA", "PA", "RGBA"}:
             try:
                 # do things the hard way
                 mode = getmodebase(self.mode) + "A"
-                im = self.im.convert(mode)
-                if im.mode not in ("LA", "PA", "RGBA"):
+                if mode not in {"LA", "PA", "RGBA"}:
                     msg = "alpha channel could not be added"
                     raise ValueError(msg)  # sanity check
-                self.im = im
-                self._mode = self.im.mode
+                im = self.im.convert(mode)
             except KeyError as e:
                 msg = "illegal image mode"
                 raise ValueError(msg) from e
-
-        if self.mode in ("LA", "PA"):
-            band = 1
         else:
-            band = 3
+            im = self.im.copy()
+
+        band = 1 if im.mode in {"LA", "PA"} else 3
 
         if isinstance(alpha, Image):
             # alpha layer
-            if alpha.mode not in ("1", "L"):
+            if alpha.mode not in {"1", "L"}:
                 msg = "illegal image mode"
                 raise ValueError(msg)
             alpha.load()
@@ -2150,14 +2151,16 @@ class Image:
         else:
             # constant alpha
             try:
-                self.im.fillband(band, alpha)
+                im.fillband(band, alpha)
             except (AttributeError, ValueError):
                 # do things the hard way
                 alpha = new("L", self.size, alpha)
-            else:
-                return
 
-        self.im.putband(alpha.im, band)
+        if isinstance(alpha, Image):
+            im.putband(alpha.im, band)
+        self.im = im
+        self.readonly = 0
+        self._mode = self.im.mode
 
     def putdata(
         self,
@@ -4213,7 +4216,9 @@ class Exif(_ExifBase):
         else:
             from . import TiffImagePlugin
 
+            assert self._info is not None
             info = TiffImagePlugin.ImageFileDirectory_v2(self.head, group=group)
+            info._share(self._info)
             info.load(self.fp)
             return info
 
@@ -4288,21 +4293,20 @@ class Exif(_ExifBase):
         self.load_from_fp(fp, tag_v2._offset)
 
         assert self._info is not None
-        self._info._frame = tag_v2._frame
-        self._info._frame_tag_offsets = tag_v2._frame_tag_offsets
+        self._info._copy(tag_v2)
 
     def _get_merged_dict(self) -> dict[int, Any]:
         merged_dict = dict(self)
 
         # get EXIF extension
         if ExifTags.IFD.Exif in self:
-            if ifd := self._get_ifd(self[ExifTags.IFD.Exif], ExifTags.IFD.Exif):
-                merged_dict.update(self._fixup_dict(ifd))
+            if ifd := self.get_ifd(ExifTags.IFD.Exif):
+                merged_dict.update(ifd)
 
         # GPS
         if ExifTags.IFD.GPSInfo in self:
-            if ifd := self._get_ifd(self[ExifTags.IFD.GPSInfo], ExifTags.IFD.GPSInfo):
-                merged_dict[ExifTags.IFD.GPSInfo] = self._fixup_dict(ifd)
+            if ifd := self.get_ifd(ExifTags.IFD.GPSInfo):
+                merged_dict[ExifTags.IFD.GPSInfo] = ifd
 
         return merged_dict
 
@@ -4459,7 +4463,7 @@ class Exif(_ExifBase):
         for tag in (ExifTags.IFD.Exif, ExifTags.IFD.GPSInfo):
             if tag in self:
                 self._hidden_data[tag] = self[tag]
-                del self[tag]
+                del self._data[tag]
 
     def __str__(self) -> str:
         if self._info is not None:

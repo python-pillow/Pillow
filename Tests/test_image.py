@@ -1177,17 +1177,20 @@ class TestImage:
         im.info["xmp"] = b'\xff tiff:Orientation="2"'
         assert im.getexif()[274] == 2
 
-    def test_empty_xmp(self) -> None:
-        with Image.open("Tests/images/hopper.gif") as im:
-            if ElementTree is None:
-                with pytest.warns(
-                    UserWarning,
-                    match="XMP data cannot be read without defusedxml dependency",
-                ):
-                    xmp = im.getxmp()
-            else:
+    @pytest.mark.parametrize("info_xmp", (b"", None))
+    def test_empty_xmp(self, info_xmp: bytes | None) -> None:
+        im = Image.new("1", (1, 1))
+        if info_xmp is not None:
+            im.info["xmp"] = info_xmp
+        if ElementTree is None:
+            with pytest.warns(
+                UserWarning,
+                match="XMP data cannot be read without defusedxml dependency",
+            ):
                 xmp = im.getxmp()
-            assert xmp == {}
+        else:
+            xmp = im.getxmp()
+        assert xmp == {}
 
     @pytest.mark.skipif(ElementTree is None, reason="defusedxml is not installed")
     def test_getxmp_strip_namespaces(self) -> None:
