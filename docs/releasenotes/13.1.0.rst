@@ -258,14 +258,6 @@ In Pillow 13.0.0, loading an APNG frame before seeking to the next could cause
 frames using ``Disposal.OP_PREVIOUS`` and ``Blend.OP_OVER`` to be drawn over the
 wrong image. This has been fixed.
 
-GIF frames with a palette after a grayscale frame
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-A GIF whose first frame only needs a grayscale palette is opened in ``L`` mode. If a
-later frame had its own palette, that frame was read as palette indexes instead of
-colors. The image now changes to ``RGB`` (or ``RGBA`` if the first frame had
-transparency) when it reaches such a frame, as ``P`` mode images already do.
-
 WebP encoding errors now include a description
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
