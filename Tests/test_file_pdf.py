@@ -87,6 +87,44 @@ def test_monochrome(tmp_path: Path) -> None:
     assert os.path.getsize(outfile) < (5000 if features.check("libtiff") else 15000)
 
 
+@skip_unless_feature("libtiff")
+def test_monochrome_fillorder(tmp_path: Path) -> None:
+    outfile = str(tmp_path / "temp.pdf")
+    expected = str(tmp_path / "expected.pdf")
+    with Image.open("Tests/images/g4-fillorder-test.tif") as im:
+        im.save(outfile)
+        im.copy().save(expected)
+
+    streams = []
+    for path in (outfile, expected):
+        with PdfParser.PdfParser(path) as pdf:
+            page = pdf.read_indirect(pdf.pages[0])
+            streams.append(pdf.read_indirect(page.Resources.XObject.image).buf)
+    assert streams[0] == streams[1]
+
+
+@skip_unless_feature("libtiff")
+def test_monochrome_icc_profile(tmp_path: Path) -> None:
+    im = hopper("1")
+    streams = []
+    for icc_profile in (None, b"profile"):
+        im.info["icc_profile"] = icc_profile
+        outfile = str(tmp_path / "temp.pdf")
+        im.save(outfile)
+        with PdfParser.PdfParser(outfile) as pdf:
+            page = pdf.read_indirect(pdf.pages[0])
+            streams.append(pdf.read_indirect(page.Resources.XObject.image).buf)
+    assert streams[0] == streams[1]
+
+
+def test_monochrome_quality(tmp_path: Path) -> None:
+    outfile = str(tmp_path / "temp.pdf")
+    hopper("1").save(outfile, save_all=True, append_images=[hopper()], quality=95)
+
+    with PdfParser.PdfParser(outfile) as pdf:
+        assert len(pdf.pages) == 2
+
+
 def test_unsupported_mode(tmp_path: Path) -> None:
     im = hopper("PA")
     outfile = tmp_path / "temp_PA.pdf"

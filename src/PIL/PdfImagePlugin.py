@@ -144,12 +144,16 @@ def _write_image(
     if decode_filter == "ASCIIHexDecode":
         ImageFile._save(im, op, [ImageFile._Tile("hex", args=im.mode)])
     elif decode_filter == "CCITTFaxDecode":
-        im.save(
+        # Save a copy, so that the tags of a TIFF image and the PDF save options
+        # are not applied to the embedded image
+        im.copy().save(
             op,
             "TIFF",
             compression="group4",
             # use a single strip
             strip_size=math.ceil(width / 8) * height,
+            # a profile in im.info would end up in the image data
+            icc_profile=None,
         )
     elif decode_filter == "DCTDecode":
         from . import JpegImagePlugin

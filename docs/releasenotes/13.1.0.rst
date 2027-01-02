@@ -280,6 +280,16 @@ Serializing a deeply nested value with ``PIL.PdfParser`` could exhaust the call
 stack and raise ``RecursionError``. It is now limited by ``PdfParser.MAX_NESTING``
 and raises ``PdfFormatError`` instead.
 
+Saving mode 1 images as PDF
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When saving a mode ``1`` TIFF image as a PDF, the FillOrder tag of the original image
+was applied to the image data in the PDF. If the tag was 2, the page was unreadable.
+This has been fixed.
+
+Setting ``quality`` when saving a PDF no longer raises a :py:exc:`ValueError` if one of
+the pages is a mode ``1`` image.
+
 Added support for XML and XMP metadata in JPEG 2000
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
