@@ -522,6 +522,9 @@ class ImageDraw:
                 # If all corners are joined, that is a circle
                 return self.ellipse(xy, fill, outline, width)
 
+        # Use a whole number, so that all corners are the same size
+        d = int(d)
+
         if d == 0 or not any(corners):
             # If the corners have no curve,
             # or there are no corners,

@@ -975,6 +975,16 @@ def test_rounded_rectangle_non_integer_radius(
     )
 
 
+@pytest.mark.parametrize("radius", (5.93, 10.4, 20.75))
+def test_rounded_rectangle_non_integer_radius_symmetry(radius: float) -> None:
+    im = Image.new("L", (61, 51))
+    draw = ImageDraw.Draw(im)
+    draw.rounded_rectangle((0, 0, 60, 50), radius, fill=128, outline=255, width=4)
+
+    assert_image_equal(im, im.transpose(Image.Transpose.FLIP_LEFT_RIGHT))
+    assert_image_equal(im, im.transpose(Image.Transpose.FLIP_TOP_BOTTOM))
+
+
 @pytest.mark.parametrize("bbox", BBOX)
 def test_rounded_rectangle_zero_radius(bbox: Coords) -> None:
     # Arrange
