@@ -88,6 +88,15 @@ def test_arbitrary_maxval(
         assert tuple(px[x, 0] for x in range(3)) == pixels
 
 
+def test_scale_across_blocks(monkeypatch: pytest.MonkeyPatch) -> None:
+    fp = BytesIO(b"P6 2 1 4\n\x00\x01\x02\x03\x04\xfftrailing")
+    with Image.open(fp, formats=["PPM"]) as im:
+        # Split a pixel across reads and clamp the last sample.
+        monkeypatch.setattr(ImageFile, "SAFEBLOCK", 4)
+        assert im.tobytes() == bytes((0, 64, 128, 191, 255, 255))
+        assert fp.read() == b"trailing"
+
+
 def test_16bit_pgm() -> None:
     with Image.open("Tests/images/16_bit_binary.pgm") as im:
         assert im.mode == "I"
