@@ -147,6 +147,17 @@ def helper_assert_pickled_font_images(
 
 @skip_unless_feature("freetype2")
 @pytest.mark.parametrize("protocol", list(range(pickle.HIGHEST_PROTOCOL + 1)))
+def test_pickle_font_stream(protocol: int) -> None:
+    with open(FONT_PATH, "rb") as fp:
+        font = ImageFont.truetype(fp, FONT_SIZE)
+
+    unpickled_font = pickle.loads(pickle.dumps(font, protocol))
+
+    helper_assert_pickled_font_images(font, unpickled_font)
+
+
+@skip_unless_feature("freetype2")
+@pytest.mark.parametrize("protocol", list(range(pickle.HIGHEST_PROTOCOL + 1)))
 def test_pickle_font_string(protocol: int) -> None:
     # Arrange
     font = ImageFont.truetype(FONT_PATH, FONT_SIZE)

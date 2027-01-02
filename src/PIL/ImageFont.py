@@ -326,10 +326,16 @@ class FreeTypeFont(BaseImageFont):
             load_from_bytes(cast("IO[bytes]", font))
 
     def __getstate__(self) -> list[Any]:
-        return [self.path, self.size, self.index, self.encoding, self.layout_engine]
+        args = [self.size, self.index, self.encoding, self.layout_engine]
+        if is_path(self.path):
+            return [self.path, *args]
+        # The original stream has already been read and may be closed.
+        return [None, *args, self.font_bytes]
 
     def __setstate__(self, state: list[Any]) -> None:
-        path, size, index, encoding, layout_engine = state
+        path, size, index, encoding, layout_engine, *data = state
+        if path is None:
+            path = BytesIO(data[0])
         FreeTypeFont.__init__(self, path, size, index, encoding, layout_engine)
 
     def getname(self) -> tuple[str | None, str | None]:
