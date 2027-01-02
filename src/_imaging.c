@@ -706,7 +706,7 @@ getink(PyObject *color, Imaging im, char *ink) {
             return ink;
         case IMAGING_TYPE_FLOAT32:
             /* floating point */
-            if (!PyFloat_Check(color) && !PyLong_Check(color)) {
+            if (!PyNumber_Check(color)) {
                 PyErr_SetString(
                     PyExc_TypeError, "color must be int, float or single-element tuple"
                 );
