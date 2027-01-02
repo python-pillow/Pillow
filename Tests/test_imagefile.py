@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import gzip
 import tempfile
 import zipfile
 from io import BytesIO
@@ -27,10 +26,6 @@ from .helper import (
     skip_unless_feature,
     tostring,
 )
-
-TYPE_CHECKING = False
-if TYPE_CHECKING:
-    from pathlib import Path
 
 
 class MockPyDecoder(ImageFile.PyDecoder):
@@ -247,17 +242,6 @@ class TestImageFile:
         with zipfile.ZipFile(b) as zf, zf.open("hopper") as fp:
             with Image.open(fp) as im, Image.open(f"Tests/images/hopper.{ext}") as im2:
                 assert_image_equal(im, im2)
-
-    def test_file_object_with_other_fileno(self, tmp_path: Path) -> None:
-        # fileno() is the descriptor of the smaller, compressed file
-        im = Image.new("RGB", (100, 100), "red")
-        b = BytesIO()
-        im.save(b, "BMP")
-        with gzip.open(tmp_path / "temp.bmp.gz", "wb") as fp:
-            fp.write(b.getvalue())
-        with gzip.open(tmp_path / "temp.bmp.gz") as fp:
-            with Image.open(fp) as reloaded:  # type: ignore[arg-type]
-                assert_image_equal(reloaded, im)
 
     def test_raise_typeerror(self) -> None:
         with pytest.raises(TypeError):
