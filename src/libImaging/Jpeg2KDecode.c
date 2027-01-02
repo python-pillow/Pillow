@@ -88,6 +88,14 @@ j2ku_shift(unsigned x, int n) {
     }
 }
 
+/* Components after the first may start at an odd offset in the tile data */
+static inline UINT16
+j2ku_load_u16(const UINT8 *data, unsigned index) {
+    UINT16 value;
+    memcpy(&value, data + index * sizeof(value), sizeof(value));
+    return value;
+}
+
 static void
 j2ku_gray_l(
     opj_image_t *in, const JPEG2KTILEINFO *tileinfo, const UINT8 *tiledata, Imaging im
@@ -321,7 +329,7 @@ j2ku_graya_la(
                     aword = *adata++;
                     break;
                 case 2:
-                    aword = *(const UINT16 *)adata;
+                    aword = j2ku_load_u16(adata, 0);
                     adata += 2;
                     break;
                 case 4:
@@ -387,7 +395,7 @@ j2ku_srgb_rgb(
                         word = data[n][x / dx[n]];
                         break;
                     case 2:
-                        word = ((const UINT16 *)data[n])[x / dx[n]];
+                        word = j2ku_load_u16(data[n], x / dx[n]);
                         break;
                     case 4:
                         word = ((const UINT32 *)data[n])[x / dx[n]];
@@ -452,7 +460,7 @@ j2ku_sycc_rgb(
                         word = data[n][x / dx[n]];
                         break;
                     case 2:
-                        word = ((const UINT16 *)data[n])[x / dx[n]];
+                        word = j2ku_load_u16(data[n], x / dx[n]);
                         break;
                     case 4:
                         word = ((const UINT32 *)data[n])[x / dx[n]];
@@ -518,7 +526,7 @@ j2ku_srgba_rgba(
                         word = data[n][x / dx[n]];
                         break;
                     case 2:
-                        word = ((const UINT16 *)data[n])[x / dx[n]];
+                        word = j2ku_load_u16(data[n], x / dx[n]);
                         break;
                     case 4:
                         word = ((const UINT32 *)data[n])[x / dx[n]];
@@ -582,7 +590,7 @@ j2ku_sycca_rgba(
                         word = data[n][x / dx[n]];
                         break;
                     case 2:
-                        word = ((const UINT16 *)data[n])[x / dx[n]];
+                        word = j2ku_load_u16(data[n], x / dx[n]);
                         break;
                     case 4:
                         word = ((const UINT32 *)data[n])[x / dx[n]];
