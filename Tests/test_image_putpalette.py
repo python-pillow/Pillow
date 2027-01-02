@@ -46,6 +46,16 @@ def test_putpalette() -> None:
         im.putpalette(list(range(256)) * 3)
 
 
+def test_putpalette_copies_data() -> None:
+    palette = [10, 20, 30]
+    im = Image.new("P", (1, 1))
+    im.putpalette(palette)
+
+    palette[0] = 40
+    assert im.getpalette() == [10, 20, 30]
+    assert im.convert("RGB").getpixel((0, 0)) == (10, 20, 30)
+
+
 def test_imagepalette() -> None:
     im = hopper("P")
     im.putpalette(ImagePalette.negative())
