@@ -220,7 +220,8 @@ def _save(
     for k, default in info.items():
         v = im.encoderinfo.get(k) if k in im.encoderinfo else default
         if v:
-            existing_pdf.info[k[0].upper() + k[1:]] = v
+            # PdfDict attributes use byte keys that match PdfName keys on append.
+            setattr(existing_pdf.info, k[0].upper() + k[1:], v)
 
     #
     # make sure image data is available
