@@ -301,6 +301,74 @@ def test_i_negative_values() -> None:
     assert im.filter(ImageFilter.SMOOTH).getpixel((4, 4)) == -1000
 
 
+def test_i_smooth_rounding() -> None:
+    im = Image.new("I", (5, 5), 1)
+    im.putpixel((1, 1), 51)
+    # The center is (95 + 5 * 51) / 100 = 3.5.
+    assert im.filter(ImageFilter.SMOOTH_MORE).getpixel((2, 2)) == 4
+
+
+@pytest.mark.parametrize("size", (3, 5))
+def test_i_kernel_negative_average(size: int) -> None:
+    weights = [1] * (size * size)
+    weights[len(weights) // 2] = 2
+    im = Image.new("I", (size, size), -(2**31))
+    # The center is INT32_MIN + 2.5, rounded away from zero.
+    im.putpixel((0, 0), -(2**31) + 5 * sum(weights) // 2)
+    filtered = im.filter(ImageFilter.Kernel((size, size), weights))
+    assert filtered.getpixel((size // 2, size // 2)) == -(2**31) + 2
+
+
+@pytest.mark.parametrize("size", (3, 5))
+def test_i_asymmetric_fractional_kernel(size: int) -> None:
+    im = Image.new("I", (size, size))
+    im.putpixel((0, size - 1), 2**25)
+    # The top-left weight applies to the bottom-left pixel.
+    weights = [1 + 2**-25] + [0] * (size * size - 1)
+    kernel = ImageFilter.Kernel((size, size), weights, scale=1)
+    assert im.filter(kernel).getpixel((size // 2, size // 2)) == 2**25 + 1
+
+
+@pytest.mark.parametrize("size", (3, 5))
+def test_i_zero_kernel_scale(size: int) -> None:
+    weights = [-1] * (size * size)
+    weights[len(weights) // 2] = len(weights) - 1
+    kernel = ImageFilter.Kernel((size, size), weights)
+    im = Image.new("I", (size, size), 11)
+    with pytest.raises(ValueError, match="kernel scale"):
+        im.filter(kernel)
+
+    small = Image.new("I", (size - 1, size), 11)
+    assert_image_equal(small.filter(kernel), small)
+
+
+def test_i_signed_kernel_scale_and_offset() -> None:
+    # Only the center differs, so the result is 24 / -2 + 3.
+    im = Image.new("I", (5, 5), 2**24)
+    im.putpixel((2, 2), 2**24 + 1)
+    weights = [-1] * 25
+    weights[12] = 24
+    kernel = ImageFilter.Kernel((5, 5), weights, scale=-2, offset=3)
+    assert im.filter(kernel).getpixel((2, 2)) == -9
+
+
+@pytest.mark.parametrize(
+    "delta, expected", ((1, 8), (2**29, 2**31 - 1), (-(2**29), -(2**31)))
+)
+def test_i_find_edges(delta: int, expected: int) -> None:
+    # The result is eight times the difference, clipped to the signed range.
+    im = Image.new("I", (3, 3), 2**24)
+    im.putpixel((1, 1), 2**24 + delta)
+    assert im.filter(ImageFilter.FIND_EDGES).getpixel((1, 1)) == expected
+
+
+@pytest.mark.parametrize("value", (1_000_000_004, -1_000_000_004))
+def test_i_smooth_large_values(value: int) -> None:
+    im = Image.new("I", (5, 5), value)
+    assert_image_equal(im.filter(ImageFilter.SMOOTH), im)
+    assert_image_equal(im.filter(ImageFilter.SMOOTH_MORE), im)
+
+
 @pytest.mark.parametrize(
     "filter_to_apply",
     (

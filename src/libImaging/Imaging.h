@@ -358,6 +358,15 @@ extern Imaging
 ImagingFillRadialGradient(ModeID mode);
 extern Imaging
 ImagingFilter(Imaging im, int xsize, int ysize, const FLOAT32 *kernel, FLOAT32 offset);
+extern Imaging
+ImagingFilterWithScale(
+    Imaging im,
+    int xsize,
+    int ysize,
+    const double *kernel,
+    double divisor,
+    double offset
+);
 extern void
 ImagingFlipLeftRight(Imaging imOut, Imaging imIn);
 extern void
