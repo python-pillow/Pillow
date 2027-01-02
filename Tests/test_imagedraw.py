@@ -1954,5 +1954,4 @@ def test_negative_width() -> None:
         draw.regular_polygon((50, 50, 40), 5, width=-1)
 
     with pytest.raises(ValueError, match="width must be greater than or equal to 0"):
-        draw.rounded_rectangle([10, 10, 90, 90], radius=10, width=-1)
-     
+        draw.rounded_rectangle([10, 10, 90, 90], radius=10, width=-1)     
