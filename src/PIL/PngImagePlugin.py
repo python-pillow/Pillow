@@ -1240,6 +1240,18 @@ class _Frame(NamedTuple):
     encoderinfo: dict[str, Any]
 
 
+def _getbbox(
+    base_im: Image.Image, im_frame: Image.Image
+) -> tuple[int, int, int, int] | None:
+    if im_frame.mode.startswith("I;16"):
+        base_im = Image.frombytes("LA", base_im.size, base_im.tobytes())
+        im_frame = Image.frombytes("LA", im_frame.size, im_frame.tobytes())
+    elif im_frame.mode != base_im.mode:
+        im_frame = im_frame.convert(base_im.mode)
+    delta = ImageChops.subtract_modulo(im_frame, base_im)
+    return delta.getbbox(alpha_only=False)
+
+
 def _write_multiple_frames(
     im: Image.Image,
     fp: IO[bytes],
@@ -1313,6 +1325,8 @@ def _write_multiple_frames(
     else:
         chain = itertools.chain([im], append_images)
 
+    # The canvas after the disposal of the last frame, if it differs from that frame
+    disposed: Image.Image | None = None
     frame_count = 0
     seq_num = 0
     num_frames = 0
@@ -1331,14 +1345,7 @@ def _write_multiple_frames(
             frame_count += 1
 
             if previous_frame:
-                if mode.startswith("I;16"):
-                    delta = ImageChops.subtract_modulo(
-                        Image.frombytes("LA", im.size, im_frame.tobytes()),
-                        Image.frombytes("LA", im.size, previous_frame.im.tobytes()),
-                    )
-                else:
-                    delta = ImageChops.subtract_modulo(im_frame, previous_frame.im)
-                bbox = delta.getbbox(alpha_only=False)
+                bbox = _getbbox(previous_frame.im, im_frame)
                 if not bbox and "duration" in encoderinfo:
                     new_duration = (
                         previous_frame.encoderinfo.get("duration", 0)
@@ -1348,6 +1355,8 @@ def _write_multiple_frames(
                     if delay.numerator <= 65535:
                         previous_frame.encoderinfo["duration"] = new_duration
                         continue
+                if disposed is not None:
+                    bbox = _getbbox(disposed, im_frame)
             else:
                 bbox = None
             if num_frames == (0 if default_image else 1):
@@ -1365,8 +1374,24 @@ def _write_multiple_frames(
                         [ImageFile._Tile("zip", args=rawmode)],
                     )
             seq_num = _write_previous_frame(seq_num)
+            previous_im = previous_frame.im if previous_frame else None
             previous_frame = _Frame(im_frame, bbox, encoderinfo)
             num_frames += 1
+
+            frame_disposal = encoderinfo.get("disposal")
+            if frame_disposal == Disposal.OP_PREVIOUS and num_frames == 1:
+                frame_disposal = Disposal.OP_BACKGROUND
+            if frame_disposal == Disposal.OP_BACKGROUND:
+                disposed = (
+                    im_frame.copy()
+                    if mode.startswith("I;16")
+                    else im_frame.convert("RGBA")
+                )
+                disposed.paste(0, bbox or (0, 0, *im.size))
+            elif frame_disposal != Disposal.OP_PREVIOUS:
+                disposed = None
+            elif disposed is None:
+                disposed = previous_im
 
     if num_frames == 1 and not default_image and previous_frame:
         return previous_frame.im
