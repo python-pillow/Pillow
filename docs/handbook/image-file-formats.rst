@@ -1278,26 +1278,49 @@ Pillow reads and writes TGA images containing ``L``, ``LA``, ``P``,
 ``RGB``, and ``RGBA`` data. Pillow can read and write both uncompressed and
 run-length encoded TGAs.
 
+.. _tga-opening:
+
+Opening
+~~~~~~~
+
+The :py:func:`~PIL.Image.open` function sets the following
+:py:attr:`~PIL.Image.Image.info` properties:
+
+**compression**
+    Set to ``"tga_rle"`` for run-length encoded images. Omitted for uncompressed
+    images.
+
+**id_section**
+    The image ID as a byte string, if present.
+
+**orientation**
+    The order of the rows in the file. ``1`` means top to bottom and ``-1`` means
+    bottom to top.
+
 .. _tga-saving:
 
 Saving
 ~~~~~~
 
-The :py:meth:`~PIL.Image.Image.save` method can take the following keyword arguments:
+The :py:meth:`~PIL.Image.Image.save` method accepts the following keyword arguments.
+If you omit an argument, Pillow uses the corresponding value from
+:py:attr:`~PIL.Image.Image.info`, if present.
 
 **compression**
-    If set to "tga_rle", the file will be run-length encoded.
+    Set to ``"tga_rle"`` to use run-length encoding. Pass ``compression=None``
+    to save an uncompressed copy of a compressed image.
 
     .. versionadded:: 5.3.0
 
 **id_section**
-    The identification field.
+    The image ID as a byte string. Pillow warns and truncates IDs longer than
+    255 bytes. Pass ``id_section=b""`` to remove an existing ID.
 
     .. versionadded:: 5.3.0
 
 **orientation**
-    If present and a positive number, the first pixel is for the top left corner,
-    rather than the bottom left corner.
+    Set to ``1`` to start at the top left or ``-1`` to start at the bottom left.
+    The default for a new image is ``-1``.
 
     .. versionadded:: 5.3.0
 
