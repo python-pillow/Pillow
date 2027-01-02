@@ -242,6 +242,22 @@ def test_optimize_if_palette_can_be_reduced_by_half() -> None:
             assert len(reloaded.palette.palette) // 3 == colors
 
 
+def test_optimize_rgba_palette(tmp_path: Path) -> None:
+    out = tmp_path / "temp.gif"
+
+    # Only the first and last of the five colors are used
+    im = Image.new("P", (2, 1))
+    im.putpalette((255, 0, 0, 128) + (0, 0, 0, 255) * 3 + (0, 0, 255, 255), "RGBA")
+    im.putpixel((1, 0), 4)
+    im.save(out)
+
+    with Image.open(out) as reloaded:
+        # Without optimization, there would be 8 colors
+        assert reloaded.palette is not None
+        assert len(reloaded.palette.palette) // 3 == 4
+        assert_image_equal(reloaded.convert("RGB"), im.convert("RGB"))
+
+
 def test_full_palette_second_frame(tmp_path: Path) -> None:
     out = tmp_path / "temp.gif"
     im = Image.new("P", (1, 256))
