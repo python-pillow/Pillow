@@ -214,6 +214,13 @@ Serializing a deeply nested value with ``PIL.PdfParser`` could exhaust the call
 stack and raise ``RecursionError``. It is now limited by ``PdfParser.MAX_NESTING``
 and raises ``PdfFormatError`` instead.
 
+Transparent colors in PDF files
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When saving a ``1``, ``L`` or ``RGB`` image as PDF, Pillow now preserves a
+transparent color specified in the image's mode, such as the transparent
+background of an 8-bit PNG.
+
 Added support for XML and XMP metadata in JPEG 2000
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

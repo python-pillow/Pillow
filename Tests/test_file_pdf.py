@@ -78,6 +78,32 @@ def test_p_alpha(tmp_path: Path) -> None:
     assert b"\n/SMask " in contents
 
 
+@pytest.mark.parametrize("name", ("1_trns", "l_trns", "rgb_trns"))
+def test_transparent_color(tmp_path: Path, name: str) -> None:
+    outfile = tmp_path / "temp.pdf"
+    with Image.open(f"Tests/images/{name}.png") as im:
+        alpha = im.convert("RGBA").getchannel("A")
+        im.save(outfile)
+
+    with PdfParser.PdfParser(str(outfile)) as pdf:
+        page = pdf.read_indirect(pdf.pages[0])
+        image = pdf.read_indirect(page.Resources.XObject.image)
+        mask = pdf.read_indirect(image.dictionary[b"SMask"])
+        assert mask.decode() == alpha.tobytes()
+
+
+def test_unrepresentable_transparent_color(tmp_path: Path) -> None:
+    # A 16-bit PNG can retain a 16-bit key after decoding to 8-bit RGB.
+    im = Image.new("RGB", (1, 1), (0x34, 0x78, 0xBC))
+    im.info["transparency"] = (0x1234, 0x5678, 0x9ABC)
+
+    outfile = tmp_path / "temp.pdf"
+    im.save(outfile)
+
+    # The low bytes of the key must not make this pixel transparent.
+    assert b"\n/SMask " not in outfile.read_bytes()
+
+
 def test_monochrome(tmp_path: Path) -> None:
     # Arrange
     mode = "1"
