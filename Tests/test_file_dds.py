@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import struct
 from io import BytesIO
 
 import pytest
@@ -225,6 +226,119 @@ def test_dx10_bc6h(image_path: str) -> None:
 
         padding = im.tobytes("raw", "RGBX")[3::4]
         assert padding == b"\0" * len(padding)
+
+
+def test_dx10_bc6hs_signed_delta() -> None:
+    """BC6H SF16 transformed endpoints must be re-sign-extended after delta apply."""
+
+    def set_bit(buf: bytearray, bit: int, val: int) -> None:
+        if val:
+            buf[bit >> 3] |= 1 << (bit & 7)
+
+    # BC6H mode 11 endpoint bit packing (src/libImaging/BcnDecode.c)
+    pack11 = [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89,
+    ]
+
+    # Mode 11 block: e0=(0,0,0), delta=(-1,-1,-1) as 9-bit (0x1FF), all indices 7.
+    # After delta, (0 + (-1)) & 0x7FF = 0x7FF, which is -1 in signed 11-bit.
+    endpoints = [0, 0, 0, 0x1FF, 0x1FF, 0x1FF]
+    block = bytearray(16)
+    for i in range(5):
+        set_bit(block, i, (0b00111 >> i) & 1)
+    bit = 5
+    for i, di in enumerate(pack11):
+        dw, bi = di >> 4, di & 15
+        set_bit(block, bit + i, (endpoints[dw] >> bi) & 1)
+    bit += 60
+    index = 7
+    for j in range(3):
+        set_bit(block, bit + j, (index >> j) & 1)
+    bit += 3
+    for _ in range(1, 16):
+        for j in range(4):
+            set_bit(block, bit + j, (index >> j) & 1)
+        bit += 4
+
+    header = bytearray(128)
+    header[0:4] = b"DDS "
+    struct.pack_into("<I", header, 4, 124)
+    flags = 0x1 | 0x2 | 0x4 | 0x1000 | 0x80000
+    struct.pack_into("<I", header, 8, flags)
+    struct.pack_into("<I", header, 12, 4)
+    struct.pack_into("<I", header, 16, 4)
+    struct.pack_into("<I", header, 20, 16)
+    struct.pack_into("<I", header, 76, 32)
+    struct.pack_into("<I", header, 80, 0x4)
+    header[84:88] = b"DX10"
+    struct.pack_into("<I", header, 108, 0x1000)
+    dx10 = bytearray(20)
+    struct.pack_into("<I", dx10, 0, 96)  # DXGI_FORMAT_BC6H_SF16
+    struct.pack_into("<I", dx10, 4, 3)
+    struct.pack_into("<I", dx10, 12, 1)
+
+    with Image.open(BytesIO(bytes(header) + bytes(dx10) + bytes(block))) as im:
+        im.load()
+        assert im.getpixel((0, 0)) == (0, 0, 0)
 
 
 def test_dx10_bc7() -> None:
