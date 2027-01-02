@@ -396,6 +396,13 @@ class TestFileTiff:
 
             assert_image_equal_tofile(im, "Tests/images/12in16bit.tif")
 
+    def test_12bit_big_endian(self) -> None:
+        # magick -size 3x2 -define gradient:angle=45 gradient: \
+        #     -colorspace gray -depth 12 -define tiff:endian=msb 12bit.MM.tif
+        with Image.open("Tests/images/12bit.MM.tif", formats=["TIFF"]) as im:
+            assert im.mode == "I;16"
+            assert im.get_flattened_data() == (2730, 1365, 0, 4095, 2730, 1365)
+
     def test_32bit_float(self) -> None:
         # Issue 614, specific 32-bit float format
         path = "Tests/images/10ct_32bit_128.tiff"
