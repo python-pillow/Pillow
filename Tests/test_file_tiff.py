@@ -112,20 +112,40 @@ class TestFileTiff:
             assert isinstance(im, TiffImagePlugin.TiffImageFile)
             im.save(outfile, save_all=True, append_images=[im], tiffinfo=im.tag_v2)
 
-    def test_bigtiff_save(self, tmp_path: Path) -> None:
+    @pytest.mark.parametrize(
+        "compression",
+        (
+            None,
+            pytest.param("tiff_adobe_deflate", marks=skip_unless_feature("libtiff")),
+        ),
+    )
+    def test_bigtiff_save(self, compression: str | None, tmp_path: Path) -> None:
         outfile = tmp_path / "temp.tif"
         im = hopper()
-        im.save(outfile, big_tiff=True)
+        im.save(outfile, big_tiff=True, compression=compression)
 
         with Image.open(outfile) as reloaded:
             assert isinstance(reloaded, TiffImagePlugin.TiffImageFile)
             assert reloaded.tag_v2._bigtiff is True
+            assert reloaded.info["compression"] == (compression or "raw")
+            assert_image_equal(reloaded, im)
 
-        im.save(outfile, save_all=True, append_images=[im], big_tiff=True)
+        im.save(
+            outfile,
+            save_all=True,
+            append_images=[im],
+            big_tiff=True,
+            compression=compression,
+        )
 
         with Image.open(outfile) as reloaded:
             assert isinstance(reloaded, TiffImagePlugin.TiffImageFile)
-            assert reloaded.tag_v2._bigtiff is True
+            assert reloaded.n_frames == 2
+            for frame in range(2):
+                reloaded.seek(frame)
+                assert reloaded.tag_v2._bigtiff is True
+                assert reloaded.info["compression"] == (compression or "raw")
+                assert_image_equal(reloaded, im)
 
     def test_bigtiff_save_big_endian_ifd(self, tmp_path: Path) -> None:
         outfile = tmp_path / "temp.tif"
