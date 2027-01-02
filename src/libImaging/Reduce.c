@@ -6,9 +6,9 @@
 
 UINT32
 division_UINT32(int divider, int result_bits) {
-    UINT32 max_dividend = (1 << result_bits) * divider;
-    float max_int = (1 << 30) * 4.0;
-    return (UINT32)(max_int / max_dividend);
+    /* Round up. Otherwise, a sum that is a multiple of the divider
+       ends up just below the exact result, and is truncated to one less. */
+    return ((1U << (32 - result_bits)) + divider - 1) / divider;
 }
 
 static void
