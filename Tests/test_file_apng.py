@@ -389,6 +389,32 @@ def test_apng_save_different_palettes(tmp_path: Path) -> None:
         assert reloaded.mode == "RGBA"
 
 
+@pytest.mark.parametrize(
+    "first, second, expected",
+    [(bytes([64]), bytes([192]), (64, 192)), (None, 0, (255, 0))],
+)
+def test_apng_save_different_palette_transparency(
+    first: bytes | None, second: bytes | int, expected: tuple[int, int], tmp_path: Path
+) -> None:
+    # The two PNGs use the same palette index and RGB color.
+    red = Image.new("P", (1, 1), (255, 0, 0))
+    first_file = tmp_path / "first.png"
+    second_file = tmp_path / "second.png"
+    red.save(first_file, transparency=first)
+    red.save(second_file, transparency=second)
+
+    test_file = tmp_path / "temp.png"
+    with Image.open(first_file) as im, Image.open(second_file) as im2:
+        im.save(test_file, save_all=True, append_images=[im2], duration=100)
+
+    with Image.open(test_file) as reloaded:
+        assert isinstance(reloaded, PngImagePlugin.PngImageFile)
+        assert reloaded.n_frames == 2
+        for i, alpha in enumerate(expected):
+            reloaded.seek(i)
+            assert reloaded.getpixel((0, 0)) == (255, 0, 0, alpha)
+
+
 @pytest.mark.parametrize("mode", ("I;16", "I;16B"))
 def test_apng_save_i16(mode: str, tmp_path: Path) -> None:
     test_file = tmp_path / "temp.png"
