@@ -20,6 +20,24 @@ Example: Filter an image
     im2 = im.filter(ImageFilter.MinFilter(3))
     im3 = im.filter(ImageFilter.MinFilter)  # same as MinFilter(3)
 
+Example: Blur an image with transparency
+----------------------------------------
+
+Blurring processes each channel separately, without weighting colors by alpha. When an
+RGBA image is blurred, the colors of fully transparent pixels are therefore mixed into
+the edges of shapes. For example, red shapes on a ``(0, 0, 0, 0)`` background gain dark
+edges.
+
+To avoid this, blur the image with premultiplied alpha, and then convert it back::
+
+    from PIL import ImageFilter
+
+    # im is an RGBA image
+    blurred = im.convert("RGBa").filter(ImageFilter.GaussianBlur(5)).convert("RGBA")
+
+For LA images, use ``La`` instead. See :ref:`concept-modes` for more information about
+premultiplied alpha.
+
 Filters
 -------
 
