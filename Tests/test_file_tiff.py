@@ -127,6 +127,39 @@ class TestFileTiff:
             assert isinstance(reloaded, TiffImagePlugin.TiffImageFile)
             assert reloaded.tag_v2._bigtiff is True
 
+    @pytest.mark.parametrize("big_tiff", (False, True))
+    def test_save_all_exif(self, big_tiff: bool) -> None:
+        # Each mode writes an IFD of a different size, moving the data after it
+        ims = [hopper(mode) for mode in ("RGB", "L", "1", "RGB")]
+        ifds = []
+        for i, im in enumerate(ims):
+            interop_ifd = {1: "R98", 2: b"longer than an entry %d" % i}
+            exif_ifd = {36867: f"2026:12:26 10:00:0{i}", 40965: interop_ifd}
+            gps_ifd = {1: "N", 29: f"2026:12:2{i}"}
+            ifds.append((exif_ifd, gps_ifd, interop_ifd))
+            im.encoderinfo = {"tiffinfo": {34665: exif_ifd, 34853: gps_ifd}}
+
+        out = BytesIO()
+        ims[0].save(
+            out,
+            "TIFF",
+            save_all=True,
+            append_images=ims[1:],
+            tiffinfo=ims[0].encoderinfo["tiffinfo"],
+            big_tiff=big_tiff,
+        )
+        with Image.open(out) as reloaded:
+            assert isinstance(reloaded, TiffImagePlugin.TiffImageFile)
+            assert reloaded.n_frames == len(ims)
+            for i, (exif_ifd, gps_ifd, interop_ifd) in enumerate(ifds):
+                reloaded.seek(i)
+                assert_image_equal(reloaded, ims[i])
+
+                exif = reloaded.getexif()
+                assert exif.get_ifd(34665)[36867] == exif_ifd[36867]
+                assert exif.get_ifd(34853) == gps_ifd
+                assert exif.get_ifd(40965) == interop_ifd
+
     def test_bigtiff_save_big_endian_ifd(self, tmp_path: Path) -> None:
         outfile = tmp_path / "temp.tif"
         with Image.open("Tests/images/exif_gps.jpg") as jpeg:

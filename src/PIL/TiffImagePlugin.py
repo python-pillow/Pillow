@@ -57,7 +57,7 @@ import math
 import os
 import struct
 import warnings
-from collections.abc import Callable, MutableMapping
+from collections.abc import Callable, Mapping, MutableMapping
 from fractions import Fraction
 from numbers import Number, Rational
 from typing import IO, Any, cast
@@ -2054,6 +2054,9 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
         }.items():
             ifd.setdefault(tag, default_value)
 
+    if isinstance(fp, AppendingTiffWriter):
+        fp._sub_ifds = _get_sub_ifds(ifd)
+
     blocklist = [TILEWIDTH, TILELENGTH, TILEOFFSETS, TILEBYTECOUNTS]
     if libtiff:
         if "quality" in encoderinfo:
@@ -2180,6 +2183,15 @@ def _save(im: Image.Image, fp: IO[bytes], filename: str | bytes) -> None:
         setattr(im, "_debug_multipage", ifd)
 
 
+def _get_sub_ifds(ifd: Mapping[int, Any]) -> dict[int, Any]:
+    """The tags in an IFD that contain another IFD, each with its own such tags"""
+    return {
+        tag: _get_sub_ifds(value)
+        for tag, value in ifd.items()
+        if isinstance(value, dict)
+    }
+
+
 class AppendingTiffWriter(io.BytesIO):
     fieldSizes = [
         0,  # None
@@ -2231,6 +2243,7 @@ class AppendingTiffWriter(io.BytesIO):
 
         self.whereToWriteNewIFDOffset: int | None = None
         self.offsetOfNewPage = 0
+        self._sub_ifds: dict[int, Any] = {}
 
         self.IIMM = iimm = self.f.read(4)
         self._bigtiff = b"\x2b" in iimm
@@ -2406,6 +2419,9 @@ class AppendingTiffWriter(io.BytesIO):
             self.f.close()
 
     def fixIFD(self) -> None:
+        self._fix_ifd(self._sub_ifds)
+
+    def _fix_ifd(self, sub_ifds: dict[int, Any]) -> None:
         num_tags = self._read(8 if self._bigtiff else 2)
 
         for i in range(num_tags):
@@ -2421,7 +2437,17 @@ class AppendingTiffWriter(io.BytesIO):
                 offset = self._read(fmt_size) + self.offsetOfNewPage
                 self._rewriteLast(offset, fmt_size)
 
-            if tag in self.Tags:
+            if tag in sub_ifds:
+                cur_pos = self.f.tell()
+                sub_ifd_offset = self._read(field_size) + self.offsetOfNewPage
+                self.f.seek(cur_pos)
+                self._fixOffsets(count, field_size)
+
+                self.f.seek(sub_ifd_offset)
+                self._fix_ifd(sub_ifds[tag])
+                self.f.seek(cur_pos + fmt_size)
+
+            elif tag in self.Tags:
                 cur_pos = self.f.tell()
 
                 logger.debug(
