@@ -279,6 +279,13 @@ Scaling empty text
 :py:meth:`~PIL.ImageText.Text.wrap` now raises :py:exc:`ValueError` for empty or
 whitespace-only text with ``scaling``, before adjusting the font size.
 
+Image.fromarray with a matching mode
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When the ``mode`` given to :py:func:`~PIL.Image.fromarray` was already the mode for the
+data type of the array, such as ``"1"`` for a boolean array, the data could be misread,
+or a :py:exc:`ValueError` raised. The result is now the same as without ``mode``.
+
 Writing to read-only images
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
