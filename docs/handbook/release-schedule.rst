@@ -3,9 +3,6 @@
 Release schedule
 ================
 
-Pillow is released quarterly on January 2nd, April 1st, July 1st and October 15th.
-Patch releases are created as needed. See :ref:`versioning` for more information.
-
 Each release is managed by one of the maintainers, who take turns in this order:
 
 1. Andrew Murray (`@radarhere <https://github.com/radarhere>`_)
@@ -21,4 +18,10 @@ Release date   Release manager
 2027-10-15     Andrew Murray
 2028-01-02     Hugo van Kemenade
 2028-04-01     Alex Clark
+2028-07-01     Andrew Murray
+2028-10-15     Hugo van Kemenade
+2029-01-02     Alex Clark
+2029-04-01     Andrew Murray
+2029-07-01     Hugo van Kemenade
+2029-10-15     Alex Clark
 ============== ==================
