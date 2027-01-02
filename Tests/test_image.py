@@ -1043,6 +1043,34 @@ class TestImage:
             im.save(out, exif=exif, save_all=True)
             check_exif()
 
+    @pytest.mark.parametrize(
+        "fmt, orientation", [("PNG", False), ("AVIF", False), ("AVIF", True)]
+    )
+    @pytest.mark.parametrize(
+        "ifd, tag, value",
+        [
+            (ExifTags.IFD.GPSInfo, ExifTags.GPS.GPSLatitudeRef, "N"),
+            (ExifTags.IFD.Exif, ExifTags.Base.DateTimeOriginal, "2026:01:02 03:04:05"),
+        ],
+    )
+    def test_exif_nested_only(
+        self, fmt: str, orientation: bool, ifd: int, tag: int, value: str
+    ) -> None:
+        if fmt == "AVIF" and not features.check("avif"):
+            pytest.skip("AVIF not available")
+        exif = Image.Exif()
+        exif.get_ifd(ifd)[tag] = value
+        if orientation:
+            exif[ExifTags.Base.Orientation] = 6
+
+        out = io.BytesIO()
+        Image.new("RGB", (16, 16)).save(out, fmt, exif=exif)
+
+        with Image.open(out, formats=[fmt]) as im:
+            assert im.getexif().get_ifd(ifd)[tag] == value
+        if orientation:
+            assert exif[ExifTags.Base.Orientation] == 6
+
     def test_exif_png(self, tmp_path: Path) -> None:
         with Image.open("Tests/images/exif.png") as im:
             exif = im.getexif()

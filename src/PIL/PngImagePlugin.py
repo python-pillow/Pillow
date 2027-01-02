@@ -1614,7 +1614,8 @@ def _save(
                 chunks.remove(cid)
                 chunk(fp, cid, data)
 
-    if exif := im.encoderinfo.get("exif"):
+    exif = im.encoderinfo.get("exif")
+    if exif or (isinstance(exif, Image.Exif) and exif._has_ifd_data()):
         if isinstance(exif, Image.Exif):
             exif = exif.tobytes(8)
         if exif.startswith(b"Exif\x00\x00"):
