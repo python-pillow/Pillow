@@ -1071,6 +1071,20 @@ def test_bitmap_blend(layout_engine: ImageFont.Layout, embedded_color: bool) -> 
     assert_image_equal_tofile(im, "Tests/images/bitmap_font_blend.png")
 
 
+@pytest.mark.parametrize("background_alpha", (0, 128, 255))
+@pytest.mark.parametrize("fill_alpha", (128, 255))
+def test_embedded_color_coverage(
+    font: ImageFont.FreeTypeFont, background_alpha: int, fill_alpha: int
+) -> None:
+    # A font without color glyphs should draw identically in both modes.
+    im = Image.new("RGBA", (80, 40), (0, 50, 100, background_alpha))
+    expected = im.copy()
+    fill = (255, 0, 0, fill_alpha)
+    ImageDraw.Draw(expected).text((-3, 0), "AB", fill, font)
+    ImageDraw.Draw(im).text((-3, 0), "AB", fill, font, embedded_color=True)
+    assert_image_equal(im, expected)
+
+
 def test_standard_embedded_color(layout_engine: ImageFont.Layout) -> None:
     txt = "Hello World!"
     ttf = ImageFont.truetype(FONT_PATH, 40, layout_engine=layout_engine)
@@ -1118,6 +1132,11 @@ def test_cbdt(layout_engine: ImageFont.Layout) -> None:
         d.text((16, 16), "AB", font=font, embedded_color=True)
 
         assert_image_equal_tofile(im, "Tests/images/cbdt.png")
+
+        layer = Image.new("RGBA", im.size)
+        ImageDraw.Draw(layer).text((16, 16), "AB", font=font, embedded_color=True)
+        white = Image.new("RGBA", im.size, "white")
+        assert_image_equal(Image.alpha_composite(white, layer).convert("RGB"), im)
     except OSError as e:  # pragma: no cover
         assert str(e) in ("unimplemented feature", "unknown file format")
         pytest.skip("freetype compiled without libpng or CBDT support")

@@ -399,3 +399,11 @@ ICC profiles without a model
 
 When an ICC profile has a manufacturer but no model,
 :py:func:`~PIL.ImageCms.getProfileName` now returns the manufacturer name alone.
+
+Embedded color text on transparent images
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When drawing text with ``embedded_color=True`` on transparent RGBA pixels,
+:py:meth:`~PIL.ImageDraw.ImageDraw.text` now preserves the glyph color at
+antialiased edges. This prevents a dark outline when the text layer is
+composited onto a light background.

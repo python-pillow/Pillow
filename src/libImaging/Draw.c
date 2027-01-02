@@ -924,9 +924,25 @@ ImagingDrawPolygon(
 }
 
 int
-ImagingDrawBitmap(Imaging im, int x0, int y0, Imaging bitmap, const void *ink, int op) {
+ImagingDrawBitmap(
+    Imaging im,
+    int x0,
+    int y0,
+    Imaging bitmap,
+    const void *ink,
+    int op,
+    int embedded_color
+) {
     return ImagingFill2(
-        im, ink, bitmap, x0, y0, x0 + bitmap->xsize, y0 + bitmap->ysize, op
+        im,
+        ink,
+        bitmap,
+        x0,
+        y0,
+        x0 + bitmap->xsize,
+        y0 + bitmap->ysize,
+        op,
+        embedded_color
     );
 }
 

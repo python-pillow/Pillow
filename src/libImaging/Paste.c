@@ -501,6 +501,12 @@ fill_mask_1(
     }
 }
 
+static inline UINT8
+color_mask(UINT8 coverage, UINT8 alpha) {
+    /* Fully transparent pixels have no background color to blend with. */
+    return coverage && !alpha ? 255 : coverage;
+}
+
 static inline void
 fill_mask_L(
     Imaging imOut,
@@ -552,9 +558,8 @@ fill_mask_L(
             for (x = 0; x < xsize; x++) {
                 for (i = 0; i < pixelsize; i++) {
                     UINT8 channel_mask = *mask;
-                    if (alpha_channel && i != 3 && channel_mask != 0) {
-                        channel_mask =
-                            255 - (255 - channel_mask) * (1 - (255 - out[3]) / 255);
+                    if (alpha_channel && i != 3) {
+                        channel_mask = color_mask(channel_mask, out[3]);
                     }
                     out[i] = BLEND(channel_mask * alpha, out[i], ink[i], tmp1);
                 }
@@ -576,14 +581,34 @@ fill_mask_RGBA(
     int sy,
     int xsize,
     int ysize,
-    int pixelsize
+    int pixelsize,
+    int embedded_color
 ) {
     /* fill with mode "RGBA" matte */
 
     int x, y, i;
     unsigned int tmp1;
 
-    if (imOut->image8) {
+    if (embedded_color &&
+        (imOut->mode == IMAGING_MODE_RGBA || imOut->mode == IMAGING_MODE_RGB)) {
+        /* Use the glyph's RGB and coverage, but keep the requested ink alpha. */
+        for (y = 0; y < ysize; y++) {
+            UINT8 *out = (UINT8 *)(imOut->image32[y + dy] + dx);
+            UINT8 *glyph = (UINT8 *)(imMask->image32[y + sy] + sx);
+            for (x = 0; x < xsize; x++) {
+                UINT8 coverage = glyph[3];
+                UINT8 a = imOut->mode == IMAGING_MODE_RGBA
+                              ? color_mask(coverage, out[3])
+                              : coverage;
+                for (i = 0; i < 3; i++) {
+                    out[i] = BLEND(a, out[i], glyph[i], tmp1);
+                }
+                out[3] = BLEND(coverage, out[3], ink[3], tmp1);
+                out += 4;
+                glyph += 4;
+            }
+        }
+    } else if (imOut->image8) {
         sx = sx * 4 + 3;
         for (y = 0; y < ysize; y++) {
             UINT8 *out = imOut->image8[y + dy] + dx;
@@ -666,7 +691,8 @@ ImagingFill2(
     int dy0,
     int dx1,
     int dy1,
-    int blend
+    int blend,
+    int embedded_color
 ) {
     ImagingSectionCookie cookie;
     int64_t xsize, ysize;
@@ -745,7 +771,19 @@ ImagingFill2(
         return -1;
     } else if (imMask->mode == IMAGING_MODE_RGBA) {
         ImagingSectionEnter(&cookie);
-        fill_mask_RGBA(imOut, ink, imMask, dx0, dy0, sx0, sy0, xsize, ysize, pixelsize);
+        fill_mask_RGBA(
+            imOut,
+            ink,
+            imMask,
+            dx0,
+            dy0,
+            sx0,
+            sy0,
+            xsize,
+            ysize,
+            pixelsize,
+            embedded_color
+        );
         ImagingSectionLeave(&cookie);
     } else if (imMask->mode == IMAGING_MODE_RGBa) {
         ImagingSectionEnter(&cookie);
