@@ -415,6 +415,14 @@ ImageCms.isIntentSupported intent range
 0 and 3. Previously, when Pillow was built against Little CMS 2.14 or earlier, an
 out-of-range intent could read invalid memory and crash.
 
+Color3DLUT callback lengths
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+:py:meth:`.ImageFilter.Color3DLUT.generate` and
+:py:meth:`.ImageFilter.Color3DLUT.transform` now raise :py:exc:`ValueError` if any
+callback result has the wrong number of channels. Previously, results that were
+too long and too short could cancel each other out, creating a corrupted table.
+
 Remapping palettes with too many entries
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

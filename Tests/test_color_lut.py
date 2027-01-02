@@ -475,13 +475,21 @@ class TestGenerateColorLut3D:
                 5, channels=2, callback=lambda r, g, b: (r, g, b)
             )
 
-        with pytest.raises(ValueError, match="should have either channels"):
+        with pytest.raises(ValueError, match="callback should return 3 values"):
             ImageFilter.Color3DLUT.generate(5, lambda r, g, b: (r, g, b, r))
 
-        with pytest.raises(ValueError, match="should have either channels"):
+        with pytest.raises(ValueError, match="callback should return 4 values"):
             ImageFilter.Color3DLUT.generate(
                 5, channels=4, callback=lambda r, g, b: (r, g, b)
             )
+
+    def test_inconsistent_callback_length(self) -> None:
+        # The total number of values is correct, but individual lengths are not
+        def callback(r: float, g: float, b: float) -> tuple[float, ...]:
+            return (r, g, b, 1.0) if r == 0 else (r, g)
+
+        with pytest.raises(ValueError, match="callback should return 3 values"):
+            ImageFilter.Color3DLUT.generate(2, callback)
 
     def test_3_channels(self) -> None:
         lut = ImageFilter.Color3DLUT.generate(5, lambda r, g, b: (r, g, b))
@@ -525,14 +533,25 @@ class TestTransformColorLut3D:
         with pytest.raises(ValueError, match="Only 3 or 4 output"):
             source.transform(lambda r, g, b: (r, g, b), channels=8)
 
-        with pytest.raises(ValueError, match="should have either channels"):
+        with pytest.raises(ValueError, match="callback should return 4 values"):
             source.transform(lambda r, g, b: (r, g, b), channels=4)
 
-        with pytest.raises(ValueError, match="should have either channels"):
+        with pytest.raises(ValueError, match="callback should return 3 values"):
             source.transform(lambda r, g, b: (r, g, b, 1))
 
         with pytest.raises(TypeError):
             source.transform(lambda r, g, b, a: (r, g, b))
+
+    @pytest.mark.parametrize("with_normals", (False, True))
+    def test_inconsistent_callback_length(self, with_normals: bool) -> None:
+        source = ImageFilter.Color3DLUT.generate(2, lambda r, g, b: (r, g, b))
+
+        # The total number of values is correct, but individual lengths are not
+        def callback(r: float, g: float, b: float, *args: float) -> tuple[float, ...]:
+            return (r, g, b, 1.0) if r == 0 else (r, g)
+
+        with pytest.raises(ValueError, match="callback should return 3 values"):
+            source.transform(callback, with_normals=with_normals)
 
     def test_target_mode(self) -> None:
         source = ImageFilter.Color3DLUT.generate(
