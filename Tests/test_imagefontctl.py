@@ -5,6 +5,7 @@ import pytest
 from PIL import Image, ImageDraw, ImageFont
 
 from .helper import (
+    assert_image_equal,
     assert_image_equal_tofile,
     assert_image_similar_tofile,
     has_feature_version,
@@ -65,6 +66,38 @@ def test_complex_unicode_text() -> None:
 
     target = "Tests/images/test_complex_unicode_text2.png"
     assert_image_similar_tofile(im, target, 2.33)
+
+
+@pytest.mark.parametrize(
+    "line,direction",
+    (
+        ("صباح الخير", None),
+        ("صباح الخير", "rtl"),
+        ("أهلاً بكم في Open Source", None),
+        ("أهلاً بكم في Open Source", "rtl"),
+        ("10:00 - 14:00", "rtl"),
+    ),
+)
+def test_justify_rtl(line: str, direction: str | None) -> None:
+    font = ImageFont.truetype(FONT_PATH, FONT_SIZE)
+    # Let Raqm lay out the same line with wider spaces as the reference.
+    wide = line.replace(" ", "   ")
+
+    def render(text: str) -> tuple[Image.Image, tuple[float, float, float, float]]:
+        im = Image.new("L", (500, 100))
+        draw = ImageDraw.Draw(im)
+        draw.multiline_text(
+            (0, 0), text, fill=255, font=font, direction=direction, align="justify"
+        )
+        bbox = draw.multiline_textbbox(
+            (0, 0), text, font=font, direction=direction, align="justify"
+        )
+        return im, bbox
+
+    im, bbox = render(f"{line}\n{wide}")
+    expected, expected_bbox = render(f"{wide}\n{wide}")
+    assert_image_equal(im, expected)
+    assert bbox == expected_bbox
 
 
 def test_text_direction_rtl() -> None:

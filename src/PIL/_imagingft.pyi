@@ -33,6 +33,7 @@ class Font:
         anchor: str | None = None,
         foreground_ink_long: int = 0,
         start: tuple[float, float] = ...,
+        extra_width: int = 0,
         /,
     ) -> tuple[_imaging.ImagingCore, tuple[int, int]]: ...
     def getsize(
@@ -43,6 +44,7 @@ class Font:
         features: list[str] | None = None,
         lang: str | None = None,
         anchor: str | None = None,
+        extra_width: int = 0,
         /,
     ) -> tuple[tuple[int, int], tuple[int, int]]: ...
     def getlength(

@@ -1,0 +1,14 @@
+13.2.0
+------
+
+Other changes
+=============
+
+Justified right-to-left text
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+With Raqm, :py:meth:`.ImageDraw.multiline_text` now preserves word order when
+using ``align="justify"`` with ``direction="rtl"`` or on lines containing right-to-left
+text. Previously, each word was drawn separately from left to right. Code that
+reversed the words itself to work around this should stop doing so, or the words will
+come out in the wrong order.
