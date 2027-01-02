@@ -50,6 +50,7 @@ Medium
 * :ghsa:`77q8-r595-x3fr`: NULL dereference in ``FreeTypeFont.get_variation_names()`` for unnamed instances
 * :cve:`2026-142553`, :ghsa:`9vmq-4c8f-379r`: Fujifilm MakerNote tag data was not bounded by the MakerNote size
 * :ghsa:`jpvm-hx5c-3wf7`: Quadratic PDF name decoding when appending to a PDF
+* :cve:`2026-142584`, :ghsa:`qwpp-xh2r-3h7h`, :ghsa:`g645-5mch-g6m2`, :ghsa:`64mv-q94j-gfhv`: Tag data shared between Exif sub-IFDs, TIFF frames or child images could be kept in memory many times
 * :ghsa:`999f-6j9x-c8w6`: PDF parsing looped forever on a stream with a negative length
 * :ghsa:`283v-xvm8-vp7m`: ``ImageFile.get_child_images()`` could open thumbnails as any format, including EPS through Ghostscript
 * :ghsa:`4rqf-fphx-rc45`: AVIF decompression bomb bypass via image dimensions that did not match the coded size
