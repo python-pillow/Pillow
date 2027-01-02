@@ -4,12 +4,17 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 
 import pytest
 
 from PIL import Image, ImageGrab
 
 from .helper import assert_image_equal_tofile, on_ci, skip_unless_feature
+
+TYPE_CHECKING = False
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class TestImageGrab:
@@ -107,6 +112,56 @@ class TestImageGrab:
                 ImageGrab.grab(window=-1)
             with pytest.raises(OSError, match="screen grab failed"):
                 ImageGrab.grab(window=0)
+
+    @pytest.mark.parametrize("platform", ("darwin", "linux"))
+    def test_grab_temp_file(
+        self, platform: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        source: str | None = "Tests/images/hopper.png"
+
+        def check_call(args: list[str]) -> None:
+            assert os.listdir(tmp_path) == [os.path.basename(args[-1])]
+            if source is None:
+                raise subprocess.CalledProcessError(1, args)
+            shutil.copyfile(source, args[-1])
+
+        monkeypatch.setattr(sys, "platform", platform)
+        monkeypatch.setattr(Image.core, "HAVE_XCB", False)
+        monkeypatch.setattr(shutil, "which", lambda cmd: cmd)
+        monkeypatch.setattr(subprocess, "check_call", check_call)
+        monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+
+        im = ImageGrab.grab()
+        assert_image_equal_tofile(im, "Tests/images/hopper.png")
+        assert os.listdir(tmp_path) == []
+
+        # The command fails
+        source = None
+        with pytest.raises(subprocess.CalledProcessError):
+            ImageGrab.grab()
+        assert os.listdir(tmp_path) == []
+
+        # The screenshot cannot be loaded
+        source = "Tests/images/truncated_image.png"
+        with pytest.raises(OSError):
+            ImageGrab.grab()
+        assert os.listdir(tmp_path) == []
+
+    def test_grab_no_shadow_temp_file(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        def check_call(args: list[str]) -> None:
+            if "-o" in args:
+                raise subprocess.CalledProcessError(1, args)
+            shutil.copyfile("Tests/images/hopper.png", args[-1])
+
+        monkeypatch.setattr(sys, "platform", "darwin")
+        monkeypatch.setattr(subprocess, "check_call", check_call)
+        monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+
+        with pytest.raises(subprocess.CalledProcessError):
+            ImageGrab.grab((0, 0, 10, 10), window=1)
+        assert os.listdir(tmp_path) == []
 
     def test_grabclipboard(self) -> None:
         if sys.platform == "darwin":

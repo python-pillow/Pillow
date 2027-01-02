@@ -485,20 +485,14 @@ class JpegImageFile(ImageFile.ImageFile):
             action="Use the built-in JPEG decoder instead, or call djpeg yourself.",
         )
 
-        f, path = tempfile.mkstemp()
-        os.close(f)
-        if os.path.exists(self.filename):
-            subprocess.check_call(["djpeg", "-outfile", path, self.filename])
-        else:
-            try:
-                os.unlink(path)
-            except OSError:
-                pass
-
+        if not os.path.exists(self.filename):
             msg = "Invalid Filename"
             raise ValueError(msg)
 
+        f, path = tempfile.mkstemp()
+        os.close(f)
         try:
+            subprocess.check_call(["djpeg", "-outfile", path, self.filename])
             with Image.open(path) as _im:
                 _im.load()
                 self.im = _im.im

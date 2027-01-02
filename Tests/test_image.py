@@ -352,6 +352,23 @@ class TestImage:
         with pytest.raises(OSError):
             im._dump(str(tmp_path / "temp_HSV.ppm"))
 
+    def test_dump_error(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        temp_dir = tmp_path / "temp"
+        temp_dir.mkdir()
+        monkeypatch.setattr(tempfile, "tempdir", str(temp_dir))
+
+        im = Image.new("HSV", (10, 10))
+        with pytest.raises(OSError):
+            im._dump()
+        assert os.listdir(temp_dir) == []
+
+        # An existing file chosen by the caller is not removed
+        path = tmp_path / "temp.ppm"
+        path.touch()
+        with pytest.raises(OSError):
+            im._dump(str(path))
+        assert path.exists()
+
     def test_comparison_with_other_type(self) -> None:
         # Arrange
         item = Image.new("RGB", (25, 25), "#000")
