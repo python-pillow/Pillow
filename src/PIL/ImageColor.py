@@ -52,24 +52,23 @@ def getrgb(color: str) -> tuple[int, int, int] | tuple[int, int, int, int]:
         return rgb_tuple
 
     # check for known string formats
-    if re.match("#[a-f0-9]{3}$", color):
-        return int(color[1] * 2, 16), int(color[2] * 2, 16), int(color[3] * 2, 16)
-
-    if re.match("#[a-f0-9]{4}$", color):
-        return (
-            int(color[1] * 2, 16),
-            int(color[2] * 2, 16),
-            int(color[3] * 2, 16),
-            int(color[4] * 2, 16),
-        )
-
-    if re.match("#[a-f0-9]{6}$", color):
-        r, g, b = bytes.fromhex(color[1:])
-        return r, g, b
-
-    if re.match("#[a-f0-9]{8}$", color):
-        r, g, b, a = bytes.fromhex(color[1:])
-        return r, g, b, a
+    m = re.match("#([a-f0-9]{3,8})$", color)
+    if m:
+        digits = m[1]
+        if len(digits) in (3, 4):
+            # Multiplying by 0x11 repeats the hex digit, e.g. 0xA becomes 0xAA.
+            r = int(digits[0], 16) * 0x11
+            g = int(digits[1], 16) * 0x11
+            b = int(digits[2], 16) * 0x11
+            if len(digits) == 4:
+                return r, g, b, int(digits[3], 16) * 0x11
+            return r, g, b
+        if len(digits) == 6:
+            r, g, b = bytes.fromhex(digits)
+            return r, g, b
+        if len(digits) == 8:
+            r, g, b, a = bytes.fromhex(digits)
+            return r, g, b, a
 
     m = re.match(r"rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$", color)
     if m:
