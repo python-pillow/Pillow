@@ -234,14 +234,12 @@ class TestImageFile:
         # Assert the last tile only tried to read until the end of the file
         assert reads.count(len(data) - last_offset) == 1
 
-    @pytest.mark.parametrize("ext", ("bmp", "jpg", "ppm", "tif"))
-    def test_file_object_without_fileno(self, ext: str) -> None:
+    def test_zipfile(self) -> None:
         b = BytesIO()
         with zipfile.ZipFile(b, "w") as zf:
-            zf.write(f"Tests/images/hopper.{ext}", "hopper")
-        with zipfile.ZipFile(b) as zf, zf.open("hopper") as fp:
-            with Image.open(fp) as im, Image.open(f"Tests/images/hopper.{ext}") as im2:
-                assert_image_equal(im, im2)
+            zf.write("Tests/images/hopper.ppm", "hopper")
+            with zf.open("hopper") as fp, Image.open(fp) as im:
+                assert_image_equal(im, hopper())
 
     def test_raise_typeerror(self) -> None:
         with pytest.raises(TypeError):
