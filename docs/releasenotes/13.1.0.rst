@@ -163,6 +163,14 @@ Two new image processing operations are available in ImageOps.
 Other changes
 =============
 
+Single-quoted XMP orientation
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+:py:meth:`~PIL.Image.Image.getexif` also reads single-quoted XMP orientation
+attributes. :py:func:`~PIL.ImageOps.exif_transpose` removes the attribute after
+applying the orientation, so opening and transposing the result does not rotate
+it again.
+
 PyPy 3.11
 ^^^^^^^^^
 

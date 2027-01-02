@@ -1,8 +1,18 @@
 from __future__ import annotations
 
+from io import BytesIO
+
 import pytest
 
-from PIL import ExifTags, Image, ImageDraw, ImageOps, ImageStat, features
+from PIL import (
+    ExifTags,
+    Image,
+    ImageDraw,
+    ImageOps,
+    ImageStat,
+    PngImagePlugin,
+    features,
+)
 
 from .helper import (
     assert_image_equal,
@@ -599,6 +609,37 @@ def test_exif_transpose_xml_without_xmp() -> None:
         del im.info["xmp"]
         transposed_im = ImageOps.exif_transpose(im)
         assert 0x0112 not in transposed_im.getexif()
+
+
+@pytest.mark.parametrize("format", ("JPEG", "PNG"))
+@pytest.mark.parametrize("quote", ('"', "'"))
+def test_exif_transpose_xmp_attribute(format: str, quote: str) -> None:
+    xmp = (
+        '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" '
+        'xmlns:tiff="http://ns.adobe.com/tiff/1.0/">'
+        f'<rdf:Description tiff:Orientation={quote}6{quote} tiff:ImageWidth="3"/>'
+        "</rdf:RDF>"
+    )
+    im = Image.new("RGB", (3, 2))
+    buffer = BytesIO()
+    if format == "PNG":
+        metadata = PngImagePlugin.PngInfo()
+        metadata.add_itxt("XML:com.adobe.xmp", xmp)
+        im.save(buffer, format, pnginfo=metadata)
+    else:
+        im.save(buffer, format, xmp=xmp.encode())
+
+    with Image.open(buffer) as reopened:
+        transposed = ImageOps.exif_transpose(reopened)
+        assert transposed.size == (2, 3)
+        assert ExifTags.Base.Orientation not in transposed.getexif()
+        assert reopened.getexif()[ExifTags.Base.Orientation] == 6
+
+        key = "XML:com.adobe.xmp" if format == "PNG" else "xmp"
+        expected = xmp.replace(f"tiff:Orientation={quote}6{quote}", "")
+        assert transposed.info[key] == (
+            expected if format == "PNG" else expected.encode()
+        )
 
 
 def test_exif_transpose_raw_profile() -> None:
