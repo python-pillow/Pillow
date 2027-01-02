@@ -1919,7 +1919,7 @@ def test_dash_invalid(dash: Sequence[int]) -> None:
     with pytest.raises(
         ValueError, match="dash must be a non-empty tuple of positive ints"
     ):
-        draw.rectangle([10, 10, 90, 90], dash=dash)
+        draw.rectangle([10, 10, 90, 90], dash=dash)  # type: ignore[arg-type]
 
 
 def test_negative_width() -> None:
@@ -1955,3 +1955,4 @@ def test_negative_width() -> None:
 
     with pytest.raises(ValueError, match="width must be greater than or equal to 0"):
         draw.rounded_rectangle([10, 10, 90, 90], radius=10, width=-1)
+     
