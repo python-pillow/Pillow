@@ -1,19 +1,40 @@
-Origin:
+<details>
+  <summary>Origin</summary>
 
-A) Fixes existing issue #
-B) AI found a possible change because I asked it do so
-C) AI found a possible change while I was using Pillow
-D) Addresses a scenario I found (without AI) when looking at source code or docs
-E) Addresses a scenario I found (without AI) while using Pillow
+  <!-- Keep one option: -->
+  A) AI identified the need for this change when explicitly asked to look for improvements.
+  B) AI identified the need for this change while assisting with Pillow.
+  C) A human identified the need for this change when looking at code, docs, issues, or PRs.
+  D) A human identified the need for this change while using Pillow.
 
-<!-- Remove if this contribution does not include any AI-generated content -->
-My contribution includes AI-generated content, as disclosed below:
- - AI Tools: `[e.g. GitHub CoPilot, ChatGPT, JetBrains Junie etc.]`
- - LLMs and versions: `[e.g. GPT-4.1, Claude Haiku 4.5, Gemini 2.5 Pro etc.]`
- - Prompts: `[Summarize the key prompts or instructions given to the AI tools]`
+  <!-- Regardless of origin, disclose AI use or remove this block if none. -->
+   - AI tools: `[e.g., GitHub Copilot, Claude Code, Codex, JetBrains Junie]`
+   - LLMs and versions: `[e.g., GPT-6.1 Sol, Claude Haiku 4.5, Gemini 2.5 Pro]`
+   - Prompts: `[Summarize the key prompts or instructions given to the AI tools]`
+</details>
 
-Changes proposed in this pull request:
+<!--
+Search open and closed PRs for duplicates, then check for related issues.
+Open issue: use "Fixes #123".
+Closed issue or PR: use "See #123" and explain why the change is still needed.
+No match: remove "Fixes #". Do not open an issue just for this PR.
+-->
+Fixes #
 
- * 
- * 
- * 
+
+## Goal
+<!-- Briefly explain what problem this PR solves or how it benefits users. -->
+
+
+## Proposed changes
+<!-- Describe what you changed and why you chose this approach. -->
+
+
+## Minimal reproducible example
+<!--
+For bug fixes only, provide a short, self-contained script that reproduces the bug on main.
+Attach any required input files as an archive.
+-->
+```python
+
+```
