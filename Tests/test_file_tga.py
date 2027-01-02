@@ -273,6 +273,19 @@ def test_save_mapdepth() -> None:
         assert_image_equal_tofile(im, "Tests/images/tga/common/200x32_p.png")
 
 
+@pytest.mark.parametrize("mode", ("1", "L", "LA", "RGB", "RGBA"))
+def test_id_section_not_pcx(mode: str) -> None:
+    # With an id section of 10 characters, the file starts like a PCX image
+    im = hopper(mode)
+    out = BytesIO()
+    im.save(out, "TGA", id_section=b"0123456789")
+
+    with Image.open(out, formats=("PCX", "TGA")) as reloaded:
+        assert reloaded.format == "TGA"
+        assert reloaded.info["id_section"] == b"0123456789"
+        assert_image_equal(reloaded, im)
+
+
 def test_save_id_section(tmp_path: Path) -> None:
     test_file = "Tests/images/rgb32rle.tga"
     with Image.open(test_file) as im:
