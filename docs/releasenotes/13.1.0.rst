@@ -342,6 +342,13 @@ On little-endian systems, :py:meth:`~PIL.Image.Image.resize` read and wrote
 I;16B and I;16N pixel values in the wrong byte order when using a resampling
 filter other than ``Resampling.NEAREST``. This has been fixed.
 
+GIF background color when saving as WebP
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When saving an animated GIF as WebP, Pillow now looks up the background color
+in the GIF's global color table. Previously, seeking to another frame before
+saving could change the background color.
+
 ImageCms.isIntentSupported intent range
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
