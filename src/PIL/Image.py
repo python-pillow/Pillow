@@ -2219,7 +2219,7 @@ class Image:
             palette = data.copy()
             palette.dirty = 1
         else:
-            palette = ImagePalette.raw(rawmode, data)
+            palette = ImagePalette.raw(rawmode, bytes(data))
             if rawmode.startswith("CMYK"):
                 palette.mode = "CMYK"
             elif "A" in rawmode:
