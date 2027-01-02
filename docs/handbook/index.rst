@@ -10,3 +10,4 @@ Handbook
   appendices
   thread-safety
   security
+  release-schedule
