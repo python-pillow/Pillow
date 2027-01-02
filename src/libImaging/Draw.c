@@ -1775,7 +1775,8 @@ ImagingDrawPieslice(
     if (start == end) {
         return 0;
     }
-    if (fill) {
+    // A border wider than either radius covers the whole sector.
+    if (fill || width > (y1 - y0) / 2 || width > (x1 - x0) / 2) {
         return pieNew(im, x0, y0, x1, y1, start, end, ink, x1 + y1 - x0 - y0, op);
     } else {
         if (pieSideNew(im, x0, y0, x1, y1, start, ink, width, op)) {
