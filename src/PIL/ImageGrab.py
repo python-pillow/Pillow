@@ -23,12 +23,34 @@ import os
 import shutil
 import subprocess
 import sys
+from contextlib import contextmanager
 
 from . import Image
 
 TYPE_CHECKING = False
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+
     from . import ImageWin
+
+
+@contextmanager
+def _open_capture(args: list[str]) -> Iterator[Image.Image]:
+    # args is a command that saves a screenshot to the path in its last argument.
+    # A temporary path is added here, and removed again even if there is an error
+    import tempfile
+
+    fh, filepath = tempfile.mkstemp(".png")
+    os.close(fh)
+    try:
+        subprocess.check_call([*args, filepath])
+        with Image.open(filepath) as im:
+            yield im
+    finally:
+        try:
+            os.unlink(filepath)
+        except FileNotFoundError:
+            pass
 
 
 def grab(
@@ -41,35 +63,26 @@ def grab(
     scale_down: bool = False,
 ) -> Image.Image:
     im: Image.Image
-    import tempfile
 
     if xdisplay is None:
         if sys.platform == "darwin":
-            fh, filepath = tempfile.mkstemp(".png")
-            os.close(fh)
             args = ["screencapture"]
             if window is not None:
                 args += ["-l", str(window)]
             elif bbox:
                 left, top, right, bottom = bbox
                 args += ["-R", f"{left},{top},{right-left},{bottom-top}"]
-            args += ["-x", filepath]
-            subprocess.check_call(args)
-            im = Image.open(filepath)
-            im.load()
-            os.unlink(filepath)
+            args.append("-x")
+            with _open_capture(args) as im:
+                im.load()
             if bbox:
                 if window is not None:
                     # Determine if the window was in Retina mode or not
                     # by capturing it without the shadow,
                     # and checking how different the width is
-                    fh, filepath = tempfile.mkstemp(".png")
-                    os.close(fh)
-                    args = ["screencapture", "-l", str(window), "-o", "-x", filepath]
-                    subprocess.check_call(args)
-                    with Image.open(filepath) as im_no_shadow:
+                    args = ["screencapture", "-l", str(window), "-o", "-x"]
+                    with _open_capture(args) as im_no_shadow:
                         retina = im.width - im_no_shadow.width > 100
-                    os.unlink(filepath)
 
                     # Since screencapture's -R does not work with -l,
                     # crop the image manually
@@ -129,13 +142,8 @@ def grab(
                 args = ["spectacle", "-n", "-b", "-f", "-o"]
             else:
                 raise
-            fh, filepath = tempfile.mkstemp(".png")
-            os.close(fh)
-            args.append(filepath)
-            subprocess.check_call(args)
-            im = Image.open(filepath)
-            im.load()
-            os.unlink(filepath)
+            with _open_capture(args) as im:
+                im.load()
             if bbox:
                 im_cropped = im.crop(bbox)
                 im.close()

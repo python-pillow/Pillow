@@ -3,6 +3,8 @@ from __future__ import annotations
 import os
 import re
 import struct
+import subprocess
+import tempfile
 import warnings
 from io import BytesIO
 from typing import Any, cast
@@ -830,6 +832,22 @@ class TestFileJpeg:
             with pytest.warns(DeprecationWarning, match="load_djpeg"):
                 img.load_djpeg()
             assert_image_similar_tofile(img, TEST_FILE, 5)
+
+    def test_load_djpeg_error(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        def check_call(args: list[str]) -> None:
+            raise subprocess.CalledProcessError(1, args)
+
+        monkeypatch.setattr(subprocess, "check_call", check_call)
+        monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+
+        with Image.open(TEST_FILE) as img:
+            assert isinstance(img, JpegImagePlugin.JpegImageFile)
+            with pytest.warns(DeprecationWarning, match="load_djpeg"):
+                with pytest.raises(subprocess.CalledProcessError):
+                    img.load_djpeg()
+        assert os.listdir(tmp_path) == []
 
     def test_no_duplicate_0x1001_tag(self) -> None:
         # Arrange

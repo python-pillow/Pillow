@@ -738,7 +738,15 @@ class Image:
             f, filename = tempfile.mkstemp(suffix)
             os.close(f)
 
-        self.save(filename, format or "PPM", **options)
+        try:
+            self.save(filename, format or "PPM", **options)
+        except Exception:
+            if not file:
+                try:
+                    os.unlink(filename)
+                except PermissionError:
+                    pass
+            raise
 
         return filename
 

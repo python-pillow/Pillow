@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import tempfile
 from typing import Any
 
 import pytest
@@ -8,6 +9,10 @@ import pytest
 from PIL import Image, ImageShow
 
 from .helper import hopper, is_win32, on_ci
+
+TYPE_CHECKING = False
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_sanity() -> None:
@@ -85,6 +90,15 @@ def test_show_file(viewer: ImageShow.Viewer) -> None:
 
     with pytest.raises(FileNotFoundError):
         viewer.show_file("missing.png")
+
+
+def test_show_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+
+    with Image.open("Tests/images/truncated_image.png") as im:
+        with pytest.raises(OSError):
+            ImageShow.Viewer().show(im)
+    assert os.listdir(tmp_path) == []
 
 
 def test_viewer() -> None:
